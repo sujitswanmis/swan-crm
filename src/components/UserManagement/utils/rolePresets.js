@@ -975,6 +975,25 @@ for (const preset of ROLE_PRESETS) {
     sub_items:Object.fromEntries(['pricing','tenants','billing'].map(id=>[id,{view:allowed,add:allowed,edit:allowed,delete:allowed}]))};
 }
 
+// Sales Target & Locations is strictly Admin / Master Admin only by default (opt-in via Roles & Permissions).
+for (const preset of ROLE_PRESETS) {
+  const allowed = ['master_admin', 'admin'].includes(preset.key);
+  preset.presetData.sales_target_locations = {
+    view: allowed,
+    read: allowed,
+    write: allowed,
+    add: allowed,
+    edit: allowed,
+    delete: allowed,
+    sub_items: Object.fromEntries(
+      ['dashboard', 'locations', 'assignments', 'targets'].map(id => [
+        id,
+        { view: allowed, add: allowed, edit: allowed, delete: allowed }
+      ])
+    )
+  };
+}
+
 export function getRolePreset(roleKey) {
   const preset = ROLE_PRESETS.find(p => p.key === roleKey);
   if (!preset) return null;

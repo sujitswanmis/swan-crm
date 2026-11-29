@@ -78,6 +78,107 @@ function saveColumnWidths(widths) {
   }
 }
 
+// Pure permission resolution helpers (safe inside hooks and functional setAccessForm updaters)
+const isSubViewOnlyItem = (mod, subId) => {
+  const isLocked = mod?.roleAssignable === false || mod?.masterAdminOnly === true;
+  return Boolean(
+    isLocked ||
+    mod?.viewOnly ||
+    subId === 'lead_dashboard' ||
+    subId === 'hourly_work' ||
+    (mod?.id === 'registration' && ['submitted', 'deleted'].includes(subId)) ||
+    (mod?.id === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId))
+  );
+};
+
+const getModulePermsFrom = (formState, moduleId) => {
+  const m = formState?.[moduleId];
+  if (moduleId === 'home') {
+    if (m?.view === false) return { view: false, add: false, edit: false, delete: false };
+    return { view: true, add: false, edit: false, delete: false };
+  }
+  if (!m) return { view: false, add: false, edit: false, delete: false };
+  if (m === true) return { view: true, add: true, edit: true, delete: false };
+  if (m.view === false) return { view: false, add: false, edit: false, delete: false };
+  return {
+    view: true,
+    add: m.add ?? m.write ?? true,
+    edit: m.edit ?? true,
+    delete: m.delete === true
+  };
+};
+
+const getSubItemPermsFrom = (formState, moduleId, subId) => {
+  const parentPerms = getModulePermsFrom(formState, moduleId);
+  if (!parentPerms.view) return { view: false, add: false, edit: false, delete: false };
+  if (moduleId === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId)) {
+    return getSubItemPermissions(formState, '', moduleId, subId);
+  }
+  // Keep tab checkboxes aligned with the same fallback used by the integration server.
+  if (moduleId === 'settings' && INTEGRATION_PAGE_IDS.includes(subId)) {
+    return getSubItemPermissions(formState, '', moduleId, subId);
+  }
+  const m = formState?.[moduleId] || {};
+  const subs = m.sub_items || {};
+
+  // Explicit sub-item configuration in module_access
+  if (subs && typeof subs === 'object' && subs[subId] !== undefined) {
+    const sub = subs[subId];
+    if (sub === false || sub.view === false) {
+      return { view: false, add: false, edit: false, delete: false };
+    }
+    if (sub === true) {
+      return { view: true, add: parentPerms.add, edit: parentPerms.edit, delete: parentPerms.delete };
+    }
+    return {
+      view: true,
+      add: sub.add !== false && parentPerms.add,
+      edit: sub.edit !== false && parentPerms.edit,
+      delete: sub.delete === true
+    };
+  }
+
+  // Support assigned_steps (e.g. leads pipeline stages or recruiter steps)
+  if (Array.isArray(m.assigned_steps) && !m.is_manager) {
+    const isAssigned = m.assigned_steps.includes(subId);
+    if (!isAssigned) {
+      return { view: false, add: false, edit: false, delete: false };
+    }
+  }
+
+  // Default: Inherit parent module's active permissions (matching TeamManagement pattern)
+  return { ...parentPerms };
+};
+
+const materializeSubItems = (formState, mod) => {
+  const subs = {};
+  const rawSubs = (formState?.[mod.id] && typeof formState[mod.id] === 'object' && formState[mod.id].sub_items) || {};
+  const parentActive = getModulePermsFrom(formState, mod.id).view;
+  (mod.subItems || []).forEach(s => {
+    const existingPlat = typeof rawSubs[s.id] === 'object' ? rawSubs[s.id]?.platforms : undefined;
+    if (!parentActive) {
+      subs[s.id] = {
+        view: false,
+        add: false,
+        edit: false,
+        delete: false,
+        ...(existingPlat ? { platforms: existingPlat } : {})
+      };
+    } else {
+      const resolved = getSubItemPermsFrom(formState, mod.id, s.id);
+      const subViewOnly = isSubViewOnlyItem(mod, s.id);
+      subs[s.id] = {
+        view: resolved.view,
+        add: subViewOnly ? false : resolved.add,
+        edit: subViewOnly ? false : resolved.edit,
+        delete: subViewOnly ? false : resolved.delete,
+        ...(existingPlat ? { platforms: existingPlat } : {})
+      };
+    }
+  });
+  return subs;
+};
+
 export default function PermissionMatrixModal({
   isOpen,
   onClose,
@@ -100,16 +201,6 @@ export default function PermissionMatrixModal({
   const resizingRef = useRef(null);
   const widthsRef = useRef(columnWidths);
 
-  useEffect(() => {
-    if (user && user.module_access) {
-      setAccessForm({ ...user.module_access });
-    } else {
-      setAccessForm({});
-    }
-    setSearchQuery('');
-    setError('');
-  }, [user, isOpen]);
-
   // Available Presets (exclude Master Admin for standard accounts)
   const availablePresets = useMemo(() => {
     return ROLE_PRESETS.filter(p => p.key !== 'master_admin');
@@ -124,6 +215,29 @@ export default function PermissionMatrixModal({
       return m.roleAssignable !== false && m.masterAdminOnly !== true && m.category !== 'Master Admin';
     });
   }, [isMasterAdmin]);
+
+  useEffect(() => {
+    if (user && user.module_access) {
+      const initialAccess = { ...user.module_access };
+      setAccessForm(initialAccess);
+      const initialExpanded = {};
+      assignableModules.forEach(mod => {
+        if (!mod.subItems?.length) return;
+        const modEntry = initialAccess[mod.id];
+        if (!modEntry || modEntry === true || modEntry.view === false) return;
+        const activeCount = mod.subItems.filter(s => getSubItemPermsFrom(initialAccess, mod.id, s.id).view).length;
+        if (activeCount > 0 && activeCount < mod.subItems.length) {
+          initialExpanded[mod.id] = true;
+        }
+      });
+      setExpandedModules(initialExpanded);
+    } else {
+      setAccessForm({});
+      setExpandedModules({});
+    }
+    setSearchQuery('');
+    setError('');
+  }, [user, isOpen, assignableModules]);
 
   // Filter modules based on search
   const query = searchQuery.trim().toLowerCase();
@@ -241,93 +355,51 @@ export default function PermissionMatrixModal({
     saveColumnWidths(next);
   };
 
-  // Permission resolution helpers
-  const getModulePerms = (moduleId) => {
-    const m = accessForm[moduleId];
-    if (moduleId === 'home') {
-      if (m?.view === false) return { view: false, add: false, edit: false, delete: false };
-      return { view: true, add: false, edit: false, delete: false };
-    }
-    if (!m) return { view: false, add: false, edit: false, delete: false };
-    if (m === true) return { view: true, add: true, edit: true, delete: false };
-    if (m.view === false) return { view: false, add: false, edit: false, delete: false };
-    return {
-      view: true,
-      add: m.add ?? m.write ?? true,
-      edit: m.edit ?? true,
-      delete: m.delete === true
-    };
-  };
-
-  const getSubItemPerms = (moduleId, subId) => {
-    const parentPerms = getModulePerms(moduleId);
-    if (!parentPerms.view) return { view: false, add: false, edit: false, delete: false };
-    if (moduleId === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId)) {
-      return getSubItemPermissions(accessForm, '', moduleId, subId);
-    }
-    // Keep tab checkboxes aligned with the same fallback used by the integration server.
-    if (moduleId === 'settings' && INTEGRATION_PAGE_IDS.includes(subId)) {
-      return getSubItemPermissions(accessForm, '', moduleId, subId);
-    }
-    const m = accessForm[moduleId] || {};
-    const subs = m.sub_items || {};
-
-    // Explicit sub-item configuration in module_access
-    if (subs && typeof subs === 'object' && subs[subId] !== undefined) {
-      const sub = subs[subId];
-      if (sub === false || sub.view === false) {
-        return { view: false, add: false, edit: false, delete: false };
-      }
-      if (sub === true) {
-        return { view: true, add: parentPerms.add, edit: parentPerms.edit, delete: parentPerms.delete };
-      }
-      return {
-        view: true,
-        add: sub.add !== false && parentPerms.add,
-        edit: sub.edit !== false && parentPerms.edit,
-        delete: sub.delete === true
-      };
-    }
-
-    // Support assigned_steps (e.g. leads pipeline stages or recruiter steps)
-    if (Array.isArray(m.assigned_steps) && !m.is_manager) {
-      const isAssigned = m.assigned_steps.includes(subId);
-      if (!isAssigned) {
-        return { view: false, add: false, edit: false, delete: false };
-      }
-    }
-
-    // Default: Inherit parent module's active permissions (matching TeamManagement pattern)
-    return { ...parentPerms };
-  };
+  const getModulePerms = (moduleId) => getModulePermsFrom(accessForm, moduleId);
+  const getSubItemPerms = (moduleId, subId) => getSubItemPermsFrom(accessForm, moduleId, subId);
 
   // Toggle Handlers
   const handleToggleModulePerm = (module, perm) => {
     if (module.roleAssignable === false || module.masterAdminOnly === true) return;
+    const currentlyActive = getModulePermsFrom(accessForm, module.id).view;
+    if (perm === 'view' && !currentlyActive && module.subItems?.length) {
+      setExpandedModules(e => ({ ...e, [module.id]: true }));
+    }
     setAccessForm(prev => {
-      const current = prev[module.id] || {};
-      const currentPerms = getModulePerms(module.id);
+      const current = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
+      const currentPerms = getModulePermsFrom(prev, module.id);
       const nextVal = !currentPerms[perm];
 
       if (perm === 'view') {
         if (!nextVal) {
           const nextState = { ...prev };
           delete nextState[module.id];
+          if (module.id === 'registration') delete nextState.report;
           return nextState;
         } else {
+          const allowWrite = !module.viewOnly;
           const updated = {
+            ...(current.platforms ? { platforms: current.platforms } : {}),
+            ...(current.is_manager ? { is_manager: true } : {}),
             view: true,
             read: true,
-            write: current.write ?? true,
-            add: current.add ?? true,
-            edit: current.edit ?? true,
-            delete: current.delete ?? false
+            write: allowWrite ? (current.write ?? true) : false,
+            add: allowWrite ? (current.add ?? true) : false,
+            edit: allowWrite ? (current.edit ?? true) : false,
+            delete: allowWrite ? (current.delete ?? false) : false
           };
           if (module.subItems?.length) {
-            setExpandedModules(e => ({ ...e, [module.id]: true }));
             const defaultSubs = {};
             module.subItems.forEach(s => {
-              defaultSubs[s.id] = { view: true, add: true, edit: true, delete: false };
+              const prevPlat = current.sub_items?.[s.id]?.platforms;
+              const subViewOnly = isSubViewOnlyItem(module, s.id);
+              defaultSubs[s.id] = {
+                view: true,
+                add: !subViewOnly,
+                edit: !subViewOnly,
+                delete: false,
+                ...(prevPlat ? { platforms: prevPlat } : {})
+              };
             });
             updated.sub_items = defaultSubs;
           }
@@ -336,11 +408,26 @@ export default function PermissionMatrixModal({
           return { ...prev, [module.id]: updated };
         }
       } else {
+        const wasParentActive = currentPerms.view;
+        let nextSubs = current.sub_items;
+        if (module.subItems?.length) {
+          const baseSubs = materializeSubItems(prev, module);
+          nextSubs = { ...baseSubs };
+          module.subItems.forEach(s => {
+            if (isSubViewOnlyItem(module, s.id)) return;
+            if (!wasParentActive && nextVal) {
+              nextSubs[s.id] = { ...baseSubs[s.id], view: true, [perm]: true };
+            } else if (wasParentActive && baseSubs[s.id]?.view) {
+              nextSubs[s.id] = { ...baseSubs[s.id], [perm]: nextVal };
+            }
+          });
+        }
         const updated = {
           ...current,
           [perm]: nextVal,
           view: true,
-          read: true
+          read: true,
+          ...(nextSubs ? { sub_items: nextSubs } : {})
         };
         if (perm === 'add') updated.write = nextVal;
         delete updated.role_template_id;
@@ -350,62 +437,205 @@ export default function PermissionMatrixModal({
     });
   };
 
-  const handleToggleSubItemPerm = (moduleId, subId, perm) => {
+  const handleToggleSubItemPerm = (module, subId, perm) => {
+    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
     setAccessForm(prev => {
-      const parent = prev[moduleId] || { view: true, read: true, write: true, add: true, edit: true };
-      const currentSubs = parent.sub_items || {};
-      const currentSubPerms = getSubItemPerms(moduleId, subId);
-      const nextVal = !currentSubPerms[perm];
+      const parentPerms = getModulePermsFrom(prev, module.id);
+      const wasParentActive = parentPerms.view;
+      const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
+      const baseSubs = materializeSubItems(prev, module);
+      const curSub = baseSubs[subId] || { view: false, add: false, edit: false, delete: false };
+      const nextVal = !curSub[perm];
+      const subViewOnly = isSubViewOnlyItem(module, subId);
 
-      let updatedSub = { ...currentSubPerms, [perm]: nextVal };
+      if (perm !== 'view' && subViewOnly) return prev;
+
+      let updatedSub;
       if (perm === 'view') {
         if (!nextVal) {
-          updatedSub = { view: false, add: false, edit: false, delete: false };
+          updatedSub = {
+            ...(curSub.platforms ? { platforms: curSub.platforms } : {}),
+            view: false,
+            add: false,
+            edit: false,
+            delete: false
+          };
         } else {
-          updatedSub.view = true;
+          updatedSub = {
+            ...(curSub.platforms ? { platforms: curSub.platforms } : {}),
+            view: true,
+            add: subViewOnly ? false : (wasParentActive ? parentPerms.add : true),
+            edit: subViewOnly ? false : (wasParentActive ? parentPerms.edit : true),
+            delete: false
+          };
         }
       } else {
+        updatedSub = {
+          ...curSub,
+          [perm]: nextVal,
+          ...(nextVal ? { view: true } : {})
+        };
+      }
+
+      const nextSubs = { ...baseSubs, [subId]: updatedSub };
+      const activeSubCount = (module.subItems || []).filter(s => nextSubs[s.id]?.view === true).length;
+
+      if (activeSubCount === 0) {
+        const nextState = { ...prev };
+        delete nextState[module.id];
+        if (module.id === 'registration') delete nextState.report;
+        return nextState;
+      }
+
+      const anyAdd = (module.subItems || []).some(s => nextSubs[s.id]?.view && nextSubs[s.id]?.add);
+      const anyEdit = (module.subItems || []).some(s => nextSubs[s.id]?.view && nextSubs[s.id]?.edit);
+      const anyDelete = (module.subItems || []).some(s => nextSubs[s.id]?.view && nextSubs[s.id]?.delete);
+
+      const updatedMod = {
+        ...currentRawParent,
+        view: true,
+        read: true,
+        sub_items: nextSubs
+      };
+
+      if (module.viewOnly) {
+        updatedMod.add = false;
+        updatedMod.write = false;
+        updatedMod.edit = false;
+        updatedMod.delete = false;
+      } else if (!wasParentActive) {
+        updatedMod.add = anyAdd || perm === 'view';
+        updatedMod.write = anyAdd || perm === 'view';
+        updatedMod.edit = anyEdit || perm === 'view';
+        updatedMod.delete = anyDelete;
+      } else if (perm !== 'view') {
         if (nextVal) {
-          updatedSub.view = true;
+          updatedMod[perm] = true;
+          if (perm === 'add') updatedMod.write = true;
+        } else {
+          updatedMod.add = anyAdd;
+          updatedMod.write = anyAdd;
+          updatedMod.edit = anyEdit;
+          updatedMod.delete = anyDelete;
         }
       }
 
-      return {
-        ...prev,
-        [moduleId]: {
-          ...parent,
-          view: true,
-          read: true,
-          sub_items: {
-            ...currentSubs,
-            [subId]: updatedSub
-          }
-        }
-      };
+      delete updatedMod.role_template_id;
+      delete updatedMod.role_template_name;
+      return { ...prev, [module.id]: updatedMod };
     });
   };
 
   const handleSelectAllSubItems = (module, perm, value) => {
+    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
     setAccessForm(prev => {
-      const parent = prev[module.id] || { view: true, read: true, write: true, add: true, edit: true };
-      const newSubs = { ...(parent.sub_items || {}) };
+      if (perm === 'view' && !value) {
+        const nextState = { ...prev };
+        delete nextState[module.id];
+        if (module.id === 'registration') delete nextState.report;
+        return nextState;
+      }
+
+      const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
+      const baseSubs = materializeSubItems(prev, module);
+      const newSubs = { ...baseSubs };
+
       (module.subItems || []).forEach(sub => {
-        const cur = newSubs[sub.id] || {};
-        newSubs[sub.id] = {
-          ...cur,
-          [perm]: value,
-          ...(value && perm !== 'view' ? { view: true } : {})
-        };
-      });
-      return {
-        ...prev,
-        [module.id]: {
-          ...parent,
-          view: value || parent.view,
-          read: true,
-          sub_items: newSubs
+        const cur = baseSubs[sub.id] || {};
+        const subViewOnly = isSubViewOnlyItem(module, sub.id);
+        if (perm === 'view') {
+          newSubs[sub.id] = {
+            ...(cur.platforms ? { platforms: cur.platforms } : {}),
+            view: true,
+            add: subViewOnly ? false : true,
+            edit: subViewOnly ? false : true,
+            delete: false
+          };
+        } else {
+          newSubs[sub.id] = {
+            ...cur,
+            view: value ? true : cur.view,
+            [perm]: subViewOnly ? false : value
+          };
         }
+      });
+
+      const anyAdd = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.add);
+      const anyEdit = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.edit);
+      const anyDelete = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.delete);
+
+      const updatedMod = {
+        ...currentRawParent,
+        view: true,
+        read: true,
+        add: module.viewOnly ? false : anyAdd,
+        write: module.viewOnly ? false : anyAdd,
+        edit: module.viewOnly ? false : anyEdit,
+        delete: module.viewOnly ? false : anyDelete,
+        sub_items: newSubs
       };
+      delete updatedMod.role_template_id;
+      delete updatedMod.role_template_name;
+      return { ...prev, [module.id]: updatedMod };
+    });
+  };
+
+  const handleToggleGroupSubItems = (module, group) => {
+    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
+    setAccessForm(prev => {
+      const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
+      const baseSubs = materializeSubItems(prev, module);
+      const groupIds = (group.subItems || []).map(s => s.id);
+      const allGroupOn = groupIds.length > 0 && groupIds.every(id => baseSubs[id]?.view === true);
+      const newSubs = { ...baseSubs };
+
+      groupIds.forEach(id => {
+        const cur = newSubs[id] || {};
+        const subViewOnly = isSubViewOnlyItem(module, id);
+        if (allGroupOn) {
+          newSubs[id] = {
+            ...(cur.platforms ? { platforms: cur.platforms } : {}),
+            view: false,
+            add: false,
+            edit: false,
+            delete: false
+          };
+        } else {
+          newSubs[id] = {
+            ...(cur.platforms ? { platforms: cur.platforms } : {}),
+            view: true,
+            add: !subViewOnly,
+            edit: !subViewOnly,
+            delete: false
+          };
+        }
+      });
+
+      const activeSubCount = (module.subItems || []).filter(s => newSubs[s.id]?.view === true).length;
+      if (activeSubCount === 0) {
+        const nextState = { ...prev };
+        delete nextState[module.id];
+        if (module.id === 'registration') delete nextState.report;
+        return nextState;
+      }
+
+      const anyAdd = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.add);
+      const anyEdit = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.edit);
+      const anyDelete = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.delete);
+
+      const updatedMod = {
+        ...currentRawParent,
+        view: true,
+        read: true,
+        add: module.viewOnly ? false : anyAdd,
+        write: module.viewOnly ? false : anyAdd,
+        edit: module.viewOnly ? false : anyEdit,
+        delete: module.viewOnly ? false : anyDelete,
+        sub_items: newSubs
+      };
+      delete updatedMod.role_template_id;
+      delete updatedMod.role_template_name;
+      return { ...prev, [module.id]: updatedMod };
     });
   };
 
@@ -718,6 +948,19 @@ export default function PermissionMatrixModal({
     }
     if (updatedForm.recruiter && updatedForm.recruiter.sub_items) {
       updatedForm.recruiter.assigned_steps = Object.keys(updatedForm.recruiter.sub_items).filter(k => updatedForm.recruiter.sub_items[k]?.view === true);
+    }
+    const repSub = updatedForm.registration?.sub_items?.report;
+    if (repSub?.view) {
+      updatedForm.report = {
+        view: true,
+        read: true,
+        add: !!repSub.add,
+        write: !!repSub.add,
+        edit: !!repSub.edit,
+        delete: !!repSub.delete
+      };
+    } else if (updatedForm.registration?.sub_items?.report?.view === false || !updatedForm.registration?.view) {
+      delete updatedForm.report;
     }
 
     const safeForm = enforcePolicyPlatformSafety(updatedForm, userTrackingPolicy);
@@ -1254,6 +1497,8 @@ export default function PermissionMatrixModal({
                           const expanded = isExpanded(module.id, children);
                           const isSpecialManager = module.id === 'leads' || module.id === 'recruiter';
                           const mAccess = accessForm[module.id] || {};
+                          const activeSubCount = hasSubs ? children.filter(s => getSubItemPerms(module.id, s.id).view).length : 0;
+                          const isPartialSubs = hasSubs && activeSubCount > 0 && activeSubCount < children.length;
 
                           return (
                             <React.Fragment key={module.id}>
@@ -1294,7 +1539,10 @@ export default function PermissionMatrixModal({
                                     )}
 
                                     <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                      <span style={{ fontWeight: mPerms.view ? 700 : 500, color: 'var(--text-primary)' }}>
+                                      <span
+                                        onClick={() => hasSubs && toggleExpanded(module.id, children)}
+                                        style={{ fontWeight: mPerms.view ? 700 : 500, color: 'var(--text-primary)', cursor: hasSubs ? 'pointer' : 'default' }}
+                                      >
                                         {module.label}
                                       </span>
                                       {(() => {
@@ -1320,16 +1568,20 @@ export default function PermissionMatrixModal({
                                       })()}
                                       {hasSubs && (
                                         <span
+                                          onClick={() => toggleExpanded(module.id, children)}
                                           style={{
                                             fontSize: '0.7rem',
-                                            padding: '0.1rem 0.4rem',
+                                            padding: '0.1rem 0.45rem',
                                             borderRadius: '10px',
-                                            background: 'var(--border-light)',
-                                            color: 'var(--text-secondary)',
-                                            fontWeight: 600
+                                            background: activeSubCount > 0 ? '#dbeafe' : 'var(--border-light)',
+                                            color: activeSubCount > 0 ? '#1d4ed8' : 'var(--text-secondary)',
+                                            fontWeight: 600,
+                                            cursor: 'pointer'
                                           }}
                                         >
-                                          {groups.length ? `${pageCount} Pages` : `${children.length} Tabs`}
+                                          {activeSubCount > 0
+                                            ? `${activeSubCount}/${children.length} Tabs`
+                                            : (groups.length ? `${pageCount} Pages` : `${children.length} Tabs`)}
                                         </span>
                                       )}
                                       {locked && (
@@ -1345,6 +1597,7 @@ export default function PermissionMatrixModal({
                                 <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
                                   <input
                                     type="checkbox"
+                                    ref={el => { if (el) el.indeterminate = isPartialSubs; }}
                                     checked={mPerms.view}
                                     disabled={locked}
                                     onChange={() => handleToggleModulePerm(module, 'view')}
@@ -1360,9 +1613,9 @@ export default function PermissionMatrixModal({
                                     <input
                                       type="checkbox"
                                       checked={mPerms.add}
-                                      disabled={!mPerms.view}
+                                      disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'add')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#16a34a', cursor: !mPerms.view ? 'not-allowed' : 'pointer' }}
+                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#16a34a', cursor: locked ? 'not-allowed' : 'pointer' }}
                                     />
                                   )}
                                 </td>
@@ -1375,9 +1628,9 @@ export default function PermissionMatrixModal({
                                     <input
                                       type="checkbox"
                                       checked={mPerms.edit}
-                                      disabled={!mPerms.view}
+                                      disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'edit')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#d97706', cursor: !mPerms.view ? 'not-allowed' : 'pointer' }}
+                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#d97706', cursor: locked ? 'not-allowed' : 'pointer' }}
                                     />
                                   )}
                                 </td>
@@ -1390,9 +1643,9 @@ export default function PermissionMatrixModal({
                                     <input
                                       type="checkbox"
                                       checked={mPerms.delete}
-                                      disabled={!mPerms.view}
+                                      disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'delete')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#dc2626', cursor: !mPerms.view ? 'not-allowed' : 'pointer' }}
+                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#dc2626', cursor: locked ? 'not-allowed' : 'pointer' }}
                                     />
                                   )}
                                 </td>
@@ -1489,16 +1742,20 @@ export default function PermissionMatrixModal({
                                   {children.map(sub => {
                                     const subPerms = getSubItemPerms(module.id, sub.id);
                                     const subRawPlatforms = mAccess?.sub_items?.[sub.id]?.platforms || null;
-                                    const isSubViewOnly = sub.id === 'lead_dashboard' || sub.id === 'hourly_work' || module.viewOnly || locked;
+                                    const isSubViewOnly = isSubViewOnlyItem(module, sub.id);
                                     const group = groups.find(item => item.id === sub.pageId);
                                     const firstInGroup = group?.subItems[0]?.id === sub.id;
+                                    const groupActiveCount = firstInGroup
+                                      ? group.subItems.filter(gs => getSubItemPerms(module.id, gs.id).view).length
+                                      : 0;
+                                    const groupAllChecked = firstInGroup && group.subItems.length > 0 && groupActiveCount === group.subItems.length;
+                                    const groupSomeChecked = firstInGroup && groupActiveCount > 0 && groupActiveCount < group.subItems.length;
 
                                     return (
                                       <React.Fragment key={sub.id}>
                                       {firstInGroup && (
                                         <tr style={{ background: 'var(--nav-hover-bg, rgba(37, 99, 235, 0.05))' }}>
                                           <td
-                                            colSpan={COLUMN_COUNT}
                                             style={{
                                               padding: '0.65rem 0.8rem 0.65rem 2.8rem',
                                               fontWeight: 700,
@@ -1508,7 +1765,7 @@ export default function PermissionMatrixModal({
                                               borderTop: '1px solid var(--border-light)'
                                             }}
                                           >
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                                               <span>{group.label}</span>
                                               <span
                                                 style={{
@@ -1516,15 +1773,35 @@ export default function PermissionMatrixModal({
                                                   fontWeight: 600,
                                                   padding: '0.1rem 0.45rem',
                                                   borderRadius: '8px',
-                                                  background: 'var(--bg-surface)',
+                                                  background: groupActiveCount > 0 ? '#dbeafe' : 'var(--bg-surface)',
                                                   border: '1px solid var(--border-light)',
-                                                  color: 'var(--text-secondary)'
+                                                  color: groupActiveCount > 0 ? '#1d4ed8' : 'var(--text-secondary)'
                                                 }}
                                               >
-                                                {group.subItems.length} {group.subItems.length === 1 ? 'Tab' : 'Tabs'}
+                                                {groupActiveCount > 0
+                                                  ? `${groupActiveCount}/${group.subItems.length} Tabs`
+                                                  : `${group.subItems.length} ${group.subItems.length === 1 ? 'Tab' : 'Tabs'}`}
                                               </span>
                                             </div>
                                           </td>
+                                          <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)', borderTop: '1px solid var(--border-light)' }}>
+                                            <input
+                                              type="checkbox"
+                                              ref={el => { if (el) el.indeterminate = groupSomeChecked; }}
+                                              checked={groupAllChecked}
+                                              disabled={locked}
+                                              title={`Toggle all tabs in ${group.label}`}
+                                              onChange={() => handleToggleGroupSubItems(module, group)}
+                                              style={{ width: '1rem', height: '1rem', accentColor: '#0284c7', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                            />
+                                          </td>
+                                          <td
+                                            colSpan={COLUMN_COUNT - 2}
+                                            style={{
+                                              borderBottom: '1px solid var(--border-light)',
+                                              borderTop: '1px solid var(--border-light)'
+                                            }}
+                                          />
                                         </tr>
                                       )}
                                       <tr
@@ -1567,9 +1844,9 @@ export default function PermissionMatrixModal({
                                           <input
                                             type="checkbox"
                                             checked={subPerms.view}
-                                            disabled={locked||!mPerms.view}
-                                            onChange={() => handleToggleSubItemPerm(module.id, sub.id, 'view')}
-                                            style={{ width: '1rem', height: '1rem', accentColor: '#0284c7', cursor: !mPerms.view ? 'not-allowed' : 'pointer' }}
+                                            disabled={locked}
+                                            onChange={() => handleToggleSubItemPerm(module, sub.id, 'view')}
+                                            style={{ width: '1rem', height: '1rem', accentColor: '#0284c7', cursor: locked ? 'not-allowed' : 'pointer' }}
                                           />
                                         </td>
                                         <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
@@ -1579,9 +1856,9 @@ export default function PermissionMatrixModal({
                                             <input
                                               type="checkbox"
                                               checked={subPerms.add}
-                                              disabled={!subPerms.view}
-                                              onChange={() => handleToggleSubItemPerm(module.id, sub.id, 'add')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#16a34a', cursor: !subPerms.view ? 'not-allowed' : 'pointer' }}
+                                              disabled={locked}
+                                              onChange={() => handleToggleSubItemPerm(module, sub.id, 'add')}
+                                              style={{ width: '1rem', height: '1rem', accentColor: '#16a34a', cursor: locked ? 'not-allowed' : 'pointer' }}
                                             />
                                           )}
                                         </td>
@@ -1592,9 +1869,9 @@ export default function PermissionMatrixModal({
                                             <input
                                               type="checkbox"
                                               checked={subPerms.edit}
-                                              disabled={!subPerms.view}
-                                              onChange={() => handleToggleSubItemPerm(module.id, sub.id, 'edit')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#d97706', cursor: !subPerms.view ? 'not-allowed' : 'pointer' }}
+                                              disabled={locked}
+                                              onChange={() => handleToggleSubItemPerm(module, sub.id, 'edit')}
+                                              style={{ width: '1rem', height: '1rem', accentColor: '#d97706', cursor: locked ? 'not-allowed' : 'pointer' }}
                                             />
                                           )}
                                         </td>
@@ -1605,9 +1882,9 @@ export default function PermissionMatrixModal({
                                             <input
                                               type="checkbox"
                                               checked={subPerms.delete}
-                                              disabled={!subPerms.view}
-                                              onChange={() => handleToggleSubItemPerm(module.id, sub.id, 'delete')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#dc2626', cursor: !subPerms.view ? 'not-allowed' : 'pointer' }}
+                                              disabled={locked}
+                                              onChange={() => handleToggleSubItemPerm(module, sub.id, 'delete')}
+                                              style={{ width: '1rem', height: '1rem', accentColor: '#dc2626', cursor: locked ? 'not-allowed' : 'pointer' }}
                                             />
                                           )}
                                         </td>

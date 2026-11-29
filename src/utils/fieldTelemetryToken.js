@@ -12,7 +12,7 @@ function getTelemetrySecret() {
  * Signs a user-scoped field telemetry token (HMAC-SHA256) so Android background
  * services can upload buffered GPS pings without embedding Supabase service keys.
  */
-export function signFieldTelemetryToken({ userId, company = 'TNT00001', branchCode = null, ttlMs = 7 * 24 * 3600 * 1000 }) {
+export function signFieldTelemetryToken({ userId, company = 'TNT00001', branchCode = null, ttlMs = 30 * 24 * 3600 * 1000 }) {
   if (!userId) throw new Error('userId is required to sign telemetry token');
   const payload = {
     uid: String(userId),

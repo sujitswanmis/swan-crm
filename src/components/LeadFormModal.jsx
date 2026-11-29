@@ -5,6 +5,7 @@ import { createClient } from '@/utils/supabase/client';
 import { INDIAN_STATES, getDistrictsForState } from '@/constants/indianLocations';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
 
 // 🔍 Searchable & Selectable Assignee Dropdown
 function SearchableAssignToDropdown({ value, onChange, teamMembers, disabled }) {
@@ -388,6 +389,7 @@ export default function LeadFormModal({
     state_name: '',
     district_name: '',
     city_name: '',
+    sales_target_location_id: '',
     pin_code: '',
     address: '',
     
@@ -526,6 +528,7 @@ export default function LeadFormModal({
       state_name: '',
       district_name: '',
       city_name: '',
+      sales_target_location_id: '',
       pin_code: '',
       address: '',
       entry_by: activeUserName,
@@ -576,6 +579,7 @@ export default function LeadFormModal({
         email: formData.email?.trim() || '',
         pin_code: formData.pin_code?.trim() || '',
         address: formData.address?.trim() || '',
+        sales_target_location_id: formData.sales_target_location_id || null,
         our_company: formData.our_company || activeCompany || 'NSMLR',
         entry_by: activeUserName,
         created_by: activeUserName,
@@ -585,10 +589,27 @@ export default function LeadFormModal({
         updated_at: nowIso
       };
 
-      const { data, error } = await supabase
-        .from('leads')
-        .insert([payload])
-        .select();
+      let data = null;
+      let error = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const res = await supabase
+          .from('leads')
+          .insert([payload])
+          .select();
+        if (!res.error) {
+          data = res.data;
+          error = null;
+          break;
+        }
+        const colMatch = res.error.message && res.error.message.match(/Could not find the '([^']+)' column/i);
+        if (colMatch && colMatch[1] && payload[colMatch[1]] !== undefined) {
+          delete payload[colMatch[1]];
+          error = res.error;
+        } else {
+          error = res.error;
+          break;
+        }
+      }
         
       if (error) {
         throw error;
@@ -1289,6 +1310,28 @@ export default function LeadFormModal({
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '0.85rem' }}>
+                  <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <label style={labelStyle}>Location Name</label>
+                    <LocationNameSelect
+                      value={formData.city_name || ''}
+                      locationId={formData.sales_target_location_id || ''}
+                      stateName={formData.state_name || ''}
+                      districtName={formData.district_name || ''}
+                      branchCode={formData.our_company || activeCompany || 'All'}
+                      onChange={(sel) => {
+                        setFormData(prev => ({
+                          ...prev,
+                          city_name: sel.location_name,
+                          sales_target_location_id: sel.sales_target_location_id || '',
+                          ...(sel.state_name && !prev.state_name ? { state_name: sel.state_name } : {}),
+                          ...(sel.district_name && !prev.district_name ? { district_name: sel.district_name } : {})
+                        }));
+                      }}
+                      placeholder="Select or type Location Name..."
+                      style={inputStyle}
+                    />
+                  </div>
+
                   <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                     <label style={labelStyle}>PIN Code</label>
                     <input

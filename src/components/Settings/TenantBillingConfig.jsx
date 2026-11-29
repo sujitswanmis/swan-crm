@@ -21,7 +21,7 @@ import {
   Infinity as InfinityIcon
 } from 'lucide-react';
 import { getOwnTenantBillingSummary, cancelPendingSaasProforma } from '@/app/actions/saasSubscription';
-import { saasInvoiceTotals } from '@/lib/saasBilling';
+import { saasInvoiceTotals, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
@@ -93,6 +93,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
   const [tenantInfo, setTenantInfo] = useState(null);
   const [subscription, setSubscription] = useState(null);
   const [invoices, setInvoices] = useState([]);
+  const [sellerProfile, setSellerProfile] = useState(DEFAULT_SAAS_SELLER_PROFILE);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ACTIVE');
   const [currentPage, setCurrentPage] = useState(1);
@@ -141,6 +142,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
       setTenantInfo(res.tenant);
       setSubscription(res.subscription);
       setInvoices(Array.isArray(res.invoices) ? res.invoices : []);
+      if (res.seller_profile) setSellerProfile(normalizeSaasSellerProfile(res.seller_profile));
       setError('');
     } catch (err) {
       setError(err.message || 'Unable to load billing summary.');
@@ -160,6 +162,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
         setTenantInfo(res.tenant);
         setSubscription(res.subscription);
         setInvoices(Array.isArray(res.invoices) ? res.invoices : []);
+        if (res.seller_profile) setSellerProfile(normalizeSaasSellerProfile(res.seller_profile));
         setError('');
       })
       .catch(err => {
@@ -299,10 +302,11 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
   <div class="sheet">
     <div class="hdr">
       <div>
-        <div style="font-size:18px;font-weight:800;color:#1e1b4b;">NEW SWAN MULTITECH LIMITED</div>
-        <div style="font-size:11px;color:#64748b;">SaaS Cloud Solutions &amp; Enterprise Software Division</div>
-        <div style="font-size:11px;color:#475569;">CIN: L29222PB2014PLC038891 | GSTIN: 03AABCN5123K1Z4</div>
-        <div style="font-size:11px;color:#475569;">C-222, Phase VIII, Focal Point, Ludhiana - 141010, Punjab</div>
+        <div style="font-size:18px;font-weight:800;color:#1e1b4b;">${esc(sellerProfile.company_name)}</div>
+        <div style="font-size:11px;color:#64748b;">${esc(sellerProfile.tagline)}</div>
+        ${(sellerProfile.cin_pan || sellerProfile.gstin) ? `<div style="font-size:11px;color:#475569;">${[sellerProfile.cin_pan ? `CIN/PAN: ${esc(sellerProfile.cin_pan)}` : '', sellerProfile.gstin ? `GSTIN: ${esc(sellerProfile.gstin)}` : ''].filter(Boolean).join(' | ')}</div>` : ''}
+        ${sellerProfile.address ? `<div style="font-size:11px;color:#475569;">${esc(sellerProfile.address)}</div>` : ''}
+        ${(sellerProfile.support_email || sellerProfile.support_phone) ? `<div style="font-size:11px;color:#475569;">${[sellerProfile.support_email ? esc(sellerProfile.support_email) : '', sellerProfile.support_phone ? esc(sellerProfile.support_phone) : ''].filter(Boolean).join(' • ')}</div>` : ''}
       </div>
       <div style="text-align:right;">
         <span style="display:inline-block;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;background:${isPaid ? '#d1fae5' : '#fef3c7'};color:${isPaid ? '#065f46' : '#92400e'};border:1px solid ${isPaid ? '#6ee7b7' : '#fde68a'};">${esc(docLabel)}</span>
@@ -346,10 +350,12 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
     <div class="footer-grid">
       <div class="card" style="font-size:11.5px;">
         <div style="font-weight:700;color:#374151;margin-bottom:4px;">BANK TRANSFER / UPI DETAILS:</div>
-        <div>Account Name: <strong>New Swan Multitech Limited</strong></div>
-        <div>Bank Name: <strong>HDFC Bank Ltd</strong></div>
-        <div>Account No: <strong>50200039281746</strong> • IFSC: <strong>HDFC0000259</strong></div>
-        <div>UPI VPA: <strong>newswan@okhdfcbank</strong></div>
+        ${(sellerProfile.account_name || sellerProfile.bank_name || sellerProfile.account_number || sellerProfile.ifsc_code || sellerProfile.upi_vpa) ? `
+          ${sellerProfile.account_name ? `<div>Account Name: <strong>${esc(sellerProfile.account_name)}</strong></div>` : ''}
+          ${sellerProfile.bank_name ? `<div>Bank Name: <strong>${esc(sellerProfile.bank_name)}</strong></div>` : ''}
+          ${(sellerProfile.account_number || sellerProfile.ifsc_code) ? `<div>${sellerProfile.account_number ? `Account No: <strong>${esc(sellerProfile.account_number)}</strong>` : ''}${sellerProfile.account_number && sellerProfile.ifsc_code ? ' • ' : ''}${sellerProfile.ifsc_code ? `IFSC: <strong>${esc(sellerProfile.ifsc_code)}</strong>` : ''}</div>` : ''}
+          ${sellerProfile.upi_vpa ? `<div>UPI VPA: <strong>${esc(sellerProfile.upi_vpa)}</strong></div>` : ''}
+        ` : `<div style="color:#64748b;">Bank / UPI details not configured yet. Contact ${esc(sellerProfile.company_name)} Admin for payment instructions.</div>`}
       </div>
       <div class="card" style="background:#fff;">
         <div style="display:flex;justify-content:space-between;padding:3px 0;">
@@ -1274,6 +1280,39 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                 </div>
               );
             })()}
+
+            {/* Master Seller & Receiving Bank Details */}
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '8px',
+              padding: '0.75rem',
+              marginBottom: '1.1rem',
+              fontSize: '0.77rem',
+              color: '#334155'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.35rem' }}>
+                <span style={{ fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', fontSize: '0.7rem' }}>
+                  Issued By &amp; Payment Bank / UPI Details
+                </span>
+                <span style={{ fontWeight: 700, color: '#1e1b4b' }}>
+                  {sellerProfile.company_name}{sellerProfile.gstin ? ` • GSTIN: ${sellerProfile.gstin}` : ''}
+                </span>
+              </div>
+              {(sellerProfile.account_name || sellerProfile.bank_name || sellerProfile.account_number || sellerProfile.ifsc_code || sellerProfile.upi_vpa) ? (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.25rem 0.75rem' }}>
+                  {sellerProfile.account_name && <div>Account Name: <strong>{sellerProfile.account_name}</strong></div>}
+                  {sellerProfile.bank_name && <div>Bank: <strong>{sellerProfile.bank_name}</strong></div>}
+                  {sellerProfile.account_number && <div>A/c No: <strong>{sellerProfile.account_number}</strong></div>}
+                  {sellerProfile.ifsc_code && <div>IFSC: <strong>{sellerProfile.ifsc_code}</strong></div>}
+                  {sellerProfile.upi_vpa && <div>UPI VPA: <strong>{sellerProfile.upi_vpa}</strong></div>}
+                </div>
+              ) : (
+                <div style={{ color: '#64748b' }}>
+                  Bank / UPI details not configured yet. Please contact {sellerProfile.company_name} Admin for payment transfer details.
+                </div>
+              )}
+            </div>
 
             <div className="tenant-invoice-no-print" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <button

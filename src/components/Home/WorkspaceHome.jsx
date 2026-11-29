@@ -550,7 +550,7 @@ export default function WorkspaceHome({
               Namaste, {userName || 'Colleague'}!
             </h1>
           </div>
-          <div className="spc-home-meta" style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginTop: '0.45rem', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
+          <div className="spc-home-meta" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem 0.75rem', marginTop: '0.45rem', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
               <Clock className="spc-home-accent-icon" size={15} color="#3b82f6" />
               {istTimeStr || 'IST'}
@@ -613,17 +613,11 @@ export default function WorkspaceHome({
         boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)'
       }}>
         {/* Tier 1: ⚡ Instant Action (Direct Modals / Popups) */}
-        <div style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: '0.55rem'
-        }}>
-          <div style={{
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div className="spc-home-quick-label" style={{
             display: 'flex',
             alignItems: 'center',
             gap: '0.35rem',
-            marginRight: '0.4rem',
             fontSize: '0.82rem',
             fontWeight: 750,
             color: 'var(--spc-home-text)',
@@ -632,6 +626,12 @@ export default function WorkspaceHome({
             <Zap className="spc-home-accent-icon" size={16} color="#f59e0b" />
             <span>Instant Action Creation:</span>
           </div>
+          <div className="mobile-scroll-row" style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '0.55rem'
+          }}>
 
           {/* Instant Lead */}
           {canAddLead && (
@@ -808,23 +808,18 @@ export default function WorkspaceHome({
               <span>+ Missing Punch</span>
             </button>
           )}
+          </div>
         </div>
 
         {/* Subtle Divider */}
         <div className="spc-home-quick-divider" style={{ height: '1px', background: 'var(--border-light, #f1f5f9)' }} />
 
         {/* Tier 2: 🚀 Instant Page (1-Click Direct Page Links) */}
-        <div style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: '0.55rem'
-        }}>
-          <div style={{
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div className="spc-home-quick-label" style={{
             display: 'flex',
             alignItems: 'center',
             gap: '0.35rem',
-            marginRight: '0.4rem',
             fontSize: '0.82rem',
             fontWeight: 750,
             color: 'var(--spc-home-text)',
@@ -833,6 +828,12 @@ export default function WorkspaceHome({
             <Navigation className="spc-home-accent-icon" size={15} color="#2563eb" />
             <span>Instant Page:</span>
           </div>
+          <div className="mobile-scroll-row" style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '0.55rem'
+          }}>
 
           {/* Lead Data Page */}
           {canLeads && (
@@ -1067,6 +1068,7 @@ export default function WorkspaceHome({
               <ArrowUpRight size={12} color="var(--spc-home-muted)" />
             </button>
           )}
+          </div>
         </div>
       </div>
 

@@ -320,17 +320,17 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
             ? '1px solid #f87171' 
             : pendingCount > 0 
             ? '1px solid #fbbf24' 
-            : '1px solid rgba(255, 255, 255, 0.15)',
+            : '1px solid var(--border-light)',
           background: !isOnline 
             ? 'rgba(239, 68, 68, 0.15)' 
             : pendingCount > 0 
             ? 'rgba(245, 158, 11, 0.15)' 
-            : 'rgba(255, 255, 255, 0.08)',
+            : 'var(--bg-surface)',
           color: !isOnline 
             ? '#f87171' 
             : pendingCount > 0 
             ? '#fbbf24' 
-            : '#94a3b8'
+            : 'var(--text-secondary)'
         }}
         title={!isOnline ? 'Offline Mode Active' : pendingCount > 0 ? `${pendingCount} items pending sync` : 'All changes synced'}
       >
@@ -351,8 +351,8 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
           </>
         ) : (
           <>
-            <Wifi style={{ width: '14px', height: '14px', color: '#4ade80', flexShrink: 0 }} />
-            <span className="desktop-only-text" style={{ color: '#cbd5e1' }}>Synced</span>
+            <Wifi style={{ width: '14px', height: '14px', color: '#16a34a', flexShrink: 0 }} />
+            <span className="desktop-only-text" style={{ color: 'var(--text-primary)' }}>Synced</span>
           </>
         )}
       </button>
@@ -362,12 +362,15 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
         <div
           style={{
             position: 'fixed',
-            bottom: '24px',
-            right: '24px',
+            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+            left: '12px',
+            right: '12px',
+            margin: '0 auto',
+            width: 'auto',
             zIndex: 2147483647,
             backgroundColor: '#0f172a',
             color: '#ffffff',
-            padding: '12px 18px',
+            padding: '12px 16px',
             borderRadius: '12px',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)',
             border: toastState.type === 'success'
@@ -389,7 +392,7 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
             gap: '12px',
             fontSize: '13px',
             fontWeight: '500',
-            maxWidth: '430px',
+            maxWidth: '420px',
             animation: 'fadeIn 0.2s ease-out'
           }}
         >

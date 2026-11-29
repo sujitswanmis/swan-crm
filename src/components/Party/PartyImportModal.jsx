@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import Papa from 'papaparse';
 import { bulkImportPartyMaster, checkPartyAndLeadDuplicates } from '@/app/actions/partyMaster';
+import { getSalesTargetLocations } from '@/app/actions/salesTargetLocations';
 import { ALL_INDIAN_STATES, INDIAN_STATE_DISTRICTS } from '@/config/indianStateDistricts';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
@@ -115,6 +116,19 @@ export default function PartyImportModal({
       lookupSheet.getCell('H1').value = 'Security Modes';
       securityModes.forEach((mode, i) => { lookupSheet.getCell(`H${i + 2}`).value = mode; });
 
+      // Populate Column I: Master Location Names (Sales Target Locations)
+      let masterLocationNames = [];
+      try {
+        const locRes = await getSalesTargetLocations({ tenantId: tenantId || undefined });
+        if (locRes?.locations?.length > 0) {
+          masterLocationNames = Array.from(new Set(locRes.locations.map(l => l.location_name).filter(Boolean))).sort();
+        }
+      } catch (_) {}
+      lookupSheet.getCell('I1').value = 'Location Names';
+      if (masterLocationNames.length > 0) {
+        masterLocationNames.forEach((ln, i) => { lookupSheet.getCell(`I${i + 2}`).value = ln; });
+      }
+
       // Define Names for Universal Excel Dropdowns
       workbook.definedNames.add(`Lookups!$A$2:$A$${partyTiers.length + 1}`, 'PartyTiers');
       workbook.definedNames.add(`Lookups!$B$2:$B$${operatingCompanies.length + 1}`, 'OperatingCompanies');
@@ -124,6 +138,9 @@ export default function PartyImportModal({
       workbook.definedNames.add(`Lookups!$F$2:$F$${billingRoutes.length + 1}`, 'BillingRoutes');
       workbook.definedNames.add(`Lookups!$G$2:$G$${productCategories.length + 1}`, 'ProductCategories');
       workbook.definedNames.add(`Lookups!$H$2:$H$${securityModes.length + 1}`, 'SecurityModes');
+      if (masterLocationNames.length > 0) {
+        workbook.definedNames.add(`Lookups!$I$2:$I$${masterLocationNames.length + 1}`, 'LocationNames');
+      }
 
       // Define Complete S01 Headers (Firm Details + 22 Communication Channels) = 44 Columns
       const s01Headers = [
@@ -137,7 +154,7 @@ export default function PartyImportModal({
         'pan',
         'state_name',
         'district_name',
-        'city_village',
+        'location_name',
         'tehsil',
         'block_name',
         'pincode',
@@ -433,6 +450,16 @@ export default function PartyImportModal({
         errorTitle: 'Invalid District',
         error: 'Please select a valid District from Location Master dropdown.'
       });
+
+      // Col J: Location Name (from Sales Target Location Master, non-blocking)
+      if (masterLocationNames.length > 0) {
+        sheet.dataValidations.add('J2:J1000', {
+          type: 'list',
+          allowBlank: true,
+          formulae: ['=LocationNames'],
+          errorStyle: 'information'
+        });
+      }
 
       if (isFull) {
         // Col AS (Column 45): Billing Route
@@ -1167,7 +1194,7 @@ export default function PartyImportModal({
                       {importMode === 'FULL' ? 'Full S01–S08 Excel Template' : 'Only S01 Registration Excel Template'}
                     </div>
                     <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                      Includes Location Master dropdowns for State & District, plus Party Tier, Company, Billing Route & Products.
+                      Includes Location Master dropdowns for State, District & Location Name, plus Party Tier, Company, Billing Route & Products.
                     </div>
                   </div>
                 </div>
@@ -1491,7 +1518,7 @@ export default function PartyImportModal({
                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                       <input
                         type="text"
-                        placeholder="Search firm, mobile, city..."
+                        placeholder="Search firm, mobile, location name..."
                         value={searchQuery}
                         onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                         style={{

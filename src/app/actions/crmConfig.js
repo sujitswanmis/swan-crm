@@ -69,7 +69,7 @@ export const DEFAULT_CLIENT_FORM_FIELDS = {
   // 06 - Location Details
   state_name: { label: 'State Name', category: '06 - Location Details', enabled: true, required: true },
   district_name: { label: 'District Name', category: '06 - Location Details', enabled: true, required: true },
-  city_name: { label: 'City Name', category: '06 - Location Details', enabled: true, required: true },
+  city_name: { label: 'Location Name', category: '06 - Location Details', enabled: true, required: true },
   tehsil_name: { label: 'Tehsil Name', category: '06 - Location Details', enabled: true, required: false },
   block_name: { label: 'Block Name', category: '06 - Location Details', enabled: true, required: false },
   pin_code: { label: 'PIN Code', category: '06 - Location Details', enabled: true, required: false },

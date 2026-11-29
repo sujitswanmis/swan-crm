@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
-import { saasDateKey, saasInvoiceTotals, calculateSaasPrice, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS } from '@/lib/saasBilling';
+import { saasDateKey, saasInvoiceTotals, calculateSaasPrice, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import {
   ShieldCheck,
   DollarSign,
@@ -83,7 +83,8 @@ import {
   reduceTenantSeatsAndHoldUsers,
   getAllMasterInvoices,
   createRenewalProformaInvoice,
-  cancelPendingSaasProforma
+  cancelPendingSaasProforma,
+  updateSaasSellerProfile
 } from '@/app/actions/saasSubscription';
 import PlanPricingCalculator from './PlanPricingCalculator';
 
@@ -204,6 +205,11 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
 
   // Master Invoices Sub-Page State
   const [masterInvoices, setMasterInvoices] = useState([]);
+  const [sellerProfile, setSellerProfile] = useState(DEFAULT_SAAS_SELLER_PROFILE);
+  const [showSellerModal, setShowSellerModal] = useState(false);
+  const [sellerDraft, setSellerDraft] = useState(DEFAULT_SAAS_SELLER_PROFILE);
+  const [savingSeller, setSavingSeller] = useState(false);
+  const [sellerError, setSellerError] = useState(null);
   const [loadingMasterInvoices, setLoadingMasterInvoices] = useState(false);
   const [invoiceSearchQuery, setInvoiceSearchQuery] = useState('');
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState('ALL');
@@ -377,6 +383,9 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
       if (masterInvRes.success) {
         setMasterInvoices(masterInvRes.invoices || []);
       }
+      if (snapshot.sellerProfile) {
+        setSellerProfile(normalizeSaasSellerProfile(snapshot.sellerProfile));
+      }
     } catch (err) {
       console.error('Failed to load SaaS admin data:', err);
       setStatusMessage({text:err.message||'SaaS data could not be loaded. Please retry.',isError:true});
@@ -419,6 +428,9 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
 
         if (masterInvRes.success) {
           setMasterInvoices(masterInvRes.invoices || []);
+        }
+        if (snapshot.sellerProfile) {
+          setSellerProfile(normalizeSaasSellerProfile(snapshot.sellerProfile));
         }
       } catch (err) {
         console.error('Failed to load SaaS admin data:', err);
@@ -693,7 +705,15 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
         ? `+${inv.additional_seats} Additional Seats (Total Limit: ${inv.total_seats || tenant?.user_seat_limit} Users)`
         : `${tenant?.user_seat_limit || 5} User Seats`;
 
-    const text = `*NEW SWAN CRM - ${typeLabel}*
+    const bankLines = (sellerProfile.account_name || sellerProfile.bank_name || sellerProfile.account_number || sellerProfile.ifsc_code || sellerProfile.upi_vpa)
+      ? [
+          sellerProfile.account_name ? `A/c Name: ${sellerProfile.account_name}` : '',
+          [sellerProfile.bank_name ? `Bank: ${sellerProfile.bank_name}` : '', sellerProfile.account_number ? `A/c: ${sellerProfile.account_number}` : ''].filter(Boolean).join(' | '),
+          [sellerProfile.ifsc_code ? `IFSC: ${sellerProfile.ifsc_code}` : '', sellerProfile.upi_vpa ? `UPI: ${sellerProfile.upi_vpa}` : ''].filter(Boolean).join(' | ')
+        ].filter(Boolean).join('\n')
+      : `Please contact ${sellerProfile.company_name} for bank/UPI transfer details.`;
+
+    const text = `*${sellerProfile.company_name} - ${typeLabel}*
 ━━━━━━━━━━━━━━━━━━━━━━
 🏢 *Client:* ${tenant?.name || ''}
 📄 *Invoice #:* ${invNo}
@@ -704,11 +724,9 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
 📌 *Status:* ${invoiceType === 'tax_invoice' ? '✅ PAID & ACTIVE' : '⏳ PENDING PAYMENT'}
 ━━━━━━━━━━━━━━━━━━━━━━
 🏦 *Bank / UPI Details:*
-A/c Name: New Swan Multitech Limited
-Bank: HDFC Bank Ltd | A/c: 50200039281746
-IFSC: HDFC0000259 | UPI: newswan@okhdfcbank
+${bankLines}
 ━━━━━━━━━━━━━━━━━━━━━━
-Thank you for choosing New Swan CRM!`;
+Thank you for choosing ${sellerProfile.company_name}!`;
 
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
@@ -2095,26 +2113,54 @@ Thank you for choosing New Swan CRM!`;
               </p>
             </div>
 
-            <button
-              onClick={loadMasterInvoices}
-              disabled={loadingMasterInvoices}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.5rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                background: '#fff',
-                cursor: 'pointer',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                color: '#4338ca'
-              }}
-            >
-              <RefreshCw size={15} className={loadingMasterInvoices ? 'spin' : ''} />
-              {loadingMasterInvoices ? 'Refreshing...' : 'Refresh Invoices'}
-            </button>
+            <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSellerDraft({ ...sellerProfile });
+                  setSellerError(null);
+                  setShowSellerModal(true);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.5rem 0.95rem',
+                  borderRadius: '8px',
+                  border: '1px solid #c7d2fe',
+                  background: '#eef2ff',
+                  cursor: 'pointer',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  color: '#3730a3'
+                }}
+                title="Configure Master Seller Company, GSTIN & Receiving Bank/UPI Details shown on all SaaS Invoices"
+              >
+                <CreditCard size={15} />
+                Seller &amp; Bank Details
+              </button>
+
+              <button
+                onClick={loadMasterInvoices}
+                disabled={loadingMasterInvoices}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.5rem 1rem',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-light)',
+                  background: '#fff',
+                  cursor: 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  color: '#4338ca'
+                }}
+              >
+                <RefreshCw size={15} className={loadingMasterInvoices ? 'spin' : ''} />
+                {loadingMasterInvoices ? 'Refreshing...' : 'Refresh Invoices'}
+              </button>
+            </div>
           </div>
 
           {/* Master Billing KPI Stats Cards */}
@@ -4593,6 +4639,7 @@ Thank you for choosing New Swan CRM!`;
                     const printWin = sheet && typeof window !== 'undefined' ? window.open('', '_blank', 'width=920,height=1050') : null;
                     if (printWin && sheet) {
                       const clone = sheet.cloneNode(true);
+                      clone.querySelectorAll('[data-no-print="true"]').forEach(el => el.remove());
                       clone.querySelectorAll('select').forEach(sel => {
                         const span = document.createElement('span');
                         span.textContent = sel.options[sel.selectedIndex]?.text || sel.value || '';
@@ -4666,16 +4713,25 @@ Thank you for choosing New Swan CRM!`;
               {/* Company Header */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #4338ca', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
                 <div>
-                  <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1e1b4b', margin: 0 }}>NEW SWAN MULTITECH LIMITED</h2>
+                  <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1e1b4b', margin: 0 }}>{sellerProfile.company_name}</h2>
                   <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '0.2rem' }}>
-                    SaaS Cloud Solutions & Enterprise Software Division
+                    {sellerProfile.tagline}
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: '#4b5563', marginTop: '0.1rem' }}>
-                    CIN: L29222PB2014PLC038891 | GSTIN: 03AABCN5123K1Z4
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: '#4b5563' }}>
-                    Registered Office: C-222, Phase VIII, Focal Point, Ludhiana - 141010, Punjab, India
-                  </div>
+                  {(sellerProfile.cin_pan || sellerProfile.gstin) && (
+                    <div style={{ fontSize: '0.76rem', color: '#4b5563', marginTop: '0.1rem' }}>
+                      {[sellerProfile.cin_pan ? `CIN/PAN: ${sellerProfile.cin_pan}` : '', sellerProfile.gstin ? `GSTIN: ${sellerProfile.gstin}` : ''].filter(Boolean).join(' | ')}
+                    </div>
+                  )}
+                  {sellerProfile.address && (
+                    <div style={{ fontSize: '0.76rem', color: '#4b5563' }}>
+                      Registered Office: {sellerProfile.address}
+                    </div>
+                  )}
+                  {(sellerProfile.support_email || sellerProfile.support_phone) && (
+                    <div style={{ fontSize: '0.75rem', color: '#4b5563' }}>
+                      {[sellerProfile.support_email, sellerProfile.support_phone].filter(Boolean).join(' • ')}
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ textAlign: 'right' }}>
@@ -4891,14 +4947,45 @@ Thank you for choosing New Swan CRM!`;
               {/* Totals & Bank Details */}
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '1rem', fontSize: '0.8rem' }}>
                 <div style={{ background: '#f9fafb', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                  <div style={{ fontWeight: 700, color: '#374151', marginBottom: '0.3rem', fontSize: '0.78rem' }}>
-                    🏦 BANK TRANSFER / UPI DETAILS FOR PAYMENT:
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+                    <span style={{ fontWeight: 700, color: '#374151', fontSize: '0.78rem' }}>
+                      🏦 BANK TRANSFER / UPI DETAILS FOR PAYMENT:
+                    </span>
+                    <button
+                      type="button"
+                      data-no-print="true"
+                      onClick={() => {
+                        setSellerDraft({ ...sellerProfile });
+                        setSellerError(null);
+                        setShowSellerModal(true);
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: '#4338ca',
+                        cursor: 'pointer',
+                        textDecoration: 'underline'
+                      }}
+                    >
+                      Edit
+                    </button>
                   </div>
-                  <div>Account Name: <strong>New Swan Multitech Limited</strong></div>
-                  <div>Bank Name: <strong>HDFC Bank Ltd</strong></div>
-                  <div>Account No: <strong>50200039281746</strong></div>
-                  <div>IFSC Code: <strong>HDFC0000259</strong></div>
-                  <div>UPI VPA: <strong>newswan@okhdfcbank</strong></div>
+                  {(sellerProfile.account_name || sellerProfile.bank_name || sellerProfile.account_number || sellerProfile.ifsc_code || sellerProfile.upi_vpa) ? (
+                    <>
+                      {sellerProfile.account_name && <div>Account Name: <strong>{sellerProfile.account_name}</strong></div>}
+                      {sellerProfile.bank_name && <div>Bank Name: <strong>{sellerProfile.bank_name}</strong></div>}
+                      {sellerProfile.account_number && <div>Account No: <strong>{sellerProfile.account_number}</strong></div>}
+                      {sellerProfile.ifsc_code && <div>IFSC Code: <strong>{sellerProfile.ifsc_code}</strong></div>}
+                      {sellerProfile.upi_vpa && <div>UPI VPA: <strong>{sellerProfile.upi_vpa}</strong></div>}
+                    </>
+                  ) : (
+                    <div style={{ color: '#b45309', fontSize: '0.76rem', fontWeight: 600 }}>
+                      Receiving Bank / UPI details not configured yet. Click &quot;Edit&quot; or open Master Invoices → Seller &amp; Bank Details.
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ background: '#fff', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e5e7eb', textAlign: 'right' }}>
@@ -6003,6 +6090,236 @@ Thank you for choosing New Swan CRM!`;
                 }}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Seller & Receiving Bank Profile Modal (Master Admin) */}
+      {showSellerModal && (
+        <div
+          onClick={() => setShowSellerModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            zIndex: 10050,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem'
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '12px',
+              width: '100%',
+              maxWidth: '620px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: '1.5rem',
+              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+              color: '#0f172a'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem', marginBottom: '1rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <CreditCard size={18} color="#4338ca" />
+                  Master Seller &amp; Receiving Bank Profile
+                </h3>
+                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                  Appears as Issuer &amp; Payment Bank/UPI details on all Proforma, Tax Invoices, PDF prints &amp; WhatsApp bills.
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowSellerModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            {sellerError && (
+              <div style={{ marginBottom: '0.85rem', padding: '0.65rem 0.85rem', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.82rem', fontWeight: 600 }}>
+                {sellerError}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.85rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Seller Company Name *</label>
+                <input
+                  type="text"
+                  value={sellerDraft.company_name}
+                  onChange={e => setSellerDraft(prev => ({ ...prev, company_name: e.target.value }))}
+                  placeholder="SUPUJA CREATIONS"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Tagline / Division</label>
+                <input
+                  type="text"
+                  value={sellerDraft.tagline}
+                  onChange={e => setSellerDraft(prev => ({ ...prev, tagline: e.target.value }))}
+                  placeholder="SPC Workspace • Enterprise SaaS & Cloud Solutions"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>GSTIN</label>
+                <input
+                  type="text"
+                  value={sellerDraft.gstin}
+                  onChange={e => setSellerDraft(prev => ({ ...prev, gstin: e.target.value }))}
+                  placeholder="e.g. 07ABCDE1234F1Z5"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', textTransform: 'uppercase' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>CIN / PAN</label>
+                <input
+                  type="text"
+                  value={sellerDraft.cin_pan}
+                  onChange={e => setSellerDraft(prev => ({ ...prev, cin_pan: e.target.value }))}
+                  placeholder="Optional CIN or PAN"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', textTransform: 'uppercase' }}
+                />
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Registered Address</label>
+                <input
+                  type="text"
+                  value={sellerDraft.address}
+                  onChange={e => setSellerDraft(prev => ({ ...prev, address: e.target.value }))}
+                  placeholder="Full office address for GST & commercial bills"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Support / Billing Email</label>
+                <input
+                  type="email"
+                  value={sellerDraft.support_email}
+                  onChange={e => setSellerDraft(prev => ({ ...prev, support_email: e.target.value }))}
+                  placeholder="billing@supujacreations.com"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Support / Billing Phone</label>
+                <input
+                  type="text"
+                  value={sellerDraft.support_phone}
+                  onChange={e => setSellerDraft(prev => ({ ...prev, support_phone: e.target.value }))}
+                  placeholder="+91-XXXXXXXXXX"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px dashed #cbd5e1' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#1e1b4b', marginBottom: '0.65rem' }}>
+                Receiving Bank &amp; UPI Details (Where Client Workspaces Pay)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.85rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Bank Account Holder Name</label>
+                  <input
+                    type="text"
+                    value={sellerDraft.account_name}
+                    onChange={e => setSellerDraft(prev => ({ ...prev, account_name: e.target.value }))}
+                    placeholder="SuPuja Creations"
+                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Bank Name &amp; Branch</label>
+                  <input
+                    type="text"
+                    value={sellerDraft.bank_name}
+                    onChange={e => setSellerDraft(prev => ({ ...prev, bank_name: e.target.value }))}
+                    placeholder="e.g. HDFC Bank Ltd / SBI"
+                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Account Number</label>
+                  <input
+                    type="text"
+                    value={sellerDraft.account_number}
+                    onChange={e => setSellerDraft(prev => ({ ...prev, account_number: e.target.value }))}
+                    placeholder="Enter receiving bank account no."
+                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', fontFamily: 'monospace' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>IFSC Code</label>
+                  <input
+                    type="text"
+                    value={sellerDraft.ifsc_code}
+                    onChange={e => setSellerDraft(prev => ({ ...prev, ifsc_code: e.target.value }))}
+                    placeholder="e.g. HDFC000XXXX"
+                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', fontFamily: 'monospace', textTransform: 'uppercase' }}
+                  />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>UPI ID / VPA</label>
+                  <input
+                    type="text"
+                    value={sellerDraft.upi_vpa}
+                    onChange={e => setSellerDraft(prev => ({ ...prev, upi_vpa: e.target.value }))}
+                    placeholder="e.g. supujacreations@hdfcbank"
+                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', fontFamily: 'monospace' }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '1.25rem', paddingTop: '0.85rem', borderTop: '1px solid #e2e8f0' }}>
+              <button
+                type="button"
+                onClick={() => setShowSellerModal(false)}
+                style={{ padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingSeller}
+                onClick={async () => {
+                  setSavingSeller(true);
+                  setSellerError(null);
+                  try {
+                    const res = await updateSaasSellerProfile(sellerDraft);
+                    if (!res?.success) throw new Error(res?.error || 'Could not save seller & bank details.');
+                    setSellerProfile(res.sellerProfile);
+                    setShowSellerModal(false);
+                    showNotification('Master Seller & Bank Details saved cleanly!', false);
+                    window.dispatchEvent(new CustomEvent('saas-billing-updated'));
+                  } catch (err) {
+                    setSellerError(err.message || 'Save failed.');
+                  } finally {
+                    setSavingSeller(false);
+                  }
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.5rem 1.15rem',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#4338ca',
+                  color: '#fff',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: savingSeller ? 'not-allowed' : 'pointer',
+                  opacity: savingSeller ? 0.7 : 1
+                }}
+              >
+                <Save size={15} />
+                {savingSeller ? 'Saving...' : 'Save Seller & Bank Details'}
               </button>
             </div>
           </div>

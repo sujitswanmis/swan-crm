@@ -875,7 +875,7 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
         )}
         
         {/* Header */}
-        <div style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-surface)', flexWrap: 'wrap', gap: '0.5rem' }}>
+        <div className="ai-mobile-header" style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-surface)', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <button 
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -905,7 +905,7 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
           </div>
           
           {/* Voice Settings & Toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="ai-mobile-controls mobile-scroll-row" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <select 
                 value={selectedVoice} 
@@ -996,9 +996,7 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                 }}>
                   {msg.role === 'ai' ? (
                     (() => {
-                      let displayText = msg.content;
-                      // Remove <speak> tags from UI rendering
-                      displayText = displayText.replace(/<speak>[\s\S]*?<\/speak>/gi, '').trim();
+                      let aiBodyText = msg.content.replace(/<speak>[\s\S]*?<\/speak>/gi, '').trim();
                       
                       return (
                         <div style={{ width: '100%', minWidth: 0 }}>
@@ -1018,22 +1016,8 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                                 )
                               }}
                             >
-                              {displayText}
+                              {aiBodyText}
                             </ReactMarkdown>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.75rem' }}>
-                            <button 
-                              onClick={() => copyToClipboard(displayText, index)}
-                              style={{ 
-                                display: 'flex', alignItems: 'center', gap: '0.25rem', 
-                                background: 'none', border: 'none', cursor: 'pointer', 
-                                color: copiedIndex === index ? '#10b981' : '#888',
-                                fontSize: '0.8rem', padding: '0.25rem'
-                              }}
-                            >
-                              {copiedIndex === index ? <Check size={14} /> : <Copy size={14} />}
-                              {copiedIndex === index ? 'Copied!' : 'Copy'}
-                            </button>
                           </div>
                         </div>
                       );
@@ -1064,8 +1048,8 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                     </div>
                   )}
                   
-                  {msg.timestamp && (
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.5rem', textAlign: msg.role === 'user' ? 'right' : 'left' }}>
+                  {msg.role !== 'ai' && msg.timestamp && (
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.5rem', textAlign: 'right' }}>
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
                   )}
@@ -1097,12 +1081,33 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                   )}
 
                   {msg.role === 'ai' && (
-                    <button 
-                      onClick={() => speak(msg.content)}
-                      style={{ marginTop: '0.5rem', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.8rem', padding: '0' }}
-                    >
-                      <Volume2 size={14} /> Listen
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+                      {msg.timestamp && (
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      )}
+                      <button 
+                        data-flat="true"
+                        onClick={() => speak(msg.content)}
+                        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.78rem', padding: 0 }}
+                      >
+                        <Volume2 size={14} /> Listen
+                      </button>
+                      <button 
+                        data-flat="true"
+                        onClick={() => copyToClipboard((msg.content || '').replace(/<speak>[\s\S]*?<\/speak>/gi, '').trim(), index)}
+                        style={{ 
+                          display: 'inline-flex', alignItems: 'center', gap: '0.25rem', 
+                          background: 'none', border: 'none', cursor: 'pointer', 
+                          color: copiedIndex === index ? '#10b981' : 'var(--text-secondary)',
+                          fontSize: '0.78rem', padding: 0
+                        }}
+                      >
+                        {copiedIndex === index ? <Check size={14} /> : <Copy size={14} />}
+                        {copiedIndex === index ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

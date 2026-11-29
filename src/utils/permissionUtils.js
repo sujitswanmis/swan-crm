@@ -171,6 +171,18 @@ export function getModulePermissions(moduleAccess, userRole, moduleId, platformK
   }
 
   if (typeof m === 'object') {
+    if (moduleId === 'sales_target_locations') {
+      if (m.view !== true) {
+        return { view: false, add: false, edit: false, delete: false, is_manager: false };
+      }
+      return {
+        view: true,
+        add: m.add === true,
+        edit: m.edit === true,
+        delete: m.delete === true,
+        is_manager: m.is_manager === true
+      };
+    }
     if (m.view === false) {
       return { view: false, add: false, edit: false, delete: false, is_manager: false };
     }
@@ -213,9 +225,47 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
   if (isAdmin) {
     return { view: true, add: true, edit: true, delete: true };
   }
+  if (moduleId === 'sales_target_locations') {
+    if (subRaw === true) {
+      return { view: true, add: parentPerms.add, edit: parentPerms.edit, delete: false };
+    }
+    if (typeof subRaw === 'object' && subRaw !== null && subRaw.view === true) {
+      return {
+        view: true,
+        add: subRaw.add === true && parentPerms.add,
+        edit: subRaw.edit === true && parentPerms.edit,
+        delete: subRaw.delete === true && parentPerms.delete
+      };
+    }
+    return { view: false, add: false, edit: false, delete: false };
+  }
   // Registration history is opt-in even for module managers. Existing form/draft
   // access retains its legacy parent grant unless explicitly disabled.
   if (moduleId === 'registration') {
+    if (subItemId === 'report') {
+      if (subRaw !== undefined) {
+        if (subRaw === false || subRaw?.view === false) return { view: false, add: false, edit: false, delete: false };
+        if (subRaw === true) return { view: true, add: parentPerms.add, edit: parentPerms.edit, delete: false };
+        if (typeof subRaw === 'object') {
+          return {
+            view: subRaw.view !== false,
+            add: subRaw.add !== false && parentPerms.add,
+            edit: subRaw.edit !== false && parentPerms.edit,
+            delete: subRaw.delete === true
+          };
+        }
+      }
+      const legacyReport = moduleAccess?.report;
+      if (legacyReport === true || legacyReport?.view === true) {
+        return {
+          view: true,
+          add: legacyReport === true ? true : legacyReport.add !== false,
+          edit: legacyReport === true ? true : legacyReport.edit !== false,
+          delete: legacyReport?.delete === true
+        };
+      }
+      return { view: false, add: false, edit: false, delete: false };
+    }
     if (['submitted', 'deleted'].includes(subItemId)) {
       return { view: subRaw === true || subRaw?.view === true, add: false, edit: false, delete: false };
     }
@@ -314,6 +364,22 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
       // Legacy Settings users inherit tab visibility, never credential-management power.
       if (moduleId === 'settings' && INTEGRATION_PAGE_IDS.includes(subItemId)) {
         return { view: parentPerms.view, add: false, edit: false, delete: false };
+      }
+      if (moduleId === 'analytics' && ['party-master-dashboard', 'order-desk-calling', 'order-pipeline', 'complaint-dashboard'].includes(subItemId)) {
+        return { view: parentPerms.view, add: false, edit: false, delete: false };
+      }
+      if (moduleId === 'task_planner') {
+        return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
+      }
+      if (moduleId === 'settings' && subItemId === 'recruiter_workload') {
+        const recCfg = subItems['recruiter_config'];
+        if (recCfg !== undefined) {
+          const isView = typeof recCfg === 'object' ? recCfg.view !== false : !!recCfg;
+          const isAdd = typeof recCfg === 'object' ? recCfg.add !== false : !!recCfg;
+          const isEdit = typeof recCfg === 'object' ? recCfg.edit !== false : !!recCfg;
+          return { view: isView, add: isAdd && parentPerms.add, edit: isEdit && parentPerms.edit, delete: false };
+        }
+        return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
       }
       // If this is order_pipeline in settings, inherit from parent settings view if not explicitly disabled
       if (moduleId === 'settings' && subItemId === 'order_pipeline') {

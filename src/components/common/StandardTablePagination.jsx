@@ -134,21 +134,25 @@ export default function StandardTablePagination({
       style={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0.65rem 1rem',
+        justifyContent: isMobile ? 'center' : 'space-between',
+        padding: isMobile ? '0.5rem 0.65rem' : '0.65rem 1rem',
         borderTop: '1px solid var(--border-light)',
         background: 'var(--bg-primary, #f8fafc)',
-        fontSize: '0.8rem',
+        fontSize: isMobile ? '0.76rem' : '0.8rem',
         color: 'var(--text-secondary)',
         flexWrap: 'wrap',
-        gap: '0.65rem',
+        gap: isMobile ? '0.5rem' : '0.65rem',
         ...style
       }}
     >
       {/* Left: Record Range Summary & Page Size Selector */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'center' : 'flex-start', gap: isMobile ? '0.5rem' : '0.75rem', flexWrap: 'wrap' }}>
         <span>
-          Showing <strong>{startRecord}</strong> to <strong>{endRecord}</strong> of <strong>{totalRecords}</strong> records
+          {isMobile ? (
+            <><strong>{startRecord}–{endRecord}</strong> of <strong>{totalRecords}</strong></>
+          ) : (
+            <>Showing <strong>{startRecord}</strong> to <strong>{endRecord}</strong> of <strong>{totalRecords}</strong> records</>
+          )}
         </span>
 
         {onPageSizeChange && (
@@ -160,12 +164,13 @@ export default function StandardTablePagination({
               if (onPageChange) onPageChange(1);
             }}
             style={{
-              padding: '0.25rem 0.5rem',
+              padding: isMobile ? '0.3rem 0.45rem' : '0.25rem 0.5rem',
+              minHeight: isMobile ? '34px' : undefined,
               borderRadius: '4px',
               border: '1px solid var(--border-light)',
               background: 'var(--bg-surface)',
               color: 'var(--text-primary)',
-              fontSize: '0.78rem',
+              fontSize: isMobile ? '0.76rem' : '0.78rem',
               cursor: 'pointer'
             }}
           >
@@ -179,13 +184,14 @@ export default function StandardTablePagination({
       </div>
 
       {/* Right: Previous, Numbered Page Pills, and Next Buttons */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
         <button
           type="button"
           onClick={() => onPageChange && onPageChange(Math.max(1, currentPage - 1))}
           disabled={currentPage <= 1}
           style={{
-            padding: '0.25rem 0.75rem',
+            padding: isMobile ? '0.35rem 0.65rem' : '0.25rem 0.75rem',
+            minHeight: isMobile ? '34px' : undefined,
             border: '1px solid var(--border-light)',
             background: 'var(--bg-surface)',
             color: 'var(--text-primary)',
@@ -195,7 +201,7 @@ export default function StandardTablePagination({
             fontSize: '0.78rem'
           }}
         >
-          Previous
+          {isMobile ? 'Prev' : 'Previous'}
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
@@ -207,8 +213,9 @@ export default function StandardTablePagination({
                 type="button"
                 onClick={() => onPageChange && onPageChange(i)}
                 style={{
-                  padding: '0.25rem 0.55rem',
-                  minWidth: '28px',
+                  padding: isMobile ? '0.35rem 0.6rem' : '0.25rem 0.55rem',
+                  minWidth: isMobile ? '34px' : '28px',
+                  minHeight: isMobile ? '34px' : undefined,
                   border: isActive ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
                   borderRadius: '4px',
                   background: isActive ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface)',
@@ -229,7 +236,8 @@ export default function StandardTablePagination({
           onClick={() => onPageChange && onPageChange(Math.min(totalPages, currentPage + 1))}
           disabled={currentPage >= totalPages}
           style={{
-            padding: '0.25rem 0.75rem',
+            padding: isMobile ? '0.35rem 0.65rem' : '0.25rem 0.75rem',
+            minHeight: isMobile ? '34px' : undefined,
             border: '1px solid var(--border-light)',
             background: 'var(--bg-surface)',
             color: 'var(--text-primary)',

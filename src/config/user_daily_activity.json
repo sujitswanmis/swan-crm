@@ -187,11 +187,11 @@
       "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
-      "activeSeconds": 3132,
-      "idleSeconds": 7668,
+      "activeSeconds": 8675,
+      "idleSeconds": 38276,
       "firstSeen": "2026-11-27T18:30:10.377818+00:00",
-      "lastSeen": "2026-11-28T06:49:26.804Z",
-      "status": "working",
+      "lastSeen": "2026-11-28T18:29:11.829Z",
+      "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
       "lastIp": "::1"
     },
@@ -199,12 +199,39 @@
       "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
       "email": "supujacreations@gmail.com",
       "empName": "SuPuja Creations",
-      "activeSeconds": 128,
-      "idleSeconds": 222,
+      "activeSeconds": 3317,
+      "idleSeconds": 4803,
       "firstSeen": "2026-11-28T04:10:58.63619+00:00",
-      "lastSeen": "2026-11-28T05:19:38.331Z",
+      "lastSeen": "2026-11-28T18:14:35.000Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-11-29": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 343,
+      "idleSeconds": 30377,
+      "firstSeen": "2026-11-28T18:30:12.713511+00:00",
+      "lastSeen": "2026-11-29T11:51:33.631Z",
       "status": "away",
-      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]"
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    },
+    "15e6a4bb-ca0c-4743-bf79-494ae64074ee": {
+      "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "email": "supujacreations@gmail.com",
+      "empName": "SuPuja Creations",
+      "activeSeconds": 1076,
+      "idleSeconds": 2902,
+      "firstSeen": "2026-11-29T07:29:09.102366+00:00",
+      "lastSeen": "2026-11-29T13:01:20.267Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
     }
   }
 }

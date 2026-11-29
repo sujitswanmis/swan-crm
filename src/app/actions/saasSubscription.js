@@ -6,7 +6,7 @@ import path from 'path';
 import { createHash, randomUUID } from 'node:crypto';
 import { formatBranchStandard } from '@/utils/branchAccess';
 import { requireSaasMaster, requireSaasTenant, userBelongsToSaasTenant, isSaasUserActive, SAAS_UUID } from '@/lib/saasAccess';
-import { saasNumber, saasDateKey, saasEndOfDay, saasAddMonths, saasInvoiceAmounts, calculateSaasPrice, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS } from '@/lib/saasBilling';
+import { saasNumber, saasDateKey, saasEndOfDay, saasAddMonths, saasInvoiceAmounts, calculateSaasPrice, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import {
   DEFAULT_TENANT_ID,
   DEFAULT_PROCESS_CATALOG,
@@ -2890,15 +2890,66 @@ async function readSaasInvoices(admin, tenantId = null) {
   return [...invoices.values()].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 }
 
+export async function getSaasSellerProfile() {
+  try {
+    const admin = getAdminClient();
+    const config = await getDynamicConfig(admin);
+    return {
+      success: true,
+      sellerProfile: normalizeSaasSellerProfile(config?.seller_profile)
+    };
+  } catch (err) {
+    console.error('getSaasSellerProfile error:', err);
+    return {
+      success: false,
+      error: err.message,
+      sellerProfile: normalizeSaasSellerProfile()
+    };
+  }
+}
+
+export async function updateSaasSellerProfile(payload = {}) {
+  try {
+    const admin = getAdminClient();
+    await requireSaasMaster(admin);
+    const config = (await getDynamicConfig(admin, true)) || {};
+    const sellerProfile = normalizeSaasSellerProfile(payload);
+    config.seller_profile = sellerProfile;
+
+    const { error } = await admin
+      .from('tenant_entitlements')
+      .upsert({
+        tenant_id: DEFAULT_TENANT_ID,
+        module_key: CONFIG_ENTITLEMENT_KEY,
+        is_enabled: true,
+        config_json: config
+      }, { onConflict: 'tenant_id,module_key' });
+
+    if (error) throw error;
+    return { success: true, sellerProfile };
+  } catch (err) {
+    console.error('updateSaasSellerProfile error:', err);
+    return { success: false, error: err.message || 'Could not save seller & bank details.' };
+  }
+}
+
 export async function getSaasMasterSnapshot() {
   try {
     await requireSaasMaster(getAdminClient());
-    const data = await Promise.all([getProcessCatalog(), getCycleDiscounts(), getAllTenantsWithSubscriptions(), getAllMasterInvoices()]);
+    const [catRes, cycleRes, tenantsRes, masterInvRes, profileRes] = await Promise.all([
+      getProcessCatalog(),
+      getCycleDiscounts(),
+      getAllTenantsWithSubscriptions(),
+      getAllMasterInvoices(),
+      getSaasSellerProfile()
+    ]);
+    const data = [catRes, cycleRes, tenantsRes, masterInvRes];
     const failed = data.find(result => !result.success);
     if (failed) throw new Error(failed.error || 'SaaS data is unavailable.');
     return {
       success: true,
-      data
+      data,
+      sellerProfile: profileRes?.sellerProfile || normalizeSaasSellerProfile()
     };
   } catch (err) {
     return {
@@ -2967,7 +3018,8 @@ export async function getOwnTenantBillingSummary(tenantId = DEFAULT_TENANT_ID) {
       { data: entRows, error: eErr },
       { data: usersList, error: uErr },
       { catalog },
-      smtpLimitsMap
+      smtpLimitsMap,
+      pricingConfigData
     ] = await Promise.all([
       admin.from('tenants').select('id,tenant_code,name,status,primary_contact_email,phone,address,gstin,created_at').eq('id', target).maybeSingle(),
       admin.from('tenants').select('id,tenant_code,name'),
@@ -2975,7 +3027,8 @@ export async function getOwnTenantBillingSummary(tenantId = DEFAULT_TENANT_ID) {
       admin.from('tenant_entitlements').select('module_key,is_enabled,config_json').eq('tenant_id', target),
       admin.from('user_roles').select('user_id,tenant_id,company,emp_id,emp_name,emp_official_mail_id,email,role,is_approved,emp_status,module_access'),
       getProcessCatalog(target),
-      readLocalSmtpLimits()
+      readLocalSmtpLimits(),
+      getDynamicConfig(admin)
     ]);
 
     if (tErr || sErr || eErr || uErr) throw tErr || sErr || eErr || uErr;
@@ -3117,7 +3170,8 @@ export async function getOwnTenantBillingSummary(tenantId = DEFAULT_TENANT_ID) {
         smtp_accounts_limit: smtpLimit,
         enabled_modules: enabledModules
       },
-      invoices: safeInvoices
+      invoices: safeInvoices,
+      seller_profile: normalizeSaasSellerProfile(pricingConfigData?.seller_profile)
     };
   } catch (err) {
     console.error('getOwnTenantBillingSummary error:', err);

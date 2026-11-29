@@ -13,10 +13,12 @@ export default function DesktopZoomControl() {
   useEffect(() => {
     setIsClient(true);
     const updateRes = () => {
-      setScreenRes({
-        width: window.innerWidth || window.screen?.width || 0,
-        height: window.innerHeight || window.screen?.height || 0
-      });
+      const w = window.innerWidth || window.screen?.width || 0;
+      const h = window.innerHeight || window.screen?.height || 0;
+      setScreenRes({ width: w, height: h });
+      if (w > 0 && w < 768 && !window.desktopApp?.getZoom) {
+        document.documentElement.style.zoom = '';
+      }
     };
     updateRes();
     window.addEventListener('resize', updateRes);
@@ -32,6 +34,8 @@ export default function DesktopZoomControl() {
           setZoomPercent(newZoom);
         });
       }
+    } else if (window.innerWidth < 768) {
+      document.documentElement.style.zoom = '';
     } else {
       // Running in standard Web Browser: restore saved CSS zoom
       try {

@@ -994,7 +994,7 @@ const columns = [
   { accessorKey: 'state_name', header: 'State Name', size: 130, minSize: 80, maxSize: 300 },
   { accessorKey: 'district_name', header: 'District Name', size: 130, minSize: 80, maxSize: 300 },
   { accessorKey: 'pin_code', header: 'PIN Code', size: 100, minSize: 70, maxSize: 200 },
-  { accessorKey: 'city_name', header: 'City Name', size: 130, minSize: 80, maxSize: 300 },
+  { accessorKey: 'city_name', header: 'Location Name', size: 130, minSize: 80, maxSize: 300 },
   { accessorKey: 'tehsil_name', header: 'Tehsil Name', size: 130, minSize: 80, maxSize: 300 },
   { accessorKey: 'block_name', header: 'Block Name', size: 130, minSize: 80, maxSize: 300 },
   { accessorKey: 'priority', header: 'Lead Priority Type', size: 150, minSize: 90, maxSize: 350 },
@@ -2260,7 +2260,7 @@ export default function LeadTable({
       'Lead ID', 'Lead Date', 'Business Type', 'Business Name', 
       'Business Contact in AIO', 'Business Mail in AIO', 
       'CP Name in AIO', 'CP Mobile in AIO', 'CP Mail in AIO', 
-      'State', 'District', 'PIN Code', 'City Name', 'Tehsil Name', 'Block Name', 'Lead Priority Type', 'Full Address', 
+      'State', 'District', 'PIN Code', 'Location Name', 'Tehsil Name', 'Block Name', 'Lead Priority Type', 'Full Address', 
       'Requirement', 'Investment', 'Buying Timeline', 'Status', 'Last Status',
       'Last Timestamp', 'Next Follow-up Date', 'Remarks', 
       'Emp Name', 'Actual Completion of Count', 'Last Follow-UP Duration in Minute'

@@ -539,14 +539,16 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
     for (let i = 0; i < cleanedRawPings.length; i++) {
       const p = cleanedRawPings[i];
       let isOffline = Boolean(p.isOffline);
+      let isBlindGap = false;
 
       if (lastValidPing) {
         const dist = haversineMeters(lastValidPing.lat, lastValidPing.lng, p.lat, p.lng);
         const timeDiffSec = (new Date(p.time) - new Date(lastValidPing.time)) / 1000;
         const speedKmh = timeDiffSec > 0 ? (dist / timeDiffSec) * 3.6 : (dist > 50 ? 999 : 0);
 
+        isBlindGap = dist > 1000 || (dist >= 30 && timeDiffSec > 300);
         // Gap > 8 minutes indicates phone was offline, app closed, or GPS signal was lost
-        if (timeDiffSec > 480 || p.isOffline) {
+        if (timeDiffSec > 480 || isBlindGap || p.isOffline) {
           isOffline = true;
         }
 
@@ -586,7 +588,8 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
         time: p.time,
         speed: p.speed,
         accuracy_meters: p.accuracy_meters != null ? Number(p.accuracy_meters) : null,
-        isOffline
+        isOffline,
+        isBlindGap
       });
     }
 
@@ -681,14 +684,23 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       return new Date(a.startTime || a.checkInTime) - new Date(b.startTime || b.checkInTime);
     });
 
-    // Coalesce consecutive same-spot stoppages if gap <= 10 mins OR employee never left the 85m compound radius in between
+    // Coalesce consecutive same-spot stoppages only if employee never left the compound radius in between
     const didLeaveCompoundBetween = (lat, lng, tStartMs, tEndMs) => {
+      let prevWp = null;
+      let movedMeters = 0;
+      let maxDisplacement = 0;
       for (const wp of cleanedRawPings) {
         const wt = wp?.time ? new Date(wp.time).getTime() : 0;
         if (wt <= tStartMs || wt >= tEndMs) continue;
-        if (haversineMeters(lat, lng, wp.lat, wp.lng) > 85) return true;
+        const dFromStop = haversineMeters(lat, lng, wp.lat, wp.lng);
+        if (dFromStop > 45) return true;
+        if (dFromStop > maxDisplacement) maxDisplacement = dFromStop;
+        if (prevWp) {
+          movedMeters += haversineMeters(prevWp.lat, prevWp.lng, wp.lat, wp.lng);
+        }
+        prevWp = wp;
       }
-      return false;
+      return maxDisplacement > 30 && movedMeters >= 60;
     };
 
     const mergedTimeline = [];
@@ -709,9 +721,14 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       const sameSpot =
         prev?.type === 'stoppage' &&
         item.type === 'stoppage' &&
+        gapMs <= 12 * 3600 * 1000 &&
         haversineMeters(prev.lat, prev.lng, item.lat, item.lng) <= 65;
 
-      if (sameSpot && (gapMs <= 10 * 60 * 1000 || !didLeaveCompoundBetween(prev.lat, prev.lng, new Date(prev.endTime).getTime(), new Date(item.startTime).getTime()))) {
+      const leftBetween = sameSpot
+        ? didLeaveCompoundBetween(prev.lat, prev.lng, new Date(prev.endTime).getTime(), new Date(item.startTime).getTime())
+        : true;
+
+      if (sameSpot && !leftBetween) {
         prev.endTime = item.endTime;
         prev.durationMins = Math.max(
           1,
@@ -1926,6 +1943,7 @@ export async function getEmployeeDeviceHealthSummary(userId, company = 'TNT00001
         gpsProviderEnabled: latestRecord?.gps_provider_enabled ?? null,
         notificationsEnabled: latestRecord?.notifications_enabled ?? null,
         serviceRunning: Boolean(latestRecord?.service_running),
+        pendingQueueCount: latestRecord?.pending_queue_count ?? 0,
         deviceModel: [latestRecord?.device_manufacturer, latestRecord?.device_model].filter(Boolean).join(' ') || null,
         osVersion: latestRecord?.os_version || null,
         platform: latestRecord?.platform || null,

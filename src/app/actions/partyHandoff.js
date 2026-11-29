@@ -112,6 +112,7 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
     tehsil: lead.tehsil_name || lead.tehsil || null,
     block_name: lead.block_name || null,
     city_village: lead.city_name || lead.city || null,
+    sales_target_location_id: lead.sales_target_location_id || null,
     pincode: lead.pin_code || lead.pincode || null,
     order_category: lead.requirement || 'Rotavator',
     product_interest: lead.requirement || null,
@@ -178,8 +179,16 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
 
     try {
       await updatePartyMeta(adminClient, party.id, {
-        our_company: lead.our_company || 'NSMLR'
+        our_company: lead.our_company || 'NSMLR',
+        ...(lead.city_name && !party.city_village ? { city_village: lead.city_name } : {}),
+        ...(lead.sales_target_location_id && !party.sales_target_location_id ? { sales_target_location_id: lead.sales_target_location_id } : {})
       });
+      if (lead.sales_target_location_id && !party.sales_target_location_id) {
+        await adminClient
+          .from('party_master')
+          .update({ sales_target_location_id: lead.sales_target_location_id })
+          .eq('id', party.id);
+      }
     } catch (e) {
       console.warn('updatePartyMeta notice for existing party:', e.message);
     }

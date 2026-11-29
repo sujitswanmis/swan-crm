@@ -3,10 +3,40 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw, Download, Sparkles, X, Smartphone } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import { getOfflineRules } from '@/utils/offlineSync';
 import pkg from '../../../package.json';
 
 const BUNDLE_VERSION = String(pkg?.version || '').trim();
 const BUNDLE_COMMIT = String(process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || '').trim();
+
+const DEFAULT_PULL_TO_REFRESH = {
+  enabled: true,
+  deadZonePx: 78,
+  pullThresholdPx: 195,
+  minDurationMs: 450,
+  minHoldMs: 150
+};
+
+const clampPullInt = (raw, fallbackVal, min, max) => {
+  if (raw === '' || raw === null || raw === undefined) return fallbackVal;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallbackVal;
+};
+
+const getPullRefreshConfig = () => {
+  try {
+    const cfg = getOfflineRules()?.mobilePullToRefresh || {};
+    return {
+      enabled: typeof cfg.enabled === 'boolean' ? cfg.enabled : DEFAULT_PULL_TO_REFRESH.enabled,
+      deadZonePx: clampPullInt(cfg.deadZonePx, DEFAULT_PULL_TO_REFRESH.deadZonePx, 30, 250),
+      pullThresholdPx: clampPullInt(cfg.pullThresholdPx, DEFAULT_PULL_TO_REFRESH.pullThresholdPx, 80, 450),
+      minDurationMs: clampPullInt(cfg.minDurationMs, DEFAULT_PULL_TO_REFRESH.minDurationMs, 150, 1500),
+      minHoldMs: clampPullInt(cfg.minHoldMs, DEFAULT_PULL_TO_REFRESH.minHoldMs, 0, 1000)
+    };
+  } catch {
+    return DEFAULT_PULL_TO_REFRESH;
+  }
+};
 
 export default function AppLiveUpdateBanner() {
   const [hasNewVersion, setHasNewVersion] = useState(false);
@@ -222,7 +252,31 @@ export default function AppLiveUpdateBanner() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    let pullConfig = getPullRefreshConfig();
+
+    const resetPullState = () => {
+      isPullingRef.current = false;
+      isReadyRef.current = false;
+      readyStartTimeRef.current = 0;
+      touchStartTimeRef.current = 0;
+      setPullProgress(0);
+      setIsReadyToRefresh(false);
+    };
+
+    const syncPullConfig = (e) => {
+      if (e && e.type === 'storage' && e.key && e.key !== 'supuja_offline_rules') return;
+      pullConfig = getPullRefreshConfig();
+      if (!pullConfig.enabled) {
+        resetPullState();
+      }
+    };
+
     const onTouchStart = (e) => {
+      if (!pullConfig.enabled) {
+        isPullingRef.current = false;
+        isReadyRef.current = false;
+        return;
+      }
       // Must be at the very top of the window (scrollY <= 0)
       const docTop = window.scrollY || document.documentElement?.scrollTop || document.body?.scrollTop || 0;
       if (docTop <= 0 && e.touches.length === 1) {
@@ -239,6 +293,10 @@ export default function AppLiveUpdateBanner() {
     };
 
     const onTouchMove = (e) => {
+      if (!pullConfig.enabled) {
+        if (isPullingRef.current) resetPullState();
+        return;
+      }
       if (!isPullingRef.current || e.touches.length !== 1) return;
 
       const docTop = window.scrollY || document.documentElement?.scrollTop || document.body?.scrollTop || 0;
@@ -266,8 +324,8 @@ export default function AppLiveUpdateBanner() {
         return;
       }
 
-      // Generous dead-zone: less than 60px downward movement is completely ignored (no visual flicker, no reload)
-      if (deltaY <= 60) {
+      // Generous dead-zone: movement within deadZonePx is completely ignored (no visual flicker, no reload)
+      if (deltaY <= pullConfig.deadZonePx) {
         setPullProgress(0);
         isReadyRef.current = false;
         readyStartTimeRef.current = 0;
@@ -275,9 +333,9 @@ export default function AppLiveUpdateBanner() {
         return;
       }
 
-      // Active pull range from 60px to 210px (requires 150px deliberate downward drag beyond dead-zone)
-      const pullDist = deltaY - 60;
-      const PULL_THRESHOLD = 150;
+      // Active pull range beyond deadZonePx up to deadZonePx + pullThresholdPx
+      const pullDist = deltaY - pullConfig.deadZonePx;
+      const PULL_THRESHOLD = pullConfig.pullThresholdPx;
       const progress = Math.min(100, Math.round((pullDist / PULL_THRESHOLD) * 100));
       setPullProgress(progress);
 
@@ -298,6 +356,11 @@ export default function AppLiveUpdateBanner() {
       if (!isPullingRef.current) return;
       isPullingRef.current = false;
 
+      if (!pullConfig.enabled) {
+        resetPullState();
+        return;
+      }
+
       const wasReady = isReadyRef.current;
       const totalDuration = Date.now() - (touchStartTimeRef.current || 0);
       const holdDuration = readyStartTimeRef.current > 0 ? (Date.now() - readyStartTimeRef.current) : 0;
@@ -310,10 +373,10 @@ export default function AppLiveUpdateBanner() {
 
       // ANTI-FLICK (JHATKA) FILTER:
       // 1. Must have reached 100% threshold
-      // 2. Gesture must not be a fast jerk (totalDuration >= 450ms)
-      // 3. User must have held finger at 100% ready state for at least 150ms
+      // 2. Gesture must not be a fast jerk (totalDuration >= minDurationMs)
+      // 3. User must have held finger at 100% ready state for at least minHoldMs
       // If any condition fails, CANCEL CLEANLY with zero refresh!
-      if (!wasReady || totalDuration < 450 || holdDuration < 150) {
+      if (!wasReady || totalDuration < pullConfig.minDurationMs || (pullConfig.minHoldMs > 0 && holdDuration < pullConfig.minHoldMs)) {
         return;
       }
 
@@ -333,11 +396,15 @@ export default function AppLiveUpdateBanner() {
     window.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: true });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('supuja_offline_rules_changed', syncPullConfig);
+    window.addEventListener('storage', syncPullConfig);
 
     return () => {
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('supuja_offline_rules_changed', syncPullConfig);
+      window.removeEventListener('storage', syncPullConfig);
     };
   }, []);
 

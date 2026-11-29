@@ -52,14 +52,16 @@ function emitCollapsedCluster(cluster, output) {
   const last = cluster[cluster.length - 1];
   const prevEmitted = output.length > 0 ? output[output.length - 1] : null;
 
-  let entryIsOffline = false;
+  let isTrueGap = false;
+  let entryIsOffline = Boolean(first.isOffline);
   if (prevEmitted) {
     const distFromPrev = haversineMeters(prevEmitted.lat, prevEmitted.lng, best.lat, best.lng);
     const dtPrevSec =
       first.time && prevEmitted.time
         ? Math.max(0, (new Date(first.time).getTime() - new Date(prevEmitted.time).getTime()) / 1000)
         : 0;
-    entryIsOffline = Boolean(first.isOffline || dtPrevSec > 300 || (distFromPrev > 1000 && dtPrevSec > 60));
+    isTrueGap = Boolean(distFromPrev > 1000 || (distFromPrev >= 30 && dtPrevSec > 300));
+    entryIsOffline = Boolean(first.isOffline || isTrueGap);
   }
 
   const entryPoint = {
@@ -68,7 +70,8 @@ function emitCollapsedCluster(cluster, output) {
     lng: best.lng,
     accuracy_meters: getAccuracyValue(best) ?? getAccuracyValue(first),
     speed: Math.max(0, Math.round(Number(first.speed || 0))),
-    isOffline: entryIsOffline
+    isOffline: entryIsOffline,
+    isBlindGap: isTrueGap
   };
   output.push(entryPoint);
 
@@ -84,7 +87,8 @@ function emitCollapsedCluster(cluster, output) {
       lng: best.lng,
       accuracy_meters: getAccuracyValue(best) ?? getAccuracyValue(last),
       speed: 0,
-      isOffline: false
+      isOffline: Boolean(last.isOffline),
+      isBlindGap: false
     });
   }
 }
@@ -384,7 +388,8 @@ export function alignSnappedSegmentToWaypoints(stitchedCoords, tripPoints) {
         time: new Date(t1 + frac * gapMs).toISOString(),
         speed: calcSpeed,
         isSnapped: true,
-        isOffline: k === 0 ? Boolean(tripPoints[0].isOffline) : segIsOffline
+        isOffline: k === 0 ? Boolean(tripPoints[0].isOffline) : segIsOffline,
+        isBlindGap: k === 0 ? Boolean(tripPoints[0].isBlindGap) : false
       });
       lastEmitted = k;
     }
@@ -497,13 +502,21 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
       tripPoints[movingStartIdx + 1].lng
     ) < 5
   ) {
-    prefixPoints.push({ ...tripPoints[movingStartIdx], isSnapped: false });
+    prefixPoints.push({
+      ...tripPoints[movingStartIdx],
+      isSnapped: false,
+      isBlindGap: movingStartIdx === 0 ? Boolean(tripPoints[0].isBlindGap) : false
+    });
     movingStartIdx++;
   }
 
   let movingPts = tripPoints.slice(movingStartIdx);
   if (movingPts.length < 2) {
-    return { points: tripPoints.map(p => ({ ...p, isSnapped: false })), distanceMeters: 0, snapped: false };
+    return {
+      points: tripPoints.map((p, idx) => ({ ...p, isSnapped: false, isBlindGap: idx === 0 ? Boolean(p.isBlindGap) : false })),
+      distanceMeters: 0,
+      snapped: false
+    };
   }
 
   let rawDist = 0;
@@ -512,7 +525,11 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
   }
 
   if (rawDist < 30) {
-    return { points: tripPoints.map(p => ({ ...p, isSnapped: false })), distanceMeters: 0, snapped: false };
+    return {
+      points: tripPoints.map((p, idx) => ({ ...p, isSnapped: false, isBlindGap: idx === 0 ? Boolean(p.isBlindGap) : false })),
+      distanceMeters: 0,
+      snapped: false
+    };
   }
 
   // Preserve final dwell timestamps without pulling the arrival anchor out of OSRM trace
@@ -534,7 +551,7 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
       ) <= 15
     ) {
       const last = movingPts.pop();
-      trailingDwells.unshift({ ...last, isSnapped: false });
+      trailingDwells.unshift({ ...last, isSnapped: false, isBlindGap: false });
     }
   }
 
@@ -585,14 +602,18 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
       const matched = chunkResults[i];
       const segment = matched
         ? alignSnappedSegmentToWaypoints(matched.coords, source)
-        : source.map(point => ({ ...point, isSnapped: false }));
+        : source.map((point, idx) => ({
+            ...point,
+            isSnapped: false,
+            isBlindGap: i === 0 && idx === 0 && prefixPoints.length === 0 ? Boolean(point.isBlindGap) : false
+          }));
       points.push(...segment.slice(i === 0 ? 0 : 1));
       distanceMeters += matched ? matched.distance : source.slice(1).reduce((sum, point, index) =>
         sum + haversineMeters(source[index].lat, source[index].lng, point.lat, point.lng), 0);
       snapped ||= Boolean(matched);
     }
     const arrival = points[points.length - 1];
-    const dwells = trailingDwells.map(point => ({ ...point, lat: arrival.lat, lng: arrival.lng, isSnapped: Boolean(arrival.isSnapped), speed: 0 }));
+    const dwells = trailingDwells.map(point => ({ ...point, lat: arrival.lat, lng: arrival.lng, isSnapped: Boolean(arrival.isSnapped), isBlindGap: false, speed: 0 }));
     return { points: [...prefixPoints, ...points, ...dwells], distanceMeters, snapped };
   }
 
@@ -600,7 +621,7 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
     if (!matched) {
       // Do NOT fall back to OSRM /route (prevents fabricating turn-by-turn detours the user never drove)
       return {
-        points: tripPoints.map(p => ({ ...p, isSnapped: false })),
+        points: tripPoints.map((p, idx) => ({ ...p, isSnapped: false, isBlindGap: idx === 0 ? Boolean(p.isBlindGap) : false })),
         distanceMeters: rawDist,
         snapped: false
       };
@@ -613,7 +634,7 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
   const maxAllowedSnappedDist = Math.max(rawDist * 2.2 + 250, rawDist + 600);
   if (stitchedCoords.length < 2 || totalSnappedDist <= 0 || totalSnappedDist > maxAllowedSnappedDist) {
     return {
-      points: tripPoints.map(p => ({ ...p, isSnapped: false })),
+      points: tripPoints.map((p, idx) => ({ ...p, isSnapped: false, isBlindGap: idx === 0 ? Boolean(p.isBlindGap) : false })),
       distanceMeters: rawDist,
       snapped: false
     };
@@ -628,6 +649,7 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
           lat: snappedEnd.lat,
           lng: snappedEnd.lng,
           isSnapped: Boolean(snappedEnd.isSnapped),
+          isBlindGap: false,
           speed: 0
         }))
       : trailingDwells;
@@ -662,7 +684,7 @@ export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDeto
 
   // Partition into continuous tracked segments separated by blind offline jumps
   const trips = [];
-  let curTrip = [cleaned[0]];
+  let curTrip = [{ ...cleaned[0], isBlindGap: false }];
 
   for (let i = 1; i < cleaned.length; i++) {
     const prev = cleaned[i - 1];
@@ -678,9 +700,9 @@ export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDeto
 
     if (isBlindGap) {
       trips.push(curTrip);
-      curTrip = [{ ...cur, isOffline: true }];
+      curTrip = [{ ...cur, isOffline: true, isBlindGap: true }];
     } else {
-      curTrip.push(cur);
+      curTrip.push({ ...cur, isBlindGap: false });
     }
   }
   if (curTrip.length > 0) trips.push(curTrip);

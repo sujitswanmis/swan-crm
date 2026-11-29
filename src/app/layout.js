@@ -11,12 +11,9 @@ export const metadata = {
   applicationName: 'SuPuja Creations',
   icons: {
     icon: [
-      { url: '/supuja-logo.png', sizes: 'any', type: 'image/png' },
-      { url: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icon-512x512.png', sizes: '512x512', type: 'image/png' },
       { url: '/favicon.ico', sizes: 'any' },
     ],
-    shortcut: '/supuja-logo.png',
+    shortcut: '/favicon.ico',
     apple: '/icon-192x192.png',
   },
   manifest: '/manifest.json',

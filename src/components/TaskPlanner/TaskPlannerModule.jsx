@@ -44,6 +44,7 @@ import {
 } from '@/utils/taskPlannerLocalDb';
 
 import { enqueueOfflineAction, syncPendingQueue } from '@/utils/offlineSync';
+import { filterVisibleSubTabs } from '@/utils/permissionUtils';
 
 import TaskPlannerDashboardView from './TaskPlannerDashboardView';
 import DayTimeBlockView from './DayTimeBlockView';
@@ -172,14 +173,23 @@ export default function TaskPlannerModule({
   }, [tasks, searchQuery]);
 
   // WhatsApp Official style Tab Items
-  const plannerTabs = useMemo(() => [
-    { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-    { id: 'day', label: 'Day Time-Block', icon: Clock },
-    { id: 'week', label: 'Week Matrix', icon: Calendar },
-    { id: 'kanban', label: 'Kanban Board', icon: Layers },
-    { id: 'table', label: 'All Tasks (Table)', icon: List, count: filteredTasks.length > 0 ? filteredTasks.length : undefined },
-    { id: 'trash', label: 'Deleted Tasks', icon: Trash2, count: deletedTasks.length > 0 ? deletedTasks.length : undefined }
-  ], [filteredTasks.length, deletedTasks.length]);
+  const plannerTabs = useMemo(() => {
+    const rawTabs = [
+      { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
+      { id: 'day', label: 'Day Time-Block', icon: Clock },
+      { id: 'week', label: 'Week Matrix', icon: Calendar },
+      { id: 'kanban', label: 'Kanban Board', icon: Layers },
+      { id: 'table', label: 'All Tasks (Table)', icon: List, count: filteredTasks.length > 0 ? filteredTasks.length : undefined },
+      { id: 'trash', label: 'Deleted Tasks', icon: Trash2, count: deletedTasks.length > 0 ? deletedTasks.length : undefined }
+    ];
+    return filterVisibleSubTabs(moduleAccess, userRole, 'task_planner', rawTabs);
+  }, [filteredTasks.length, deletedTasks.length, moduleAccess, userRole]);
+
+  useEffect(() => {
+    if (plannerTabs.length > 0 && !plannerTabs.some(t => t.id === activeTab)) {
+      handleTabChange(plannerTabs[0].id);
+    }
+  }, [plannerTabs, activeTab, handleTabChange]);
 
   // Initialize today's date in IST
   useEffect(() => {

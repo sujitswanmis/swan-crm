@@ -49,10 +49,44 @@ export function buildTrackingActivityTimeline({ date, timeline = [], polyline = 
     if (b.ms === a.ms) continue;
     const meters = haversineMeters(a.lat, a.lng, b.lat, b.lng);
     const seconds = (b.ms - a.ms) / 1000;
-    if (meters >= 30 && (seconds > 300 || (b.isOffline && !b.isSnapped))) {
+    const isBlindGap = b.isBlindGap !== undefined
+      ? Boolean(b.isBlindGap)
+      : (meters > 1000 || (meters >= 30 && seconds > 300));
+    if (meters >= 30 && isBlindGap) {
       finish();
       rows.push({ type: 'signal_gap', activityKey: `${date}:gap:${i}`, startTime: new Date(a.ms).toISOString(),
         endTime: new Date(b.ms).toISOString(), durationMins: seconds / 60, distanceKm: null, lat: Number(b.lat), lng: Number(b.lng) });
+      continue;
+    }
+    // Never allow a travel interval to enter or span across an authoritative stoppage window
+    const fullStop = stops.find(stop => a.ms >= stop.start - 500 && b.ms <= stop.end + 500);
+    if (fullStop) {
+      finish();
+      continue;
+    }
+    const crossingStop = stops.find(stop => a.ms < stop.end && b.ms > stop.start);
+    if (crossingStop) {
+      if (a.ms < crossingStop.start && meters > 0 && b.ms > a.ms) {
+        const preFrac = Math.max(0, Math.min(1, (crossingStop.start - a.ms) / (b.ms - a.ms)));
+        const preMeters = meters * preFrac;
+        if (preMeters >= 5) {
+          if (movement && a.ms - movement.endMs > 60000) finish();
+          if (!movement) movement = { startMs: a.ms, endMs: crossingStop.start, distanceMeters: 0, index: i,
+            lat: Number(a.lat), lng: Number(a.lng), offlineRecorded: false };
+          movement.endMs = crossingStop.start;
+          movement.distanceMeters += preMeters;
+          movement.offlineRecorded ||= Boolean(b.isOffline && !isBlindGap);
+        }
+      }
+      finish();
+      if (b.ms > crossingStop.end && meters > 0 && b.ms > a.ms) {
+        const postFrac = Math.max(0, Math.min(1, (b.ms - crossingStop.end) / (b.ms - a.ms)));
+        const postMeters = meters * postFrac;
+        if (postMeters >= 5) {
+          movement = { startMs: crossingStop.end, endMs: b.ms, distanceMeters: postMeters, index: i,
+            lat: Number(a.lat), lng: Number(a.lng), offlineRecorded: Boolean(b.isOffline && !isBlindGap) };
+        }
+      }
       continue;
     }
     const stationary = Math.max(Number(a.speed) || 0, Number(b.speed) || 0) <= 3;
@@ -66,7 +100,7 @@ export function buildTrackingActivityTimeline({ date, timeline = [], polyline = 
       lat: Number(a.lat), lng: Number(a.lng), offlineRecorded: false };
     movement.endMs = b.ms;
     movement.distanceMeters += meters;
-    movement.offlineRecorded ||= Boolean(b.isOffline && b.isSnapped);
+    movement.offlineRecorded ||= Boolean(b.isOffline && !isBlindGap);
   }
   finish();
   const trips = rows.filter(row => row.type === 'travel');

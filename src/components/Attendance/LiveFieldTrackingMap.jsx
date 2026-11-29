@@ -145,6 +145,17 @@ function splitGoingAndReturnRoute(polyline) {
   };
 }
 
+function isTrueBlindGapEdge(prevPt, curPt) {
+  if (!curPt) return false;
+  if (curPt.isBlindGap !== undefined) return Boolean(curPt.isBlindGap);
+  if (!curPt.isOffline || curPt.isSnapped) return false;
+  const dtSec = prevPt?.time && curPt?.time
+    ? Math.max(0, (new Date(curPt.time).getTime() - new Date(prevPt.time).getTime()) / 1000)
+    : 0;
+  const dist = prevPt ? haversineMeters(prevPt.lat, prevPt.lng, curPt.lat, curPt.lng) : 0;
+  return dist > 1000 || (dist >= 30 && dtSec > 300);
+}
+
 function collectBlindGapSegments(polyline, splitInfo, filterMode = 'ALL') {
   if (!Array.isArray(polyline) || polyline.length < 2) return [];
   const gaps = [];
@@ -153,7 +164,7 @@ function collectBlindGapSegments(polyline, splitInfo, filterMode = 'ALL') {
     const cur = polyline[i];
     const leg = splitInfo?.hasReturnTrip && i > splitInfo.turnaroundIdx ? 'RETURN' : 'GOING';
     if (filterMode !== 'ALL' && leg !== filterMode) continue;
-    const isBlindOffline = Boolean(cur?.isOffline) && !Boolean(cur?.isSnapped);
+    const isBlindOffline = isTrueBlindGapEdge(prev, cur);
     if (isBlindOffline && haversineMeters(prev?.lat, prev?.lng, cur?.lat, cur?.lng) >= 30) {
       gaps.push({ prev, cur, leg, idx: i });
     }
@@ -879,20 +890,42 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     let movingCount = 0;
     for (let i = startIdx; i <= endIdx; i++) {
       const pt = poly[i];
-      if (!pt || pt.isOffline) continue;
+      if (!pt || isTrueBlindGapEdge(i > 0 ? poly[i - 1] : null, pt)) continue;
       const spd = Math.round(Number(pt.speed || 0));
-      if (isNaN(spd) || spd <= 0) continue;
+      if (isNaN(spd) || spd <= 0 || spd > 130) continue;
       if (spd > maxSpeed) maxSpeed = spd;
       if (spd >= 4) {
         sumMoving += spd;
         movingCount++;
       }
     }
+
+    const rawPoly = Array.isArray(routeData?.rawPolyline) ? routeData.rawPolyline : [];
+    const startMs = poly[startIdx]?.time ? new Date(poly[startIdx].time).getTime() : -Infinity;
+    const endMs = poly[endIdx]?.time ? new Date(poly[endIdx].time).getTime() : Infinity;
+    let rawSumMoving = 0;
+    let rawMovingCount = 0;
+    for (let i = 0; i < rawPoly.length; i++) {
+      const rp = rawPoly[i];
+      if (!rp || isTrueBlindGapEdge(i > 0 ? rawPoly[i - 1] : null, rp)) continue;
+      const tMs = rp.time ? new Date(rp.time).getTime() : NaN;
+      if (Number.isFinite(tMs) && (tMs < startMs || tMs > endMs)) continue;
+      const spd = Math.round(Number(rp.speed || 0));
+      if (isNaN(spd) || spd <= 0 || spd > 130) continue;
+      if (spd > maxSpeed) maxSpeed = spd;
+      if (spd >= 4) {
+        rawSumMoving += spd;
+        rawMovingCount++;
+      }
+    }
+
     return {
-      avgSpeed: movingCount > 0 ? Math.round(sumMoving / movingCount) : 0,
+      avgSpeed: movingCount > 0
+        ? Math.round(sumMoving / movingCount)
+        : (rawMovingCount > 0 ? Math.round(rawSumMoving / rawMovingCount) : 0),
       maxSpeed
     };
-  }, [routeData?.polyline, routeSplitInfo, effectiveTripFilter]);
+  }, [routeData, routeSplitInfo, effectiveTripFilter]);
 
   useEffect(() => {
     routeDataRef.current = routeData;
@@ -1012,8 +1045,18 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         return true;
       });
 
+      const pingUserIds = new Set(
+        (radarData || []).map(r => String(r.user_id || '').trim()).filter(Boolean)
+      );
+      const fieldEligibleMembers = filteredMembers.filter(m => {
+        const uid = String(m.user_id || m.id || '').trim();
+        const policy = m.module_access?.tracking_policy || m.tracking_policy || 'PUNCH_ONLY';
+        return policy === 'LIVE_TRACKING' || pingUserIds.has(uid);
+      });
+      const effectiveMembers = fieldEligibleMembers.length > 0 ? fieldEligibleMembers : filteredMembers;
+
       const nowMs = Date.now();
-      const combined = filteredMembers
+      const combined = effectiveMembers
         .filter(m => isValidExecUuid(m.user_id || m.id))
         .map(m => {
           const id = String(m.user_id || m.id).trim();
@@ -1027,6 +1070,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             branch_code: m.branch_code || pingMatch?.branch_code || null,
             branch_name: resolveDisplayBranchName(m, pingMatch),
             company: m.company || pingMatch?.company || '',
+            tracking_policy: m.module_access?.tracking_policy || m.tracking_policy || 'PUNCH_ONLY',
             hasPings: Boolean(pingMatch),
             battery_pct: pingMatch?.battery_pct,
             last_ping: pingMatch?.recorded_at || pingMatch?.last_ping || null
@@ -1734,7 +1778,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         }
       : null;
 
-    const isCurrentOffline = Boolean((nextIdx > idx ? p2?.isOffline : p1?.isOffline) ?? p1?.isOffline);
+    const isCurrentOffline = nextIdx > idx ? isTrueBlindGapEdge(p1, p2) : Boolean(p1?.isBlindGap);
     const splitMeta = routeSplitInfoRef.current;
     const isReturningLeg = Boolean(splitMeta.hasReturnTrip && nextIdx > splitMeta.turnaroundIdx);
 
@@ -1797,7 +1841,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         let curRun = [[Number(polyline[startWalkIdx].lat), Number(polyline[startWalkIdx].lng)]];
         for (let k = startWalkIdx + 1; k <= walkEndIdx; k++) {
           const pt = polyline[k];
-          const isGapEdge = Boolean(pt?.isOffline) && !Boolean(pt?.isSnapped);
+          const isGapEdge = isTrueBlindGapEdge(polyline[k - 1], pt);
           if (isGapEdge && showEstimateRouteRef.current) {
             if (curRun.length >= 2) runs.push(curRun);
             curRun = [[Number(pt.lat), Number(pt.lng)]];
@@ -1805,7 +1849,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             curRun.push([Number(pt.lat), Number(pt.lng)]);
           }
         }
-        const isNextGapEdge = Boolean(polyline[nextIdx]?.isOffline) && !Boolean(polyline[nextIdx]?.isSnapped);
+        const isNextGapEdge = isTrueBlindGapEdge(polyline[idx], polyline[nextIdx]);
         if (!(isNextGapEdge && showEstimateRouteRef.current) && (activeFilter !== 'GOING' || idx < splitMeta.turnaroundIdx)) {
           curRun.push([lat, lng]);
         }
@@ -1909,11 +1953,12 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         const { hasReturnTrip, turnaroundIdx, maxDistMeters } = routeSplitInfo;
         const activeFilter = hasReturnTrip ? effectiveTripFilter : 'ALL';
 
-        // 1. Partition edges by connectivity mode (ONLINE / OFFLINE_ROAD / OFFLINE_GAP) AND tripLeg (GOING / RETURN)
+        // 1. Partition edges by connectivity mode (TRACKED_ROAD / OFFLINE_GAP) AND tripLeg (GOING / RETURN)
         const segments = [];
         for (let i = 1; i < coords.length; i++) {
           const pt = validPoints[i];
-          const mode = !pt?.isOffline ? 'ONLINE' : (pt?.isSnapped ? 'OFFLINE_ROAD' : 'OFFLINE_GAP');
+          const isGap = isTrueBlindGapEdge(validPoints[i - 1], pt);
+          const mode = isGap ? 'OFFLINE_GAP' : 'TRACKED_ROAD';
           const tripLeg = hasReturnTrip && i > turnaroundIdx ? 'RETURN' : 'GOING';
           const prevCoord = coords[i - 1];
           const curCoord = coords[i];
@@ -1923,12 +1968,14 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             lastSeg.coords.push(curCoord);
             lastSeg.times.push(pt?.time || null);
             lastSeg.speeds.push(Math.max(0, Math.round(Number(pt?.speed || 0))));
+            lastSeg.hadDelayedSync ||= Boolean(pt?.isOffline);
             lastSeg.endTime = pt?.time;
           } else {
             segments.push({
               mode,
               tripLeg,
-              isOffline: Boolean(pt?.isOffline),
+              isOffline: Boolean(isGap),
+              hadDelayedSync: Boolean(pt?.isOffline),
               coords: [prevCoord, curCoord],
               times: [validPoints[i - 1]?.time || null, pt?.time || null],
               speeds: [
@@ -1982,6 +2029,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
           const segSpeedHtml = segMaxSpd > 0
             ? `<br/>⚡ Speed: <b>Avg ${segAvgSpd} km/h</b> • <b>Top ${segMaxSpd} km/h</b>`
             : '';
+          const offlineQueueHtml = seg.hadDelayedSync
+            ? '<br/>📦 Synced from device offline queue'
+            : '';
 
           if (seg.mode === 'OFFLINE_GAP') {
             for (let k = 1; k < seg.coords.length; k++) {
@@ -1998,24 +2048,6 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
               .addTo(markersGroupRef.current);
               offlineGapLayersRef.current.push({ layer: gapPoly, p1, p2 });
             }
-          } else if (seg.mode === 'OFFLINE_ROAD') {
-            if (isReturn) {
-              window.L.polyline(seg.coords, {
-                ...basePolylineOpts,
-                color: '#ffffff',
-                weight: 7,
-                opacity: 0.82
-              }).addTo(markersGroupRef.current);
-            }
-            window.L.polyline(seg.coords, {
-              ...basePolylineOpts,
-              color: isReturn ? '#ec4899' : '#d97706',
-              weight: isReturn ? 4.5 : 5.5,
-              opacity: 0.96,
-              dashArray: isReturn ? '7, 7' : null
-            })
-            .bindPopup(`<b>${isReturn ? '🩷 Return Offline-Tracked Road' : '🟡 Going Offline-Tracked Road'}</b><br/><span style="color:#64748b;font-size:11px;">Recorded offline via device GPS vault & synced automatically<br/>Time: ${timeRange}${segSpeedHtml}</span>`)
-            .addTo(markersGroupRef.current);
           } else if (isReturn) {
             window.L.polyline(seg.coords, {
               ...basePolylineOpts,
@@ -2030,16 +2062,16 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
               opacity: 0.96,
               dashArray: '7, 7'
             })
-            .bindPopup(`<b>🩷 Return Route (Inward Tracking)</b><br/><span style="color:#64748b;font-size:11px;">Return journey along road<br/>Time: ${timeRange}${segSpeedHtml}</span>`)
+            .bindPopup(`<b>🩷 Return Route (Inward Tracking)</b><br/><span style="color:#64748b;font-size:11px;">Return journey along road<br/>Time: ${timeRange}${segSpeedHtml}${offlineQueueHtml}</span>`)
             .addTo(markersGroupRef.current);
           } else {
             window.L.polyline(seg.coords, {
               ...basePolylineOpts,
               color: '#2563eb',
               weight: 6,
-              opacity: 0.88
+              opacity: 0.9
             })
-            .bindPopup(`<b>🔵 Going Route (Outward Tracking)</b><br/><span style="color:#64748b;font-size:11px;">Active: ${timeRange}${segSpeedHtml}</span>`)
+            .bindPopup(`<b>🔵 Going Route (Outward Tracking)</b><br/><span style="color:#64748b;font-size:11px;">Active: ${timeRange}${segSpeedHtml}${offlineQueueHtml}</span>`)
             .addTo(markersGroupRef.current);
           }
         });

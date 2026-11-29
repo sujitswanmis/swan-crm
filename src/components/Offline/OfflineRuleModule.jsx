@@ -43,7 +43,8 @@ import {
   CalendarCheck,
   Search,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  Smartphone
 } from 'lucide-react';
 import { 
   getDailyOfflineUsage, 
@@ -269,6 +270,31 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
       keys.forEach((k) => { nextFeatures[k] = val; });
       return { ...prev, features: nextFeatures };
     });
+    setHasChanges(true);
+  };
+
+  const DEFAULT_PULL_TO_REFRESH = {
+    enabled: true,
+    deadZonePx: 78,
+    pullThresholdPx: 195,
+    minDurationMs: 450,
+    minHoldMs: 150
+  };
+  const pullRefreshConfig = {
+    ...DEFAULT_PULL_TO_REFRESH,
+    ...(rules.mobilePullToRefresh || {})
+  };
+  const totalPullDistancePx = Number(pullRefreshConfig.deadZonePx ?? 78) + Number(pullRefreshConfig.pullThresholdPx ?? 195);
+
+  const updatePullToRefresh = (patch) => {
+    setRules(prev => ({
+      ...prev,
+      mobilePullToRefresh: {
+        ...DEFAULT_PULL_TO_REFRESH,
+        ...(prev.mobilePullToRefresh || {}),
+        ...patch
+      }
+    }));
     setHasChanges(true);
   };
 
@@ -970,6 +996,218 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
           </div>
         </div>
 
+      </div>
+
+      {/* SECTION 1B: MOBILE PULL-TO-REFRESH GESTURE POLICY */}
+      <div style={{
+        background: 'var(--card-bg, #ffffff)',
+        border: '1px solid var(--border-color, #e2e8f0)',
+        borderRadius: '14px',
+        padding: '1.5rem',
+        marginBottom: '2rem',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+            <div style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '10px',
+              background: pullRefreshConfig.enabled ? 'rgba(37, 99, 235, 0.1)' : 'rgba(148, 163, 184, 0.14)',
+              color: pullRefreshConfig.enabled ? '#2563eb' : '#64748b',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}>
+              <Smartphone size={20} />
+            </div>
+            <div>
+              <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', letterSpacing: '0.05em' }}>
+                MOBILE GESTURE POLICY
+              </span>
+              <h3 style={{ margin: '0.2rem 0 0 0', fontSize: '1.15rem', fontWeight: '700' }}>
+                Mobile Pull-to-Refresh Gesture Policy
+              </h3>
+              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: 'var(--text-muted, #64748b)', lineHeight: 1.45 }}>
+                Controls mobile browser &amp; Android App pull-down refresh distance and anti-flick protection. Changes sync automatically to all employee devices.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <span style={{
+              padding: '0.35rem 0.75rem',
+              borderRadius: '9999px',
+              fontSize: '0.78rem',
+              fontWeight: '700',
+              background: pullRefreshConfig.enabled ? 'rgba(37, 99, 235, 0.1)' : 'rgba(239, 68, 68, 0.08)',
+              color: pullRefreshConfig.enabled ? '#1d4ed8' : '#dc2626',
+              border: `1px solid ${pullRefreshConfig.enabled ? 'rgba(37, 99, 235, 0.25)' : 'rgba(239, 68, 68, 0.2)'}`
+            }}>
+              {pullRefreshConfig.enabled ? `Total Pull: ${totalPullDistancePx}px` : 'Disabled'}
+            </span>
+            <button
+              type="button"
+              onClick={() => updatePullToRefresh({ enabled: !pullRefreshConfig.enabled })}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: pullRefreshConfig.enabled ? '#10b981' : '#94a3b8',
+                padding: 0,
+                display: 'flex',
+                alignItems: 'center'
+              }}
+              title={pullRefreshConfig.enabled ? 'Disable mobile pull-to-refresh' : 'Enable mobile pull-to-refresh'}
+            >
+              {pullRefreshConfig.enabled ? <ToggleRight size={42} /> : <ToggleLeft size={42} />}
+            </button>
+          </div>
+        </div>
+
+        {/* Quick Sensitivity Presets */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.15rem' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', marginRight: '0.25rem' }}>
+            Quick Presets:
+          </span>
+          {[
+            { label: 'Easy (180px)', deadZonePx: 50, pullThresholdPx: 130 },
+            { label: 'Previous Default (210px)', deadZonePx: 60, pullThresholdPx: 150 },
+            { label: 'Recommended +30% (273px)', deadZonePx: 78, pullThresholdPx: 195 },
+            { label: 'Strict (340px)', deadZonePx: 100, pullThresholdPx: 240 },
+            { label: 'Extra Strict (420px)', deadZonePx: 120, pullThresholdPx: 300 }
+          ].map((preset) => {
+            const isActive =
+              Number(pullRefreshConfig.deadZonePx) === preset.deadZonePx &&
+              Number(pullRefreshConfig.pullThresholdPx) === preset.pullThresholdPx;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                disabled={!pullRefreshConfig.enabled}
+                onClick={() => updatePullToRefresh({ deadZonePx: preset.deadZonePx, pullThresholdPx: preset.pullThresholdPx })}
+                style={{
+                  padding: '0.32rem 0.7rem',
+                  fontSize: '0.75rem',
+                  fontWeight: '600',
+                  borderRadius: '6px',
+                  background: isActive ? '#2563eb' : 'var(--bg-hover, #f1f5f9)',
+                  color: isActive ? '#ffffff' : 'var(--text-color, #334155)',
+                  border: `1px solid ${isActive ? '#2563eb' : 'var(--border-color, #e2e8f0)'}`,
+                  cursor: pullRefreshConfig.enabled ? 'pointer' : 'not-allowed',
+                  opacity: pullRefreshConfig.enabled ? 1 : 0.55
+                }}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Sliders Grid */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gap: '1rem',
+          opacity: pullRefreshConfig.enabled ? 1 : 0.55
+        }}>
+          {/* 1. Dead-Zone Distance */}
+          <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-hover, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: '700' }}>Dead-Zone Distance</span>
+              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#2563eb' }}>{pullRefreshConfig.deadZonePx}px</span>
+            </div>
+            <input
+              type="range"
+              min="30"
+              max="250"
+              step="1"
+              disabled={!pullRefreshConfig.enabled}
+              value={pullRefreshConfig.deadZonePx}
+              onChange={(e) => {
+                const val = parseInt(e.target.value, 10);
+                updatePullToRefresh({ deadZonePx: Number.isNaN(val) ? 78 : val });
+              }}
+              style={{ width: '100%', accentColor: '#2563eb', marginBottom: '0.35rem' }}
+            />
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+              Initial pull distance ignored before the refresh pill appears.
+            </div>
+          </div>
+
+          {/* 2. Active Pull Distance */}
+          <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-hover, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: '700' }}>Active Pull Distance</span>
+              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#2563eb' }}>{pullRefreshConfig.pullThresholdPx}px</span>
+            </div>
+            <input
+              type="range"
+              min="80"
+              max="450"
+              step="5"
+              disabled={!pullRefreshConfig.enabled}
+              value={pullRefreshConfig.pullThresholdPx}
+              onChange={(e) => {
+                const val = parseInt(e.target.value, 10);
+                updatePullToRefresh({ pullThresholdPx: Number.isNaN(val) ? 195 : val });
+              }}
+              style={{ width: '100%', accentColor: '#2563eb', marginBottom: '0.35rem' }}
+            />
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+              Drag distance after dead-zone required to reach 100% ready state.
+            </div>
+          </div>
+
+          {/* 3. Min Gesture Time */}
+          <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-hover, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: '700' }}>Min Gesture Time</span>
+              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#7c3aed' }}>{pullRefreshConfig.minDurationMs}ms</span>
+            </div>
+            <input
+              type="range"
+              min="150"
+              max="1500"
+              step="50"
+              disabled={!pullRefreshConfig.enabled}
+              value={pullRefreshConfig.minDurationMs}
+              onChange={(e) => {
+                const val = parseInt(e.target.value, 10);
+                updatePullToRefresh({ minDurationMs: Number.isNaN(val) ? 450 : val });
+              }}
+              style={{ width: '100%', accentColor: '#7c3aed', marginBottom: '0.35rem' }}
+            />
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+              Anti-flick guard rejecting quick accidental swipe jerks.
+            </div>
+          </div>
+
+          {/* 4. Hold Time at 100% */}
+          <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-hover, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: '700' }}>Hold Time at 100%</span>
+              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#059669' }}>{pullRefreshConfig.minHoldMs}ms</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="1000"
+              step="25"
+              disabled={!pullRefreshConfig.enabled}
+              value={pullRefreshConfig.minHoldMs}
+              onChange={(e) => {
+                const val = parseInt(e.target.value, 10);
+                updatePullToRefresh({ minHoldMs: Number.isNaN(val) ? 150 : val });
+              }}
+              style={{ width: '100%', accentColor: '#059669', marginBottom: '0.35rem' }}
+            />
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+              Finger hold duration at 100% before releasing to trigger reload.
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* SECTION 2: PROCESS-LEVEL PERMISSION MATRIX */}

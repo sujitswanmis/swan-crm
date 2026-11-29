@@ -595,7 +595,8 @@ export default function BulkUploadHistoryView({
     lines.push(['Field Mapping'].map(escapeCsvField).join(','));
     lines.push(['CRM Field', 'Uploaded Column'].map(escapeCsvField).join(','));
     Object.entries(batch.mapping || {}).forEach(([crmField, csvHeader]) => {
-      lines.push([crmField, csvHeader].map(escapeCsvField).join(','));
+      const displayField = crmField === 'city_name' || crmField === 'City' ? 'Location Name' : crmField;
+      lines.push([displayField, csvHeader].map(escapeCsvField).join(','));
     });
 
     if ((batch.duplicates_summary || []).length > 0) {
@@ -1374,7 +1375,7 @@ export default function BulkUploadHistoryView({
                     {Object.entries(selectedBatch.mapping).map(([crmField, csvHeader]) => (
                       <div key={crmField} style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                         <span style={{ color: 'var(--text-secondary)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <FileText size={12} /> {crmField}
+                          <FileText size={12} /> {crmField === 'city_name' || crmField === 'City' ? 'Location Name' : crmField}
                         </span>
                         <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
                           ← {csvHeader}

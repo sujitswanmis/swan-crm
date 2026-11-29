@@ -311,5 +311,51 @@
       "is_active": true,
       "created_at": "2026-11-11T06:09:18.426Z"
     }
+  ],
+  "HQ-MAIN-01": [
+    {
+      "id": "TNT00001-B0001",
+      "company": "HQ-MAIN-01",
+      "tenant_id": null,
+      "tenant_code": "TNT00001",
+      "branch_code": "TNT00001-B0001",
+      "custom_code": "HQ",
+      "legacy_code": "HQ",
+      "branch_name": "HQ-MAIN-01 (Headquarters)",
+      "location_type": "Headquarters",
+      "address": "Main Office Complex",
+      "city": "Headquarters City",
+      "state": "Punjab",
+      "pincode": "",
+      "gstin": "",
+      "phone": "",
+      "email": "",
+      "incharge_name": "Director / Branch Head",
+      "is_active": true,
+      "created_at": "2026-11-28T17:37:41.599Z"
+    }
+  ],
+  "HQ": [
+    {
+      "id": "TNT00001-B0001",
+      "company": "HQ",
+      "tenant_id": null,
+      "tenant_code": "TNT00001",
+      "branch_code": "TNT00001-B0001",
+      "custom_code": "HQ",
+      "legacy_code": "HQ",
+      "branch_name": "HQ (Headquarters)",
+      "location_type": "Headquarters",
+      "address": "Main Office Complex",
+      "city": "Headquarters City",
+      "state": "Punjab",
+      "pincode": "",
+      "gstin": "",
+      "phone": "",
+      "email": "",
+      "incharge_name": "Director / Branch Head",
+      "is_active": true,
+      "created_at": "2026-11-29T12:07:38.138Z"
+    }
   ]
 }

@@ -236,7 +236,8 @@ export async function getPartyList(tenantId = DEFAULT_TENANT_ID, options = {}) {
         pincode: item.pincode || primaryAddress?.pincode || lead?.pin_code || lead?.pincode || '',
         tehsil: item.tehsil || lead?.tehsil_name || lead?.tehsil || '',
         block_name: item.block_name || lead?.block_name || '',
-        city_village: item.city_village || lead?.city_name || lead?.city || '',
+        city_village: item.city_village || meta.city_village || lead?.city_name || lead?.city || '',
+        sales_target_location_id: item.sales_target_location_id || meta.sales_target_location_id || lead?.sales_target_location_id || null,
         order_category: item.order_category || lead?.requirement || 'Rotavator',
         biz_contact_no_1: item.biz_contact_no_1 || meta.biz_contact_no_1 || lead?.business_contact_1 || item.primary_mobile || '',
         biz_contact_no_2: item.biz_contact_no_2 || meta.biz_contact_no_2 || lead?.business_contact_2 || '',
@@ -490,7 +491,7 @@ const VALID_PARTY_MASTER_COLUMNS = [
   'id', 'tenant_id', 'party_universal_code', 'firm_name', 'legal_name', 'trade_name',
   'constitution_type', 'business_nature', 'gstin', 'pan', 'cin', 'udyam_number',
   'official_email', 'primary_mobile', 'website', 'party_status', 'onboarding_stage',
-  'acquisition_source', 'source_lead_id', 'external_sap_code', 'created_by', 'created_at', 'updated_at'
+  'acquisition_source', 'source_lead_id', 'sales_target_location_id', 'external_sap_code', 'created_by', 'created_at', 'updated_at'
 ];
 
 const VALID_PARTY_STATUSES = [
@@ -575,15 +576,27 @@ export async function createPartyMaster(partyData, tenantId = DEFAULT_TENANT_ID,
     onboarding_stage: sanitizedStage,
     acquisition_source: cleanPartyData.acquisition_source || 'CRM_LEAD',
     source_lead_id: isUuid(cleanPartyData.source_lead_id) ? String(cleanPartyData.source_lead_id).trim() : null,
+    sales_target_location_id: isUuid(cleanPartyData.sales_target_location_id) ? String(cleanPartyData.sales_target_location_id).trim() : null,
     external_sap_code: cleanPartyData.external_sap_code || null,
     created_by: isUuid(cleanPartyData.created_by) ? String(cleanPartyData.created_by).trim() : null
   };
 
-  const { data: party, error } = await adminClient
+  let { data: party, error } = await adminClient
     .from('party_master')
     .insert([dbPayload])
     .select()
     .single();
+
+  if (error && String(error.message || '').includes('sales_target_location_id')) {
+    delete dbPayload.sales_target_location_id;
+    const retryRes = await adminClient
+      .from('party_master')
+      .insert([dbPayload])
+      .select()
+      .single();
+    party = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     console.error('Error in createPartyMaster inserting party_master:', error);
@@ -678,7 +691,7 @@ export async function createPartyMaster(partyData, tenantId = DEFAULT_TENANT_ID,
     'contact_person_name_2', 'contact_mobile_2_1', 'contact_mobile_2_2', 'contact_alt_mobile_2_1', 'contact_alt_mobile_2_2', 'contact_email_2_2', 'contact_alt_email_2_1',
     'contact_person_name_3', 'contact_mobile_3_1', 'contact_mobile_3_2', 'contact_alt_mobile_3_1', 'contact_alt_mobile_3_2', 'contact_email_3_1', 'contact_email_3_2', 'contact_alt_email_3_1',
     'biz_contact_no_1', 'biz_contact_no_2', 'biz_alt_no_1', 'biz_alt_no_2', 'biz_email_1', 'biz_email_2', 'biz_alt_email_1', 'biz_alt_email_2',
-    'state_name', 'district_name', 'tehsil', 'block_name', 'city_village', 'pincode', 'order_category',
+    'state_name', 'district_name', 'tehsil', 'block_name', 'city_village', 'sales_target_location_id', 'pincode', 'order_category',
     'parent_distributor_id', 'parent_dealer_id', 'dealership_type', 'showroom_area_sqft', 'billing_route_type',
     'billing_first_date', 'billing_first_amount', 'billing_first_status',
     'assigned_districts', 'headquarter_districts',
@@ -836,12 +849,24 @@ export async function updatePartyStep(partyId, stepName, stepData, tenantId = DE
   }
 
   // Update party master record safely
-  const { data: updated, error } = await adminClient
+  let { data: updated, error } = await adminClient
     .from('party_master')
     .update(updateFields)
     .eq('id', partyId)
     .select()
     .single();
+
+  if (error && String(error.message || '').includes('sales_target_location_id')) {
+    delete updateFields.sales_target_location_id;
+    const retryRes = await adminClient
+      .from('party_master')
+      .update(updateFields)
+      .eq('id', partyId)
+      .select()
+      .single();
+    updated = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     console.error('Error in updatePartyStep updating party_master:', error);
@@ -2030,6 +2055,25 @@ export async function bulkImportPartyMaster(partiesList = [], importMode = 'FULL
     const branchCodesPool = await generateBranchPartyCodesBatch(adminClient, branchCounts, tenantId);
     const branchCodeIndex = {};
 
+    // Pre-fetch Sales Target Locations once for fast O(1) lookup during bulk party import
+    const masterLocLookup = new Map();
+    try {
+      const { data: targetLocs } = await adminClient
+        .from('sales_target_locations')
+        .select('id, location_name_normalized, district_name')
+        .eq('tenant_id', tenantId)
+        .eq('status', 'ACTIVE');
+      (targetLocs || []).forEach(l => {
+        if (l.location_name_normalized) {
+          const distKey = `${l.location_name_normalized}|${String(l.district_name || '').trim().toLowerCase()}`;
+          masterLocLookup.set(distKey, l.id);
+          if (!masterLocLookup.has(l.location_name_normalized)) {
+            masterLocLookup.set(l.location_name_normalized, l.id);
+          }
+        }
+      });
+    } catch (_) {}
+
     for (let i = 0; i < partiesList.length; i++) {
       const row = partiesList[i];
       const rowIdx = i + 1;
@@ -2107,9 +2151,13 @@ export async function bulkImportPartyMaster(partiesList = [], importMode = 'FULL
 
       const stateName = String(row.state_name || row.state || row['State'] || 'Punjab').trim();
       const districtName = String(row.district_name || row.district || row['District'] || '').trim();
-      const cityVillage = String(row.city_village || row['City / Village'] || row.city || '').trim();
+      const cityVillage = String(row.location_name || row['Location Name'] || row.city_village || row['City / Village'] || row['City Name'] || row.city || '').trim();
       const blockName = String(row.block_name || row['Block Name'] || row.block || '').trim();
       const tehsilName = String(row.tehsil || row['Tehsil'] || cityVillage || '').trim();
+      const normCity = cityVillage.toLowerCase().replace(/\s+/g, ' ').trim();
+      const matchedTargetLocId = normCity
+        ? (masterLocLookup.get(`${normCity}|${districtName.toLowerCase()}`) || masterLocLookup.get(normCity) || null)
+        : null;
       const pincode = String(row.pincode || row['Pincode'] || row.pin_code || '').trim();
       const addressLine = String(row.address || row['Address'] || row.address_line_1 || '').trim();
 
@@ -2193,6 +2241,8 @@ export async function bulkImportPartyMaster(partiesList = [], importMode = 'FULL
           metaPayload[k] = String(row[k]).trim();
         }
       });
+      if (cityVillage) metaPayload.city_village = cityVillage;
+      if (matchedTargetLocId) metaPayload.sales_target_location_id = matchedTargetLocId;
 
       const serializedMeta = 'SWAN_PARTY_META:' + JSON.stringify(metaPayload);
 
@@ -2210,16 +2260,28 @@ export async function bulkImportPartyMaster(partiesList = [], importMode = 'FULL
         party_status: isFull ? 'Active' : 'Draft',
         onboarding_stage: isFull ? 'S08_Party_Activation' : 'S01_Registration',
         acquisition_source: 'CSV_BULK_IMPORT',
+        sales_target_location_id: matchedTargetLocId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       };
 
       // Insert party_master
-      const { data: createdParty, error: partyErr } = await adminClient
+      let { data: createdParty, error: partyErr } = await adminClient
         .from('party_master')
         .insert([dbPayload])
         .select()
         .single();
+
+      if (partyErr && String(partyErr.message || '').includes('sales_target_location_id')) {
+        delete dbPayload.sales_target_location_id;
+        const retryRes = await adminClient
+          .from('party_master')
+          .insert([dbPayload])
+          .select()
+          .single();
+        createdParty = retryRes.data;
+        partyErr = retryRes.error;
+      }
 
       if (partyErr || !createdParty) {
         results.skipped++;

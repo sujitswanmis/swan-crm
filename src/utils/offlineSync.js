@@ -45,6 +45,7 @@ export const DEFAULT_OFFLINE_RULES = {
     leadAssign: false,
     partyMasterEdit: true,
     locationMaster: false,
+    salesTargetLocations: false,
     orders: false,
     channelOperations: false,
     clientReport: false,
@@ -83,7 +84,14 @@ export const DEFAULT_OFFLINE_RULES = {
     settings: true
   },
   autoSyncOnReconnect: true,
-  maxQueueItemsPerDevice: 500
+  maxQueueItemsPerDevice: 500,
+  mobilePullToRefresh: {
+    enabled: true,
+    deadZonePx: 78,
+    pullThresholdPx: 195,
+    minDurationMs: 450,
+    minHoldMs: 150
+  }
 };
 
 export function getOfflineRules() {
@@ -98,6 +106,10 @@ export function getOfflineRules() {
         features: {
           ...DEFAULT_OFFLINE_RULES.features,
           ...(parsed.features || {})
+        },
+        mobilePullToRefresh: {
+          ...DEFAULT_OFFLINE_RULES.mobilePullToRefresh,
+          ...(parsed.mobilePullToRefresh || {})
         }
       };
     }
@@ -1324,7 +1336,7 @@ export const VALID_LEAD_DB_COLUMNS = new Set([
   'cp2_name', 'cp2_mobile_1', 'cp2_mobile_2', 'cp2_alt_1', 'cp2_alt_2',
   'cp2_email_1', 'cp2_email_2', 'cp3_name', 'cp3_mobile_1', 'cp3_mobile_2',
   'cp3_alt_1', 'cp3_alt_2', 'cp3_email_1', 'cp3_email_2', 'state_name',
-  'district_name', 'city_name', 'tehsil_name', 'block_name', 'pin_code',
+  'district_name', 'city_name', 'sales_target_location_id', 'tehsil_name', 'block_name', 'pin_code',
   'address', 'requirement', 'investment', 'buying_timeline'
 ]);
 

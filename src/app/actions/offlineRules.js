@@ -78,7 +78,33 @@ const DEFAULT_OFFLINE_RULES = {
     settings: true
   },
   autoSyncOnReconnect: true,
-  maxQueueItemsPerDevice: 500
+  maxQueueItemsPerDevice: 500,
+  mobilePullToRefresh: {
+    enabled: true,
+    deadZonePx: 78,
+    pullThresholdPx: 195,
+    minDurationMs: 450,
+    minHoldMs: 150
+  }
+};
+
+const parseClampedInt = (raw, fallbackVal, min, max) => {
+  if (raw === '' || raw === null || raw === undefined) return fallbackVal;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallbackVal;
+};
+
+const sanitizePullToRefresh = (incoming, fallback = DEFAULT_OFFLINE_RULES.mobilePullToRefresh) => {
+  const base = fallback || DEFAULT_OFFLINE_RULES.mobilePullToRefresh;
+  return {
+    enabled: typeof incoming?.enabled === 'boolean'
+      ? incoming.enabled
+      : (typeof base?.enabled === 'boolean' ? base.enabled : true),
+    deadZonePx: parseClampedInt(incoming?.deadZonePx, base?.deadZonePx ?? 78, 30, 250),
+    pullThresholdPx: parseClampedInt(incoming?.pullThresholdPx, base?.pullThresholdPx ?? 195, 80, 450),
+    minDurationMs: parseClampedInt(incoming?.minDurationMs, base?.minDurationMs ?? 450, 150, 1500),
+    minHoldMs: parseClampedInt(incoming?.minHoldMs, base?.minHoldMs ?? 150, 0, 1000)
+  };
 };
 
 /**
@@ -110,7 +136,11 @@ export async function getOfflineRuleSettings() {
         features: {
           ...DEFAULT_OFFLINE_RULES.features,
           ...(data.permissions.features || {})
-        }
+        },
+        mobilePullToRefresh: sanitizePullToRefresh(
+          data.permissions.mobilePullToRefresh,
+          DEFAULT_OFFLINE_RULES.mobilePullToRefresh
+        )
       }
     };
   } catch (err) {
@@ -167,6 +197,15 @@ export async function saveOfflineRuleSettings(newSettings) {
       ])
     );
 
+    const previousPullToRefresh = sanitizePullToRefresh(
+      existing?.permissions?.mobilePullToRefresh,
+      DEFAULT_OFFLINE_RULES.mobilePullToRefresh
+    );
+    const mobilePullToRefresh = sanitizePullToRefresh(
+      newSettings?.mobilePullToRefresh,
+      previousPullToRefresh
+    );
+
     const cleanSettings = {
       isOfflineEnabled: Boolean(newSettings.isOfflineEnabled),
       dailyQuotaHours: Math.min(24, Math.max(1, Number(newSettings.dailyQuotaHours) || 5)),
@@ -174,6 +213,7 @@ export async function saveOfflineRuleSettings(newSettings) {
       features,
       autoSyncOnReconnect: Boolean(newSettings.autoSyncOnReconnect),
       maxQueueItemsPerDevice: Math.min(2000, Math.max(50, Number(newSettings.maxQueueItemsPerDevice) || 500)),
+      mobilePullToRefresh,
       updated_at: new Date().toISOString(),
       updated_by: roleData?.emp_name || user.email
     };
@@ -194,7 +234,7 @@ export async function saveOfflineRuleSettings(newSettings) {
       await logAuditAction({
         action: 'Update Offline Rule',
         target: 'System Offline Policy',
-        details: `Updated offline mode: ${cleanSettings.isOfflineEnabled ? 'Enabled' : 'Disabled'}, Daily Quota: ${cleanSettings.dailyQuotaHours}h, Monthly Quota: ${cleanSettings.monthlyQuotaHours}h`
+        details: `Updated offline mode: ${cleanSettings.isOfflineEnabled ? 'Enabled' : 'Disabled'}, Daily Quota: ${cleanSettings.dailyQuotaHours}h, Monthly Quota: ${cleanSettings.monthlyQuotaHours}h, Mobile Pull-to-Refresh: ${mobilePullToRefresh.enabled ? `${mobilePullToRefresh.deadZonePx + mobilePullToRefresh.pullThresholdPx}px` : 'Disabled'}`
       });
     } catch (auditErr) {}
 

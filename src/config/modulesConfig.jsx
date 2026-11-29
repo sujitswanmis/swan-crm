@@ -1,7 +1,7 @@
 import React from 'react';
 import { INTEGRATION_PAGE, INTEGRATION_PAGES, CONFIG_MASTER_PAGES } from './integrationsConfig';
 import { WHATSAPP_LOG_PAGE, WHATSAPP_LOG_PERMISSION_ITEMS } from './whatsappMessageLogsConfig.js';
-import { Home, UserPlus, FileText, Users, Building2, CheckCircle, Archive, Globe, Bot, Shield, PhoneCall, Phone, MessageCircle, Settings2, PieChart, ShieldCheck, Clock, CheckSquare, WifiOff, GitMerge, Navigation, CalendarCheck } from 'lucide-react';
+import { Home, UserPlus, FileText, Users, Building2, CheckCircle, Archive, Globe, Bot, Shield, PhoneCall, Phone, MessageCircle, Settings2, PieChart, ShieldCheck, Clock, CheckSquare, WifiOff, GitMerge, Navigation, CalendarCheck, Target } from 'lucide-react';
 
 // Channel Operations / Daily Order Follow-up Sub-Item Groups (Aligned 1:1 with CRM Navigation Bar)
 export const CHANNEL_OPS_ORDER_TABS = [
@@ -101,7 +101,11 @@ export const MODULES_CONFIG = [
       { id: 'delegation', label: 'Delegation Tasks' },
       { id: 'checklist', label: 'Daily Checklists' },
       { id: 'attendance', label: 'Attendance Ops' },
-      { id: 'recruiter', label: 'Recruiter Hub' }
+      { id: 'recruiter', label: 'Recruiter Hub' },
+      { id: 'party-master-dashboard', label: 'Party Master Dashboard' },
+      { id: 'order-desk-calling', label: 'Order Desk Calling' },
+      { id: 'order-pipeline', label: 'Order Pipeline' },
+      { id: 'complaint-dashboard', label: 'Complaint Dashboard' }
     ],
     subItems: [
       { id: 'overview', label: 'Executive Overview' },
@@ -110,7 +114,11 @@ export const MODULES_CONFIG = [
       { id: 'delegation', label: 'Delegation Tasks' },
       { id: 'checklist', label: 'Daily Checklists' },
       { id: 'attendance', label: 'Attendance Ops' },
-      { id: 'recruiter', label: 'Recruiter Hub' }
+      { id: 'recruiter', label: 'Recruiter Hub' },
+      { id: 'party-master-dashboard', label: '📊 Party Master Dashboard' },
+      { id: 'order-desk-calling', label: '📞 Order Desk Calling' },
+      { id: 'order-pipeline', label: '📦 Order Pipeline' },
+      { id: 'complaint-dashboard', label: '⚠️ Complaint Dashboard' }
     ],
     roleDisplayNote: 'All tabs use Analytics Dashboard access.'
   },
@@ -339,6 +347,20 @@ export const MODULES_CONFIG = [
       { id: 'history', label: '11. Change History' }
     ]
   },
+  {
+    id: 'sales_target_locations',
+    path: 'sales_target_locations',
+    label: 'Sales Target & Locations',
+    category: 'Sales',
+    icon: <Target size={20} />,
+    subItemsType: 'tabs',
+    subItems: [
+      { id: 'dashboard', label: '🎯 Target Dashboard' },
+      { id: 'locations', label: '📍 Location Name Master' },
+      { id: 'assignments', label: '👥 Salesperson Area Mapping' },
+      { id: 'targets', label: '📊 Area Target Planner' }
+    ]
+  },
 
   // Purchase
   { id: 'mrp', path: 'mrp', label: 'MRP System', category: 'Purchase', icon: <Archive size={20} /> },
@@ -517,6 +539,7 @@ export const MODULES_CONFIG = [
       { id: 'complaints_config', label: 'Complaint Management Config' },
       { id: 'crm', label: 'CRM & Lead Config' },
       { id: 'recruiter_config', label: 'Recruiter Config' },
+      { id: 'recruiter_workload', label: 'Recruiter Workload Limits' },
       { id: 'notifications', label: 'Notifications & Alerts' },
       { id: 'departments', label: 'Manage Departments' },
       { id: 'targets', label: 'Targets & Performance' },

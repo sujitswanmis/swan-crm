@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import { ROLE_PRESETS } from '../utils/rolePresets';
+import { INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import { WHATSAPP_LOG_VIEW_IDS } from '@/config/whatsappMessageLogsConfig';
 import {
@@ -153,9 +154,10 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     return assignableModules.filter(module => {
       const matchLabel = (module.label || '').toLowerCase().includes(query);
       const matchCat = (module.category || '').toLowerCase().includes(query);
-      const matchSubs = (module.subItems || []).some(s => (s.label || '').toLowerCase().includes(query));
+      const matchSubs = (module.subItems || []).some(s => (s.label || '').toLowerCase().includes(query) || (s.tabLabel || '').toLowerCase().includes(query));
+      const matchGroups = (module.subItemGroups || []).some(g => (g.label || '').toLowerCase().includes(query));
       const matchTabs = (module.roleDisplayTabs || []).some(t => (t.label || '').toLowerCase().includes(query));
-      return matchLabel || matchCat || matchSubs || matchTabs;
+      return matchLabel || matchCat || matchSubs || matchGroups || matchTabs;
     });
   }, [assignableModules, query]);
 
@@ -247,9 +249,21 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     saveColumnWidths(next);
   };
 
-  // Permission resolution helpers
-  const getModulePerms = (moduleId) => {
-    const m = permissions[moduleId];
+  // Pure permission resolution helpers (safe inside functional setPermissions updaters)
+  const isSubViewOnlyItem = (mod, subId) => {
+    const isLocked = mod?.roleAssignable === false || mod?.masterAdminOnly === true;
+    return Boolean(
+      isLocked ||
+      mod?.viewOnly ||
+      subId === 'lead_dashboard' ||
+      subId === 'hourly_work' ||
+      (mod?.id === 'registration' && ['submitted', 'deleted'].includes(subId)) ||
+      (mod?.id === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId))
+    );
+  };
+
+  const getModulePermsFrom = (permState, moduleId) => {
+    const m = permState?.[moduleId];
     if (!m) return { view: false, add: false, edit: false, delete: false };
     if (m === true) return { view: true, add: true, edit: true, delete: false };
     if (m.view === false) return { view: false, add: false, edit: false, delete: false };
@@ -261,123 +275,337 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     };
   };
 
-  const getSubItemPerms = (moduleId, subId) => {
-    const parentPerms = getModulePerms(moduleId);
+  const getSubItemPermsFrom = (permState, moduleId, subId) => {
+    const parentPerms = getModulePermsFrom(permState, moduleId);
     if (!parentPerms.view) return { view: false, add: false, edit: false, delete: false };
     if (moduleId === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId)) {
-      return getSubItemPermissions(permissions, '', moduleId, subId);
+      return getSubItemPermissions(permState, '', moduleId, subId);
     }
-    const m = permissions[moduleId] || {};
+    if (moduleId === 'settings' && INTEGRATION_PAGE_IDS.includes(subId)) {
+      return getSubItemPermissions(permState, '', moduleId, subId);
+    }
+    const m = permState?.[moduleId] || {};
     const subs = m.sub_items || {};
-    const sub = subs[subId];
-    if (!sub) return { view: false, add: false, edit: false, delete: false };
-    if (sub === true) return { view: true, add: parentPerms.add, edit: parentPerms.edit, delete: parentPerms.delete };
-    if (sub.view === false) return { view: false, add: false, edit: false, delete: false };
-    return {
-      view: true,
-      add: (sub.add ?? true) && parentPerms.add,
-      edit: (sub.edit ?? true) && parentPerms.edit,
-      delete: sub.delete === true
-    };
+    if (subs && typeof subs === 'object' && subs[subId] !== undefined) {
+      const sub = subs[subId];
+      if (!sub || sub.view === false) return { view: false, add: false, edit: false, delete: false };
+      if (sub === true) return { view: true, add: parentPerms.add, edit: parentPerms.edit, delete: parentPerms.delete };
+      return {
+        view: true,
+        add: sub.add !== false && parentPerms.add,
+        edit: sub.edit !== false && parentPerms.edit,
+        delete: sub.delete === true
+      };
+    }
+    if (Array.isArray(m.assigned_steps) && !m.is_manager) {
+      if (!m.assigned_steps.includes(subId)) {
+        return { view: false, add: false, edit: false, delete: false };
+      }
+    }
+    return { view: false, add: false, edit: false, delete: false };
+  };
+
+  const getModulePerms = (moduleId) => getModulePermsFrom(permissions, moduleId);
+  const getSubItemPerms = (moduleId, subId) => getSubItemPermsFrom(permissions, moduleId, subId);
+
+  const materializeSubItems = (permState, mod) => {
+    const subs = {};
+    const rawSubs = (permState?.[mod.id] && typeof permState[mod.id] === 'object' && permState[mod.id].sub_items) || {};
+    const parentActive = getModulePermsFrom(permState, mod.id).view;
+    (mod.subItems || []).forEach(s => {
+      const existingPlat = typeof rawSubs[s.id] === 'object' ? rawSubs[s.id]?.platforms : undefined;
+      if (!parentActive) {
+        subs[s.id] = {
+          view: false,
+          add: false,
+          edit: false,
+          delete: false,
+          ...(existingPlat ? { platforms: existingPlat } : {})
+        };
+      } else {
+        const resolved = getSubItemPermsFrom(permState, mod.id, s.id);
+        const subViewOnly = isSubViewOnlyItem(mod, s.id);
+        subs[s.id] = {
+          view: resolved.view,
+          add: subViewOnly ? false : resolved.add,
+          edit: subViewOnly ? false : resolved.edit,
+          delete: subViewOnly ? false : resolved.delete,
+          ...(existingPlat ? { platforms: existingPlat } : {})
+        };
+      }
+    });
+    return subs;
   };
 
   // Permission Toggle Handlers
   const handleToggleModulePerm = (module, perm) => {
-    if (module.roleAssignable === false) return;
+    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
+    const currentlyActive = getModulePermsFrom(permissions, module.id).view;
+    if (perm === 'view' && !currentlyActive && module.subItems?.length) {
+      setExpandedModules(e => ({ ...e, [module.id]: true }));
+    }
     setPermissions(prev => {
-      const current = prev[module.id] || {};
-      const currentPerms = getModulePerms(module.id);
+      const current = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
+      const currentPerms = getModulePermsFrom(prev, module.id);
       const nextVal = !currentPerms[perm];
 
-      let updated = { ...current };
       if (perm === 'view') {
         if (!nextVal) {
-          // Disabling View disables all and unchecks sub-items
-          delete prev[module.id];
-          return { ...prev };
+          const nextState = { ...prev };
+          delete nextState[module.id];
+          if (module.id === 'registration') delete nextState.report;
+          return nextState;
         } else {
-          updated = {
+          const allowWrite = !module.viewOnly;
+          const updated = {
+            ...(current.platforms ? { platforms: current.platforms } : {}),
+            ...(current.is_manager ? { is_manager: true } : {}),
             view: true,
             read: true,
-            write: current.write ?? true,
-            add: current.add ?? true,
-            edit: current.edit ?? true,
-            delete: current.delete ?? false
+            write: allowWrite ? (current.write ?? true) : false,
+            add: allowWrite ? (current.add ?? true) : false,
+            edit: allowWrite ? (current.edit ?? true) : false,
+            delete: allowWrite ? (current.delete ?? false) : false
           };
           if (module.subItems?.length) {
-            setExpandedModules(e => ({ ...e, [module.id]: true }));
             const defaultSubs = {};
             module.subItems.forEach(s => {
-              defaultSubs[s.id] = { view: true, add: true, edit: true, delete: false };
+              const prevPlat = current.sub_items?.[s.id]?.platforms;
+              const subViewOnly = isSubViewOnlyItem(module, s.id);
+              defaultSubs[s.id] = {
+                view: true,
+                add: !subViewOnly,
+                edit: !subViewOnly,
+                delete: false,
+                ...(prevPlat ? { platforms: prevPlat } : {})
+              };
             });
             updated.sub_items = defaultSubs;
           }
+          return { ...prev, [module.id]: updated };
         }
       } else {
-        updated = {
+        const wasParentActive = currentPerms.view;
+        let nextSubs = current.sub_items;
+        if (module.subItems?.length) {
+          const baseSubs = materializeSubItems(prev, module);
+          nextSubs = { ...baseSubs };
+          module.subItems.forEach(s => {
+            if (isSubViewOnlyItem(module, s.id)) return;
+            if (!wasParentActive && nextVal) {
+              nextSubs[s.id] = { ...baseSubs[s.id], view: true, [perm]: true };
+            } else if (wasParentActive && baseSubs[s.id]?.view) {
+              nextSubs[s.id] = { ...baseSubs[s.id], [perm]: nextVal };
+            }
+          });
+        }
+        const updated = {
           ...current,
           [perm]: nextVal,
           view: true,
-          read: true
+          read: true,
+          ...(nextSubs ? { sub_items: nextSubs } : {})
         };
         if (perm === 'add') updated.write = nextVal;
+        return { ...prev, [module.id]: updated };
       }
-
-      return { ...prev, [module.id]: updated };
     });
   };
 
-  const handleToggleSubItemPerm = (moduleId, subId, perm) => {
+  const handleToggleSubItemPerm = (module, subId, perm) => {
+    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
     setPermissions(prev => {
-      const parent = prev[moduleId] || { view: true, read: true, write: true, add: true, edit: true };
-      const currentSubs = parent.sub_items || {};
-      const curSub = currentSubs[subId] || { view: false };
+      const parentPerms = getModulePermsFrom(prev, module.id);
+      const wasParentActive = parentPerms.view;
+      const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
+      const baseSubs = materializeSubItems(prev, module);
+      const curSub = baseSubs[subId] || { view: false, add: false, edit: false, delete: false };
       const nextVal = !curSub[perm];
+      const subViewOnly = isSubViewOnlyItem(module, subId);
 
-      let updatedSub = { ...curSub };
+      if (perm !== 'view' && subViewOnly) return prev;
+
+      let updatedSub;
       if (perm === 'view') {
         if (!nextVal) {
-          updatedSub = { view: false, add: false, edit: false, delete: false };
+          updatedSub = {
+            ...(curSub.platforms ? { platforms: curSub.platforms } : {}),
+            view: false,
+            add: false,
+            edit: false,
+            delete: false
+          };
         } else {
-          updatedSub = { view: true, add: curSub.add ?? true, edit: curSub.edit ?? true, delete: curSub.delete ?? false };
+          updatedSub = {
+            ...(curSub.platforms ? { platforms: curSub.platforms } : {}),
+            view: true,
+            add: subViewOnly ? false : (wasParentActive ? parentPerms.add : true),
+            edit: subViewOnly ? false : (wasParentActive ? parentPerms.edit : true),
+            delete: false
+          };
         }
       } else {
-        updatedSub = { ...curSub, [perm]: nextVal, view: true };
+        updatedSub = {
+          ...curSub,
+          [perm]: nextVal,
+          ...(nextVal ? { view: true } : {})
+        };
       }
+
+      const nextSubs = { ...baseSubs, [subId]: updatedSub };
+      const activeSubCount = (module.subItems || []).filter(s => nextSubs[s.id]?.view === true).length;
+
+      if (activeSubCount === 0) {
+        const nextState = { ...prev };
+        delete nextState[module.id];
+        if (module.id === 'registration') delete nextState.report;
+        return nextState;
+      }
+
+      const anyAdd = (module.subItems || []).some(s => nextSubs[s.id]?.view && nextSubs[s.id]?.add);
+      const anyEdit = (module.subItems || []).some(s => nextSubs[s.id]?.view && nextSubs[s.id]?.edit);
+      const anyDelete = (module.subItems || []).some(s => nextSubs[s.id]?.view && nextSubs[s.id]?.delete);
+
+      const updatedMod = {
+        ...currentRawParent,
+        view: true,
+        read: true,
+        sub_items: nextSubs
+      };
+
+      if (module.viewOnly) {
+        updatedMod.add = false;
+        updatedMod.write = false;
+        updatedMod.edit = false;
+        updatedMod.delete = false;
+      } else if (!wasParentActive) {
+        updatedMod.add = anyAdd || perm === 'view';
+        updatedMod.write = anyAdd || perm === 'view';
+        updatedMod.edit = anyEdit || perm === 'view';
+        updatedMod.delete = anyDelete;
+      } else if (perm !== 'view') {
+        if (nextVal) {
+          updatedMod[perm] = true;
+          if (perm === 'add') updatedMod.write = true;
+        } else {
+          updatedMod.add = anyAdd;
+          updatedMod.write = anyAdd;
+          updatedMod.edit = anyEdit;
+          updatedMod.delete = anyDelete;
+        }
+      }
+
+      return { ...prev, [module.id]: updatedMod };
+    });
+  };
+
+  const handleSelectAllSubItems = (module, perm, value) => {
+    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
+    setPermissions(prev => {
+      if (perm === 'view' && !value) {
+        const nextState = { ...prev };
+        delete nextState[module.id];
+        if (module.id === 'registration') delete nextState.report;
+        return nextState;
+      }
+
+      const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
+      const baseSubs = materializeSubItems(prev, module);
+      const newSubs = { ...baseSubs };
+
+      (module.subItems || []).forEach(sub => {
+        const cur = baseSubs[sub.id] || {};
+        const subViewOnly = isSubViewOnlyItem(module, sub.id);
+        if (perm === 'view') {
+          newSubs[sub.id] = {
+            ...(cur.platforms ? { platforms: cur.platforms } : {}),
+            view: true,
+            add: subViewOnly ? false : true,
+            edit: subViewOnly ? false : true,
+            delete: false
+          };
+        } else {
+          newSubs[sub.id] = {
+            ...cur,
+            view: value ? true : cur.view,
+            [perm]: subViewOnly ? false : value
+          };
+        }
+      });
+
+      const anyAdd = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.add);
+      const anyEdit = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.edit);
+      const anyDelete = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.delete);
 
       return {
         ...prev,
-        [moduleId]: {
-          ...parent,
+        [module.id]: {
+          ...currentRawParent,
           view: true,
           read: true,
-          sub_items: {
-            ...currentSubs,
-            [subId]: updatedSub
-          }
+          add: module.viewOnly ? false : anyAdd,
+          write: module.viewOnly ? false : anyAdd,
+          edit: module.viewOnly ? false : anyEdit,
+          delete: module.viewOnly ? false : anyDelete,
+          sub_items: newSubs
         }
       };
     });
   };
 
-  const handleSelectAllSubItems = (module, perm, value) => {
+  const handleToggleGroupSubItems = (module, group) => {
+    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
     setPermissions(prev => {
-      const parent = prev[module.id] || { view: true, read: true, write: true, add: true, edit: true };
-      const newSubs = { ...(parent.sub_items || {}) };
-      (module.subItems || []).forEach(sub => {
-        const cur = newSubs[sub.id] || {};
-        newSubs[sub.id] = {
-          ...cur,
-          [perm]: value,
-          ...(value && perm !== 'view' ? { view: true } : {})
-        };
+      const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
+      const baseSubs = materializeSubItems(prev, module);
+      const groupIds = (group.subItems || []).map(s => s.id);
+      const allGroupOn = groupIds.length > 0 && groupIds.every(id => baseSubs[id]?.view === true);
+      const newSubs = { ...baseSubs };
+
+      groupIds.forEach(id => {
+        const cur = newSubs[id] || {};
+        const subViewOnly = isSubViewOnlyItem(module, id);
+        if (allGroupOn) {
+          newSubs[id] = {
+            ...(cur.platforms ? { platforms: cur.platforms } : {}),
+            view: false,
+            add: false,
+            edit: false,
+            delete: false
+          };
+        } else {
+          newSubs[id] = {
+            ...(cur.platforms ? { platforms: cur.platforms } : {}),
+            view: true,
+            add: !subViewOnly,
+            edit: !subViewOnly,
+            delete: false
+          };
+        }
       });
+
+      const activeSubCount = (module.subItems || []).filter(s => newSubs[s.id]?.view === true).length;
+      if (activeSubCount === 0) {
+        const nextState = { ...prev };
+        delete nextState[module.id];
+        if (module.id === 'registration') delete nextState.report;
+        return nextState;
+      }
+
+      const anyAdd = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.add);
+      const anyEdit = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.edit);
+      const anyDelete = (module.subItems || []).some(s => newSubs[s.id]?.view && newSubs[s.id]?.delete);
+
       return {
         ...prev,
         [module.id]: {
-          ...parent,
-          view: value || parent.view,
+          ...currentRawParent,
+          view: true,
           read: true,
+          add: module.viewOnly ? false : anyAdd,
+          write: module.viewOnly ? false : anyAdd,
+          edit: module.viewOnly ? false : anyEdit,
+          delete: module.viewOnly ? false : anyDelete,
           sub_items: newSubs
         }
       };
@@ -700,20 +928,33 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         const subItems = {};
         def.subItems.forEach(s => {
           const sRaw = raw.sub_items?.[s.id];
+          const subViewOnly = isSubViewOnlyItem(def, s.id);
           if (sRaw?.view) {
             const cleanSubPlatforms = cleanPlatformsForSave(sRaw.platforms);
             subItems[s.id] = {
               view: true,
-              add: sRaw.add ?? true,
-              edit: sRaw.edit ?? true,
-              delete: sRaw.delete === true,
+              add: subViewOnly ? false : (sRaw.add ?? true),
+              edit: subViewOnly ? false : (sRaw.edit ?? true),
+              delete: subViewOnly ? false : (sRaw.delete === true),
               ...(cleanSubPlatforms ? { platforms: cleanSubPlatforms } : {})
             };
+          } else {
+            subItems[s.id] = { view: false, add: false, edit: false, delete: false };
           }
         });
         modPerms.sub_items = subItems;
         if (modId === 'leads' || modId === 'recruiter') {
           modPerms.assigned_steps = Object.keys(subItems).filter(k => subItems[k].view === true);
+        }
+        if (modId === 'registration' && subItems.report?.view) {
+          finalPermissions.report = {
+            view: true,
+            read: true,
+            add: !!subItems.report.add,
+            write: !!subItems.report.add,
+            edit: !!subItems.report.edit,
+            delete: !!subItems.report.delete
+          };
         }
       }
       finalPermissions[modId] = modPerms;
@@ -1289,12 +1530,16 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
 
                         {catModules.map(module => {
                           const mPerms = getModulePerms(module.id);
-                          const locked = module.roleAssignable === false;
+                          const locked = module.roleAssignable === false || module.masterAdminOnly === true;
                           const children = module.subItems || [];
+                          const groups = module.subItemGroups || [];
+                          const pageCount = children.filter(child => !child.pageId).length + groups.length;
                           const hasSubs = children.length > 0;
                           const expanded = isExpanded(module.id, children);
                           const isSpecialManager = module.id === 'leads' || module.id === 'recruiter';
                           const mAccess = permissions[module.id] || {};
+                          const activeSubCount = hasSubs ? children.filter(s => getSubItemPerms(module.id, s.id).view).length : 0;
+                          const isPartialSubs = hasSubs && activeSubCount > 0 && activeSubCount < children.length;
 
                           return (
                             <React.Fragment key={module.id}>
@@ -1335,21 +1580,28 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                     )}
 
                                     <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                      <span style={{ fontWeight: mPerms.view ? 700 : 500, color: 'var(--text-primary)' }}>
+                                      <span
+                                        onClick={() => hasSubs && toggleExpanded(module.id, children)}
+                                        style={{ fontWeight: mPerms.view ? 700 : 500, color: 'var(--text-primary)', cursor: hasSubs ? 'pointer' : 'default' }}
+                                      >
                                         {module.label}
                                       </span>
                                       {hasSubs && (
                                         <span
+                                          onClick={() => toggleExpanded(module.id, children)}
                                           style={{
                                             fontSize: '0.7rem',
-                                            padding: '0.1rem 0.4rem',
+                                            padding: '0.1rem 0.45rem',
                                             borderRadius: '10px',
-                                            background: 'var(--border-light)',
-                                            color: 'var(--text-secondary)',
-                                            fontWeight: 600
+                                            background: activeSubCount > 0 ? '#dbeafe' : 'var(--border-light)',
+                                            color: activeSubCount > 0 ? '#1d4ed8' : 'var(--text-secondary)',
+                                            fontWeight: 600,
+                                            cursor: 'pointer'
                                           }}
                                         >
-                                          {children.length} Tabs
+                                          {activeSubCount > 0
+                                            ? `${activeSubCount}/${children.length} Tabs`
+                                            : (groups.length ? `${pageCount} Pages` : `${children.length} Tabs`)}
                                         </span>
                                       )}
                                       {locked && (
@@ -1365,6 +1617,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                 <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
                                   <input
                                     type="checkbox"
+                                    ref={el => { if (el) el.indeterminate = isPartialSubs; }}
                                     checked={mPerms.view}
                                     disabled={locked}
                                     onChange={() => handleToggleModulePerm(module, 'view')}
@@ -1380,9 +1633,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                     <input
                                       type="checkbox"
                                       checked={mPerms.add}
-                                      disabled={!mPerms.view}
+                                      disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'add')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#16a34a', cursor: !mPerms.view ? 'not-allowed' : 'pointer' }}
+                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#16a34a', cursor: locked ? 'not-allowed' : 'pointer' }}
                                     />
                                   )}
                                 </td>
@@ -1395,9 +1648,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                     <input
                                       type="checkbox"
                                       checked={mPerms.edit}
-                                      disabled={!mPerms.view}
+                                      disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'edit')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#d97706', cursor: !mPerms.view ? 'not-allowed' : 'pointer' }}
+                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#d97706', cursor: locked ? 'not-allowed' : 'pointer' }}
                                     />
                                   )}
                                 </td>
@@ -1410,9 +1663,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                     <input
                                       type="checkbox"
                                       checked={mPerms.delete}
-                                      disabled={!mPerms.view}
+                                      disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'delete')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#dc2626', cursor: !mPerms.view ? 'not-allowed' : 'pointer' }}
+                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#dc2626', cursor: locked ? 'not-allowed' : 'pointer' }}
                                     />
                                   )}
                                 </td>
@@ -1509,31 +1762,89 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                   {children.map(sub => {
                                     const subPerms = getSubItemPerms(module.id, sub.id);
                                     const subRawPlatforms = mAccess?.sub_items?.[sub.id]?.platforms || null;
-                                    const isSubViewOnly = sub.id === 'lead_dashboard' || sub.id === 'hourly_work' || module.viewOnly;
+                                    const isSubViewOnly = isSubViewOnlyItem(module, sub.id);
+                                    const group = groups.find(item => item.id === sub.pageId);
+                                    const firstInGroup = group?.subItems[0]?.id === sub.id;
+                                    const groupActiveCount = firstInGroup
+                                      ? group.subItems.filter(gs => getSubItemPerms(module.id, gs.id).view).length
+                                      : 0;
+                                    const groupAllChecked = firstInGroup && group.subItems.length > 0 && groupActiveCount === group.subItems.length;
+                                    const groupSomeChecked = firstInGroup && groupActiveCount > 0 && groupActiveCount < group.subItems.length;
 
                                     return (
+                                      <React.Fragment key={sub.id}>
+                                      {firstInGroup && (
+                                        <tr style={{ background: 'var(--nav-hover-bg, rgba(37, 99, 235, 0.05))' }}>
+                                          <td
+                                            style={{
+                                              padding: '0.65rem 0.8rem 0.65rem 2.8rem',
+                                              fontWeight: 700,
+                                              fontSize: '0.86rem',
+                                              color: 'var(--text-primary)',
+                                              borderBottom: '1px solid var(--border-light)',
+                                              borderTop: '1px solid var(--border-light)'
+                                            }}
+                                          >
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                              <span>{group.label}</span>
+                                              <span
+                                                style={{
+                                                  fontSize: '0.72rem',
+                                                  fontWeight: 600,
+                                                  padding: '0.1rem 0.45rem',
+                                                  borderRadius: '8px',
+                                                  background: groupActiveCount > 0 ? '#dbeafe' : 'var(--bg-surface)',
+                                                  border: '1px solid var(--border-light)',
+                                                  color: groupActiveCount > 0 ? '#1d4ed8' : 'var(--text-secondary)'
+                                                }}
+                                              >
+                                                {groupActiveCount > 0
+                                                  ? `${groupActiveCount}/${group.subItems.length} Tabs`
+                                                  : `${group.subItems.length} ${group.subItems.length === 1 ? 'Tab' : 'Tabs'}`}
+                                              </span>
+                                            </div>
+                                          </td>
+                                          <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)', borderTop: '1px solid var(--border-light)' }}>
+                                            <input
+                                              type="checkbox"
+                                              ref={el => { if (el) el.indeterminate = groupSomeChecked; }}
+                                              checked={groupAllChecked}
+                                              disabled={locked}
+                                              title={`Toggle all tabs in ${group.label}`}
+                                              onChange={() => handleToggleGroupSubItems(module, group)}
+                                              style={{ width: '1rem', height: '1rem', accentColor: '#0284c7', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                            />
+                                          </td>
+                                          <td
+                                            colSpan={COLUMN_COUNT - 2}
+                                            style={{
+                                              borderBottom: '1px solid var(--border-light)',
+                                              borderTop: '1px solid var(--border-light)'
+                                            }}
+                                          />
+                                        </tr>
+                                      )}
                                       <tr
-                                        key={sub.id}
                                         style={{
                                           background: subPerms.view ? 'var(--bg-surface)' : 'var(--bg-primary)'
                                         }}
                                       >
                                         <td
                                           style={{
-                                            padding: '0.45rem 0.8rem 0.45rem 2.8rem',
+                                            padding: group ? '0.45rem 0.8rem 0.45rem 4rem' : '0.45rem 0.8rem 0.45rem 2.8rem',
                                             borderBottom: '1px solid var(--border-light)',
                                             color: subPerms.view ? 'var(--text-primary)' : 'var(--text-secondary)'
                                           }}
                                         >
-                                          ↳ {sub.label}
+                                          ↳ {group ? sub.tabLabel : sub.label}
                                         </td>
                                         <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
                                           <input
                                             type="checkbox"
                                             checked={subPerms.view}
-                                            disabled={!mPerms.view}
-                                            onChange={() => handleToggleSubItemPerm(module.id, sub.id, 'view')}
-                                            style={{ width: '1rem', height: '1rem', accentColor: '#0284c7', cursor: !mPerms.view ? 'not-allowed' : 'pointer' }}
+                                            disabled={locked}
+                                            onChange={() => handleToggleSubItemPerm(module, sub.id, 'view')}
+                                            style={{ width: '1rem', height: '1rem', accentColor: '#0284c7', cursor: locked ? 'not-allowed' : 'pointer' }}
                                           />
                                         </td>
                                         <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
@@ -1543,9 +1854,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                             <input
                                               type="checkbox"
                                               checked={subPerms.add}
-                                              disabled={!subPerms.view}
-                                              onChange={() => handleToggleSubItemPerm(module.id, sub.id, 'add')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#16a34a', cursor: !subPerms.view ? 'not-allowed' : 'pointer' }}
+                                              disabled={locked}
+                                              onChange={() => handleToggleSubItemPerm(module, sub.id, 'add')}
+                                              style={{ width: '1rem', height: '1rem', accentColor: '#16a34a', cursor: locked ? 'not-allowed' : 'pointer' }}
                                             />
                                           )}
                                         </td>
@@ -1556,9 +1867,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                             <input
                                               type="checkbox"
                                               checked={subPerms.edit}
-                                              disabled={!subPerms.view}
-                                              onChange={() => handleToggleSubItemPerm(module.id, sub.id, 'edit')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#d97706', cursor: !subPerms.view ? 'not-allowed' : 'pointer' }}
+                                              disabled={locked}
+                                              onChange={() => handleToggleSubItemPerm(module, sub.id, 'edit')}
+                                              style={{ width: '1rem', height: '1rem', accentColor: '#d97706', cursor: locked ? 'not-allowed' : 'pointer' }}
                                             />
                                           )}
                                         </td>
@@ -1569,9 +1880,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                             <input
                                               type="checkbox"
                                               checked={subPerms.delete}
-                                              disabled={!subPerms.view}
-                                              onChange={() => handleToggleSubItemPerm(module.id, sub.id, 'delete')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#dc2626', cursor: !subPerms.view ? 'not-allowed' : 'pointer' }}
+                                              disabled={locked}
+                                              onChange={() => handleToggleSubItemPerm(module, sub.id, 'delete')}
+                                              style={{ width: '1rem', height: '1rem', accentColor: '#dc2626', cursor: locked ? 'not-allowed' : 'pointer' }}
                                             />
                                           )}
                                         </td>
@@ -1584,6 +1895,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                           />
                                         </td>
                                       </tr>
+                                      </React.Fragment>
                                     );
                                   })}
                                 </>

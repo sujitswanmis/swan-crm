@@ -81,6 +81,7 @@ export default function GlobalMobileTelemetryTracker({
   const [mandatoryGaps, setMandatoryGaps] = useState({ needsLocation: false, needsBattery: false });
   const isPunchedInRef = useRef(false);
   const lastHealthReportRef = useRef({ at: 0, sig: '' });
+  const rescueInFlightRef = useRef(false);
 
   // Universal Lightweight App Version & Device Health Audit:
   // Runs for ALL authenticated users & platforms (Android APK, iOS, Mobile Web, Windows Desktop App)
@@ -138,6 +139,42 @@ export default function GlobalMobileTelemetryTracker({
           };
           if (st?.appVersionCode) {
             try { window.localStorage?.setItem('spc_android_version_code', String(st.appVersionCode)); } catch {}
+          }
+          // Universal Queue Rescue & Zombie Service Cleanup for non-LIVE_TRACKING roles:
+          // Flush any leftover queued offline GPS points before cleanly stopping an obsolete background service.
+          if (!isFieldForce) {
+            const pendingCount = Number(st?.pendingCount || 0);
+            if (pendingCount > 0 && !rescueInFlightRef.current && typeof plugin.startTracking === 'function') {
+              rescueInFlightRef.current = true;
+              (async () => {
+                try {
+                  const tokenRes = await issueFieldTelemetryToken({
+                    userId,
+                    company: company || 'TNT00001',
+                    branchCode: branchCode || null
+                  });
+                  if (tokenRes?.success && tokenRes?.token) {
+                    await plugin.startTracking({
+                      userId,
+                      company: company || 'TNT00001',
+                      branchCode: branchCode || '',
+                      endpointUrl: window.location.origin,
+                      token: tokenRes.token
+                    });
+                    await plugin.flushNow?.();
+                    await new Promise((r) => setTimeout(r, 4000));
+                    const st2 = await plugin.getStatus?.().catch(() => null);
+                    if (Number(st2?.pendingCount || 0) === 0) {
+                      await plugin.stopTracking?.();
+                    }
+                  }
+                } catch {} finally {
+                  rescueInFlightRef.current = false;
+                }
+              })();
+            } else if (pendingCount === 0 && st?.running && typeof plugin.stopTracking === 'function') {
+              try { await plugin.stopTracking(); } catch {}
+            }
           }
           if (typeof plugin.getFcmToken === 'function') {
             try {
@@ -233,7 +270,7 @@ export default function GlobalMobileTelemetryTracker({
       window.removeEventListener('focus', onWake);
       window.removeEventListener('online', onWake);
     };
-  }, [userId, company, branchCode]);
+  }, [userId, company, branchCode, isFieldForce]);
 
   useEffect(() => {
     if (!userId || typeof window === 'undefined') return;
@@ -303,8 +340,8 @@ export default function GlobalMobileTelemetryTracker({
         const raw = window.localStorage?.getItem(tokenStorageKey);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        // Signed token TTL is 7 days; reuse safely up to 5 days when offline or unreachable
-        if (parsed?.token && parsed?.savedAt && (Date.now() - Number(parsed.savedAt)) < 5 * 24 * 3600 * 1000) {
+        // Signed token TTL is 30 days; reuse safely up to 25 days when offline or unreachable
+        if (parsed?.token && parsed?.savedAt && (Date.now() - Number(parsed.savedAt)) < 25 * 24 * 3600 * 1000) {
           return String(parsed.token);
         }
       } catch {}
@@ -716,14 +753,51 @@ export default function GlobalMobileTelemetryTracker({
         const plugin = getNativeTrackerPlugin();
         // Flush any buffered offline breadcrumbs BEFORE stopping the native upload executor
         await syncQueuedPings();
-        if (plugin && nativeServiceActive && typeof plugin.flushNow === 'function') {
-          try {
-            await plugin.flushNow();
-            await new Promise((r) => setTimeout(r, 1200));
-          } catch {}
-        }
-        if (plugin && typeof plugin.stopTracking === 'function') {
-          try { await plugin.stopTracking(); } catch {}
+        if (plugin) {
+          const st = typeof plugin.getStatus === 'function' ? await plugin.getStatus().catch(() => null) : null;
+          const hasPendingNative = Number(st?.pendingCount || 0) > 0;
+          if (hasPendingNative) {
+            // Ensure a valid telemetry token is persisted in SharedPreferences if employee punched out via web/desktop
+            if (!nativeServiceActive && typeof plugin.startTracking === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+              try {
+                let rescueToken = readCachedTelemetryToken();
+                if (!rescueToken) {
+                  const tokenRes = await issueFieldTelemetryToken({
+                    userId,
+                    company: company || 'TNT00001',
+                    branchCode: branchCode || null
+                  });
+                  if (tokenRes?.success && tokenRes?.token) {
+                    rescueToken = tokenRes.token;
+                    saveCachedTelemetryToken(rescueToken);
+                  }
+                }
+                if (rescueToken) {
+                  await plugin.startTracking({
+                    userId,
+                    company: company || 'TNT00001',
+                    branchCode: branchCode || '',
+                    endpointUrl: window.location.origin,
+                    token: rescueToken
+                  });
+                }
+              } catch {}
+            }
+            if (typeof plugin.flushNow === 'function') {
+              try {
+                await plugin.flushNow();
+                await new Promise((r) => setTimeout(r, 2500));
+              } catch {}
+            }
+          } else if (nativeServiceActive && typeof plugin.flushNow === 'function') {
+            try {
+              await plugin.flushNow();
+              await new Promise((r) => setTimeout(r, 1200));
+            } catch {}
+          }
+          if (typeof plugin.stopTracking === 'function') {
+            try { await plugin.stopTracking(); } catch {}
+          }
         }
         if (watchId !== null) {
           try { navigator.geolocation?.clearWatch(watchId); } catch {}

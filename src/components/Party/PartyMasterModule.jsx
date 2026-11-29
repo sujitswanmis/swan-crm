@@ -363,6 +363,7 @@ export default function PartyMasterModule({
     tehsil: '',
     block_name: '',
     city_village: '',
+    sales_target_location_id: null,
     pincode: '',
     order_category: 'Rotavator',
     
@@ -988,7 +989,7 @@ export default function PartyMasterModule({
       'Email',
       'State',
       'District',
-      'Tehsil / City',
+      'Location Name',
       'Pincode',
       'GSTIN',
       'PAN',
@@ -1575,6 +1576,7 @@ export default function PartyMasterModule({
       tehsil: '',
       block_name: '',
       city_village: '',
+      sales_target_location_id: null,
       pincode: '',
       order_category: 'Rotavator',
       biz_contact_no_1: '',
@@ -1657,6 +1659,7 @@ export default function PartyMasterModule({
       tehsil: party.tehsil || lead.tehsil_name || lead.tehsil || '',
       block_name: party.block_name || lead.block_name || '',
       city_village: party.city_village || lead.city_name || lead.city || '',
+      sales_target_location_id: party.sales_target_location_id || lead.sales_target_location_id || null,
       pincode: party.pincode || lead.pin_code || lead.pincode || '',
       order_category: party.order_category || lead.requirement || 'Rotavator',
       biz_contact_no_1: party.biz_contact_no_1 || party.meta?.biz_contact_no_1 || party.primary_mobile || lead.business_contact_1 || lead.phone || '',
@@ -3983,7 +3986,7 @@ export default function PartyMasterModule({
                           { key: 'email', label: 'Official Business Email' },
                           { key: 'state', label: 'State' },
                           { key: 'district', label: 'District' },
-                          { key: 'tehsilCity', label: 'Tehsil / City / Village' },
+                          { key: 'tehsilCity', label: 'Location Name' },
                           { key: 'gstin', label: 'GSTIN' },
                           { key: 'pan', label: 'PAN' },
                           { key: 'billingRoute', label: 'Billing Route Type' },
@@ -4197,8 +4200,8 @@ export default function PartyMasterModule({
                   {/* 13. District */}
                   {visibleColumns.district !== false && <th style={{ padding: '0.8rem 0.85rem' }}>District</th>}
 
-                  {/* 14. Tehsil / City */}
-                  {visibleColumns.tehsilCity !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Tehsil / City</th>}
+                  {/* 14. Location Name */}
+                  {visibleColumns.tehsilCity !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Location Name</th>}
 
                   {/* 15. GSTIN */}
                   {visibleColumns.gstin !== false && <th style={{ padding: '0.8rem 0.85rem' }}>GSTIN</th>}
@@ -4413,10 +4416,10 @@ export default function PartyMasterModule({
                           </td>
                         )}
 
-                        {/* 14. Tehsil / City */}
+                        {/* 14. Location Name */}
                         {visibleColumns.tehsilCity !== false && (
                           <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-secondary)' }}>
-                            {p.tehsil || p.city_village || '-'}
+                            {p.city_village || p.tehsil || '-'}
                           </td>
                         )}
 
@@ -5061,7 +5064,7 @@ export default function PartyMasterModule({
                       <span style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.tehsil || '-'}</span>
                     </div>
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>City / Village & Pin</span>
+                      <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Location Name & Pin</span>
                       <span style={{ color: 'var(--text-primary, #0f172a)' }}>
                         {view360Party.city_village || '-'} {view360Party.pincode ? `(${view360Party.pincode})` : ''}
                       </span>

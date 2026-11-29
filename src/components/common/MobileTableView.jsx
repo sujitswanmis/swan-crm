@@ -45,10 +45,10 @@ export function TableViewToggle({ view, onChange, style }) {
     <div role="group" aria-label="Data view" style={{
       display: 'inline-flex',
       alignItems: 'center',
-      background: '#f1f5f9',
+      background: 'var(--bg-primary, #f1f5f9)',
       padding: '0.2rem',
       borderRadius: '8px',
-      border: '1px solid #cbd5e1',
+      border: '1px solid var(--border-light, #cbd5e1)',
       marginLeft: 'auto',
       userSelect: 'none',
       flexShrink: 0,
@@ -75,8 +75,8 @@ export function TableViewToggle({ view, onChange, style }) {
             cursor: 'pointer',
             lineHeight: 1.2,
             whiteSpace: 'nowrap',
-            background: view === mode ? '#ffffff' : 'transparent',
-            color: view === mode ? '#1e293b' : '#64748b',
+            background: view === mode ? 'var(--bg-surface, #ffffff)' : 'transparent',
+            color: view === mode ? 'var(--text-primary, #1e293b)' : 'var(--text-secondary, #64748b)',
             boxShadow: view === mode ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
           }}
         >

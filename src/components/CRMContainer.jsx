@@ -59,6 +59,7 @@ const CallCenterModule = dynamic(() => import('./CallCenter/CallCenterModule'), 
 const PartyMasterModule = dynamic(() => import('./Party/PartyMasterModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const ChannelOperationsModule = dynamic(() => import('./Party/ChannelOperationsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const LocationManagementModule = dynamic(() => import('./Location/LocationManagementModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
+const SalesTargetLocationsModule = dynamic(() => import('./SalesTargets/SalesTargetLocationsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const AttendanceModule = dynamic(() => import('./Attendance/AttendanceModule'), { loading: () => <WorkspaceSkeleton variant="attendance" /> });
 const TeamManagement = dynamic(() => import('@/components/TeamManagement'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const UserManagementContainer = dynamic(() => import('@/components/UserManagement/UserManagementContainer'), { loading: () => <WorkspaceSkeleton variant="table" /> });
@@ -127,6 +128,7 @@ const SETTINGS_MODULE_ITEMS = [
   { id: 'complaints_config', label: 'Complaint Management Config', icon: AlertTriangle },
   { id: 'crm', label: 'CRM & Lead Config', icon: Settings2 },
   { id: 'recruiter_config', label: 'Recruiter Config', icon: UserCheck },
+  { id: 'recruiter_workload', label: 'Recruiter Workload Limits', icon: Sliders },
   { id: 'notifications', label: 'Notifications & Alerts', icon: Bell },
   { id: 'departments', label: 'Manage Departments', icon: Layers },
   { id: 'targets', label: 'Targets & Performance', icon: Target },
@@ -272,6 +274,7 @@ export function isModuleVisibleOnPlatform(tabId, moduleAccess = {}, userRole = '
     baseId === 'dashboard' ? ['analytics'] :
     baseId === 'ai' ? ['ai', 'new_swan_ai'] :
     baseId === 'location_master' || baseId === 'location_territory' || baseId === 'location-master' ? ['location_master', 'location_territory'] :
+    baseId === 'sales_target_locations' || baseId === 'sales-target-locations' ? ['sales_target_locations'] :
     [baseId];
 
   // If any resolved module object explicitly blocks the active platform, deny on this platform
@@ -312,7 +315,7 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
   if (tabId === 'ai') return moduleAccess['ai']?.view === true || moduleAccess['new_swan_ai']?.view === true;
   if (tabId === 'callcenter') return moduleAccess['callcenter']?.view === true;
   if (tabId === 'registration') return moduleAccess['registration']?.view === true;
-  if (tabId === 'report') return moduleAccess['report']?.view === true;
+  if (tabId === 'report') return moduleAccess['report']?.view === true || getSubItemPermissions(moduleAccess, userRole, 'registration', 'report').view === true;
   if (tabId === 'leads') return moduleAccess['leads']?.view === true;
   if (tabId === 'orders') return moduleAccess['orders']?.view === true;
   if (tabId === 'mrp') return moduleAccess['mrp']?.view === true;
@@ -329,6 +332,9 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
   if (tabId === 'channel_ops' || tabId === 'channel-operations' || (typeof tabId === 'string' && (tabId.startsWith('channel_ops') || tabId.startsWith('channel-operations')))) return moduleAccess['channel_ops']?.view === true || moduleAccess['party']?.view === true || moduleAccess['team']?.view === true;
   if (tabId === 'location_master' || tabId === 'location_territory' || tabId === 'location-master') {
     return moduleAccess['location_master']?.view === true || moduleAccess['location_territory']?.view === true;
+  }
+  if (tabId === 'sales_target_locations' || tabId === 'sales-target-locations') {
+    return moduleAccess['sales_target_locations']?.view === true;
   }
   if (tabId === 'public_users') return moduleAccess['public_users']?.view === true;
   if (tabId === 'aiadmin') return moduleAccess['aiadmin']?.view === true;
@@ -410,6 +416,7 @@ export const MODULE_COLORS = {
   end_customers: '#16a34a',
   location_master: '#0284c7',
   location_territory: '#0284c7',
+  sales_target_locations: '#0f766e',
   mrp: '#d97706',
   mrp_against: '#b45309',
   recruiter: '#ec4899',
@@ -493,6 +500,8 @@ export const MODULE_DISPLAY_NAMES = {
   location_master: 'Location Management',
   location_territory: 'Location Management',
   'location-master': 'Location Management',
+  sales_target_locations: 'Sales Target & Locations',
+  'sales-target-locations': 'Sales Target & Locations',
   callcenter: 'Softphone & Call Center',
   calladmin: 'Call Admin Dashboard',
   aicallcenter: 'AI Call Center',
@@ -702,6 +711,9 @@ export default function CRMContainer({
     }
     if (path === 'location-master' || path === 'location_territory') {
       return 'location_master';
+    }
+    if (path === 'sales-target-locations' || path === 'sales_target_locations') {
+      return 'sales_target_locations';
     }
     if (path === 'aiadmin' || path.startsWith('aiadmin/')) {
       return 'aiadmin';
@@ -1633,7 +1645,7 @@ export default function CRMContainer({
   const getCategoryForTab = (tab) => {
     if (!tab) return null;
     const cleanTab = String(tab).toLowerCase().trim();
-    const salesTabs = ['registration', 'report', 'leads', 'orders', 'party', 'channel_ops', 'channel-operations', 'location_master', 'location_territory'];
+    const salesTabs = ['registration', 'report', 'leads', 'orders', 'party', 'channel_ops', 'channel-operations', 'location_master', 'location_territory', 'sales_target_locations', 'sales-target-locations'];
     const purchaseTabs = ['mrp', 'mrp_against'];
     const hrTabs = ['recruiter', 'joining'];
     const communicationTabs = ['whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config'];
@@ -3399,6 +3411,8 @@ export default function CRMContainer({
       setCurrentSettingSubTab(INTEGRATION_PAGE_IDS.includes(cleanSub) ? INTEGRATION_PAGE.id : cleanSub);
     } else if (tab === 'location-master' || tab === 'location_territory') {
       tab = 'location_master';
+    } else if (tab === 'sales-target-locations') {
+      tab = 'sales_target_locations';
     } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
       tab = 'aiadmin';
     } else if (tab === 'party' || (tab && tab.startsWith('party/'))) {
@@ -3590,6 +3604,8 @@ export default function CRMContainer({
         setCurrentSettingSubTab(INTEGRATION_PAGE_IDS.includes(cleanSub) ? INTEGRATION_PAGE.id : cleanSub);
       } else if (tab === 'location-master' || tab === 'location_territory') {
         tab = 'location_master';
+      } else if (tab === 'sales-target-locations') {
+        tab = 'sales_target_locations';
       } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
         tab = 'aiadmin';
       } else if (tab === 'party' || (tab && tab.startsWith('party/'))) {
@@ -3788,7 +3804,7 @@ export default function CRMContainer({
       const allPossibleTabs = [
         'home', 'dashboard', 'leads', 'attendance', 'checklist', 'delegation', 'field_force',
         'registration', 'report', 'orders', 'mrp', 'mrp_against', 'recruiter', 'joining',
-        'party', 'channel_ops', 'location_master', 'ai', 'callcenter', 'whatsapp_official',
+        'party', 'channel_ops', 'location_master', 'sales_target_locations', 'ai', 'callcenter', 'whatsapp_official',
         'whatsapp_unofficial', 'calladmin', 'aicallcenter', 'email_config', 'user_management_new',
         'team', 'admin_message_config', 'settings'
       ];
@@ -5170,8 +5186,11 @@ export default function CRMContainer({
 
   const allowedAnalyticsChannelPages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)
     ? ANALYTICS_CHANNEL_PAGES.filter(page =>
-        isTabPermitted(page.moduleId, moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) &&
-        getSubItemPermissions(moduleAccess, userRole, page.moduleId, page.moduleTab).view)
+        getSubItemPermissions(moduleAccess, userRole, 'analytics', page.id).view &&
+        (checkIsAdminRole(userRole) ||
+          moduleAccess?.analytics?.sub_items?.[page.id]?.view === true ||
+          (isTabPermitted(page.moduleId, moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) &&
+            getSubItemPermissions(moduleAccess, userRole, page.moduleId, page.moduleTab).view)))
     : [];
   const selectedAnalyticsChannelPage = getAnalyticsChannelPage(dashboardSubTab);
   const activeAnalyticsChannelPage = activeTab === 'dashboard' ? selectedAnalyticsChannelPage : undefined;
@@ -5234,7 +5253,7 @@ export default function CRMContainer({
                 style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
               />
             </div>
-            {!isSidebarCollapsed && (
+            {(!isSidebarCollapsed || isSidebarOpen) && (
               <div className="sidebar-brand-text" style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.15 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   <span className="sidebar-title" style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>SPC</span>
@@ -5260,33 +5279,56 @@ export default function CRMContainer({
               </div>
             )}
           </div>
-          <button 
-            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
-            className="sidebar-collapse-toggle desktop-only-icon"
-            style={{
-              background: isSidebarCollapsed ? 'var(--bg-surface)' : 'var(--nav-active-bg)',
-              border: '1px solid var(--border-light)',
-              cursor: 'pointer',
-              color: 'var(--accent-color)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0.25rem',
-              borderRadius: isSidebarCollapsed ? '50%' : '8px',
-              position: isSidebarCollapsed ? 'absolute' : 'static',
-              right: isSidebarCollapsed ? '-10px' : 'auto',
-              top: isSidebarCollapsed ? '50%' : 'auto',
-              transform: isSidebarCollapsed ? 'translateY(-50%)' : 'none',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
-              zIndex: 25,
-              width: isSidebarCollapsed ? '24px' : '26px',
-              height: isSidebarCollapsed ? '24px' : '26px',
-              transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-            }}
-            title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-          >
-            {isSidebarCollapsed ? <ChevronRight size={13} /> : <ChevronLeft size={15} />}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+            <button
+              type="button"
+              data-flat="true"
+              onClick={() => setIsSidebarOpen(false)}
+              className="mobile-only"
+              aria-label="Close navigation menu"
+              style={{
+                background: 'transparent',
+                border: '1px solid var(--border-light)',
+                borderRadius: '8px',
+                width: '32px',
+                height: '32px',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: 'var(--text-secondary)',
+                flexShrink: 0
+              }}
+            >
+              <X size={18} />
+            </button>
+            <button 
+              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
+              className="sidebar-collapse-toggle desktop-only-icon"
+              style={{
+                background: isSidebarCollapsed ? 'var(--bg-surface)' : 'var(--nav-active-bg)',
+                border: '1px solid var(--border-light)',
+                cursor: 'pointer',
+                color: 'var(--accent-color)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '0.25rem',
+                borderRadius: isSidebarCollapsed ? '50%' : '8px',
+                position: isSidebarCollapsed ? 'absolute' : 'static',
+                right: isSidebarCollapsed ? '-10px' : 'auto',
+                top: isSidebarCollapsed ? '50%' : 'auto',
+                transform: isSidebarCollapsed ? 'translateY(-50%)' : 'none',
+                boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
+                zIndex: 25,
+                width: isSidebarCollapsed ? '24px' : '26px',
+                height: isSidebarCollapsed ? '24px' : '26px',
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+              }}
+              title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+            >
+              {isSidebarCollapsed ? <ChevronRight size={13} /> : <ChevronLeft size={15} />}
+            </button>
+          </div>
         </div>
         <nav 
           ref={navListRef}
@@ -6180,48 +6222,60 @@ export default function CRMContainer({
               
               <div className={`submenu-list ${taskPlannerMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
-                  <button
-                    onClick={() => handleTaskPlannerSubTabChange('dashboard')}
-                    className="submenu-item"
-                    data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'dashboard'}
-                  >
-                    📊 Dashboard
-                  </button>
-                  <button
-                    onClick={() => handleTaskPlannerSubTabChange('day')}
-                    className="submenu-item"
-                    data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'day'}
-                  >
-                    📅 Day Time-Block
-                  </button>
-                  <button
-                    onClick={() => handleTaskPlannerSubTabChange('week')}
-                    className="submenu-item"
-                    data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'week'}
-                  >
-                    📆 Week Matrix
-                  </button>
-                  <button
-                    onClick={() => handleTaskPlannerSubTabChange('kanban')}
-                    className="submenu-item"
-                    data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'kanban'}
-                  >
-                    📋 Kanban Board
-                  </button>
-                  <button
-                    onClick={() => handleTaskPlannerSubTabChange('table')}
-                    className="submenu-item"
-                    data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'table'}
-                  >
-                    📑 All Tasks (Table)
-                  </button>
-                  <button
-                    onClick={() => handleTaskPlannerSubTabChange('trash')}
-                    className="submenu-item"
-                    data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'trash'}
-                  >
-                    🗑️ Deleted Tasks
-                  </button>
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'dashboard').view && (
+                    <button
+                      onClick={() => handleTaskPlannerSubTabChange('dashboard')}
+                      className="submenu-item"
+                      data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'dashboard'}
+                    >
+                      📊 Dashboard
+                    </button>
+                  )}
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'day').view && (
+                    <button
+                      onClick={() => handleTaskPlannerSubTabChange('day')}
+                      className="submenu-item"
+                      data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'day'}
+                    >
+                      📅 Day Time-Block
+                    </button>
+                  )}
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'week').view && (
+                    <button
+                      onClick={() => handleTaskPlannerSubTabChange('week')}
+                      className="submenu-item"
+                      data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'week'}
+                    >
+                      📆 Week Matrix
+                    </button>
+                  )}
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'kanban').view && (
+                    <button
+                      onClick={() => handleTaskPlannerSubTabChange('kanban')}
+                      className="submenu-item"
+                      data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'kanban'}
+                    >
+                      📋 Kanban Board
+                    </button>
+                  )}
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'table').view && (
+                    <button
+                      onClick={() => handleTaskPlannerSubTabChange('table')}
+                      className="submenu-item"
+                      data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'table'}
+                    >
+                      📑 All Tasks (Table)
+                    </button>
+                  )}
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'trash').view && (
+                    <button
+                      onClick={() => handleTaskPlannerSubTabChange('trash')}
+                      className="submenu-item"
+                      data-active={activeTab === 'task_planner' && taskPlannerSubTab === 'trash'}
+                    >
+                      🗑️ Deleted Tasks
+                    </button>
+                  )}
                 </div>
               </div>
             </SidebarSubmenu>
@@ -6631,54 +6685,62 @@ export default function CRMContainer({
                                 const isAddLead = !isDrafts && !isSubmitted && !isDeleted;
                                 return (
                                   <>
-                                    <button
-                                      onClick={() => {
-                                        if (activeTab !== 'registration') handleTabChange('registration');
-                                        window.history.pushState(null, '', '/registration');
-                                        window.dispatchEvent(new PopStateEvent('popstate'));
-                                      }}
-                                      className="submenu-item"
-                                      data-active={activeTab === 'registration' && isAddLead}
-                                    >
-                                      ➕ +Add Lead
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        if (activeTab !== 'registration') handleTabChange('registration');
-                                        window.history.pushState(null, '', '/registration/drafts');
-                                        window.dispatchEvent(new PopStateEvent('popstate'));
-                                      }}
-                                      className="submenu-item"
-                                      data-active={activeTab === 'registration' && isDrafts}
-                                    >
-                                      💾 Lead Saved Draft
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        if (activeTab !== 'registration') handleTabChange('registration');
-                                        window.history.pushState(null, '', '/registration/submitted');
-                                        window.dispatchEvent(new PopStateEvent('popstate'));
-                                      }}
-                                      className="submenu-item"
-                                      data-active={activeTab === 'registration' && isSubmitted}
-                                    >
-                                      ✅ Lead Submitted
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        if (activeTab !== 'registration') handleTabChange('registration');
-                                        window.history.pushState(null, '', '/registration/deleted');
-                                        window.dispatchEvent(new PopStateEvent('popstate'));
-                                      }}
-                                      className="submenu-item"
-                                      data-active={activeTab === 'registration' && isDeleted}
-                                    >
-                                      🗑️ Lead Deleted
-                                    </button>
+                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'form').view && (
+                                      <button
+                                        onClick={() => {
+                                          if (activeTab !== 'registration') handleTabChange('registration');
+                                          window.history.pushState(null, '', '/registration');
+                                          window.dispatchEvent(new PopStateEvent('popstate'));
+                                        }}
+                                        className="submenu-item"
+                                        data-active={activeTab === 'registration' && isAddLead}
+                                      >
+                                        ➕ +Add Lead
+                                      </button>
+                                    )}
+                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'drafts').view && (
+                                      <button
+                                        onClick={() => {
+                                          if (activeTab !== 'registration') handleTabChange('registration');
+                                          window.history.pushState(null, '', '/registration/drafts');
+                                          window.dispatchEvent(new PopStateEvent('popstate'));
+                                        }}
+                                        className="submenu-item"
+                                        data-active={activeTab === 'registration' && isDrafts}
+                                      >
+                                        💾 Lead Saved Draft
+                                      </button>
+                                    )}
+                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'submitted').view && (
+                                      <button
+                                        onClick={() => {
+                                          if (activeTab !== 'registration') handleTabChange('registration');
+                                          window.history.pushState(null, '', '/registration/submitted');
+                                          window.dispatchEvent(new PopStateEvent('popstate'));
+                                        }}
+                                        className="submenu-item"
+                                        data-active={activeTab === 'registration' && isSubmitted}
+                                      >
+                                        ✅ Lead Submitted
+                                      </button>
+                                    )}
+                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'deleted').view && (
+                                      <button
+                                        onClick={() => {
+                                          if (activeTab !== 'registration') handleTabChange('registration');
+                                          window.history.pushState(null, '', '/registration/deleted');
+                                          window.dispatchEvent(new PopStateEvent('popstate'));
+                                        }}
+                                        className="submenu-item"
+                                        data-active={activeTab === 'registration' && isDeleted}
+                                      >
+                                        🗑️ Lead Deleted
+                                      </button>
+                                    )}
                                   </>
                                 );
                               })()}
-                              {canShowSidebarModule('report', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['report']?.view) && (
+                              {canShowSidebarModule('report', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['report']?.view || getSubItemPermissions(moduleAccess, userRole, 'registration', 'report').view) && (
                                 <button
                                   onClick={() => {
                                     handleTabChange('report');
@@ -7733,6 +7795,14 @@ export default function CRMContainer({
             <button className="mobile-menu-toggle" onClick={() => setIsSidebarOpen(true)} style={{ padding: '0.35rem', flexShrink: 0, background: 'transparent' }}>
               <Menu size={22} />
             </button>
+
+            {activeTab === 'ai' && (
+              <div className="mobile-only" style={{ alignItems: 'center', gap: '0.4rem', minWidth: 0, flexShrink: 1, overflow: 'hidden' }}>
+                <h1 className="spc-header-title" style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', margin: 0 }}>
+                  AI Chatbot
+                </h1>
+              </div>
+            )}
             
             {activeTab !== 'ai' && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flexShrink: 1, overflow: 'hidden' }}>
@@ -7790,6 +7860,7 @@ export default function CRMContainer({
                   {(activeTab === 'channel_ops' || activeTab === 'channel-operations') && (CHANNEL_OPS_SUBTAB_TITLES[channelOpsSubTab] ? `Daily Order Follow-up • ${CHANNEL_OPS_SUBTAB_TITLES[channelOpsSubTab]}` : 'Daily Order Follow-up')}
                   {activeTab === 'location_territory' && 'Universal Location & Territory Master'}
                   {activeTab === 'location_master' && 'Central Location Master'}
+                  {activeTab === 'sales_target_locations' && 'Sales Target & Locations'}
                   {activeTab === 'whatsapp_official' && 'WhatsApp Official'}
                   {activeTab === 'whatsapp_unofficial' && 'WhatsApp UnOfficial'}
                   {activeTab === 'sms_config' && 'SMS Config'}
@@ -7815,7 +7886,7 @@ export default function CRMContainer({
                     configMasterSubTab === 'offline_rule' ? 'Config Master — Offline Rules & Sync Policy' :
                     'Config Master — Public User Management'
                   )}
-                  {!['home', 'dashboard', 'leads', 'orders', 'mrp', 'mrp_against', 'recruiter', 'joining', 'attendance', 'checklist', 'delegation', 'field_force', 'registration', 'report', 'aiadmin', 'aiknowledgebase', 'callcenter', 'calladmin', 'aicallcenter', 'team', 'user_management_new', 'client_registration', 'client_report', 'workplace', 'public_users', 'party', 'channel_ops', 'channel-operations', 'location_territory', 'location_master', 'whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config', 'admin_message_config', 'settings', 'saas_master', 'saas_studio', 'config_master'].includes(activeTab) && (
+                  {!['home', 'dashboard', 'leads', 'orders', 'mrp', 'mrp_against', 'recruiter', 'joining', 'attendance', 'checklist', 'delegation', 'field_force', 'registration', 'report', 'aiadmin', 'aiknowledgebase', 'callcenter', 'calladmin', 'aicallcenter', 'team', 'user_management_new', 'client_registration', 'client_report', 'workplace', 'public_users', 'party', 'channel_ops', 'channel-operations', 'location_territory', 'location_master', 'sales_target_locations', 'whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config', 'admin_message_config', 'settings', 'saas_master', 'saas_studio', 'config_master'].includes(activeTab) && (
                     activeTab ? activeTab.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Dashboard'
                   )}
                 </h1>
@@ -10284,6 +10355,25 @@ export default function CRMContainer({
               >
                 <ErrorBoundary>
                   <LocationManagementModule moduleAccess={moduleAccess} userRole={userRole} />
+                </ErrorBoundary>
+              </KeepAliveTab>
+
+              {/* Sales Target & Locations */}
+              <KeepAliveTab
+                isActive={activeTab === 'sales_target_locations' || activeTab === 'sales-target-locations'}
+                isVisited={isTabPermitted('sales_target_locations', moduleAccess, userRole) && (visitedTabs.has('sales_target_locations') || visitedTabs.has('sales-target-locations'))}
+              >
+                <ErrorBoundary>
+                  <SalesTargetLocationsModule
+                    moduleAccess={moduleAccess}
+                    userRole={userRole}
+                    userId={userId}
+                    userName={userName}
+                    userCompany={userCompany}
+                    tenantId={effectiveTenantId}
+                    adminCompanyFilter={adminCompanyFilter}
+                    teamMembers={teamMembers}
+                  />
                 </ErrorBoundary>
               </KeepAliveTab>
 

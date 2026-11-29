@@ -66,3 +66,37 @@ export function saasInvoiceTotals(amount, gstType = 'IGST', savedInvoice = null)
   const cgst = Math.round(tax * 50) / 100;
   return { ...calculated, tax_amount: tax, total_payable: total, cgst, sgst: Math.round((tax - cgst) * 100) / 100 };
 }
+
+export const DEFAULT_SAAS_SELLER_PROFILE = {
+  company_name: 'SUPUJA CREATIONS',
+  tagline: 'SPC Workspace • Enterprise SaaS & Cloud Solutions',
+  gstin: '',
+  cin_pan: '',
+  address: '',
+  support_email: '',
+  support_phone: '',
+  account_name: '',
+  bank_name: '',
+  account_number: '',
+  ifsc_code: '',
+  upi_vpa: ''
+};
+
+export function normalizeSaasSellerProfile(raw = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const str = (v, max = 160) => String(v ?? '').trim().slice(0, max);
+  return {
+    company_name: str(src.company_name, 120) || DEFAULT_SAAS_SELLER_PROFILE.company_name,
+    tagline: str(src.tagline, 180) || DEFAULT_SAAS_SELLER_PROFILE.tagline,
+    gstin: str(src.gstin, 32).toUpperCase(),
+    cin_pan: str(src.cin_pan, 40).toUpperCase(),
+    address: str(src.address, 260),
+    support_email: str(src.support_email, 120),
+    support_phone: str(src.support_phone, 32),
+    account_name: str(src.account_name, 120),
+    bank_name: str(src.bank_name, 120),
+    account_number: str(src.account_number, 64),
+    ifsc_code: str(src.ifsc_code, 32).toUpperCase(),
+    upi_vpa: str(src.upi_vpa, 120)
+  };
+}

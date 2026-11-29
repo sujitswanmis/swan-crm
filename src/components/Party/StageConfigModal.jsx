@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ALL_INDIAN_STATES, INDIAN_STATE_DISTRICTS } from '@/config/indianStateDistricts';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
+import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
 export { PRODUCT_GROUPS };
 
 export const ALL_CLIENT_TEAM_ROLES = [
@@ -1216,7 +1217,7 @@ export default function StageConfigModal({
                           branches={tenantBranches}
                           placeholder="Select Company / Branch"
                           triggerStyle={{
-                            borderColor: 'rgba(245, 158, 11, 0.4)',
+                            border: '1px solid rgba(245, 158, 11, 0.4)',
                             background: 'rgba(245, 158, 11, 0.05)',
                             fontWeight: 600,
                             minHeight: '38px',
@@ -1344,13 +1345,20 @@ export default function StageConfigModal({
                         />
                       </div>
 
-                      {/* City/Village Name */}
+                      {/* Location Name */}
                       <div>
-                        <label style={labelStyle}>City/Village Name</label>
-                        <input
-                          type="text"
+                        <label style={labelStyle}>Location Name</label>
+                        <LocationNameSelect
                           value={s00Form.city_village || ''}
-                          onChange={e => setS00Form({ ...s00Form, city_village: e.target.value })}
+                          locationId={s00Form.sales_target_location_id || ''}
+                          stateName={s00Form.state_name || ''}
+                          districtName={s00Form.district_name || ''}
+                          branchCode={s00Form.our_company || 'All'}
+                          onChange={(sel) => setS00Form({
+                            ...s00Form,
+                            city_village: sel.location_name,
+                            sales_target_location_id: sel.sales_target_location_id || ''
+                          })}
                           placeholder="e.g. Khanna"
                           style={inputStyle}
                         />

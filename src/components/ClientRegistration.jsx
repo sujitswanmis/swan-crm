@@ -28,6 +28,8 @@ import {
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { getUserBranchAccess, matchesCompanyToken } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
+import { getSalesTargetLocations } from '@/app/actions/salesTargetLocations';
 
 const IMPORT_FIELDS = [
   { key: 'lead_date', label: 'Lead Date', standardHeaders: ['Lead Date', 'leaddate', 'date'] },
@@ -74,7 +76,7 @@ const IMPORT_FIELDS = [
   { key: 'state_name', label: 'State', standardHeaders: ['State', 'statename'] },
   { key: 'district_name', label: 'District', standardHeaders: ['District', 'districtname'] },
   { key: 'pin_code', label: 'PIN Code', standardHeaders: ['PIN Code', 'pincode', 'zip', 'zipcode'] },
-  { key: 'city_name', label: 'City', standardHeaders: ['City', 'cityname'] },
+  { key: 'city_name', label: 'Location Name', standardHeaders: ['Location Name', 'Location', 'location_name', 'City Name', 'City', 'cityname', 'city_name'] },
   { key: 'tehsil_name', label: 'Tehsil', standardHeaders: ['Tehsil', 'tehsilname'] },
   { key: 'block_name', label: 'Block', standardHeaders: ['Block', 'blockname'] },
   { key: 'address', label: 'Full Address', standardHeaders: ['Full Address', 'Address', 'fulladdress'] },
@@ -1269,6 +1271,7 @@ export default function ClientRegistration({
     district_name: '',
     pin_code: '',
     city_name: '',
+    sales_target_location_id: '',
     tehsil_name: '',
     block_name: '',
     address: '',
@@ -1777,7 +1780,7 @@ export default function ClientRegistration({
           name: '', phone: '', cp1_mobile_2: '', cp1_alt_1: '', cp1_alt_2: '', email: '', cp1_email_2: '',
           cp2_name: '', cp2_mobile_1: '', cp2_mobile_2: '', cp2_alt_1: '', cp2_alt_2: '', cp2_email_1: '', cp2_email_2: '',
           cp3_name: '', cp3_mobile_1: '', cp3_mobile_2: '', cp3_alt_1: '', cp3_alt_2: '', cp3_email_1: '', cp3_email_2: '',
-          state_name: '', district_name: '', pin_code: '', city_name: '', tehsil_name: '', block_name: '', address: '',
+          state_name: '', district_name: '', pin_code: '', city_name: '', sales_target_location_id: '', tehsil_name: '', block_name: '', address: '',
           requirement: '', investment: '', buying_timeline: ''
         }));
         window.scrollTo(0, 0);
@@ -1906,6 +1909,22 @@ export default function ClientRegistration({
         listSheet.getCell(`J${idx + 2}`).value = st;
       });
 
+      // Column K: Master Location Names (Sales Target Locations)
+      let masterLocNames = [];
+      try {
+        const locRes = await getSalesTargetLocations({
+          tenantId: userCompany || undefined,
+          branchCode: adminCompanyFilter || 'All'
+        });
+        if (locRes?.locations?.length > 0) {
+          masterLocNames = Array.from(new Set(locRes.locations.map(l => l.location_name).filter(Boolean))).sort();
+        }
+      } catch (_) {}
+      listSheet.getCell('K1').value = 'Location Name';
+      masterLocNames.forEach((ln, idx) => {
+        listSheet.getCell(`K${idx + 2}`).value = ln;
+      });
+
       const headers = IMPORT_FIELDS.map(f => f.label);
       sheet.addRow(headers);
       
@@ -1950,6 +1969,9 @@ export default function ClientRegistration({
       }
       if (locStates.length > 0) {
         workbook.definedNames.add(`Lists!$J$2:$J$${locStates.length + 1}`, 'IndianStates');
+      }
+      if (masterLocNames.length > 0) {
+        workbook.definedNames.add(`Lists!$K$2:$K$${masterLocNames.length + 1}`, 'MasterLocationNames');
       }
 
       // Hidden Worksheet: DistrictLists for Dependent District Dropdowns based on Selected State
@@ -2070,6 +2092,20 @@ export default function ClientRegistration({
         allowBlank: true,
         formulae: ['=INDIRECT(SUBSTITUTE(AP2," ","_"))']
       });
+
+      // Location Name (Sales Target Location Master, non-blocking)
+      if (masterLocNames.length > 0) {
+        const locColIdx = IMPORT_FIELDS.findIndex(f => f.key === 'city_name') + 1;
+        if (locColIdx > 0) {
+          const locColLetter = getExcelColLetter(locColIdx);
+          sheet.dataValidations.add(`${locColLetter}2:${locColLetter}500`, {
+            type: 'list',
+            allowBlank: true,
+            formulae: ['=MasterLocationNames'],
+            errorStyle: 'information'
+          });
+        }
+      }
 
       // Investment (Column 50 -> AX)
       if (investmentRanges.length > 0) {
@@ -2561,6 +2597,20 @@ export default function ClientRegistration({
       const failedImportRows = [];
 
       if (filteredImportData.length > 0) {
+        // Pre-fetch active Sales Target Location Master once for O(1) Location Name linking
+        const masterLocLookup = new Map();
+        try {
+          const locRes = await getSalesTargetLocations({ tenantId: userCompany || undefined, branchCode: adminCompanyFilter || 'All' });
+          (locRes?.locations || []).forEach(l => {
+            const norm = String(l.location_name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            if (norm) {
+              const distKey = `${norm}|${String(l.district_name || '').trim().toLowerCase()}`;
+              masterLocLookup.set(distKey, l.id);
+              if (!masterLocLookup.has(norm)) masterLocLookup.set(norm, l.id);
+            }
+          });
+        } catch (_) {}
+
         // 1. Fetch current lead count once to generate incremental lead_ref_ids cleanly beforehand
         const { count } = await supabase.from('leads').select('*', { count: 'exact', head: true });
         let currentSeq = count || 0;
@@ -2596,6 +2646,15 @@ export default function ClientRegistration({
             if (!copy.entry_by) copy.entry_by = actor;
             if (!copy.created_by) copy.created_by = actor;
 
+            if (!copy.sales_target_location_id && copy.city_name) {
+              const normCity = String(copy.city_name).trim().toLowerCase().replace(/\s+/g, ' ');
+              const distKey = `${normCity}|${String(copy.district_name || '').trim().toLowerCase()}`;
+              const matchedId = masterLocLookup.get(distKey) || masterLocLookup.get(normCity);
+              if (matchedId) {
+                copy.sales_target_location_id = matchedId;
+              }
+            }
+
             if (r.data_status === 'Saved Drafts') {
               copy.status = 'DRAFT';
             } else {
@@ -2618,16 +2677,33 @@ export default function ClientRegistration({
             };
           });
 
-          const cleanChunk = preparedChunk.map(item => item.cleanRow);
-          const { data: insertedRows, error } = await supabase.from('leads').insert(cleanChunk).select();
+          let cleanChunk = preparedChunk.map(item => item.cleanRow);
+          let { data: insertedRows, error } = await supabase.from('leads').insert(cleanChunk).select();
+          if (error && String(error.message || '').includes('sales_target_location_id')) {
+            cleanChunk = cleanChunk.map(({ sales_target_location_id, ...rest }) => rest);
+            preparedChunk.forEach(item => {
+              if (item.cleanRow && 'sales_target_location_id' in item.cleanRow) {
+                delete item.cleanRow.sales_target_location_id;
+              }
+            });
+            const retryRes = await supabase.from('leads').insert(cleanChunk).select();
+            insertedRows = retryRes.data;
+            error = retryRes.error;
+          }
           if (error) {
             console.warn(`Batch chunk insert failed at row ${i + 1}, falling back to row-by-row for error isolation:`, error);
             for (let idx = 0; idx < preparedChunk.length; idx++) {
               const item = preparedChunk[idx];
-              const { data: singleInserted, error: singleErr } = await supabase
+              let { data: singleInserted, error: singleErr } = await supabase
                 .from('leads')
                 .insert([item.cleanRow])
                 .select();
+              if (singleErr && String(singleErr.message || '').includes('sales_target_location_id')) {
+                const { sales_target_location_id, ...rowWithoutLocId } = item.cleanRow;
+                const retrySingle = await supabase.from('leads').insert([rowWithoutLocId]).select();
+                singleInserted = retrySingle.data;
+                singleErr = retrySingle.error;
+              }
               if (!singleErr && Array.isArray(singleInserted) && singleInserted.length > 0) {
                 allInsertedLeads.push(...singleInserted);
               } else {
@@ -2863,20 +2939,20 @@ export default function ClientRegistration({
   };
 
   return (
-    <div style={{ width: '100%', flex: 1, overflowY: 'auto', paddingRight: '0.5rem', paddingBottom: '2rem' }}>
-      <div style={{ backgroundColor: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', padding: '2rem', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
+    <div className="reg-mobile-outer" style={{ width: '100%', flex: 1, overflowY: 'auto', paddingRight: '0.5rem', paddingBottom: '2rem' }}>
+      <div className="reg-mobile-card" style={{ backgroundColor: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', padding: '2rem', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
         
         {/* Header with Upload Tools */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', color: 'var(--text-primary)' }}>
+          <h2 className="reg-mobile-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', color: 'var(--text-primary)' }}>
             <CheckCircle2 size={24} color="var(--accent-color)" />
             {isEditMode ? 'Edit Lead Profile' : 'New Lead Registration'}
           </h2>
           
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+          <div className="reg-mobile-tools" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
             {!isEditMode && (
               <>
-                <div style={{ display: 'flex', gap: '0.25rem', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '2px', background: 'var(--bg-surface)' }}>
+                <div style={{ display: 'flex', gap: '0.25rem', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '2px', background: 'var(--bg-surface)', flexWrap: 'wrap' }}>
                   <button 
                     type="button"
                     onClick={handleDownloadTemplate}
@@ -2898,27 +2974,6 @@ export default function ClientRegistration({
                   <Upload size={16} /> Bulk Upload CSV
                   <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileUpload} style={{ display: 'none' }} />
                 </label>
-                {canViewTab('form') && (
-                  <button
-                    type="button"
-                    onClick={() => setShowUploadHistory(prev => !prev)}
-                    style={{
-                      padding: '0.5rem 0.95rem',
-                      background: showUploadHistory ? 'var(--accent-color)' : 'var(--bg-primary)',
-                      border: '1px solid var(--border-light)',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.45rem',
-                      fontWeight: 600,
-                      color: showUploadHistory ? '#fff' : 'var(--text-primary)'
-                    }}
-                    title="View Bulk Upload History & Audit Logs"
-                  >
-                    <History size={16} /> Upload History ({uploadHistoryCount})
-                  </button>
-                )}
               </>
             )}
             {isEditMode && onClose && (
@@ -2928,7 +2983,7 @@ export default function ClientRegistration({
         </div>
 
         {/* Registration lifecycle tabs */}
-        {!isEditMode && <div role="tablist" aria-label="Lead registration" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
+        {!isEditMode && <div role="tablist" aria-label="Lead registration" className="reg-mobile-tabs mobile-scroll-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
           {allowedTabs.map(tab => {
             const isTabActive = !showUploadHistory && activeView === tab.id;
             return (
@@ -3303,7 +3358,7 @@ export default function ClientRegistration({
                         name: '', phone: '', cp1_mobile_2: '', cp1_alt_1: '', cp1_alt_2: '', email: '', cp1_email_2: '',
                         cp2_name: '', cp2_mobile_1: '', cp2_mobile_2: '', cp2_alt_1: '', cp2_alt_2: '', cp2_email_1: '', cp2_email_2: '',
                         cp3_name: '', cp3_mobile_1: '', cp3_mobile_2: '', cp3_alt_1: '', cp3_alt_2: '', cp3_email_1: '', cp3_email_2: '',
-                        state_name: '', district_name: '', pin_code: '', city_name: '', tehsil_name: '', block_name: '', address: '',
+                        state_name: '', district_name: '', pin_code: '', city_name: '', sales_target_location_id: '', tehsil_name: '', block_name: '', address: '',
                         requirement: '', investment: '', buying_timeline: ''
                       }));
                     }}
@@ -3663,7 +3718,33 @@ export default function ClientRegistration({
                 )}
 
                 {renderInput('PIN Code', 'pin_code')}
-                {renderInput('City Name', 'city_name')}
+                {(!clientFormFields?.city_name || clientFormFields.city_name.enabled !== false) && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                      {clientFormFields?.city_name?.label === 'City Name' ? 'Location Name' : (clientFormFields?.city_name?.label || 'Location Name')}{' '}
+                      {Boolean(clientFormFields?.city_name?.required) && <span style={{ color: 'red' }}>*</span>}
+                    </label>
+                    <LocationNameSelect
+                      value={formData.city_name || ''}
+                      locationId={formData.sales_target_location_id || ''}
+                      stateName={formData.state_name || ''}
+                      districtName={formData.district_name || ''}
+                      tenantId={userCompany || undefined}
+                      branchCode={formData.our_company || adminCompanyFilter || 'All'}
+                      required={Boolean(clientFormFields?.city_name?.required)}
+                      onChange={(sel) => {
+                        setFormData(prev => ({
+                          ...prev,
+                          city_name: sel.location_name,
+                          sales_target_location_id: sel.sales_target_location_id || '',
+                          ...(sel.state_name && !prev.state_name ? { state_name: sel.state_name } : {}),
+                          ...(sel.district_name && !prev.district_name ? { district_name: sel.district_name } : {})
+                        }));
+                      }}
+                      placeholder="Select or type Location Name..."
+                    />
+                  </div>
+                )}
                 {renderInput('Tehsil Name', 'tehsil_name')}
                 {renderInput('Block Name', 'block_name')}
                 <div style={{ gridColumn: '1 / -1' }}>

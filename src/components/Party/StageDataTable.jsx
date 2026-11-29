@@ -284,7 +284,7 @@ export default function StageDataTable({
       'pan',
       'state_name',
       'district_name',
-      'city_village',
+      'location_name',
       'tehsil',
       'block_name',
       'pincode',

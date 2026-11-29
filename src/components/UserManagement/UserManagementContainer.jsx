@@ -1084,7 +1084,7 @@ export default function UserManagementContainer({
       )}
 
       {/* Subpage Navigation Bar */}
-      <div style={{
+      <div className="um-mobile-subtabs mobile-scroll-row" style={{
         display: 'flex',
         alignItems: 'center',
         gap: '0.4rem',

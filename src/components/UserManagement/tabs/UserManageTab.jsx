@@ -1166,7 +1166,7 @@ export default function UserManageTab({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', width: '100%' }}>
       {/* Row 1: Action Controls: [Advance Filter] [Column Filter] [Import CSV] [Export CSV] [TableViewToggle] [Refresh] [+ Add User] */}
-      <div style={{
+      <div className="um-mobile-toolbar" style={{
         display: 'flex',
         alignItems: 'center',
         gap: '0.45rem',
@@ -1371,7 +1371,7 @@ export default function UserManageTab({
       </div>
 
       {/* Row 2: Filter Toolbar (1. Search Bar -> 2. Department Selector -> 3. Sub-department Selector) */}
-      <div style={{
+      <div className="um-mobile-filterbar" style={{
         display: 'flex',
         flexWrap: 'wrap',
         gap: '0.75rem',
@@ -1405,7 +1405,7 @@ export default function UserManageTab({
         </div>
 
         {/* Divider */}
-        <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-light)', flexShrink: 0 }} />
+        <div className="desktop-only" style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-light)', flexShrink: 0 }} />
 
         {/* 2. Department Selector */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
@@ -1432,7 +1432,7 @@ export default function UserManageTab({
         </div>
 
         {/* Divider */}
-        <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-light)', flexShrink: 0 }} />
+        <div className="desktop-only" style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-light)', flexShrink: 0 }} />
 
         {/* 3. Sub-department Selector */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
@@ -1489,7 +1489,7 @@ export default function UserManageTab({
       </div>
 
       {/* Row 3: Status Filter Badges (Pills - Directly above Table) */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', paddingBottom: '0.15rem' }}>
+      <div className="mobile-scroll-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', paddingBottom: '0.15rem' }}>
         {['All', 'Active', 'InActive', 'Hold', 'Resigned', 'Terminated', 'Draft', 'Trash'].map(st => {
           const isSelected = selectedStatusTab === st;
           const count = statusCounts[st] || 0;
