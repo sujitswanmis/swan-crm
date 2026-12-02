@@ -1252,11 +1252,13 @@ async function resolveMonthlyHealthBranchScope(db, tenantId, role, master, branc
     if (tenantWide && filterAll) return null;
   }
 
-  const primaryBranch = role?.branch_name || role?.work_location_name || access.branch_name || access.work_location_name;
   const legacyCompany = String(role?.company || '').trim();
   const branchCompany = isTenantLabel(legacyCompany) ? '' : legacyCompany;
-  const allowed = tenantWide ? branchCodes : new Set((assignments.length ? assignments : [primaryBranch || branchCompany])
-    .map(resolve).filter(Boolean));
+  const allowed = tenantWide ? branchCodes : new Set(assignments.map(resolve).filter(Boolean));
+  if (!tenantWide && !assignments.length) {
+    const branch = [role?.branch_name, access.branch_name, branchCompany].map(resolve).find(Boolean);
+    if (branch) allowed.add(branch);
+  }
   if (!filterAll) {
     const branch = resolve(selectedBranch);
     if (!branch || !allowed.has(branch)) throw new MonthlyHealthAccessError('You do not have access to this branch.');
@@ -1270,20 +1272,44 @@ async function requireMonthlyHealthAccess(db, tenantId, branchFilter, write = fa
   const session = await createSessionClient();
   const { data: { user } = {}, error: sessionError } = await session.auth.getUser();
   if (sessionError && (!sessionError.status || sessionError.status >= 500)) throw sessionError;
-  if (sessionError || !user || (expectedActor && user.id !== expectedActor)) {
+  if (sessionError || !user) {
     throw new MonthlyHealthAccessError('Sign in with the account that owns this data.');
   }
 
-  const { data: role, error } = await db.from('user_roles').select('*').eq('user_id', user.id).maybeSingle();
+  const { data: callerRole, error } = await db.from('user_roles').select('*').eq('user_id', user.id).maybeSingle();
   if (error) throw error;
-  const master = checkIsMasterAdmin(role?.module_access, role?.role, user.email);
-  const status = String(role?.emp_status || role?.module_access?.emp_status || '').trim().toLowerCase();
-  if ((!role && !master) || role?.is_approved === false || role?.can_read === false ||
-      ['inactive', 'terminated', 'suspended'].includes(status)) {
+  const callerMaster = checkIsMasterAdmin(callerRole?.module_access, callerRole?.role, user.email);
+  const callerStatus = String(callerRole?.emp_status || callerRole?.module_access?.emp_status || '').trim().toLowerCase();
+  if ((!callerRole && !callerMaster) || callerRole?.is_approved === false || callerRole?.can_read === false ||
+      ['inactive', 'terminated', 'suspended'].includes(callerStatus)) {
     throw new MonthlyHealthAccessError('Could not verify your workspace access.');
   }
-  if (!master) {
-    const ownTenant = await resolveMonthlyHealthTenant(db, role.tenant_id || role.module_access?._tenantId || role.company);
+
+  let effectiveRole = callerRole;
+  let effectiveMaster = callerMaster;
+
+  if (expectedActor && user.id !== expectedActor) {
+    const isAdminActor = callerMaster || checkIsAdminRole(callerRole?.role);
+    if (!isAdminActor || !MONTHLY_HEALTH_UUID.test(expectedActor)) {
+      throw new MonthlyHealthAccessError('Sign in with the account that owns this data.');
+    }
+    if (!callerMaster) {
+      const callerTenant = await resolveMonthlyHealthTenant(db, callerRole.tenant_id || callerRole.module_access?._tenantId || callerRole.company);
+      if (!callerTenant || callerTenant !== tenantId) throw new MonthlyHealthAccessError('Workspace access denied.');
+    }
+    const { data: targetRole, error: targetError } = await db.from('user_roles').select('*').eq('user_id', expectedActor).maybeSingle();
+    if (targetError) throw targetError;
+    const targetStatus = String(targetRole?.emp_status || targetRole?.module_access?.emp_status || '').trim().toLowerCase();
+    if (!targetRole || targetRole.is_approved === false || targetRole.can_read === false ||
+        ['inactive', 'terminated', 'suspended'].includes(targetStatus)) {
+      throw new MonthlyHealthAccessError('Could not verify the target user workspace access.');
+    }
+    effectiveRole = targetRole;
+    effectiveMaster = checkIsMasterAdmin(targetRole.module_access, targetRole.role, targetRole.email);
+  }
+
+  if (!effectiveMaster) {
+    const ownTenant = await resolveMonthlyHealthTenant(db, effectiveRole.tenant_id || effectiveRole.module_access?._tenantId || effectiveRole.company);
     if (!ownTenant || ownTenant !== tenantId) throw new MonthlyHealthAccessError('Workspace access denied.');
 
     const [requestHeaders, requestCookies] = await Promise.all([headers(), cookies()]);
@@ -1292,14 +1318,14 @@ async function requireMonthlyHealthAccess(db, tenantId, branchFilter, write = fa
       xRequestedWith: requestHeaders.get('x-requested-with'),
       cookiePlatform: requestCookies.get(CLIENT_PLATFORM_COOKIE)?.value,
     });
-    const permission = getSubItemPermissions(role.module_access, role.role, 'channel_ops', 'monthly_feedback', platform);
+    const permission = getSubItemPermissions(effectiveRole.module_access, effectiveRole.role, 'channel_ops', 'monthly_feedback', platform);
     if (!permission.view || (write && !permission.add && !permission.edit)) {
       throw new MonthlyHealthAccessError('You do not have permission to access Monthly Health Checks.');
     }
   }
-  const actorName = [role?.emp_name, user.user_metadata?.full_name, user.user_metadata?.display_name]
+  const actorName = [callerRole?.emp_name, user.user_metadata?.full_name, user.user_metadata?.display_name]
     .find(value => typeof value === 'string' && value.trim())?.trim().slice(0, 180) || null;
-  return { matchesBranch: await resolveMonthlyHealthBranchScope(db, tenantId, role, master, branchFilter), actorId: user.id, actorName };
+  return { matchesBranch: await resolveMonthlyHealthBranchScope(db, tenantId, effectiveRole, effectiveMaster, branchFilter), actorId: user.id, actorName };
 }
 
 function isMonthlyHealthPartner(party) {

@@ -483,6 +483,8 @@ export default function MonthlyHealthCheckModule({
   const queueRequest = useRef(0);
   const manualInFlight = useRef(false);
   const latestSnapshot = useRef(null);
+  const verifiedScopeRef = useRef(null);
+  const initialAuthUserIdRef = useRef(null);
   const loadDataRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -524,6 +526,10 @@ export default function MonthlyHealthCheckModule({
   };
   const { columnWidths, handleResizeStart, resetColWidth, isResizing } = useTableColumnResize('monthly_health_table_widths_v2', defaultCols);
   const columnHandle = key => ({ columnKey: key, onResizeStart: handleResizeStart, onReset: resetColWidth, isResizing: isResizing(key) });
+  const tableMinWidth = useMemo(
+    () => Object.values(columnWidths).reduce((sum, w) => sum + (Number(w) || 140), 0),
+    [columnWidths]
+  );
 
   const loadData = async ({ silent = false } = {}) => {
     if (silent && manualInFlight.current) return;
@@ -556,12 +562,16 @@ export default function MonthlyHealthCheckModule({
         createBrowserClient().auth.getSession().catch(() => null),
       ]);
       if (!current()) return;
-      canShowCached = localSession?.data?.session?.user?.id === viewerId;
+      const sessionUserId = localSession?.data?.session?.user?.id || null;
+      if (sessionUserId && !initialAuthUserIdRef.current) {
+        initialAuthUserIdRef.current = sessionUserId;
+      }
+      canShowCached = Boolean(sessionUserId && (sessionUserId === viewerId || verifiedScopeRef.current === scopeKey));
       const memory = latestSnapshot.current?.scopeKey === scopeKey ? latestSnapshot.current.snapshot : null;
       snapshot = memory && (!stored || memory.startedAt >= stored.startedAt) ? memory : stored;
       const usableOffline = () => canShowCached && isMonthlyHealthSnapshotFresh(snapshot);
       const showCached = () => showRows(usableOffline() ? snapshot.entries.map(entry => entry.row) : EMPTY_QUEUE);
-      showCached();
+      if (!silent || canShowCached) showCached();
       if (!browserOnline()) {
         report('offline', '', usableOffline() ? snapshot.verifiedAt : null);
         if (canShowCached) await showPending();
@@ -599,8 +609,9 @@ export default function MonthlyHealthCheckModule({
         if (written) snapshot = written;
         latestSnapshot.current = { scopeKey, snapshot };
         canShowCached = true;
+        if (!snapshot.denied) verifiedScopeRef.current = scopeKey;
         showCached();
-        if (snapshot.denied) { report('denied'); return false; }
+        if (snapshot.denied) { verifiedScopeRef.current = null; report('denied'); return false; }
         report('synced', '', snapshot.verifiedAt);
         return true;
       };
@@ -668,10 +679,20 @@ export default function MonthlyHealthCheckModule({
     let subscription;
     try {
       subscription = viewerId && createBrowserClient().auth.onAuthStateChange((event, session) => {
-        if (event === 'SIGNED_OUT' || (session && session.user?.id !== viewerId)) {
+        const nextUserId = session?.user?.id || null;
+        if (event === 'INITIAL_SESSION') {
+          if (nextUserId) initialAuthUserIdRef.current = nextUserId;
+          return;
+        }
+        const switchedAccount = Boolean(
+          nextUserId && nextUserId !== viewerId && nextUserId !== initialAuthUserIdRef.current
+        );
+        if (event === 'SIGNED_OUT' || switchedAccount) {
           queueRequest.current += 1;
           manualInFlight.current = false;
           latestSnapshot.current = null;
+          verifiedScopeRef.current = null;
+          initialAuthUserIdRef.current = null;
           setQueueState({ scopeKey, rows: EMPTY_QUEUE });
           setPendingState(null);
           setSyncState(null);
@@ -1552,46 +1573,46 @@ export default function MonthlyHealthCheckModule({
         flexDirection: 'column'
       }}>
         <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
+          <table style={{ width: '100%', minWidth: `${tableMinWidth}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
             <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>
               <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                <th style={{ width: `${columnWidths.partner_tier}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.partner_tier}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Party Code &amp; Tier
                   <ColumnResizer {...columnHandle('partner_tier')} />
                 </th>
-                <th style={{ width: `${columnWidths.firm_contacts}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.firm_contacts}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Firm Name &amp; Contact Details
                   <ColumnResizer {...columnHandle('firm_contacts')} />
                 </th>
-                <th style={{ width: `${columnWidths.billing_hub}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.billing_hub}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Billing Route &amp; Hub
                   <ColumnResizer {...columnHandle('billing_hub')} />
                 </th>
-                <th style={{ width: `${columnWidths.location}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.location}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Location
                   <ColumnResizer {...columnHandle('location')} />
                 </th>
-                <th style={{ width: `${columnWidths.call_status}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.call_status}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Status &amp; Sub Status
                   <ColumnResizer {...columnHandle('call_status')} />
                 </th>
-                <th style={{ width: `${columnWidths.health_stars}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.health_stars}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   6-Dim Health Score
                   <ColumnResizer {...columnHandle('health_stars')} />
                 </th>
-                <th style={{ width: `${columnWidths.demand_plan}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.demand_plan}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Demand Plan
                   <ColumnResizer {...columnHandle('demand_plan')} />
                 </th>
-                <th style={{ width: `${columnWidths.party_suggestions}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.party_suggestions}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Party Suggestions
                   <ColumnResizer {...columnHandle('party_suggestions')} />
                 </th>
-                <th style={{ width: `${columnWidths.updated_by}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.updated_by}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Updated By
                   <ColumnResizer {...columnHandle('updated_by')} />
                 </th>
-                <th style={{ width: `${columnWidths.actions}px`, padding: '0.85rem 1rem', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: `${columnWidths.actions}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   Audit Action
                   <ColumnResizer {...columnHandle('actions')} />
                 </th>
@@ -1601,7 +1622,9 @@ export default function MonthlyHealthCheckModule({
               {filteredQueue.length === 0 ? (
                 <tr>
                   <td colSpan="10" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                    No channel partners found for the selected month and filter.
+                    {syncInfo?.status === 'denied' || syncInfo?.status === 'unavailable'
+                      ? (syncInfo.message || 'Unable to load Monthly Health Checks for your current workspace scope.')
+                      : 'No channel partners found for the selected month and filter.'}
                   </td>
                 </tr>
               ) : (

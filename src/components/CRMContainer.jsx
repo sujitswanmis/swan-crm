@@ -5237,6 +5237,7 @@ export default function CRMContainer({
     );
   }
 
+  const ssrSafePlatformKey = isMounted ? null : 'all';
   const canShowSidebarModule = (modId, legacyAllowed = false) => {
     if (isMounted && !isModuleVisibleOnPlatform(modId, moduleAccess, userRole, userEmail)) {
       return false;
@@ -5247,11 +5248,11 @@ export default function CRMContainer({
 
   const allowedAnalyticsChannelPages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)
     ? ANALYTICS_CHANNEL_PAGES.filter(page =>
-        getSubItemPermissions(moduleAccess, userRole, 'analytics', page.id).view &&
+        getSubItemPermissions(moduleAccess, userRole, 'analytics', page.id, ssrSafePlatformKey).view &&
         (checkIsAdminRole(userRole) ||
           moduleAccess?.analytics?.sub_items?.[page.id]?.view === true ||
           (isTabPermitted(page.moduleId, moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) &&
-            getSubItemPermissions(moduleAccess, userRole, page.moduleId, page.moduleTab).view)))
+            getSubItemPermissions(moduleAccess, userRole, page.moduleId, page.moduleTab, ssrSafePlatformKey).view)))
     : [];
   const selectedAnalyticsChannelPage = getAnalyticsChannelPage(dashboardSubTab);
   const activeAnalyticsChannelPage = activeTab === 'dashboard' ? selectedAnalyticsChannelPage : undefined;
@@ -5810,7 +5811,7 @@ export default function CRMContainer({
 
               <div className={`submenu-list ${analyticsMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
-                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'overview').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'overview', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAnalyticsSubTabChange('overview')}
                       className="submenu-item"
@@ -5819,7 +5820,7 @@ export default function CRMContainer({
                       📊 Executive Overview
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'scorecard').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'scorecard', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAnalyticsSubTabChange('scorecard')}
                       className="submenu-item"
@@ -5828,7 +5829,7 @@ export default function CRMContainer({
                       🏆 Team Scorecard
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'lead-data').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'lead-data', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAnalyticsSubTabChange('lead-data')}
                       className="submenu-item"
@@ -5837,7 +5838,7 @@ export default function CRMContainer({
                       🗄️ Lead Data
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'delegation').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'delegation', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAnalyticsSubTabChange('delegation')}
                       className="submenu-item"
@@ -5846,7 +5847,7 @@ export default function CRMContainer({
                       📋 Delegation Tasks
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'checklist').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'checklist', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAnalyticsSubTabChange('checklist')}
                       className="submenu-item"
@@ -5855,7 +5856,7 @@ export default function CRMContainer({
                       ✅ Daily Checklists
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'attendance').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'attendance', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAnalyticsSubTabChange('attendance')}
                       className="submenu-item"
@@ -5864,7 +5865,7 @@ export default function CRMContainer({
                       ⏱️ Attendance Ops
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'recruiter').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'recruiter', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAnalyticsSubTabChange('recruiter')}
                       className="submenu-item"
@@ -6035,7 +6036,7 @@ export default function CRMContainer({
               
               <div className={`submenu-list ${attendanceMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'my_attendance').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'my_attendance', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('my_attendance')}
                       className="submenu-item"
@@ -6044,7 +6045,7 @@ export default function CRMContainer({
                       ⏱️ Daily Punch Station
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'monthly_logs').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'monthly_logs', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('monthly_logs')}
                       className="submenu-item"
@@ -6053,7 +6054,7 @@ export default function CRMContainer({
                       📅 My Monthly Attendance
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'regularization').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'regularization', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('regularization')}
                       className="submenu-item"
@@ -6062,7 +6063,7 @@ export default function CRMContainer({
                       ⏰ My Missing Punch
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'my_leaves').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'my_leaves', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('my_leaves')}
                       className="submenu-item"
@@ -6071,7 +6072,7 @@ export default function CRMContainer({
                       📅 My Leaves
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'hod_approvals').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'hod_approvals', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('hod_approvals')}
                       className="submenu-item"
@@ -6080,7 +6081,7 @@ export default function CRMContainer({
                       🛡️ HOD Approvals
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'team_report').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'team_report', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('team_report')}
                       className="submenu-item"
@@ -6089,7 +6090,7 @@ export default function CRMContainer({
                       👥 Team Attendance Report
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'shift_rules').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'shift_rules', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('shift_rules')}
                       className="submenu-item"
@@ -6098,7 +6099,7 @@ export default function CRMContainer({
                       📖 Shift Rules
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'leave_policy').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'leave_policy', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('leave_policy')}
                       className="submenu-item"
@@ -6107,7 +6108,7 @@ export default function CRMContainer({
                       🌴 Company Leave Policy
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'geofencing').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'geofencing', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleAttendanceSubTabChange('geofencing')}
                       className="submenu-item"
@@ -6148,7 +6149,7 @@ export default function CRMContainer({
               
               <div className={`submenu-list ${checklistMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
-                  {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'dashboard').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'dashboard', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleChecklistSubTabChange('dashboard')}
                       className="submenu-item"
@@ -6157,7 +6158,7 @@ export default function CRMContainer({
                       📊 Checklist Dashboard
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'my_checklists').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'my_checklists', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleChecklistSubTabChange('my_checklists')}
                       className="submenu-item"
@@ -6166,7 +6167,7 @@ export default function CRMContainer({
                       📋 My Checklists
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'templates').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'templates', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleChecklistSubTabChange('templates')}
                       className="submenu-item"
@@ -6175,7 +6176,7 @@ export default function CRMContainer({
                       📑 Templates Master
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'compliance').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'compliance', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleChecklistSubTabChange('compliance')}
                       className="submenu-item"
@@ -6216,7 +6217,7 @@ export default function CRMContainer({
               
               <div className={`submenu-list ${delegationMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
-                  {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'dashboard').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'dashboard', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleDelegationSubTabChange('dashboard')}
                       className="submenu-item"
@@ -6225,7 +6226,7 @@ export default function CRMContainer({
                       📊 Delegation Dashboard
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'to_me').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'to_me', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleDelegationSubTabChange('to_me')}
                       className="submenu-item"
@@ -6234,7 +6235,7 @@ export default function CRMContainer({
                       📥 Tasks To Me
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'by_me').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'by_me', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleDelegationSubTabChange('by_me')}
                       className="submenu-item"
@@ -6243,7 +6244,7 @@ export default function CRMContainer({
                       📤 Tasks By Me
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'all').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'all', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleDelegationSubTabChange('all')}
                       className="submenu-item"
@@ -6288,7 +6289,7 @@ export default function CRMContainer({
               
               <div className={`submenu-list ${taskPlannerMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
-                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'dashboard').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'dashboard', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleTaskPlannerSubTabChange('dashboard')}
                       className="submenu-item"
@@ -6297,7 +6298,7 @@ export default function CRMContainer({
                       📊 Dashboard
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'day').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'day', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleTaskPlannerSubTabChange('day')}
                       className="submenu-item"
@@ -6306,7 +6307,7 @@ export default function CRMContainer({
                       📅 Day Time-Block
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'week').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'week', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleTaskPlannerSubTabChange('week')}
                       className="submenu-item"
@@ -6315,7 +6316,7 @@ export default function CRMContainer({
                       📆 Week Matrix
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'kanban').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'kanban', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleTaskPlannerSubTabChange('kanban')}
                       className="submenu-item"
@@ -6324,7 +6325,7 @@ export default function CRMContainer({
                       📋 Kanban Board
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'table').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'table', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleTaskPlannerSubTabChange('table')}
                       className="submenu-item"
@@ -6333,7 +6334,7 @@ export default function CRMContainer({
                       📑 All Tasks (Table)
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'trash').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'trash', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleTaskPlannerSubTabChange('trash')}
                       className="submenu-item"
@@ -6378,7 +6379,7 @@ export default function CRMContainer({
               
               <div className={`submenu-list ${fieldForceMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
-                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'mobile_dashboard').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'mobile_dashboard', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleFieldForceSubTabChange('mobile_dashboard')}
                       className="submenu-item"
@@ -6387,7 +6388,7 @@ export default function CRMContainer({
                       📱 Field Executive App
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'task_manager').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'task_manager', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleFieldForceSubTabChange('task_manager')}
                       className="submenu-item"
@@ -6396,7 +6397,7 @@ export default function CRMContainer({
                       📋 Field Tasks Manager
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'form_studio').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'form_studio', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleFieldForceSubTabChange('form_studio')}
                       className="submenu-item"
@@ -6405,7 +6406,7 @@ export default function CRMContainer({
                       🎨 Custom Form Studio
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'live_radar').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'live_radar', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleFieldForceSubTabChange('live_radar')}
                       className="submenu-item"
@@ -6414,7 +6415,7 @@ export default function CRMContainer({
                       🛰️ Live GPS & Playback
                     </button>
                   )}
-                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'device_health').view && (
+                  {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'device_health', ssrSafePlatformKey).view && (
                     <button
                       onClick={() => handleFieldForceSubTabChange('device_health')}
                       className="submenu-item"
@@ -6667,8 +6668,8 @@ export default function CRMContainer({
                           <div className={`submenu-list ${leadDataExpanded ? 'expanded' : ''}`}>
                             <div className="submenu-inner">
                               {(() => {
-                                const canSeeDashboard = getSubItemPermissions(moduleAccess, userRole, 'leads', 'lead_dashboard').view;
-                                const canSeeHourly = getSubItemPermissions(moduleAccess, userRole, 'leads', 'hourly_work').view;
+                                const canSeeDashboard = getSubItemPermissions(moduleAccess, userRole, 'leads', 'lead_dashboard', ssrSafePlatformKey).view;
+                                const canSeeHourly = getSubItemPermissions(moduleAccess, userRole, 'leads', 'hourly_work', ssrSafePlatformKey).view;
 
                                 return (
                                   <>
@@ -6720,7 +6721,7 @@ export default function CRMContainer({
                                 ? activePipelineStages 
                                 : ['01 - New Stage', '02 - Contact Stage', '03 - Qualification Stage', '04 - Follow Up Stage', '05 - Sales Process Stage', '06 - Conversion Stage', '07 - Final Stage', '08 - Transfer to Party']
                               ).map(stage => {
-                                const stagePerms = getSubItemPermissions(moduleAccess, userRole, 'leads', stage);
+                                const stagePerms = getSubItemPermissions(moduleAccess, userRole, 'leads', stage, ssrSafePlatformKey);
                                 if (!stagePerms.view) {
                                   return null;
                                 }
@@ -6751,7 +6752,7 @@ export default function CRMContainer({
                                 const isAddLead = !isDrafts && !isSubmitted && !isDeleted;
                                 return (
                                   <>
-                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'form').view && (
+                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'form', ssrSafePlatformKey).view && (
                                       <button
                                         onClick={() => {
                                           if (activeTab !== 'registration') handleTabChange('registration');
@@ -6764,7 +6765,7 @@ export default function CRMContainer({
                                         ➕ +Add Lead
                                       </button>
                                     )}
-                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'drafts').view && (
+                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'drafts', ssrSafePlatformKey).view && (
                                       <button
                                         onClick={() => {
                                           if (activeTab !== 'registration') handleTabChange('registration');
@@ -6777,7 +6778,7 @@ export default function CRMContainer({
                                         💾 Lead Saved Draft
                                       </button>
                                     )}
-                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'submitted').view && (
+                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'submitted', ssrSafePlatformKey).view && (
                                       <button
                                         onClick={() => {
                                           if (activeTab !== 'registration') handleTabChange('registration');
@@ -6790,7 +6791,7 @@ export default function CRMContainer({
                                         ✅ Lead Submitted
                                       </button>
                                     )}
-                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'deleted').view && (
+                                    {getSubItemPermissions(moduleAccess, userRole, 'registration', 'deleted', ssrSafePlatformKey).view && (
                                       <button
                                         onClick={() => {
                                           if (activeTab !== 'registration') handleTabChange('registration');
@@ -6985,7 +6986,7 @@ export default function CRMContainer({
                         {(module.id === 'channel_ops' || module.id === 'channel-operations') && (
                           <div className={`submenu-list ${channelOpsMenuExpanded ? 'expanded' : ''}`}>
                             <div className="submenu-inner">
-                              {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'frequency_rules').view && (
+                              {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'frequency_rules', ssrSafePlatformKey).view && (
                                 <button
                                   onClick={() => handleChannelOpsSubTabChange('frequency_rules')}
                                   className="submenu-item"
@@ -6995,7 +6996,7 @@ export default function CRMContainer({
                                 </button>
                               )}
 
-                              {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'order_followup').view && (
+                              {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'order_followup', ssrSafePlatformKey).view && (
                                 <button
                                   onClick={() => handleChannelOpsSubTabChange('order_followup')}
                                   className="submenu-item"
@@ -7005,7 +7006,7 @@ export default function CRMContainer({
                                 </button>
                               )}
 
-                              {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'order_pipeline').view && (
+                              {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'order_pipeline', ssrSafePlatformKey).view && (
                                 <>
                                   <button
                                     onClick={() => {
@@ -7066,7 +7067,7 @@ export default function CRMContainer({
                                 </>
                               )}
 
-                              {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'order_feedback').view && (
+                              {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'order_feedback', ssrSafePlatformKey).view && (
                                 <button
                                   onClick={() => handleChannelOpsSubTabChange('order_feedback')}
                                   className="submenu-item"
@@ -7082,7 +7083,7 @@ export default function CRMContainer({
                           )}
 
                       {/* Standalone Sales Sub-Modules Extracted as Direct Menu Entries */}
-                      {(module.id === 'channel_ops' || module.id === 'channel-operations') && isFeatureEntitled('monthly_feedback', effectiveTenantEntitlements, effectiveTenantId) && getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'monthly_feedback').view && (
+                      {(module.id === 'channel_ops' || module.id === 'channel-operations') && isFeatureEntitled('monthly_feedback', effectiveTenantEntitlements, effectiveTenantId) && getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'monthly_feedback', ssrSafePlatformKey).view && (
                         <SidebarSubmenu key="monthly_feedback_sub" collapsed={isSidebarCollapsed}>
                           <button
                             onClick={() => {
@@ -7100,7 +7101,7 @@ export default function CRMContainer({
                         </SidebarSubmenu>
                       )}
 
-                      {(module.id === 'channel_ops' || module.id === 'channel-operations') && isFeatureEntitled('complaints', effectiveTenantEntitlements, effectiveTenantId) && getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'complaints').view && (
+                      {(module.id === 'channel_ops' || module.id === 'channel-operations') && isFeatureEntitled('complaints', effectiveTenantEntitlements, effectiveTenantId) && getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'complaints', ssrSafePlatformKey).view && (
                         <SidebarSubmenu key="complaints_sub" collapsed={isSidebarCollapsed}>
                           <button
                             onClick={() => {
@@ -7155,7 +7156,7 @@ export default function CRMContainer({
                         </SidebarSubmenu>
                       )}
 
-                      {(module.id === 'channel_ops' || module.id === 'channel-operations') && isFeatureEntitled('end_customers', effectiveTenantEntitlements, effectiveTenantId) && getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'end_customers').view && (
+                      {(module.id === 'channel_ops' || module.id === 'channel-operations') && isFeatureEntitled('end_customers', effectiveTenantEntitlements, effectiveTenantId) && getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'end_customers', ssrSafePlatformKey).view && (
                         <SidebarSubmenu key="end_customers_sub" collapsed={isSidebarCollapsed}>
                           <button
                             onClick={() => {
@@ -7205,7 +7206,7 @@ export default function CRMContainer({
               >
                 <div className="category-modules-inner">
                   {/* Group 1: 👥 User System */}
-                  {['user_manage', 'roles', 'hierarchy'].some(subId => getSubItemPermissions(moduleAccess, userRole, 'user_management_new', subId).view) && (
+                  {['user_manage', 'roles', 'hierarchy'].some(subId => getSubItemPermissions(moduleAccess, userRole, 'user_management_new', subId, ssrSafePlatformKey).view) && (
                     <SidebarSubmenu collapsed={isSidebarCollapsed}>
                       <button
                         onClick={() => {
@@ -7236,7 +7237,7 @@ export default function CRMContainer({
 
                       <div className={`submenu-list ${userManageMenuExpanded ? 'expanded' : ''}`}>
                         <div className="submenu-inner">
-                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'user_manage').view && (
+                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'user_manage', ssrSafePlatformKey).view && (
                             <button
                               onClick={() => {
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
@@ -7250,7 +7251,7 @@ export default function CRMContainer({
                               <span>User Manage</span>
                             </button>
                           )}
-                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'roles').view && (
+                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'roles', ssrSafePlatformKey).view && (
                             <button
                               onClick={() => {
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
@@ -7264,7 +7265,7 @@ export default function CRMContainer({
                               <span>Roles & Permissions</span>
                             </button>
                           )}
-                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'hierarchy').view && (
+                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'hierarchy', ssrSafePlatformKey).view && (
                             <button
                               onClick={() => {
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
@@ -7284,7 +7285,7 @@ export default function CRMContainer({
                   )}
 
                   {/* Group 2: User Audit System */}
-                  {['sessions', 'audit'].some(subId => getSubItemPermissions(moduleAccess, userRole, 'user_management_new', subId).view) && (
+                  {['sessions', 'audit'].some(subId => getSubItemPermissions(moduleAccess, userRole, 'user_management_new', subId, ssrSafePlatformKey).view) && (
                     <SidebarSubmenu collapsed={isSidebarCollapsed}>
                       <button
                         onClick={() => {
@@ -7315,7 +7316,7 @@ export default function CRMContainer({
 
                       <div className={`submenu-list ${userAuditMenuExpanded ? 'expanded' : ''}`}>
                         <div className="submenu-inner">
-                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'sessions').view && (
+                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'sessions', ssrSafePlatformKey).view && (
                             <button
                               onClick={() => {
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
@@ -7329,7 +7330,7 @@ export default function CRMContainer({
                               <span>Active Sessions</span>
                             </button>
                           )}
-                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'audit').view && (
+                          {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'audit', ssrSafePlatformKey).view && (
                             <button
                               onClick={() => {
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
@@ -7465,7 +7466,7 @@ export default function CRMContainer({
 
                         <div className={`submenu-list ${waOfficialMenuExpanded ? 'expanded' : ''}`}>
                           <div className="submenu-inner">
-                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'templates').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'templates', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('templates')}
                                 className="submenu-item"
@@ -7477,7 +7478,7 @@ export default function CRMContainer({
                               </button>
                             )}
 
-                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'automations').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'automations', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('automations')}
                                 className="submenu-item"
@@ -7489,7 +7490,7 @@ export default function CRMContainer({
                               </button>
                             )}
 
-                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'campaigns').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'campaigns', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('campaigns')}
                                 className="submenu-item"
@@ -7501,7 +7502,7 @@ export default function CRMContainer({
                               </button>
                             )}
 
-                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'sent_logs').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'sent_logs', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('sent_logs')}
                                 className="submenu-item"
@@ -7536,7 +7537,7 @@ export default function CRMContainer({
                               </>
                             )}
 
-                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'settings').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'settings', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('settings')}
                                 className="submenu-item"
@@ -7619,7 +7620,7 @@ export default function CRMContainer({
 
                         <div className={`submenu-list ${emailConfigMenuExpanded ? 'expanded' : ''}`}>
                           <div className="submenu-inner">
-                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'smtp').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'smtp', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('smtp')}
                                 className="submenu-item"
@@ -7631,7 +7632,7 @@ export default function CRMContainer({
                               </button>
                             )}
 
-                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'templates').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'templates', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('templates')}
                                 className="submenu-item"
@@ -7643,7 +7644,7 @@ export default function CRMContainer({
                               </button>
                             )}
 
-                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'automations').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'automations', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('automations')}
                                 className="submenu-item"
@@ -7655,7 +7656,7 @@ export default function CRMContainer({
                               </button>
                             )}
 
-                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'test').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'test', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('test')}
                                 className="submenu-item"
@@ -7667,7 +7668,7 @@ export default function CRMContainer({
                               </button>
                             )}
 
-                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'logs').view && (
+                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'logs', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('logs')}
                                 className="submenu-item"
@@ -7743,7 +7744,7 @@ export default function CRMContainer({
                     if (isMounted && !isPlatformEntryAllowed(moduleAccess?.settings?.sub_items?.[item.id]?.platforms, moduleAccess?.settings?.platforms)) return false;
                     if (userRole === 'admin' || userRole === 'Admin') return true;
                     if (item.id === INTEGRATION_PAGE.id) return canViewIntegrations(moduleAccess, userRole);
-                    return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id)?.view !== false;
+                    return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id, ssrSafePlatformKey)?.view !== false;
                   }).map(item => {
                     const IconComponent = item.icon;
                     const isItemActive = activeTab === 'settings' && currentSettingSubTab === item.id;
