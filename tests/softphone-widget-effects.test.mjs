@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import React from 'react';
 import { createIncomingCallGuard, incomingCallUuid } from '../src/lib/softphoneIncomingCall.js';
+import { normalizeIndianPhoneNumber } from '../src/app/api/plivo/phone-number.js';
 
 const require = createRequire(import.meta.url);
 const swc = require('next/dist/build/swc');
@@ -21,12 +22,17 @@ const connectedSession = overrides => ({ id: 'session-a', room_name: 'room-a', s
   customer_answer_time: '2026-11-07T11:59:45+05:30', ...overrides });
 const flatten = node => !node || typeof node !== 'object' ? [] :
   [node, ...React.Children.toArray(node.props?.children).flatMap(flatten)];
+const textOf = node => typeof node === 'string' ? node : React.Children.toArray(node?.props?.children).map(textOf).join(' ');
 
 function fixture({ effects = [], session = null, activeCall = null, optimisticCall = null,
-  duration = 0, savedPosition = null, storageFailure = false, assignedAgent = agent } = {}) {
+  duration = 0, savedPosition = null, storageFailure = false, assignedAgent = agent,
+  component = 'widget', launcherPlacement = 'floating', bus = null, initialState = {}, fetcher = null } = {}) {
   let now = Date.parse('2026-11-07T12:00:00+05:30'), nextTask = 0;
   const tasks = new Map(), requests = [], errors = [], refs = [], callbacks = [], registeredEffects = [];
-  const state = { 0: false, 1: true, 3: 'online', 5: activeCall, 6: optimisticCall, 9: duration, 10: session, 13: assignedAgent };
+  const state = component === 'header' ? { ...initialState }
+    : { 0: false, 1: true, 3: 'online', 5: activeCall, 6: optimisticCall, 9: duration, 10: session, 13: assignedAgent, ...initialState };
+  const listeners = bus?.listeners || new Map(), events = bus?.events || [];
+  const props = { userId: 'user-a', launcherPlacement };
   const storage = new Map(savedPosition === null ? [] : [['softphone_position', savedPosition]]);
   const localStorage = {
     getItem(key) { if (storageFailure) throw new Error('Storage unavailable'); return storage.get(key) ?? null; },
@@ -40,7 +46,12 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
   const cancel = id => tasks.delete(id);
   const window = { innerWidth: 1200, innerHeight: 900, localStorage,
     requestAnimationFrame: fn => schedule('frame', fn, 16), cancelAnimationFrame: cancel,
-    addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
+    addEventListener(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
+    removeEventListener(name, fn) { listeners.get(name)?.delete(fn); },
+    dispatchEvent(event) { events.push(event); for (const fn of [...(listeners.get(event.type) || [])]) fn(event); return true; } };
+  class CustomEvent {
+    constructor(type, options = {}) { this.type = type; this.detail = options.detail; }
+  }
   class ClockDate extends Date {
     constructor(...args) { super(...(args.length ? args : [now])); }
     static now() { return now; }
@@ -73,17 +84,19 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
     './useIncomingRingtone': { useIncomingRingtone: () => ({ enabled: true }) },
     '@/utils/supabase/client': { createClient: () => ({}) },
     '@/app/actions/team': { getRecentCalls: async () => ({ data: [] }) },
-    '@/app/api/plivo/phone-number': { normalizeIndianPhoneNumber: number => number },
+    '@/app/api/plivo/phone-number': { normalizeIndianPhoneNumber },
     '@/app/api/plivo/outbound-intent': { incomingMatchesOutboundRoom: () => false, shouldAutoAnswerOutbound: () => false },
     '@/lib/softphoneIncomingCall': { createIncomingCallGuard, incomingCallUuid },
     '@/lib/softphoneConnectionRecovery': {}
   };
   const loaded = { exports: {} };
   vm.runInNewContext(widgetCode, {
-    module: loaded, exports: loaded.exports, window, localStorage, Date: ClockDate,
+    module: loaded, exports: loaded.exports, window, localStorage, Date: ClockDate, CustomEvent,
+    alert: message => errors.push(message),
     setTimeout: (fn, delay) => schedule('timeout', fn, delay), clearTimeout: cancel,
     setInterval: (fn, delay) => schedule('interval', fn, delay), clearInterval: cancel,
     fetch: async (url, init) => {
+      if (fetcher) { requests.push({ url, init, at: now }); return fetcher(url, init); }
       assert.ok(url.startsWith('/api/plivo/session-status?'), 'The fixture must never call a live service');
       requests.push({ url, init, at: now });
       const result = { activeSession: state[slots.session] || null };
@@ -96,15 +109,22 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
     position: /window\.requestAnimationFrame/,
     polling: /const initialRefresh/,
     duration: /let timerInterval/,
-    ringing: /if \(hasActiveSession/
+    ringing: /if \(hasActiveSession/,
+    launcher: /LAUNCHER_(?:STATE|REQUEST|RETRY)_EVENT/,
+    visibility: /window.addEventListener\(['"]open-softphone/,
+    chooser: /handleMakeCallEvent|if \(!directCallChoice\)|if \(!directChoiceNumber\)/
   };
-  const selected = fn => /(?:activeSession|optimisticCall|agentData)Ref\.current =/.test(String(fn)) ||
-    effects.some(name => effectPatterns[name].test(String(fn)));
+  // The SDK lifecycle is exercised separately. Its nested callbacks also
+  // assign refs, but must not be mistaken for the small ref-sync effects.
+  const selected = fn => !/const initPlivo/.test(String(fn)) &&
+    (/(?:activeSession|optimisticCall|agentData)Ref\.current =/.test(String(fn)) ||
+      /handleStartCallRef.current =/.test(String(fn)) || effects.some(name => effectPatterns[name].test(String(fn))));
   let tree = [];
-  const h = { state, requests, errors, tasks, storage,
+  const h = { state, requests, errors, tasks, storage, props, refs, bus: { listeners, events },
+    emit(type, detail) { window.dispatchEvent(new CustomEvent(type, { detail })); },
     render() {
       stateAt = refAt = callbackAt = effectAt = 0;
-      tree = flatten(loaded.exports.default({ userId: 'user-a' }));
+      tree = flatten(component === 'header' ? loaded.exports.SoftphoneHeaderLauncher(props) : loaded.exports.default(props));
       for (const effect of registeredEffects) {
         if (!effect.changed || !selected(effect.fn)) continue;
         effect.cleanup?.(); effect.cleanup = effect.fn(); effect.changed = false;
@@ -128,11 +148,158 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
     position() { return tree.find(node => node.type === Draggable).props.position; },
     durationLabel() { return tree.find(node => node.type === ActiveCallPanel)?.props.durationLabel; },
     button(title) { return tree.find(node => node.type === 'button' && node.props.title === title); },
+    shell() { return tree.find(node => node.props?.className === 'shell'); },
+    launcher() { return tree.find(node => node.type === 'button' && /CRM Softphone/.test(node.props['aria-label'] || '')); },
     unmount() { for (const effect of registeredEffects) effect.cleanup?.(); }
   };
   h.render();
   return h;
 }
+
+test('direct call opens a scoped chooser, cancellation places no call, and confirmation sends exactly one selected method', async () => {
+  let finish;
+  const h = fixture({ effects: ['chooser'], initialState: { 16: '9988776655' }, fetcher: (url, init) => {
+    assert.equal(url, '/api/plivo/start-call');
+    assert.equal(JSON.parse(init.body).callingMode, 'mobile');
+    assert.equal(JSON.parse(init.body).customerNumber, '+919876543210');
+    assert.equal(JSON.parse(init.body).agentMobile, '9988776655');
+    return new Promise(resolve => { finish = () => resolve({ ok: true, headers: { get: () => 'application/json' }, json: async () => ({ session: connectedSession() }) }); });
+  } });
+  const button = name => h.render().find(node => node.type === 'button' && textOf(node).trim() === name);
+  h.emit('crm:make-call', { number: '9876543210', startImmediately: true }); h.render();
+  assert.ok(h.render().some(node => node.props?.role === 'dialog'));
+  assert.equal(h.requests.length, 0);
+  button('Cancel').props.onClick(); assert.equal(h.requests.length, 0);
+  assert.ok(!h.render().some(node => node.props?.role === 'dialog'));
+  h.emit('crm:make-call', { number: '9876543210' }); h.render();
+  button('Via Mobile').props.onClick(); h.render();
+  const form = h.render().find(node => node.type === 'form' && textOf(node).includes('Start call'));
+  const attempt = form.props.onSubmit({ preventDefault() {} });
+  form.props.onSubmit({ preventDefault() {} });
+  assert.equal(h.requests.length, 1);
+  finish(); await attempt; await flush(); h.render();
+  assert.equal(h.state[slots.session].room_name, 'room-a');
+  assert.equal(h.storage.get('softphone_call_method::user-a'), 'mobile');
+  h.unmount();
+});
+
+test('incoming invite, user changes and active calls invalidate a queued direct choice without auto-dialing', () => {
+  for (const change of ['incoming', 'user', 'session']) {
+    const h = fixture({ effects: ['chooser'] });
+    h.emit('crm:make-call', { phoneNumber: '9876543210' });
+    const form = h.render().find(node => node.type === 'form' && textOf(node).includes('Start call'));
+    if (change === 'incoming') h.state[7] = { callUUID: 'invite-new', from: '+919123456789' };
+    if (change === 'user') h.props.userId = 'user-b';
+    if (change === 'session') h.state[slots.session] = connectedSession();
+    h.render(); h.advance(0); h.render();
+    form.props.onSubmit({ preventDefault() {} });
+    assert.equal(h.requests.length, 0, change);
+    assert.ok(!h.render().some(node => node.props?.role === 'dialog'), change);
+    h.unmount();
+  }
+});
+
+test('the direct chooser requires browser readiness or a valid mobile landing number and Escape cancels', () => {
+  const h = fixture({ effects: ['chooser'], initialState: { 3: 'offline', 16: '' } });
+  h.emit('crm:make-call', '9876543210');
+  const button = name => h.render().find(node => node.type === 'button' && textOf(node).trim() === name);
+  assert.equal(button('Start call').props.disabled, true);
+  button('Via Mobile').props.onClick(); assert.equal(button('Start call').props.disabled, true);
+  const input = h.render().find(node => node.props?.id === 'crm-direct-agent-mobile');
+  input.props.onChange({ target: { value: '9988776655' } });
+  assert.equal(button('Start call').props.disabled, false);
+  h.render().find(node => node.props?.role === 'dialog').props.onKeyDown({ key: 'Escape', preventDefault() {} });
+  assert.equal(h.requests.length, 0);
+  h.unmount();
+});
+
+test('a saved contact without the one-click flag still uses the masked chooser and room-scoped reference', async () => {
+  const contactRef = 'opaque-reference-for-this-saved-contact';
+  const h = fixture({ effects: ['chooser'], fetcher: async () => ({
+    ok: true, headers: { get: () => 'application/json' }, json: async () => ({ session: connectedSession() }),
+  }) });
+  const selection = { contactRef, roomName: 'room_saved_contact', display: '••••••3212', name: 'Saved contact', branch: 'All', viewer: 'user-a' };
+  h.emit('crm:make-call', { ...selection, viewer: 'user-b' });
+  assert.ok(!h.render().some(node => node.props?.role === 'dialog'));
+  h.emit('crm:make-call', { ...selection, branch: 'TNT00004-B0001' });
+  assert.ok(!h.render().some(node => node.props?.role === 'dialog'));
+  h.emit('crm:make-call', selection);
+  const dialog = h.render().find(node => node.props?.role === 'dialog');
+  assert.match(textOf(dialog), /Saved contact.*••••••3212/);
+  assert.equal(h.requests.length, 0);
+  const form = h.render().find(node => node.type === 'form' && textOf(node).includes('Start call'));
+  form.props.onSubmit({ preventDefault() {} });
+  form.props.onSubmit({ preventDefault() {} });
+  assert.equal(h.requests.length, 1);
+  const body = JSON.parse(h.requests[0].init.body);
+  assert.equal(body.contactRef, contactRef);
+  assert.equal(body.roomName, 'room_saved_contact');
+  assert.equal(body.callingMode, 'browser_webrtc');
+  assert.equal(body.customerNumber, undefined);
+  await flush();
+  h.unmount();
+});
+
+const oneClickContact = {
+  contactRef: 'opaque-reference-for-this-saved-contact',
+  roomName: 'room_saved_contact',
+  display: '••••••3212',
+  name: 'Saved contact',
+  branch: 'All',
+  viewer: 'user-a',
+  startImmediately: true,
+};
+
+test('Contact List starts one call with the current Softphone method and room-scoped reference', async () => {
+  for (const method of ['browser_webrtc', 'mobile']) {
+    let finish;
+    const h = fixture({ effects: ['chooser'], initialState: { 15: method, 16: '9988776655' },
+      fetcher: () => new Promise(resolve => { finish = resolve; }) });
+    const storageKey = 'softphone_call_method::user-a';
+    const priorMethod = method === 'mobile' ? 'browser_webrtc' : 'mobile';
+    h.storage.set(storageKey, priorMethod);
+    h.emit('crm:make-call', oneClickContact);
+    h.emit('crm:make-call', { ...oneClickContact, roomName: 'room_second_click' });
+    assert.equal(h.requests.length, 1);
+    assert.equal(h.requests[0].url, '/api/plivo/start-call');
+    const body = JSON.parse(h.requests[0].init.body);
+    assert.equal(body.contactRef, oneClickContact.contactRef);
+    assert.equal(body.roomName, oneClickContact.roomName);
+    assert.equal(body.callingMode, method);
+    assert.equal(body.customerNumber, undefined);
+    assert.equal(body.agentMobile, method === 'mobile' ? '9988776655' : undefined);
+    assert.equal(h.storage.get(storageKey), priorMethod);
+    assert.equal(h.state[slots.optimisticCall].contactDisplay, oneClickContact.display);
+    assert.ok(!h.render().some(node => node.props?.role === 'dialog'));
+    finish({ ok: true, headers: { get: () => 'application/json' },
+      json: async () => ({ session: connectedSession({ room_name: oneClickContact.roomName }) }) });
+    await flush();
+    h.render();
+    h.emit('crm:make-call', oneClickContact);
+    assert.equal(h.requests.length, 1, method);
+    h.unmount();
+  }
+});
+
+test('Contact List one-click honors workspace, agent, browser, landing number and active-call checks', () => {
+  const cases = [
+    { name: 'wrong viewer', event: { viewer: 'user-b' } },
+    { name: 'wrong tenant', event: { tenantId: 'tenant-b' } },
+    { name: 'wrong branch', event: { branch: 'TNT00004-B0001' } },
+    { name: 'browser offline', state: { 3: 'offline' } },
+    { name: 'missing landing number', state: { 15: 'mobile', 16: '' } },
+    { name: 'incoming invite', state: { 7: { callUUID: 'pending', callerNumber: '+919876543210' } } },
+    { name: 'active session', options: { session: connectedSession() } },
+    { name: 'missing agent', options: { assignedAgent: null } },
+  ];
+  for (const { name, state, options, event } of cases) {
+    const h = fixture({ effects: ['chooser'], initialState: state, ...options });
+    h.emit('crm:make-call', { ...oneClickContact, ...event });
+    assert.equal(h.requests.length, 0, name);
+    assert.ok(!h.render().some(node => node.props?.['aria-labelledby'] === 'crm-direct-call-title'), name);
+    h.unmount();
+  }
+});
 
 test('restored outbound duration starts from the answer timestamp, ticks every second and stops on unmount', () => {
   const h = fixture({ effects: ['duration'], session: connectedSession() });
@@ -292,4 +459,122 @@ test('invalid or unavailable saved position storage degrades without throwing', 
     assert.equal(h.position().x, 0); assert.equal(h.position().y, 0);
     h.unmount();
   }
+});
+
+test('the header opens a closed widget without a floating launcher or losing the current call', async () => {
+  const session = connectedSession();
+  const widget = fixture({ effects: ['launcher', 'visibility', 'duration', 'polling'],
+    launcherPlacement: 'header', session });
+  const client = { identity: 'existing-sdk-instance' };
+  widget.refs[1].current = client;
+  widget.advance(0); await flush(); widget.render();
+  const header = fixture({ component: 'header', effects: ['launcher'], bus: widget.bus });
+  header.render();
+  assert.equal(widget.shell().props.style.display, 'none');
+  assert.equal(widget.launcher(), undefined, 'The closed panel must not create a bottom overlay');
+  assert.equal(header.launcher().props.disabled, false);
+  assert.equal(header.render().find(node => node.props?.className === 'statusDot').props['data-state'], 'online');
+  header.launcher().props.onClick(); widget.render(); header.render();
+  assert.equal(widget.shell().props.style.display, undefined);
+  assert.equal(header.launcher().props['aria-expanded'], true);
+  widget.button('Hide Softphone').props.onClick(); widget.render(); header.render();
+  assert.equal(widget.shell().props.style.display, 'none');
+  assert.equal(header.launcher().props['aria-expanded'], false);
+  assert.equal(widget.state[slots.session], session);
+  assert.equal(widget.refs[1].current, client);
+  assert.equal(widget.durationLabel(), '00:15', 'Call controls stay mounted while closed');
+  assert.equal(widget.pending('interval').length, 2, 'Duration and engaged polling keep their original intervals');
+  widget.unmount(); header.unmount();
+});
+
+test('header remount and page rerenders recover the current status without resetting the widget', () => {
+  const widget = fixture({ effects: ['launcher', 'visibility'], launcherPlacement: 'header' });
+  const firstHeader = fixture({ component: 'header', effects: ['launcher'], bus: widget.bus });
+  firstHeader.render(); firstHeader.launcher().props.onClick(); widget.render();
+  widget.button('Minimize').props.onClick(); widget.render();
+  const savedPosition = widget.position();
+  firstHeader.unmount();
+  const nextHeader = fixture({ component: 'header', effects: ['launcher'], bus: widget.bus });
+  nextHeader.render();
+  assert.equal(nextHeader.launcher().props['aria-expanded'], true);
+  for (let page = 0; page < 4; page++) { widget.render(); nextHeader.render(); }
+  assert.equal(widget.state[slots.minimized], true);
+  assert.equal(widget.position(), savedPosition);
+  assert.equal(widget.bus.listeners.get('crm:softphone-launcher-request').size, 1);
+  assert.equal(widget.bus.listeners.get('crm:softphone-launcher-state').size, 1);
+  nextHeader.launcher().props.onClick(); widget.render();
+  assert.equal(widget.state[slots.minimized], false, 'Header open expands a minimized panel');
+  assert.equal(widget.requests.length, 0, 'Display changes must not fetch credentials or call a provider');
+  nextHeader.unmount(); widget.unmount();
+  assert.equal(widget.bus.listeners.get('crm:softphone-launcher-request').size, 0);
+  assert.equal(widget.bus.listeners.get('crm:softphone-launcher-state').size, 0);
+});
+
+test('a closed header-mode widget still reveals an incoming invitation and keeps its controls', () => {
+  const widget = fixture({ effects: ['launcher'], launcherPlacement: 'header' });
+  const header = fixture({ component: 'header', effects: ['launcher'], bus: widget.bus });
+  widget.state[7] = { callerName: '+919876543210', callerNumber: '+919876543210', callInfo: { callUUID: 'inbound-call' } };
+  widget.render(); header.render();
+  assert.equal(widget.shell().props.style.display, undefined);
+  assert.equal(header.launcher().props['aria-expanded'], true);
+  assert.equal(widget.state[1], true, 'An incoming popup must not overwrite the saved closed preference');
+  assert.ok(widget.render().some(node => node.type === 'button' && node.props.onClick?.name === 'answerCall'));
+  widget.state[7] = null; widget.render(); header.render();
+  assert.equal(widget.shell().props.style.display, 'none');
+  assert.equal(header.launcher().props['aria-expanded'], false);
+  widget.unmount(); header.unmount();
+});
+
+test('profile loading, retry and unavailable feedback move into the header without another overlay', () => {
+  const widget = fixture({ effects: ['launcher'], launcherPlacement: 'header', assignedAgent: null });
+  const header = fixture({ component: 'header', effects: ['launcher'], bus: widget.bus });
+  header.render();
+  assert.equal(widget.render().length, 0);
+  assert.equal(header.launcher().props['aria-busy'], true);
+  assert.equal(header.launcher().props.disabled, true);
+  widget.state[20] = { userId: 'user-a', status: 'error' }; widget.render(); header.render();
+  assert.equal(header.launcher().props['aria-label'], 'Retry loading CRM Softphone');
+  assert.equal(header.launcher().props.disabled, false);
+  header.launcher().props.onClick(); widget.render(); header.render();
+  assert.equal(widget.state[21], 1);
+  assert.equal(header.launcher().props.disabled, true);
+  widget.state[slots.agent] = agent; widget.render(); header.render();
+  assert.equal(header.launcher().props['aria-label'], 'Open CRM Softphone');
+  widget.state[slots.agent] = null; widget.state[20] = { userId: 'user-a', status: 'ready' };
+  widget.render(); header.render();
+  assert.equal(header.launcher().props['aria-label'], 'CRM Softphone unavailable');
+  assert.equal(header.launcher().props.disabled, true);
+  assert.equal(widget.render().length, 0);
+  widget.unmount(); header.unmount();
+});
+
+test('header feedback is user-scoped and ignores late updates after unmount', () => {
+  const header = fixture({ component: 'header', effects: ['launcher'] });
+  const publish = userId => header.emit('crm:softphone-launcher-state', {
+    userId, profileState: 'ready', connectionState: 'online', isOpen: true
+  });
+  publish('other-user'); header.render();
+  assert.equal(header.launcher().props.disabled, true);
+  publish('user-a'); header.render();
+  assert.equal(header.launcher().props.disabled, false);
+  header.props.userId = 'user-b'; header.render();
+  assert.equal(header.launcher().props.disabled, true);
+  publish('user-a'); header.render();
+  assert.equal(header.launcher().props.disabled, true);
+  publish('user-b'); header.render();
+  assert.equal(header.launcher().props.disabled, false);
+  header.unmount();
+  assert.equal(header.bus.listeners.get('crm:softphone-launcher-state').size, 0);
+  const previous = header.state[0]; publish('user-b');
+  assert.equal(header.state[0], previous);
+});
+
+test('CRM opts into one header launcher and its styles do not create a fixed footer overlay', () => {
+  const crm = fs.readFileSync(new URL('../src/components/CRMContainer.jsx', import.meta.url), 'utf8');
+  assert.equal((crm.match(/<SoftphoneHeaderLauncher\b/g) || []).length, 1);
+  assert.match(crm, /isCallingEntitled && \(\s*<SoftphoneHeaderLauncher userId=\{userId\} \/>/);
+  assert.match(crm, /isCallingEntitled && <GlobalSoftphoneWidget userId=\{userId\} launcherPlacement="header" tenantId=\{effectiveTenantId\} adminCompanyFilter=\{adminCompanyFilter\} \/>/);
+  const css = fs.readFileSync(new URL('../src/components/CallCenter/Softphone.module.css', import.meta.url), 'utf8');
+  assert.match(css, /\.launcherRoot\.headerLauncher\s*\{[^}]*position:\s*relative;[^}]*inset:\s*auto;[^}]*z-index:\s*auto;/);
+  assert.match(css, /\.launcherButton\.headerLauncherButton\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px;/);
 });

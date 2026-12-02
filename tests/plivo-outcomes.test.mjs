@@ -4,6 +4,55 @@ import { categorizeHangupCause } from '../src/app/api/plivo/utils.js';
 import { normalizeIndianPhoneNumber } from '../src/app/api/plivo/phone-number.js';
 import { outboundRoomToken, shouldAutoAnswerOutbound } from '../src/app/api/plivo/outbound-intent.js';
 import { buildOutboundDialXml } from '../src/app/api/plivo/outbound-dial-xml.js';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url), swc = require('next/dist/build/swc');
+await swc.loadBindings();
+const statusCode = swc.transformSync(fs.readFileSync(new URL('../src/app/api/plivo/session-status/route.js', import.meta.url), 'utf8'), {
+  filename: 'route.js', jsc: { parser: { syntax: 'ecmascript' }, target: 'es2022' }, module: { type: 'commonjs' }
+}).code;
+async function endedStatus(cause, payload, fail = false, answered = false) {
+  let diagnosisReads = 0;
+  const session = { id: 'session', room_name: 'room_test_123', status: 'ended', hangup_cause: cause,
+    customer_answer_time: answered ? '2026-11-30T12:00:00+05:30' : null };
+  const db = { from(table) {
+    const query = { select() { return this; }, eq() { return this; }, in() { return this; }, order() { return this; }, limit(value) { assert.ok(value <= 8); return this; },
+      maybeSingle() { return Promise.resolve({ data: session, error: null }); }, abortSignal(signal) { assert.ok(signal); return this; },
+      then(resolve, reject) { diagnosisReads++; assert.equal(table, 'call_events'); return Promise.resolve(fail ? { error: { code: 'PGRST205' } } : { data: [{ raw_payload: payload }] }).then(resolve, reject); } };
+    return query;
+  } };
+  const dependencies = { 'next/server': { NextResponse: { json: body => body } }, '@supabase/supabase-js': { createClient: () => db },
+    plivo: { Client: class { constructor() { throw new Error('Diagnostics must not mutate or call the provider'); } } },
+    '@/app/api/plivo/utils': { categorizeHangupCause }, '@/lib/plivoConsultation': { isConsultationSession: () => false } };
+  const loaded = { exports: {} };
+  vm.runInNewContext(statusCode, { module: loaded, exports: loaded.exports, URL, AbortSignal, process: { env: {} }, console,
+    require(name) { assert.ok(name in dependencies, name); return dependencies[name]; } });
+  const result = await loaded.exports.GET({ url: 'https://crm.test/api/plivo/session-status?room=room_test_123' });
+  return { result, diagnosisReads };
+}
+
+test('ended setup status exposes fixed provider diagnosis without URLs, tokens or raw payload', async () => {
+  for (const [payload, expected] of [
+    [{ DialBLegHangupCause: 'PLIVO_UNKNOWN_CALLER_ID' }, 'PLIVO_UNKNOWN_CALLER_ID'],
+    [{ HangupCauseCode: '7011', secret: 'test-token', URL: 'https://private.test/webhook' }, 'WEBHOOK_UNAVAILABLE'],
+    [{ HangupCauseCode: '8011' }, 'INVALID_ANSWER_XML'],
+    [{ HangupCause: 'Insufficient credits' }, 'CALLING_BALANCE']
+  ]) {
+    const { result, diagnosisReads } = await endedStatus('setup_error', payload);
+    assert.equal(result.activeSession.failure_details.code, expected);
+    assert.equal(result.isEnded, true); assert.equal(diagnosisReads, 1);
+    assert.ok(!JSON.stringify(result).includes('test-token') && !JSON.stringify(result).includes('private.test'));
+  }
+});
+
+test('diagnostic read failure retains the normal session response; normal answered hangups perform no extra query', async () => {
+  const failed = await endedStatus('setup_error', {}, true);
+  assert.equal(failed.result.activeSession.failure_details.code, 'CALL_SETUP_ERROR');
+  const ended = await endedStatus('customer_hangup', {}, false, true);
+  assert.equal(ended.diagnosisReads, 0); assert.equal(ended.result.activeSession.failure_details, undefined);
+});
 
 test('provider codes distinguish busy, invalid, unavailable and timeout', () => {
   assert.equal(categorizeHangupCause('', 'Busy Line', 'Carrier', 30, false, 3010), 'busy');

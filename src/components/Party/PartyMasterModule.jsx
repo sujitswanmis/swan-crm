@@ -1361,12 +1361,16 @@ export default function PartyMasterModule({
     );
   }, []);
 
-  // Stage counts for All Party Stage quick filter pills
+  // Stage counts for All Party Stage quick filter pills (aligned with Party Master Report)
   const stageCounts = useMemo(() => {
     const s00 = transferredLeads.filter(l => l.transfer_status === 'PENDING_CONFIRMATION').length;
-    let s01 = 0, s02 = 0, s03 = 0, s04 = 0, s05 = 0, s06 = 0, s07 = 0, s08 = 0;
+    let s01 = 0, s02 = 0, s03 = 0, s04 = 0, s05 = 0, s06 = 0, s07 = 0, s08 = 0, onboardedTotal = 0;
 
     parties.forEach(p => {
+      const isUnconfirmedHandoff = p.party_status === 'Draft_From_Lead' || p.onboarding_stage === 'S00_Party_Entry';
+      if (isUnconfirmedHandoff) return;
+
+      onboardedTotal++;
       const nextStage = getNextPendingStage(p);
       const isActive = p.final_status === 'Active' || p.party_status === 'Active';
       if (isActive) {
@@ -1391,7 +1395,7 @@ export default function PartyMasterModule({
     });
 
     return {
-      all: parties.length,
+      all: onboardedTotal,
       s00,
       s01,
       s02,
@@ -1404,9 +1408,12 @@ export default function PartyMasterModule({
     };
   }, [parties, transferredLeads, getNextPendingStage]);
 
-  // All Party Stage filtering
+  // All Party Stage filtering (aligned with Party Master Report; S00 leads live in S00 Transferred tab)
   const filteredAllStageParties = useMemo(() => {
     return parties.filter(p => {
+      const isUnconfirmedHandoff = p.party_status === 'Draft_From_Lead' || p.onboarding_stage === 'S00_Party_Entry';
+      if (isUnconfirmedHandoff) return false;
+
       // Stage filter
       if (allStageFilter !== 'ALL') {
         const nextStage = getNextPendingStage(p);
@@ -1917,7 +1924,12 @@ export default function PartyMasterModule({
       if (partyId) {
         partyObj = await updatePartyStep(partyId, 'S00_Party_Master', payload, effectiveTenantId, effectiveUserName, mode);
       } else {
-        partyObj = await createPartyMaster(payload, effectiveTenantId, effectiveUserName);
+        partyObj = await createPartyMaster({
+          ...payload,
+          party_status: 'Draft',
+          onboarding_stage: 'S01_Registration',
+          acquisition_source: 'DIRECT_PARTY_ENTRY'
+        }, effectiveTenantId, effectiveUserName);
         partyId = partyObj.id;
         setActivePartyId(partyId);
       }
@@ -2677,7 +2689,7 @@ export default function PartyMasterModule({
 
           {/* Table */}
           <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', overflowX: 'auto', overflowY: 'auto', maxHeight: 'calc(100vh - 280px)', position: 'relative' }}>
-            <MobileTableView id="Party/PartyMasterModule-1" view={allStageTableView} hideToggle={true}><table style={{ width: `${Math.max(1200, getPartyTotalWidth())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.86rem' }}>
+            <MobileTableView id="Party/PartyMasterModule-1" view={allStageTableView} hideToggle={true}><table style={{ width: '100%', minWidth: `${Math.max(1200, getPartyTotalWidth())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.86rem' }}>
               <thead style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)' }}>
                 <tr style={{ background: 'var(--th-bg)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
                   <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 0.75rem', width: `${partyColWidths.select}px`, textAlign: 'center' }}>

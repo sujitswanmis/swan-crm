@@ -125,7 +125,23 @@ export function checkIsAdminRole(userRole) {
   return rLower === 'admin' || rLower === 'superadmin' || rLower === 'masteradmin' || rLower === 'super_admin' || rLower === 'master_admin';
 }
 
+export function getCallContactsPermissions(moduleAccess, userRole, platformKey = null) {
+  const admin = checkIsMasterAdmin(moduleAccess, userRole) || ['admin', 'tenant_admin'].includes(String(userRole || '').trim().toLowerCase());
+  const entry = moduleAccess?.call_contacts;
+  const allowed = isUserPlatformAllowed(moduleAccess, userRole, platformKey) &&
+    isPlatformEntryAllowed(entry?.platforms, null, platformKey);
+  const view = allowed && (admin || entry?.view === true);
+  return {
+    view,
+    add: view && (admin || entry?.add === true),
+    edit: view && (admin || entry?.edit === true),
+    delete: view && (admin || entry?.delete === true),
+    is_manager: view && admin,
+  };
+}
+
 export function getModulePermissions(moduleAccess, userRole, moduleId, platformKey = null) {
+  if (moduleId === 'call_contacts') return getCallContactsPermissions(moduleAccess, userRole, platformKey);
   const isMaster = checkIsMasterAdmin(moduleAccess, userRole);
   if (moduleId === 'saas_master' || moduleId === 'saas_studio') {
     return { view:isMaster, add:isMaster, edit:isMaster, delete:isMaster, is_manager:isMaster };

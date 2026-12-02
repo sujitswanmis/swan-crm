@@ -159,6 +159,8 @@ export default function ChannelOperationsModule({
   const deliveredOrders = useMemo(() => (values.order_feedback || []).filter(matchesBranchItem), [values.order_feedback, matchesBranchItem]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [monthlyHeaderTarget, setMonthlyHeaderTarget] = useState(null);
+  const [monthlySyncTick, setMonthlySyncTick] = useState(0);
 
   // Only the selected tab is fetched. Cached rows remain visible during revalidation.
   const loadOperationsData = useCallback(async (force = true) => {
@@ -203,11 +205,17 @@ export default function ChannelOperationsModule({
 
   useEffect(() => {
     const onUpdate = event => {
-      if (event.detail?.workspace === scope?.workspace && event.detail?.source !== 'channel') void loadOperationsData(false);
+      if (event.detail?.workspace === scope?.workspace && event.detail?.source !== 'channel') {
+        if (activeTab === 'monthly_feedback') {
+          setMonthlySyncTick(tick => tick + 1);
+          return;
+        }
+        void loadOperationsData(false);
+      }
     };
     window.addEventListener(PARTY_WORKSPACE_UPDATED, onUpdate);
     return () => window.removeEventListener(PARTY_WORKSPACE_UPDATED, onUpdate);
-  }, [scope, loadOperationsData]);
+  }, [scope, activeTab, loadOperationsData]);
 
   const initialLoading = loading && values[activeTab] === undefined;
 
@@ -281,26 +289,30 @@ export default function ChannelOperationsModule({
           </div>
         </div>
 
-        <button
-          onClick={loadOperationsData}
-          disabled={loading}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            padding: '0.55rem 1rem',
-            borderRadius: '8px',
-            border: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-            fontWeight: 600,
-            fontSize: '0.84rem',
-            cursor: loading ? 'not-allowed' : 'pointer'
-          }}
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
+        {activeTab === 'monthly_feedback' ? (
+          <div ref={setMonthlyHeaderTarget} style={{ marginInlineStart: 'auto', maxWidth: '100%', minWidth: 0 }} />
+        ) : (
+          <button
+            onClick={loadOperationsData}
+            disabled={loading}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              padding: '0.55rem 1rem',
+              borderRadius: '8px',
+              border: '1px solid var(--border-light)',
+              background: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+              fontWeight: 600,
+              fontSize: '0.84rem',
+              cursor: loading ? 'not-allowed' : 'pointer'
+            }}
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+        )}
       </div>
 
       {/* Main Subpage Switcher Navigation Bar */}
@@ -433,7 +445,19 @@ export default function ChannelOperationsModule({
 
       {activeTab === 'monthly_feedback' && visibleTabs.some(vt => vt.id === 'monthly_feedback') && (
         <MonthlyHealthCheckModule
+          key={contextKey}
           tenantId={effectiveTenantId}
+          adminCompanyFilter={adminCompanyFilter}
+          viewerId={userId}
+          headerTarget={monthlyHeaderTarget}
+          workspaceSyncTick={monthlySyncTick}
+          cacheAccessKey={JSON.stringify([
+            userRole, userCompany, effectiveBranchAccess.allowedBranchCodes,
+            effectiveBranchAccess.allowedBranchNames, effectiveBranchAccess.allowedCompanies,
+            moduleAccess?.assigned_branch_scope, moduleAccess?.assigned_branch_codes,
+            moduleAccess?.assigned_branches, moduleAccess?.assigned_branch_names,
+            moduleAccess?.channel_ops?.sub_items?.monthly_feedback,
+          ])}
         />
       )}
 

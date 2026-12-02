@@ -1,7 +1,7 @@
 import React from 'react';
 import { INTEGRATION_PAGE, INTEGRATION_PAGES, CONFIG_MASTER_PAGES } from './integrationsConfig';
 import { WHATSAPP_LOG_PAGE, WHATSAPP_LOG_PERMISSION_ITEMS } from './whatsappMessageLogsConfig.js';
-import { Home, UserPlus, FileText, Users, Building2, CheckCircle, Archive, Globe, Bot, Shield, PhoneCall, Phone, MessageCircle, Settings2, PieChart, ShieldCheck, Clock, CheckSquare, WifiOff, GitMerge, Navigation, CalendarCheck, Target } from 'lucide-react';
+import { Home, UserPlus, FileText, Users, Building2, CheckCircle, Archive, BookUser, Globe, Bot, Shield, PhoneCall, Phone, MessageCircle, Settings2, PieChart, ShieldCheck, Clock, CheckSquare, WifiOff, GitMerge, Navigation, CalendarCheck, Target } from 'lucide-react';
 
 // Channel Operations / Daily Order Follow-up Sub-Item Groups (Aligned 1:1 with CRM Navigation Bar)
 export const CHANNEL_OPS_ORDER_TABS = [
@@ -142,6 +142,7 @@ export const MODULES_CONFIG = [
 
   // Call Center
   { id: 'callcenter', path: 'callcenter', label: 'Telecalling Desk', category: 'Call Center', icon: <PhoneCall size={20} />, viewOnly: true },
+  { id: 'call_contacts', path: 'call_contacts', label: 'Contact List', category: 'Call Center', icon: <BookUser size={20} />, subItems: [] },
   { 
     id: 'calladmin', 
     path: 'calladmin', 

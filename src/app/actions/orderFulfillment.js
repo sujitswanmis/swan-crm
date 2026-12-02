@@ -1,8 +1,16 @@
 'use server';
 
+import { createHash } from 'node:crypto';
+import { cookies, headers } from 'next/headers';
 import { getAdminClient } from '@/utils/supabase/adminClient';
+import { createClient as createSessionClient } from '@/utils/supabase/server';
 import { calculateNextDueDate, getISTDateString, getISTCurrentPeriod } from '@/utils/orderFrequency';
+import { checkIsAdminRole, checkIsMasterAdmin, getSubItemPermissions } from '@/utils/permissionUtils';
+import { expandCompanyAliases } from '@/utils/branchAccess';
+import { CLIENT_PLATFORM_COOKIE, resolvePlatformFromRequest } from '@/utils/platformDetection';
+import { tenantDirectory } from '@/lib/integrations/access';
 import { getPartyList, resolveDbTenantUuid } from './partyMaster';
+import { resolveKnownTenant } from './tenantBranches';
 import { logAuditAction } from './audit';
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
@@ -1158,100 +1166,572 @@ export async function savePostDeliveryFeedback(feedbackData, tenantId = DEFAULT_
   }
 }
 
+const MONTHLY_HEALTH_UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const MONTHLY_HEALTH_PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
+class MonthlyHealthAccessError extends Error {}
+
+async function resolveMonthlyHealthTenant(db, value) {
+  const key = String(value || '').trim();
+  if (!key) return null;
+  const known = await resolveKnownTenant(key);
+  if (known.tenantId) return known.tenantId;
+  if (MONTHLY_HEALTH_UUID.test(key)) return key.toLowerCase();
+
+  const { data, error } = await db.from('tenants')
+    .select('id')
+    .eq(known.tenantCode ? 'tenant_code' : 'name', known.tenantCode || key)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.id || null;
+}
+
+function isAllMonthlyHealthBranches(value) {
+  return /^(all|all branches|all companies)$/i.test(value);
+}
+
+function monthlyHealthBranchValues(values) {
+  return Array.isArray(values) ? values.map(value => String(value || '').trim()).filter(Boolean) : [];
+}
+
+async function resolveMonthlyHealthBranchScope(db, tenantId, role, master, branchFilter) {
+  if (typeof branchFilter !== 'string') throw new MonthlyHealthAccessError('Select a valid branch.');
+  const selectedBranch = branchFilter.trim();
+  const filterAll = !selectedBranch || isAllMonthlyHealthBranches(selectedBranch);
+  const access = role?.module_access || {};
+  const codes = monthlyHealthBranchValues(access.assigned_branch_codes);
+  const legacyBranches = monthlyHealthBranchValues(access.assigned_branches);
+  const branchNames = monthlyHealthBranchValues(access.assigned_branch_names);
+  const assignedGroups = [codes, legacyBranches, branchNames]
+    .map(values => values.filter(value => !isAllMonthlyHealthBranches(value)));
+  let assignments = assignedGroups.find(values => values.length) || [];
+  const admin = checkIsAdminRole(role?.role);
+  let tenantWide = master || (!assignments.length && (
+    admin || String(access.assigned_branch_scope || '').trim().toUpperCase() === 'ALL' ||
+    [...codes, ...legacyBranches, ...branchNames].some(isAllMonthlyHealthBranches)
+  ));
+  if (tenantWide && filterAll) return null;
+
+  const [[directory], { data: liveAliases }] = await Promise.all([
+    tenantDirectory(db, { tenantId }),
+    db.from('tenant_branches').select('branch_code,custom_code').eq('tenant_id', tenantId).eq('is_active', true),
+  ]);
+  if (!directory) throw new MonthlyHealthAccessError('Could not verify your workspace branches.');
+
+  const customCodes = new Map((liveAliases || []).map(branch => [branch.branch_code, branch.custom_code]));
+  const aliases = new Map();
+  const branchCodes = new Set();
+  const exactBranchLabels = new Set();
+  const normalize = value => String(value || '').trim().toUpperCase();
+  for (const branch of directory.branches) {
+    const code = branch.code.toUpperCase();
+    branchCodes.add(code);
+    const labels = [branch.code, branch.name, branch.operatingCompany, customCodes.get(branch.code)];
+    labels.filter(Boolean).forEach(label => exactBranchLabels.add(normalize(label)));
+    for (const alias of labels.flatMap(expandCompanyAliases)) {
+      const key = alias.toUpperCase();
+      if (!aliases.has(key)) aliases.set(key, code);
+      else if (aliases.get(key) !== code) aliases.set(key, null);
+    }
+  }
+  const resolve = (value) => {
+    const key = normalize(value);
+    return branchCodes.has(key) ? key : aliases.get(key);
+  };
+
+  const tenantLabels = new Set([directory.name, directory.code, directory.tenant_code].map(normalize).filter(Boolean));
+  const isTenantLabel = value => tenantLabels.has(normalize(value));
+  const isLegacyTenantLabel = value => isTenantLabel(value) && !exactBranchLabels.has(normalize(value));
+  if (admin && !tenantWide && !assignedGroups[0].length && assignments.every(isLegacyTenantLabel)) {
+    // Earlier admin profiles stored the workspace name in the branch fields.
+    const profileBranches = [role?.branch_name, role?.work_location_name, access.branch_name, access.work_location_name, role?.company]
+      .map(value => monthlyHealthBranchValues([value]));
+    assignments = [...assignedGroups.slice(1), ...profileBranches]
+      .map(values => values.filter(value => !isAllMonthlyHealthBranches(value) && !isLegacyTenantLabel(value)))
+      .find(values => values.length) || [];
+    tenantWide = !assignments.length;
+    if (tenantWide && filterAll) return null;
+  }
+
+  const primaryBranch = role?.branch_name || role?.work_location_name || access.branch_name || access.work_location_name;
+  const legacyCompany = String(role?.company || '').trim();
+  const branchCompany = isTenantLabel(legacyCompany) ? '' : legacyCompany;
+  const allowed = tenantWide ? branchCodes : new Set((assignments.length ? assignments : [primaryBranch || branchCompany])
+    .map(resolve).filter(Boolean));
+  if (!filterAll) {
+    const branch = resolve(selectedBranch);
+    if (!branch || !allowed.has(branch)) throw new MonthlyHealthAccessError('You do not have access to this branch.');
+    return (value) => resolve(value) === branch;
+  }
+  if (!allowed.size) throw new MonthlyHealthAccessError('No branch access could be verified for Monthly Health Checks.');
+  return (value) => allowed.has(resolve(value));
+}
+
+async function requireMonthlyHealthAccess(db, tenantId, branchFilter, write = false, expectedActor = null) {
+  const session = await createSessionClient();
+  const { data: { user } = {}, error: sessionError } = await session.auth.getUser();
+  if (sessionError && (!sessionError.status || sessionError.status >= 500)) throw sessionError;
+  if (sessionError || !user || (expectedActor && user.id !== expectedActor)) {
+    throw new MonthlyHealthAccessError('Sign in with the account that owns this data.');
+  }
+
+  const { data: role, error } = await db.from('user_roles').select('*').eq('user_id', user.id).maybeSingle();
+  if (error) throw error;
+  const master = checkIsMasterAdmin(role?.module_access, role?.role, user.email);
+  const status = String(role?.emp_status || role?.module_access?.emp_status || '').trim().toLowerCase();
+  if ((!role && !master) || role?.is_approved === false || role?.can_read === false ||
+      ['inactive', 'terminated', 'suspended'].includes(status)) {
+    throw new MonthlyHealthAccessError('Could not verify your workspace access.');
+  }
+  if (!master) {
+    const ownTenant = await resolveMonthlyHealthTenant(db, role.tenant_id || role.module_access?._tenantId || role.company);
+    if (!ownTenant || ownTenant !== tenantId) throw new MonthlyHealthAccessError('Workspace access denied.');
+
+    const [requestHeaders, requestCookies] = await Promise.all([headers(), cookies()]);
+    const { platform } = resolvePlatformFromRequest({
+      userAgent: requestHeaders.get('user-agent'),
+      xRequestedWith: requestHeaders.get('x-requested-with'),
+      cookiePlatform: requestCookies.get(CLIENT_PLATFORM_COOKIE)?.value,
+    });
+    const permission = getSubItemPermissions(role.module_access, role.role, 'channel_ops', 'monthly_feedback', platform);
+    if (!permission.view || (write && !permission.add && !permission.edit)) {
+      throw new MonthlyHealthAccessError('You do not have permission to access Monthly Health Checks.');
+    }
+  }
+  const actorName = [role?.emp_name, user.user_metadata?.full_name, user.user_metadata?.display_name]
+    .find(value => typeof value === 'string' && value.trim())?.trim().slice(0, 180) || null;
+  return { matchesBranch: await resolveMonthlyHealthBranchScope(db, tenantId, role, master, branchFilter), actorId: user.id, actorName };
+}
+
+function isMonthlyHealthPartner(party) {
+  return party.party_status !== 'Draft_From_Lead' && party.onboarding_stage !== 'S00_Party_Entry';
+}
+
+function monthlyHealthPartyBranch(party) {
+  const prefix = 'SWAN_PARTY_META:';
+  let meta;
+  if (typeof party.business_nature === 'string' && party.business_nature.startsWith(prefix)) {
+    try { meta = JSON.parse(party.business_nature.slice(prefix.length)); } catch { /* Ignore malformed legacy metadata. */ }
+  }
+  return [party.branch_code, meta?.branch_code, party.our_company, meta?.our_company]
+    .find(value => typeof value === 'string' && value.trim());
+}
+
+async function readMonthlyHealthRows(db, table, fields, tenantId, ids) {
+  const requests = [];
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    requests.push(db.from(table).select(fields).eq('tenant_id', tenantId).in('id', ids.slice(offset, offset + 100)));
+  }
+  const responses = await Promise.all(requests);
+  return responses.flatMap(({ data, error }) => {
+    if (error) throw error;
+    return data || [];
+  });
+}
+
+async function getMonthlyHealthEligiblePartyIds(db, tenantId, matchesBranch, ids) {
+  const parties = (await readMonthlyHealthRows(db, 'party_master', '*', tenantId, ids)).filter(isMonthlyHealthPartner);
+  if (!matchesBranch) return new Set(parties.map(party => party.id));
+
+  // Party List can synthesize a display company. Choose only persisted branch evidence for authorization.
+  const branches = new Map(parties.map(party => [party.id, monthlyHealthPartyBranch(party)]));
+  const leadIds = [...new Set(parties.filter(party => !branches.get(party.id) && MONTHLY_HEALTH_UUID.test(party.source_lead_id || ''))
+    .map(party => party.source_lead_id))];
+  const leads = await readMonthlyHealthRows(db, 'leads', '*', tenantId, leadIds);
+  const leadBranches = new Map(leads.map(lead => [lead.id, lead.branch_code || lead.our_company]));
+  return new Set(parties.filter(party => matchesBranch(branches.get(party.id) || leadBranches.get(party.source_lead_id)))
+    .map(party => party.id));
+}
+
+const MONTHLY_HEALTH_OUTCOME_FIELDS = 'party_id, outcome, callback_date, callback_time_slot, notes, updated_at';
+const MONTHLY_HEALTH_OUTCOME_FIELDS_WITH_SUB_STATUS = `${MONTHLY_HEALTH_OUTCOME_FIELDS}, sub_status`;
+const MONTHLY_HEALTH_SUB_STATUSES = {
+  NOT_FEEDBACKED: ['FEEDBACK_DECLINED', 'CONCERNED_PERSON_UNAVAILABLE', 'FEEDBACK_DETAILS_UNAVAILABLE', 'OTHER'],
+  UNREACHABLE: ['RINGING_NO_ANSWER', 'SWITCHED_OFF', 'BUSY', 'WRONG_NUMBER'],
+};
+
+function isMissingMonthlyHealthSubStatus(error) {
+  return ['42703', 'PGRST204'].includes(error?.code) && /\bsub_status\b/.test(error.message || '');
+}
+
+async function getMonthlyHealthOutcomes(db, tenantId, period) {
+  const readOutcomes = (fields) => db.from('party_monthly_health_outcomes')
+    .select(fields)
+    .eq('tenant_id', tenantId)
+    .eq('evaluation_period', period);
+  let { data, error } = await readOutcomes(`${MONTHLY_HEALTH_OUTCOME_FIELDS_WITH_SUB_STATUS}, updated_by_name`);
+  if (['42703', 'PGRST204'].includes(error?.code) && /\bupdated_by_name\b/.test(error.message || '')) {
+    ({ data, error } = await readOutcomes(MONTHLY_HEALTH_OUTCOME_FIELDS_WITH_SUB_STATUS));
+  }
+  if (isMissingMonthlyHealthSubStatus(error)) {
+    ({ data, error } = await readOutcomes(MONTHLY_HEALTH_OUTCOME_FIELDS));
+  }
+  if (error && !['42P01', 'PGRST205'].includes(error.code)) throw error;
+  return new Map((data || []).map(row => [row.party_id, row]));
+}
+
+async function getMonthlyHealthLegacyNames(db, tenantId, period, partyIds) {
+  const names = new Map();
+  if (!partyIds.length) return names;
+  try {
+    const { data, error } = await db.rpc('get_monthly_health_update_attribution', {
+      p_tenant: tenantId, p_period: period, p_party_ids: partyIds,
+    });
+    if (error && !['PGRST202', '42883'].includes(error.code)) throw error;
+    for (const entry of data || []) {
+      const key = JSON.stringify([entry.party_id, entry.operation, entry.updated_at]);
+      names.set(key, names.has(key) && names.get(key) !== entry.updater_name ? null : entry.updater_name);
+    }
+  } catch (error) {
+    console.error('Monthly Health Checks updater lookup unavailable:', error.code || error.name);
+  }
+  return names;
+}
+
 /**
  * 9. GET MONTHLY HEALTH CHECK AUDIT QUEUE
  */
-export async function getMonthlyHealthCheckQueue(tenantId = DEFAULT_TENANT_ID, periodStr = null) {
-  const adminClient = getAdminClient();
-  const effectiveTenantId = await resolveDbTenantUuid(tenantId);
-  const currentPeriod = periodStr || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(new Date());
-
+export async function getMonthlyHealthCheckQueue(tenantId = DEFAULT_TENANT_ID, periodStr = null, branchFilter = 'All') {
   try {
-    // 1. Fetch active parties from Party Master (strictly verified onboarded partners only)
-    const rawParties = await getPartyList(effectiveTenantId);
-    const parties = (rawParties || []).filter(p => {
-      const isUnconfirmedHandoff = p.party_status === 'Draft_From_Lead' || p.onboarding_stage === 'S00_Party_Entry';
-      return !isUnconfirmedHandoff;
-    });
-
-    // 2. Fetch monthly audits for selected period
-    const { data: audits } = await adminClient
-      .from('party_monthly_feedback')
-      .select('*')
-      .eq('tenant_id', effectiveTenantId)
-      .eq('evaluation_period', currentPeriod);
-
-    const auditMap = new Map();
-    if (Array.isArray(audits)) {
-      audits.forEach(a => {
-        let meta = {};
-        if (a.market_sentiment && typeof a.market_sentiment === 'string' && a.market_sentiment.trim().startsWith('{')) {
-          try {
-            meta = JSON.parse(a.market_sentiment);
-          } catch (e) {}
-        }
-        const enrichedAudit = {
-          ...a,
-          rating_order: meta.rating_order || a.rating_order_delivery || 5,
-          rating_delivery: meta.rating_delivery || a.rating_order_delivery || 5,
-          rating_product_quality: a.rating_product_quality || 5,
-          rating_account_billing: a.rating_account_billing || 5,
-          rating_services: meta.rating_services || a.rating_sales_support || 5,
-          rating_sales_person: meta.rating_sales_person || a.rating_sales_support || 5,
-          rating_overall: a.rating_overall || 5,
-          is_overall_manual: !!meta.is_overall_manual
-        };
-        auditMap.set(a.party_id, enrichedAudit);
-      });
-    }
-
-    // 3. Fetch latest orders to compute inactivity days
-    const { data: orders } = await adminClient
-      .from('sales_orders')
-      .select('party_id, created_at')
-      .eq('tenant_id', effectiveTenantId)
-      .order('created_at', { ascending: false });
-
-    const latestOrderMap = new Map();
-    if (Array.isArray(orders)) {
-      orders.forEach(o => {
-        if (!latestOrderMap.has(o.party_id)) {
-          latestOrderMap.set(o.party_id, o.created_at);
-        }
-      });
-    }
-
-    const todayMs = Date.now();
-
-    return (parties || []).map(p => {
-      const audit = auditMap.get(p.id) || null;
-      const lastOrderTime = latestOrderMap.get(p.id) || p.created_at;
-      const daysInactive = Math.floor((todayMs - new Date(lastOrderTime).getTime()) / (1000 * 60 * 60 * 24));
-      const isDormant = daysInactive > 45;
-
-      return {
-        party: p,
-        party_id: p.id,
-        period: currentPeriod,
-        audit,
-        daysInactive,
-        isDormant,
-        isAudited: !!audit
-      };
-    });
+    return await readMonthlyHealthCheckQueue(tenantId, periodStr, branchFilter);
   } catch (err) {
     console.error('getMonthlyHealthCheckQueue error:', err);
     return [];
   }
 }
 
+async function readMonthlyHealthCheckQueue(tenantId, periodStr, branchFilter, actorId = null) {
+  const currentPeriod = periodStr || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(new Date());
+
+  const adminClient = getAdminClient();
+  const effectiveTenantId = await resolveMonthlyHealthTenant(adminClient, tenantId);
+  if (!effectiveTenantId) throw new MonthlyHealthAccessError('Select a valid workspace.');
+  const { matchesBranch } = await requireMonthlyHealthAccess(adminClient, effectiveTenantId, branchFilter, false, actorId);
+
+  // 1. Fetch active parties from Party Master (strictly verified onboarded partners only)
+  const rawParties = await getPartyList(effectiveTenantId, { throwOnError: true });
+  let parties = (rawParties || []).filter(isMonthlyHealthPartner);
+  if (matchesBranch) {
+    const eligible = await getMonthlyHealthEligiblePartyIds(adminClient, effectiveTenantId, matchesBranch, parties.map(party => party.id));
+    parties = parties.filter(party => eligible.has(party.id));
+  }
+  if (!parties.length) return [];
+
+  const [{ data: audits, error: auditError }, { data: orders, error: orderError }, outcomeMap] = await Promise.all([
+    adminClient.from('party_monthly_feedback').select('*').eq('tenant_id', effectiveTenantId)
+      .eq('evaluation_period', currentPeriod).order('created_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false }),
+    adminClient.from('sales_orders').select('party_id, created_at').eq('tenant_id', effectiveTenantId)
+      .order('created_at', { ascending: false }),
+    getMonthlyHealthOutcomes(adminClient, effectiveTenantId, currentPeriod),
+  ]);
+  if (auditError || orderError) throw auditError || orderError;
+
+  const auditMap = new Map();
+  if (Array.isArray(audits)) {
+    audits.forEach(a => {
+      if (auditMap.has(a.party_id)) return;
+      let meta = {};
+      if (a.market_sentiment && typeof a.market_sentiment === 'string' && a.market_sentiment.trim().startsWith('{')) {
+        try {
+          meta = JSON.parse(a.market_sentiment);
+        } catch (e) {}
+      }
+      const enrichedAudit = {
+        ...a,
+        updated_by_name: a.updated_by_name || (!meta.updated_at ? a.telecaller_name : null) || null,
+        rating_order: meta.rating_order || a.rating_order_delivery || 5,
+        rating_delivery: meta.rating_delivery || a.rating_order_delivery || 5,
+        rating_product_quality: a.rating_product_quality || 5,
+        rating_account_billing: a.rating_account_billing || 5,
+        rating_services: meta.rating_services || a.rating_sales_support || 5,
+        rating_sales_person: meta.rating_sales_person || a.rating_sales_support || 5,
+        rating_overall: a.rating_overall || 5,
+        is_overall_manual: !!meta.is_overall_manual
+      };
+      auditMap.set(a.party_id, enrichedAudit);
+    });
+  }
+
+  const latestOrderMap = new Map();
+  if (Array.isArray(orders)) {
+    orders.forEach(o => {
+      if (!latestOrderMap.has(o.party_id)) {
+        latestOrderMap.set(o.party_id, o.created_at);
+      }
+    });
+  }
+
+  const rows = parties.map(party => {
+    const audit = auditMap.get(party.id) || null;
+    const outcome = outcomeMap.get(party.id) || null;
+    const updatedFromOutcome = Boolean(outcome?.updated_at &&
+      (!audit?.created_at || Date.parse(outcome.updated_at) > Date.parse(audit.created_at)));
+    return {
+      party, audit, outcome,
+      update: updatedFromOutcome ? { operation: 'outcome', at: outcome.updated_at, name: outcome.updated_by_name }
+        : { operation: 'audit', at: audit?.created_at, name: audit?.updated_by_name },
+    };
+  });
+  const legacyNames = await getMonthlyHealthLegacyNames(adminClient, effectiveTenantId, currentPeriod,
+    rows.filter(row => row.update.at && !row.update.name).map(row => row.party.id));
+  const todayMs = Date.now();
+
+  return rows.map(({ party: p, audit, outcome, update }) => {
+    const lastOrderTime = latestOrderMap.get(p.id) || p.created_at;
+    const daysInactive = Math.floor((todayMs - new Date(lastOrderTime).getTime()) / (1000 * 60 * 60 * 24));
+    const isDormant = daysInactive > 45;
+
+    return {
+      party: {
+        id: p.id,
+        party_universal_code: p.party_universal_code,
+        distributor_code: p.distributor_code,
+        dealer_code: p.dealer_code,
+        sub_dealer_code: p.sub_dealer_code,
+        our_company: p.our_company,
+        branch_code: p.branch_code,
+        firm_name: p.firm_name,
+        owner_name: p.owner_name,
+        primary_mobile: p.primary_mobile,
+        official_email: p.official_email,
+        biz_contact_no_1: p.biz_contact_no_1,
+        biz_contact_no_2: p.biz_contact_no_2,
+        biz_alt_no_1: p.biz_alt_no_1,
+        biz_alt_no_2: p.biz_alt_no_2,
+        biz_email_1: p.biz_email_1,
+        biz_email_2: p.biz_email_2,
+        contact_person_name_1: p.contact_person_name_1,
+        contact_mobile_1_1: p.contact_mobile_1_1,
+        contact_mobile_1_2: p.contact_mobile_1_2,
+        contact_alt_mobile_1_1: p.contact_alt_mobile_1_1,
+        contact_alt_mobile_1_2: p.contact_alt_mobile_1_2,
+        contact_email_1_2: p.contact_email_1_2,
+        contact_alt_email_1_1: p.contact_alt_email_1_1,
+        contact_person_name_2: p.contact_person_name_2,
+        contact_mobile_2_1: p.contact_mobile_2_1,
+        contact_mobile_2_2: p.contact_mobile_2_2,
+        contact_alt_mobile_2_1: p.contact_alt_mobile_2_1,
+        contact_alt_mobile_2_2: p.contact_alt_mobile_2_2,
+        contact_email_2_2: p.contact_email_2_2,
+        contact_alt_email_2_1: p.contact_alt_email_2_1,
+        contact_person_name_3: p.contact_person_name_3,
+        contact_mobile_3_1: p.contact_mobile_3_1,
+        contact_mobile_3_2: p.contact_mobile_3_2,
+        contact_alt_mobile_3_1: p.contact_alt_mobile_3_1,
+        contact_alt_mobile_3_2: p.contact_alt_mobile_3_2,
+        contact_email_3_1: p.contact_email_3_1,
+        contact_email_3_2: p.contact_email_3_2,
+        contact_alt_email_3_1: p.contact_alt_email_3_1,
+        billing_route_type: p.billing_route_type,
+        parent_distributor_id: p.parent_distributor_id,
+        parent_dealer_id: p.parent_dealer_id,
+        parent_distributor_name: p.parent_distributor_name,
+        parent_dealer_name: p.parent_dealer_name,
+        parent_distributor: p.parent_distributor,
+        parent_dealer: p.parent_dealer,
+        district_name: p.district_name,
+        state_name: p.state_name,
+        party_type: p.party_type,
+        tier: p.tier,
+        activation_status: p.activation_status,
+        activation_substage: p.activation_substage,
+        party_status: p.party_status,
+        final_status: p.final_status,
+        operational_status: { status: p.operational_status?.status, substage: p.operational_status?.substage },
+      },
+      party_id: p.id,
+      partyCreatedAt: p.created_at,
+      period: currentPeriod,
+      audit,
+      pendingOutcome: audit ? null : outcome,
+      updatedBy: update.at ? {
+        at: update.at,
+        name: update.name || legacyNames.get(JSON.stringify([p.id, update.operation, update.at])) || null,
+      } : null,
+      revision: { audit: audit?.created_at || null, outcome: outcome?.updated_at || null },
+      daysInactive,
+      isDormant,
+      isAudited: !!audit
+    };
+  });
+}
+
+export async function syncMonthlyHealthCheckQueue(tenantId, period, branchFilter, actorId, manifest = null) {
+  const startedAt = Date.now();
+  if (typeof actorId !== 'string' || !MONTHLY_HEALTH_UUID.test(actorId) || typeof period !== 'string' || !MONTHLY_HEALTH_PERIOD.test(period) ||
+      (manifest !== null && (!Array.isArray(manifest) || manifest.length > 2000))) {
+    return { success: false, denied: true, startedAt, error: 'Invalid monthly health sync scope.' };
+  }
+  try {
+    const invalidEntry = entry => !Array.isArray(entry) || typeof entry[0] !== 'string' || !MONTHLY_HEALTH_UUID.test(entry[0]) ||
+      typeof entry[1] !== 'string' || !/^[\da-f]{64}$/.test(entry[1]);
+    const reset = manifest === null || manifest.some(invalidEntry);
+    const previous = new Map(reset ? [] : manifest);
+    const rows = await readMonthlyHealthCheckQueue(tenantId, period, branchFilter, actorId);
+    const resolvedTenantId = rows[0]?.party?.tenant_id ||
+      (MONTHLY_HEALTH_UUID.test(String(tenantId || '').trim())
+        ? String(tenantId).trim().toLowerCase()
+        : await resolveMonthlyHealthTenant(getAdminClient(), tenantId));
+    const changed = [];
+    for (const row of rows) {
+      const hash = createHash('sha256').update(JSON.stringify(row)).digest('hex');
+      if (previous.get(row.party_id) !== hash) changed.push({ row, hash });
+      previous.delete(row.party_id);
+    }
+    return { success: true, reset, startedAt, verifiedAt: Date.now(), tenantId: resolvedTenantId, changed, removed: [...previous.keys()] };
+  } catch (err) {
+    if (err instanceof MonthlyHealthAccessError) return { success: false, denied: true, startedAt, error: err.message };
+    console.error('syncMonthlyHealthCheckQueue error:', err);
+    return { success: false, error: 'Server sync unavailable. Try again when connected.' };
+  }
+}
+
+async function broadcastMonthlyHealthSync(db, tenantId, period, partyId, operation, actorId = null) {
+  if (!db || !tenantId) return;
+  let channel;
+  try {
+    channel = db.channel(`monthly_health_sync:${tenantId}`);
+    const payload = {
+      tenantId,
+      period,
+      partyId,
+      operation,
+      actorId: actorId || null,
+      at: Date.now(),
+    };
+    const sendPromise = typeof channel.httpSend === 'function'
+      ? channel.httpSend('MONTHLY_HEALTH_UPDATED', payload).catch(() =>
+          channel.send({ type: 'broadcast', event: 'MONTHLY_HEALTH_UPDATED', payload })
+        )
+      : channel.send({ type: 'broadcast', event: 'MONTHLY_HEALTH_UPDATED', payload });
+    await Promise.race([
+      sendPromise,
+      new Promise(resolve => setTimeout(resolve, 1500)),
+    ]);
+  } catch (err) {
+    console.warn('Monthly Health Checks broadcast warning:', err?.message || err);
+  } finally {
+    if (channel) db.removeChannel(channel).catch(() => {});
+  }
+}
+
+function validMonthlyHealthSyncSave(sync) {
+  if (sync === null) return true;
+  const validStamp = stamp => stamp === null || (typeof stamp === 'string' &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(stamp) && Number.isFinite(Date.parse(stamp)));
+  return Boolean(sync && MONTHLY_HEALTH_UUID.test(sync.actorId || '') && MONTHLY_HEALTH_UUID.test(sync.requestId || '') &&
+    validStamp(sync.revision?.audit) && validStamp(sync.revision?.outcome));
+}
+
+async function commitMonthlyHealthSave(db, actorId, actorName, operation, payload, sync) {
+  const { data, error } = await db.rpc('save_monthly_health_check_sync', {
+    p_actor: actorId,
+    p_request: sync?.requestId || null,
+    p_operation: operation,
+    p_payload: { ...payload, updated_by_name: actorName },
+    p_compare: Boolean(sync),
+    p_audit_stamp: sync?.revision.audit ?? null,
+    p_outcome_stamp: sync?.revision.outcome ?? null,
+  });
+  if (error && ['PGRST202', '42883'].includes(error.code)) {
+    return sync ? { success: false, retryable: true, error: 'Monthly Health Checks sync is not enabled on the server yet.' } : null;
+  }
+  if (error) throw error;
+  if (data?.conflict) return { ...data, error: 'This record changed on the server. Review the latest record before retrying.' };
+  return data;
+}
+
+export async function saveMonthlyHealthCheckOutcome(outcomeData, tenantId, branchFilter = 'All', sync = null) {
+  const { party_id, evaluation_period, outcome, sub_status, callback_date, callback_time_slot, notes } = outcomeData || {};
+  if (typeof party_id !== 'string' || !MONTHLY_HEALTH_UUID.test(party_id) || typeof evaluation_period !== 'string' ||
+      !MONTHLY_HEALTH_PERIOD.test(evaluation_period) || evaluation_period.startsWith('0000') || !validMonthlyHealthSyncSave(sync)) {
+    return { success: false, error: 'Select a valid partner and audit month.' };
+  }
+  if (!['NOT_FEEDBACKED', 'CALLBACK_LATER', 'UNREACHABLE'].includes(outcome)) {
+    return { success: false, error: 'Select a call outcome.' };
+  }
+  const subStatuses = MONTHLY_HEALTH_SUB_STATUSES[outcome];
+  if (subStatuses && !subStatuses.includes(sub_status)) {
+    return { success: false, error: 'Select a valid sub-status for this call outcome.' };
+  }
+  if (notes != null && (typeof notes !== 'string' || notes.trim().length > 2000)) {
+    return { success: false, error: 'Keep your note within 2,000 characters.' };
+  }
+
+  const isCallback = outcome === 'CALLBACK_LATER';
+  if (isCallback) {
+    const validFormat = typeof callback_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(callback_date);
+    const date = validFormat ? new Date(`${callback_date}T00:00:00+05:30`) : null;
+    if (!date || !Number.isFinite(date.getTime()) || getISTDateString(date) !== callback_date ||
+        (!sync && callback_date < getISTDateString())) {
+      return { success: false, error: 'Select a valid callback date for today or later (IST).' };
+    }
+    if (!['MORNING', 'AFTERNOON', 'MID_DAY', 'EVENING', 'LATE_EVENING'].includes(callback_time_slot)) {
+      return { success: false, error: 'Select a callback time slot (IST).' };
+    }
+  }
+
+  try {
+    const db = getAdminClient();
+    const effectiveTenantId = await resolveMonthlyHealthTenant(db, tenantId);
+    if (!effectiveTenantId) return { success: false, error: 'Select a valid workspace.' };
+    const { matchesBranch, actorId, actorName } = await requireMonthlyHealthAccess(db, effectiveTenantId, branchFilter, true, sync?.actorId);
+    const eligible = await getMonthlyHealthEligiblePartyIds(db, effectiveTenantId, matchesBranch, [party_id]);
+    if (!eligible.has(party_id)) return { success: false, denied: true, error: 'This partner is unavailable in the selected branch.' };
+
+    const payload = {
+      tenant_id: effectiveTenantId,
+      party_id,
+      evaluation_period,
+      outcome,
+      callback_date: isCallback ? callback_date : null,
+      callback_time_slot: isCallback ? callback_time_slot : null,
+      notes: notes?.trim() || '',
+      updated_at: new Date().toISOString(),
+    };
+    const statusPayload = { ...payload, sub_status: isCallback ? null : sub_status };
+    const committed = await commitMonthlyHealthSave(db, actorId, actorName, 'outcome', statusPayload, sync);
+    if (committed) {
+      if (committed.success && !committed.replayed) {
+        await broadcastMonthlyHealthSync(db, effectiveTenantId, evaluation_period, party_id, 'outcome', actorId);
+      }
+      return committed;
+    }
+
+    const audit = await db.from('party_monthly_feedback').select('id').eq('tenant_id', effectiveTenantId)
+      .eq('party_id', party_id).eq('evaluation_period', evaluation_period).limit(1).maybeSingle();
+    if (audit.error) throw audit.error;
+    if (audit.data) return { success: false, error: 'This audit is already complete. Refresh to review it.' };
+
+    const saveOutcome = (record, fields) => db.from('party_monthly_health_outcomes')
+      .upsert(record, { onConflict: 'tenant_id,evaluation_period,party_id' })
+      .select(fields)
+      .single();
+    let { data, error } = await saveOutcome(statusPayload, MONTHLY_HEALTH_OUTCOME_FIELDS_WITH_SUB_STATUS);
+    if (isMissingMonthlyHealthSubStatus(error)) {
+      if (!isCallback) return { success: false, error: 'Sub-status storage is unavailable. Please contact your CRM administrator.' };
+      ({ data, error } = await saveOutcome(payload, MONTHLY_HEALTH_OUTCOME_FIELDS));
+    }
+    if (error) throw error;
+    await broadcastMonthlyHealthSync(db, effectiveTenantId, evaluation_period, party_id, 'outcome', actorId);
+    return { success: true, outcome: data };
+  } catch (err) {
+    if (err instanceof MonthlyHealthAccessError) return { success: false, denied: true, error: err.message };
+    console.error('saveMonthlyHealthCheckOutcome error:', err);
+    return { success: false, retryable: true, error: 'Call outcome could not be synced. Please try again.' };
+  }
+}
+
 /**
  * 10. SAVE MONTHLY HEALTH CHECK AUDIT
  */
-export async function saveMonthlyHealthCheckAudit(auditData, tenantId = DEFAULT_TENANT_ID) {
-  const adminClient = getAdminClient();
-  const effectiveTenantId = await resolveDbTenantUuid(tenantId);
+export async function saveMonthlyHealthCheckAudit(auditData, tenantId = DEFAULT_TENANT_ID, branchFilter = 'All', sync = null) {
+  if (typeof auditData?.party_id !== 'string' || !MONTHLY_HEALTH_UUID.test(auditData.party_id) || !validMonthlyHealthSyncSave(sync)) {
+    return { success: false, error: 'Select a valid partner.' };
+  }
   const period = auditData.evaluation_period || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(new Date());
+  if (typeof period !== 'string' || !MONTHLY_HEALTH_PERIOD.test(period) || period.startsWith('0000')) {
+    return { success: false, error: 'Select a valid audit month.' };
+  }
 
   const orderRating = Math.max(1, Math.min(5, Number(auditData.rating_order) || Number(auditData.rating_order_delivery) || 5));
   const deliveryRating = Math.max(1, Math.min(5, Number(auditData.rating_delivery) || Number(auditData.rating_order_delivery) || 5));
@@ -1274,7 +1754,6 @@ export async function saveMonthlyHealthCheckAudit(auditData, tenantId = DEFAULT_
   };
 
   const payload = {
-    tenant_id: effectiveTenantId,
     party_id: auditData.party_id,
     evaluation_period: period,
     days_inactive: Number(auditData.days_inactive) || 0,
@@ -1292,21 +1771,39 @@ export async function saveMonthlyHealthCheckAudit(auditData, tenantId = DEFAULT_
   };
 
   try {
+    const adminClient = getAdminClient();
+    const effectiveTenantId = await resolveMonthlyHealthTenant(adminClient, tenantId);
+    if (!effectiveTenantId) return { success: false, error: 'Select a valid workspace.' };
+    const { matchesBranch, actorId, actorName } = await requireMonthlyHealthAccess(adminClient, effectiveTenantId, branchFilter, true, sync?.actorId);
+    const eligible = await getMonthlyHealthEligiblePartyIds(adminClient, effectiveTenantId, matchesBranch, [auditData.party_id]);
+    if (!eligible.has(auditData.party_id)) return { success: false, denied: true, error: 'This partner is unavailable in the selected branch.' };
+    const scopedPayload = { tenant_id: effectiveTenantId, ...payload };
+    const committed = await commitMonthlyHealthSave(adminClient, actorId, actorName, 'audit', scopedPayload, sync);
+    if (committed) {
+      if (committed.success && !committed.replayed) {
+        await broadcastMonthlyHealthSync(adminClient, effectiveTenantId, period, auditData.party_id, 'audit', actorId);
+      }
+      return committed;
+    }
+
     // Check if an audit already exists for this party and period to update or insert cleanly
-    const { data: existing } = await adminClient
+    const { data: existing, error: lookupError } = await adminClient
       .from('party_monthly_feedback')
       .select('id')
       .eq('tenant_id', effectiveTenantId)
       .eq('party_id', auditData.party_id)
       .eq('evaluation_period', period)
       .maybeSingle();
+    if (lookupError) throw lookupError;
 
     let data, error;
     if (existing?.id) {
       const res = await adminClient
         .from('party_monthly_feedback')
-        .update(payload)
+        .update(scopedPayload)
         .eq('id', existing.id)
+        .eq('tenant_id', effectiveTenantId)
+        .eq('party_id', auditData.party_id)
         .select()
         .single();
       data = res.data;
@@ -1314,7 +1811,7 @@ export async function saveMonthlyHealthCheckAudit(auditData, tenantId = DEFAULT_
     } else {
       const res = await adminClient
         .from('party_monthly_feedback')
-        .insert([payload])
+        .insert([scopedPayload])
         .select()
         .single();
       data = res.data;
@@ -1322,10 +1819,12 @@ export async function saveMonthlyHealthCheckAudit(auditData, tenantId = DEFAULT_
     }
 
     if (error) throw error;
+    await broadcastMonthlyHealthSync(adminClient, effectiveTenantId, period, auditData.party_id, 'audit', actorId);
     return { success: true, audit: data };
   } catch (err) {
+    if (err instanceof MonthlyHealthAccessError) return { success: false, denied: true, error: err.message };
     console.error('saveMonthlyHealthCheckAudit error:', err);
-    return { success: false, error: err.message };
+    return { success: false, retryable: true, error: 'Audit could not be synced. Please try again.' };
   }
 }
 

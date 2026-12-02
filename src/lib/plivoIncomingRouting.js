@@ -113,7 +113,73 @@ async function availableAgents(ctx, row, currentId = null) {
   for (const invite of otherInvites || []) if (Date.parse(invite.expires_at) > Date.now()) invite.ringing_agent_ids.forEach(id => occupied.add(id));
   return (agents || []).filter(agent => agent.user_id && agent.plivo_sip_uri && agent.status === 'available' && !occupied.has(agent.id) &&
     roles.some(role => role.user_id === agent.user_id && belongs(role, scope)))
-    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+    .map(agent => {
+      const employee = roles.find(role => role.user_id === agent.user_id);
+      return { ...agent, employeeName: employee?.emp_name || agent.display_name || 'Agent',
+        employeeCode: employee?.emp_id || employee?.emp_code || '' };
+    });
+}
+
+async function registeredAgents(ctx, agents) {
+  if (!agents.length) return [];
+  const wanted = new Set(agents.map(agent => lower(agent.plivo_username))), seen = new Set(), online = new Set();
+  try {
+    // Bound the provider lookup; never treat a stored Available flag as SIP registration.
+    for (let offset = 0; offset < 1000; offset += 100) {
+      const response = await ctx.client.endpoints.list({ limit: 100, offset });
+      const endpoints = Array.isArray(response) ? response : response?.objects;
+      if (!Array.isArray(endpoints)) throw new Error('Registration inventory unavailable');
+      for (const endpoint of endpoints) {
+        const username = lower(endpoint.username);
+        if (!wanted.has(username)) continue;
+        seen.add(username);
+        if (endpoint.sipRegistered === true || endpoint.sipRegistered === 'true') online.add(username);
+      }
+      if (seen.size === wanted.size || endpoints.length < 100) break;
+    }
+    return agents.filter(agent => online.has(lower(agent.plivo_username)));
+  } catch {
+    throw new IncomingRoutingError('Online agents could not be verified. Refresh the agent list.', 503);
+  }
+}
+
+async function lastOutboundCall(ctx, row) {
+  const phone = normalizeIndianPhoneNumber(row.customer_number);
+  if (!phone) return null;
+  const digits = phone.slice(-10);
+  let result = await ctx.db.from('call_sessions').select('*')
+    .in('customer_number', [phone, digits, `91${digits}`, `0${digits}`])
+    .order('created_at', { ascending: false }).limit(30);
+  if (result.error) throw result.error;
+  const candidates = (result.data || []).filter(call => call.agent_id &&
+    normalizeIndianPhoneNumber(call.customer_number) === phone &&
+    Date.parse(call.created_at || call.start_time) < Date.parse(row.created_at));
+  if (!candidates.length) return null;
+  result = await ctx.db.from('call_agents').select('id,user_id,display_name').in('id', [...new Set(candidates.map(call => call.agent_id))]);
+  if (result.error) throw result.error;
+  const agents = result.data || [];
+  const employees = checked(await ctx.db.from('user_roles').select('*').in('user_id', agents.map(agent => agent.user_id).filter(Boolean)));
+  const scope = await scopeFor(ctx.db, checked(await ctx.db.from('user_roles').select('*').eq('user_id', ctx.userId).maybeSingle()));
+  const legacyRooms = candidates.filter(call => call.call_direction !== 'outbound' && call.room_name).map(call => call.room_name);
+  let verifiedLegacy = new Set();
+  if (legacyRooms.length) {
+    const events = await ctx.db.from('call_events').select('room_name,event_type').in('room_name', legacyRooms)
+      .in('event_type', ['dial_action', 'dial_answer', 'dial_connected']).limit(100);
+    if (!events.error) verifiedLegacy = new Set((events.data || []).map(event => event.room_name));
+  }
+  for (const call of candidates) {
+    const agent = agents.find(agent => agent.id === call.agent_id);
+    const employee = employees.find(employee => employee.user_id === agent?.user_id && belongs(employee, scope) &&
+      (employee.tenant_id || employee.module_access?._tenantId || lower(employee.company) ||
+        (scope.swan && [employee.email, employee.emp_official_mail_id].some(email => lower(email).endsWith('@newswangroup.com')))));
+    if (!employee || (call.call_direction !== 'outbound' && !verifiedLegacy.has(call.room_name))) continue;
+    return { agentName: employee.emp_name || agent.display_name || 'Agent',
+      employeeCode: employee.emp_id || employee.emp_code || '',
+      at: call.created_at || call.start_time,
+      outcome: call.customer_answer_time ? 'connected' : call.hangup_cause || call.status || 'attempted' };
+  }
+  return null;
 }
 async function forwardNumber(ctx, row) {
   let number = '';
@@ -243,19 +309,33 @@ export async function controlIncomingCall(req, userId, body) {
     if (!UUID.test(body.operationId || '') || row.operation_id !== body.operationId || row.requested_by !== userId) throw new IncomingRoutingError('Action not found.', 404);
     return resultFor(row);
   }
-  if (body.operationId && row.operation_id === body.operationId && row.requested_by === userId && row.action === body.action) return resultFor(row);
+  if (body.operationId && row.operation_id === body.operationId && row.requested_by === userId && row.action === body.action) {
+    if (body.targetAgentId && row.next_agent_id !== body.targetAgentId) throw new IncomingRoutingError('This action already belongs to another selected agent.', 409);
+    return resultFor(row);
+  }
   assertRinging(ctx);
   if (body.action === 'options') {
-    const [next, forward] = await Promise.all([availableAgents(ctx, row, ctx.agent.id), forwardNumber(ctx, row)]);
-    return { canNext: next.length > 0, canForward: !!forward, canDecline: true };
+    const [nextResult, forwardResult, historyResult] = await Promise.allSettled([
+      availableAgents(ctx, row, ctx.agent.id).then(agents => registeredAgents(ctx, agents)),
+      forwardNumber(ctx, row), lastOutboundCall(ctx, row)
+    ]);
+    const next = nextResult.status === 'fulfilled' ? nextResult.value : [];
+    return { canNext: next.length > 0, canForward: forwardResult.status === 'fulfilled' && !!forwardResult.value, canDecline: true,
+      agents: next.map(agent => ({ id: agent.id, name: agent.employeeName, employeeCode: agent.employeeCode, online: true })),
+      agentError: nextResult.status === 'rejected' ? 'Online agents could not be verified. Refresh the agent list.' : '',
+      forwardError: forwardResult.status === 'rejected' ? 'Forwarding settings could not be verified. Retry call options.' : '',
+      lastOutboundCall: historyResult.status === 'fulfilled' ? historyResult.value : null,
+      historyUnavailable: historyResult.status === 'rejected' };
   }
   if (!['forward', 'next', 'decline'].includes(body.action) || !UUID.test(body.operationId || '')) throw new IncomingRoutingError('Invalid incoming action.', 400);
+  if (body.targetAgentId && (body.action !== 'next' || !UUID.test(body.targetAgentId))) throw new IncomingRoutingError('Invalid selected agent.', 400);
   const [, nextAgents, forward] = await Promise.all([
     assertLiveInvitation(ctx, body.inviteUuid),
-    body.action === 'next' ? availableAgents(ctx, row, ctx.agent.id) : null,
+    body.action === 'next' ? availableAgents(ctx, row, ctx.agent.id)
+      .then(agents => body.targetAgentId ? registeredAgents(ctx, agents) : agents) : null,
     body.action === 'forward' ? forwardNumber(ctx, row) : null
   ]);
-  const next = nextAgents?.[0] || null;
+  const next = body.targetAgentId ? nextAgents?.find(agent => agent.id === body.targetAgentId) : nextAgents?.[0] || null;
   if (body.action === 'next' && !next) throw new IncomingRoutingError('No other agent is available. The call is still ringing.');
   if (body.action === 'forward' && !forward) throw new IncomingRoutingError('No default forwarding number is available. The call is still ringing.');
   const claimed = await patch(ctx, row, { status: 'routing', action: body.action, operation_id: body.operationId,

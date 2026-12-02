@@ -1414,9 +1414,14 @@ export async function syncPendingQueue(supabaseClient, onProgress = null, option
   let successCount = 0;
   let failCount = 0;
   let recruiterUser;
+  let contactsQueueUser;
 
   for (const item of queue) {
     try {
+      if (item.entityType === 'call_contacts') {
+        contactsQueueUser ??= (await supabaseClient.auth.getUser()).data?.user?.id || '';
+        if (!contactsQueueUser || contactsQueueUser !== item.payload?.scope?.userId) continue;
+      }
       if (item.entityType === 'recruiter') {
         recruiterUser ??= (await supabaseClient.auth.getUser()).data?.user?.id || '';
         if (recruiterUser !== item.payload?.scope?.userId) continue;
@@ -1686,6 +1691,19 @@ export async function syncPendingQueue(supabaseClient, onProgress = null, option
           candidateId: item.payload.payload?.candidate_id || null
         });
         successCount++;
+      } else if (item.entityType === 'call_contacts') {
+        const { scope, sealed } = item.payload;
+        const params = new URLSearchParams({ viewer: scope.userId, tenant_id: scope.tenantId, branch: scope.branch });
+        const result = await fetch(`/api/plivo/call-contacts?${params}`, {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sealed }),
+          signal: AbortSignal.timeout(15000),
+        });
+        const data = await result.json();
+        if (!result.ok || !data.changed) throw new Error(data.error || 'Contacts sync could not be confirmed.');
+        await removeQueueItem(item.queueId, { ...item, title: 'Contacts change' });
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('crm_call_contacts_changed'));
+        successCount++;
       } else if (item.entityType === 'registration_lifecycle') {
         // Isolated opt-in handler. Existing lead/calling/attendance queue paths are unchanged.
         const actions = await import('@/app/actions/clientRegistrationSync');
@@ -1916,6 +1934,9 @@ export function isModuleAllowedOffline(tabId = '') {
 
     case 'callcenter':
       return !!features.callCenter;
+
+    case 'call_contacts':
+      return features.callCenter === true;
 
     case 'calladmin':
       return !!features.callAdmin;

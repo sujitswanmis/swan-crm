@@ -32,9 +32,108 @@ import { formatBranchStandard } from '@/utils/branchAccess';
 
 const LeadFormModal = dynamic(() => import('./LeadFormModal'));
 const LeadProfilePanel = dynamic(() => import('./LeadProfilePanel'));
+export const MinimizedLeadProfiles = dynamic(() => import('./LeadProfilePanel').then(module => module.MinimizedLeadProfiles));
 const ClientRegistration = dynamic(() => import('./ClientRegistration'));
 const WhatsappSendModal = dynamic(() => import('./WhatsappSendModal'));
 const LeadDashboard = dynamic(() => import('./LeadDashboard'));
+
+const LEAD_PROFILE_DOCK_STORAGE_KEY = 'crm:minimized-lead-profiles:v1';
+const EMPTY_MINIMIZED_PROFILES = [];
+
+function cleanMinimizedLeadName(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  return /^(?:contact person|unnamed lead|null|undefined)$/i.test(name) ? '' : name;
+}
+
+function getMinimizedLeadName(lead) {
+  return cleanMinimizedLeadName(lead.company) ||
+    cleanMinimizedLeadName(lead.business_name) ||
+    cleanMinimizedLeadName(lead.name) ||
+    cleanMinimizedLeadName(lead.cp1_name);
+}
+
+export function useMinimizedLeadProfiles(scope, leads) {
+  const [snapshot, setSnapshot] = useState(null);
+  const latest = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+
+      if (!scope) {
+        if (latest.current) {
+          try {
+            sessionStorage.removeItem(LEAD_PROFILE_DOCK_STORAGE_KEY);
+          } catch {}
+        }
+        latest.current = null;
+        setSnapshot(null);
+        return;
+      }
+
+      let profiles = EMPTY_MINIMIZED_PROFILES;
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(LEAD_PROFILE_DOCK_STORAGE_KEY) || 'null');
+        if (saved?.scope === scope && Array.isArray(saved.profiles)) {
+          profiles = saved.profiles.filter(profile =>
+            profile && (typeof profile.id === 'string' || typeof profile.id === 'number') &&
+            (profile.name == null || typeof profile.name === 'string') &&
+            (profile.reference == null || typeof profile.reference === 'string' || typeof profile.reference === 'number') &&
+            typeof profile.draft?.note === 'string' && typeof profile.draft?.status === 'string' &&
+            typeof profile.draft?.isMaximized === 'boolean'
+          );
+        } else if (saved) {
+          sessionStorage.removeItem(LEAD_PROFILE_DOCK_STORAGE_KEY);
+        }
+      } catch {}
+
+      const loaded = { scope, profiles };
+      latest.current = loaded;
+      setSnapshot(loaded);
+    });
+    return () => { active = false; };
+  }, [scope]);
+
+  const update = useCallback((updater) => {
+    const current = latest.current;
+    if (!scope || current?.scope !== scope) return;
+
+    const next = { scope, profiles: updater(current.profiles) };
+    latest.current = next;
+    try {
+      if (next.profiles.length) {
+        sessionStorage.setItem(LEAD_PROFILE_DOCK_STORAGE_KEY, JSON.stringify(next));
+      } else {
+        sessionStorage.removeItem(LEAD_PROFILE_DOCK_STORAGE_KEY);
+      }
+    } catch {}
+    setSnapshot(next);
+  }, [scope]);
+
+  const ready = Boolean(scope && snapshot?.scope === scope);
+  const savedProfiles = ready ? snapshot.profiles : EMPTY_MINIMIZED_PROFILES;
+  const profiles = useMemo(() => {
+    if (!savedProfiles.length) return savedProfiles;
+
+    const pendingIds = new Set(savedProfiles.map(profile => profile.id));
+    const names = new Map();
+    for (const lead of leads) {
+      if (!pendingIds.delete(lead.id)) continue;
+      names.set(lead.id, getMinimizedLeadName(lead));
+      if (!pendingIds.size) break;
+    }
+
+    const resolvedProfiles = savedProfiles.map(profile => {
+      const name = names.get(profile.id) || cleanMinimizedLeadName(profile.name);
+      return name === profile.name ? profile : { ...profile, name };
+    });
+    return resolvedProfiles.every((profile, index) => profile === savedProfiles[index])
+      ? savedProfiles
+      : resolvedProfiles;
+  }, [savedProfiles, leads]);
+  return useMemo(() => ({ profiles, update, ready }), [profiles, update, ready]);
+}
 
 const extractStatusFromNoteText = (noteText) => {
   if (!noteText || typeof noteText !== 'string') return null;
@@ -1334,7 +1433,10 @@ export default function LeadTable({
   globalRolePermissions,
   pendingLeadToOpen = null,
   onLeadOpened = null,
-  userCompany = ''
+  userCompany = '',
+  minimizedLeadDock,
+  pendingMinimizedLeadId,
+  onMinimizedLeadOpened
 }) {
   // Authenticated Supabase client — used for realtime, CSV import, etc.
   const supabase = useMemo(() => createClient(), []);
@@ -1531,6 +1633,48 @@ export default function LeadTable({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
   const [profileMode, setProfileMode] = useState('history');
+  const [localMinimizedProfiles, setLocalMinimizedProfiles] = useState(EMPTY_MINIMIZED_PROFILES);
+  const [restoredProfile, setRestoredProfile] = useState(null);
+  const minimizedProfiles = minimizedLeadDock?.profiles ?? localMinimizedProfiles;
+  const updateMinimizedProfiles = minimizedLeadDock?.update ?? setLocalMinimizedProfiles;
+
+  const openLeadProfile = useCallback((lead, mode) => {
+    setProfileMode(mode);
+    setSelectedLead(lead);
+
+    const entry = mode === 'history' && minimizedProfiles.find(profile => profile.id === lead.id);
+    if (entry) {
+      updateMinimizedProfiles(current => current.filter(profile => profile.id !== lead.id));
+      setRestoredProfile({ leadId: lead.id, draft: entry.draft });
+      return;
+    }
+    setRestoredProfile(current => mode === 'history' && current?.leadId === lead.id ? current : null);
+  }, [minimizedProfiles, updateMinimizedProfiles]);
+
+  const closeLeadProfile = () => {
+    setSelectedLead(null);
+    setRestoredProfile(null);
+  };
+
+  const minimizeLeadProfile = (profile) => {
+    const name = getMinimizedLeadName(selectedLead) || cleanMinimizedLeadName(profile.name);
+    const entry = { ...profile, id: selectedLead.id, name };
+    updateMinimizedProfiles(current => [...current.filter(profile => profile.id !== entry.id), entry]);
+    closeLeadProfile();
+  };
+
+  const restoreLocalMinimizedProfile = (id) => {
+    const lead = data.find(row => row.id === id) || initialData.find(row => row.id === id);
+    if (lead) openLeadProfile(processLeads([lead], teamMembers)[0] || lead, 'history');
+  };
+
+  useEffect(() => {
+    if (pendingMinimizedLeadId == null) return;
+    const lead = initialData.find(row => row.id === pendingMinimizedLeadId);
+    if (!lead) return;
+    openLeadProfile(processLeads([lead], teamMembers)[0] || lead, 'history');
+    onMinimizedLeadOpened?.(null);
+  }, [pendingMinimizedLeadId, initialData, teamMembers, openLeadProfile, onMinimizedLeadOpened]);
 
   // Handle auto-open lead profile panel when navigated from Notifications or Popups
   useEffect(() => {
@@ -1539,11 +1683,10 @@ export default function LeadTable({
       const targetRef = pendingLeadToOpen.lead_ref_id;
       const found = (data || []).find(l => (targetId && l.id === targetId) || (targetRef && l.lead_ref_id === targetRef)) || pendingLeadToOpen;
       const processed = processLeads([found], teamMembers)[0] || found;
-      setSelectedLead(processed);
-      setProfileMode('history');
+      openLeadProfile(processed, 'history');
       if (onLeadOpened) onLeadOpened();
     }
-  }, [pendingLeadToOpen, data, teamMembers, onLeadOpened]);
+  }, [pendingLeadToOpen, data, teamMembers, onLeadOpened, openLeadProfile]);
 
   useEffect(() => {
     const handleOpenLeadDetails = (e) => {
@@ -1552,14 +1695,13 @@ export default function LeadTable({
       const targetLead = detail.lead || (data || []).find(l => (detail.leadId && l.id === detail.leadId) || (detail.leadRefId && l.lead_ref_id === detail.leadRefId));
       if (targetLead) {
         const processed = processLeads([targetLead], teamMembers)[0] || targetLead;
-        setSelectedLead(processed);
-        setProfileMode('history');
+        openLeadProfile(processed, 'history');
       }
     };
 
     window.addEventListener('open_lead_details', handleOpenLeadDetails);
     return () => window.removeEventListener('open_lead_details', handleOpenLeadDetails);
-  }, [data, teamMembers]);
+  }, [data, teamMembers, openLeadProfile]);
   const [whatsappModalLead, setWhatsappModalLead] = useState(null);
   const [activeRowId, setActiveRowId] = useState(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -2090,10 +2232,7 @@ export default function LeadTable({
       canWrite,
       primaryLeadAssignees,
       setPendingStatusChange,
-      onOpenProfile: (lead, mode) => {
-        setProfileMode(mode);
-        setSelectedLead(lead);
-      },
+      onOpenProfile: openLeadProfile,
       onOpenWhatsapp: (lead) => {
         setWhatsappModalLead(lead);
       },
@@ -2541,7 +2680,7 @@ export default function LeadTable({
     if (selectedLeadIndex > 0) {
       const prevRaw = filteredLeadRows[selectedLeadIndex - 1];
       const processed = processLeads([prevRaw], teamMembers)[0] || prevRaw;
-      setSelectedLead(processed);
+      openLeadProfile(processed, profileMode);
     }
   };
 
@@ -2549,9 +2688,23 @@ export default function LeadTable({
     if (selectedLeadIndex >= 0 && selectedLeadIndex < filteredLeadRows.length - 1) {
       const nextRaw = filteredLeadRows[selectedLeadIndex + 1];
       const processed = processLeads([nextRaw], teamMembers)[0] || nextRaw;
-      setSelectedLead(processed);
+      openLeadProfile(processed, profileMode);
     }
   };
+
+  const restoredProfileDraft = restoredProfile?.leadId === selectedLead?.id
+    ? restoredProfile?.draft
+    : undefined;
+  const onMinimizeProfile = selectedLead?.id && (!minimizedLeadDock || minimizedLeadDock.ready)
+    ? minimizeLeadProfile
+    : undefined;
+  const leadProfileDock = !minimizedLeadDock && localMinimizedProfiles.length > 0 ? (
+    <MinimizedLeadProfiles
+      profiles={localMinimizedProfiles}
+      onRestore={restoreLocalMinimizedProfile}
+      onClose={id => setLocalMinimizedProfiles(current => current.filter(profile => profile.id !== id))}
+    />
+  ) : null;
 
   if (stageFilter === 'lead_dashboard' || stageFilter === 'dashboard' || stageFilter === 'hourly_work') {
     return (
@@ -2567,18 +2720,18 @@ export default function LeadTable({
           onNavigateStage={(stg) => {
             if (onStageChange) onStageChange(stg);
           }}
-          onOpenProfile={(lead, mode) => {
-            setProfileMode(mode);
-            setSelectedLead(lead);
-          }}
+          onOpenProfile={openLeadProfile}
         />
 
+        {leadProfileDock}
         {selectedLead && (
           <LeadProfilePanel
             lead={selectedLead}
             isOpen={true}
             mode={profileMode}
-            onClose={() => setSelectedLead(null)}
+            onMinimizeProfile={onMinimizeProfile}
+            restoredProfileDraft={restoredProfileDraft}
+            onClose={closeLeadProfile}
             teamMembers={teamMembers}
             userRole={userRole}
             userId={userId}
@@ -2588,7 +2741,7 @@ export default function LeadTable({
             onLeadUpdate={(updatedLead) => {
               const processed = processLeads([updatedLead], teamMembers)[0] || updatedLead;
               setData(curr => curr.map(item => item.id === processed.id ? { ...item, ...processed } : item));
-              setSelectedLead(processed);
+              setSelectedLead(current => current?.id === processed.id ? processed : current);
               if (onLeadsChange) onLeadsChange(processed);
             }}
             onNextLead={handleNextLead}
@@ -3337,8 +3490,7 @@ export default function LeadTable({
                     <button 
                       onClick={(e) => {
                         e.stopPropagation();
-                        setProfileMode('history');
-                        setSelectedLead(lead);
+                        openLeadProfile(lead, 'history');
                       }}
                       style={{
                         flex: 1,
@@ -3835,13 +3987,16 @@ export default function LeadTable({
         </div>
       )}
 
+      {leadProfileDock}
       {/* History Panel */}
       {selectedLead && profileMode === 'history' && (
         <LeadProfilePanel 
           lead={selectedLead} 
           isOpen={true} 
-          onClose={() => setSelectedLead(null)} 
+          onClose={closeLeadProfile}
           mode="history"
+          onMinimizeProfile={onMinimizeProfile}
+          restoredProfileDraft={restoredProfileDraft}
           teamMembers={teamMembers}
           userRole={userRole}
           userId={userId}
@@ -3857,7 +4012,7 @@ export default function LeadTable({
                localUpdatedLeadIdsRef.current.add(processed.id);
              }
              setData((current) => current.map(item => item.id === processed.id ? { ...item, ...processed } : item));
-             setSelectedLead(processed);
+             setSelectedLead(current => current?.id === processed.id ? processed : current);
              if (onLeadsChange) {
                onLeadsChange(processed);
              }

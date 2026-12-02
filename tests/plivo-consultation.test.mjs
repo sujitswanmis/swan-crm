@@ -715,6 +715,7 @@ async function panelHarness({ consultation = null, onToggleMute, fetcher, onCall
     react: hooks, 'lucide-react': require('lucide-react'),
     '@/utils/supabase/client': { createClient: () => { throw new Error('No live DB in UI tests'); } },
     './useSoftphoneContacts': { useSoftphoneContacts: () => number => contacts[normalizeIndianPhoneNumber(number)] || { name: 'UnKnow Person' } },
+    './SoftphoneContactPicker': () => null,
     './Softphone.module.css': new Proxy({}, { get: (_, key) => key }),
   }, { fetch: fetcher || (async () => { throw new Error('Unexpected network request'); }) });
   const session = { id: SESSION_ID, room_name: 'room_test_123', status: 'connected',
@@ -750,6 +751,67 @@ test('connected call duration is visible beside the call status and remains visi
   assert.equal(h.text(duration()), '02:05');
   const defaultPanel = await panelHarness();
   assert.equal(defaultPanel.text(defaultPanel.flatten(defaultPanel.render()).find(node => node.props?.['aria-label'] === 'Call duration')), '00:00');
+});
+
+test('Add Call saved contact selection submits only a reference after Hold & Call', async () => {
+  const requests = [];
+  const h = await panelHarness({ fetcher: async (url, init) => {
+    requests.push({ url, body: JSON.parse(init.body) });
+    return { ok: true, json: async () => ({}) };
+  } });
+  h.state[4] = true;
+  const picker = h.flatten(h.render()).find(node => node.props?.roomName === h.session.room_name && typeof node.props.onSelect === 'function');
+  assert.ok(picker); assert.equal(picker.props.disabled, false);
+  picker.props.onSelect({ ref: 'private-contact-ref', label: '••••••6789', name: 'Saved contact' });
+  assert.equal(h.state[1], ''); assert.equal(requests.length, 0);
+  assert.match(h.text(h.render()), /Saved contact/);
+  const form = h.flatten(h.render()).find(node => node.type === 'form');
+  await form.props.onSubmit({ preventDefault() {} });
+  assert.equal(requests.length, 1); assert.equal(requests[0].url, '/api/plivo/consultation');
+  assert.equal(requests[0].body.action, 'start'); assert.equal(requests[0].body.contactRef, 'private-contact-ref');
+  assert.equal(requests[0].body.participantNumber, undefined);
+});
+
+test('saved-contact guest keeps a masked number in views before and after Merge', async () => {
+  const s = await setup();
+  const phone = '+919123456789';
+  const result = await s.api.startConsultation(s.ctx, phone, BASE, {
+    fetcher: async () => ({ ok: true, json: async () => ({ protocol: 'crm-consultation-v1' }) }),
+    pollDelay: 0, directoryContact: { name: 'Service desk', display: '••••••6789' },
+  });
+  assert.equal(result.number, '••••••6789');
+  assert.equal(s.log.find(item => item[0] === 'add')[2].to, phone);
+  await s.join();
+  const merged = await s.api.consultationAction(s.nativeCtx(), 'merge', { attemptId: s.row().attempt_id });
+  const guest = merged.members.find(item => item.callUuid === GUEST);
+  assert.equal(guest.contactName, 'Service desk');
+  assert.equal(guest.phoneLabel, '••••••6789');
+  assert.equal(guest.phoneNumber, '');
+  assert.doesNotMatch(JSON.stringify(merged), /9123456789/);
+});
+
+test('revoked saved-contact selection reaches neither hold nor dial, while manual starts keep their path', async () => {
+  const s = await setup();
+  const requests = [];
+  class CallContactsError extends Error { constructor(message) { super(message); this.status = 403; } }
+  const route = await load('src/app/api/plivo/consultation/route.js', {
+    'next/server': { NextResponse: { json: (body, init) => ({ body, status: init.status || 200 }) } },
+    '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: USER } } }) } }) },
+    '@/lib/plivoConsultation': {
+      ...s.api, openConsultation: async () => s.ctx, consultationBaseUrl: () => BASE,
+      startConsultation: async (...args) => { requests.push(args); return { phase: 'dialing' }; },
+    },
+    '@/lib/callCenterContacts': { CallContactsError, resolveContactDial: async () => { throw new CallContactsError('Contact access revoked.'); } },
+  });
+  const body = { roomName: 'room_test_123', action: 'start', participantNumber: '9123456789' };
+  const revoked = await route.POST({ method: 'POST', json: async () => ({ ...body, contactRef: 'revoked' }) });
+  assert.equal(revoked.status, 403);
+  assert.equal(requests.length, 0);
+  assert.equal(s.log.length, 0);
+  const manual = await route.POST({ method: 'POST', json: async () => body });
+  assert.equal(manual.status, 200);
+  assert.equal(requests[0][1], '9123456789');
+  assert.equal(requests[0][3], undefined);
 });
 
 test('customer names appear in the call header and pending/live participants while numbers remain visible', async () => {

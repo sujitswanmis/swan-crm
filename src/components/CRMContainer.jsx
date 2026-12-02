@@ -5,14 +5,14 @@ import dynamic from 'next/dynamic';
 import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
 import { WHATSAPP_LOG_VIEW_IDS } from '@/config/whatsappMessageLogsConfig';
 import pkg from '../../package.json';
-import LeadTable from '@/components/LeadTable';
-import GlobalSoftphoneWidget from './CallCenter/GlobalSoftphoneWidget';
+import LeadTable, { MinimizedLeadProfiles, useMinimizedLeadProfiles } from '@/components/LeadTable';
+import GlobalSoftphoneWidget, { SoftphoneHeaderLauncher } from './CallCenter/GlobalSoftphoneWidget';
 import GlobalRecordingDownloader from './CallCenter/GlobalRecordingDownloader';
 import { isFeatureEntitled } from '@/utils/saasEntitlements';
 import SubscriptionExpiryBanner from './SaaS/SubscriptionExpiryBanner';
 import SubscriptionExpiredModal from './SaaS/SubscriptionExpiredModal';
 import AddonPurchaseModal from './SaaS/AddonPurchaseModal';
-import { Database, LayoutDashboard, Home, Users, UserCheck, Settings, Bell, Search, Shield, LogOut, FilePlus2, FileSpreadsheet, CheckCircle, Archive, FileText, PieChart, UserPlus, MessageCircle, MessageSquare, ChevronDown, ChevronRight, ChevronLeft, Menu, Palette, Check, Bot, PhoneCall, Phone, BookOpen, Building2, MapPin, ShieldCheck, Camera, User, Upload, Loader2, Trash2, Calendar, Clock, AlertTriangle, AlertCircle, X, ExternalLink, CheckSquare, WifiOff, Sparkles, Volume2, CheckCircle2, Play, Settings2, FormInput, Workflow, Monitor, Target, FileType, Compass, Layers, Network, Activity, Crown, GitMerge, Sliders, Send, Mail, Zap, Package, Truck, Navigation as NavigationIcon, CalendarCheck, Repeat, Megaphone, CreditCard } from 'lucide-react';
+import { Database, LayoutDashboard, Home, Users, UserCheck, Settings, Bell, Search, Shield, LogOut, FilePlus2, FileSpreadsheet, CheckCircle, Archive, FileText, PieChart, UserPlus, MessageCircle, MessageSquare, ChevronDown, ChevronRight, ChevronLeft, Menu, Palette, Check, Bot, PhoneCall, Phone, BookOpen, BookUser, Building2, MapPin, ShieldCheck, Camera, User, Upload, Loader2, Trash2, Calendar, Clock, AlertTriangle, AlertCircle, X, ExternalLink, CheckSquare, WifiOff, Sparkles, Volume2, CheckCircle2, Play, Settings2, FormInput, Workflow, Monitor, Target, FileType, Compass, Layers, Network, Activity, Crown, GitMerge, Sliders, Send, Mail, Zap, Package, Truck, Navigation as NavigationIcon, CalendarCheck, Repeat, Megaphone, CreditCard } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { getTeamMembers } from '@/app/actions/team';
@@ -56,6 +56,7 @@ const AnalyticsDashboard = dynamic(() => import('@/components/AnalyticsDashboard
 const ChannelAnalyticsDashboard = dynamic(() => import('@/components/Analytics/ChannelAnalyticsDashboard'), { loading: () => <WorkspaceSkeleton variant="analytics" /> });
 const ClientRegistration = dynamic(() => import('@/components/ClientRegistration'), { loading: () => <WorkspaceSkeleton variant="form" /> });
 const CallCenterModule = dynamic(() => import('./CallCenter/CallCenterModule'), { loading: () => <WorkspaceSkeleton variant="callcenter" /> });
+const CallContactsModule = dynamic(() => import('./CallCenter/CallContactsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const PartyMasterModule = dynamic(() => import('./Party/PartyMasterModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const ChannelOperationsModule = dynamic(() => import('./Party/ChannelOperationsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const LocationManagementModule = dynamic(() => import('./Location/LocationManagementModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
@@ -68,6 +69,7 @@ const ClientReport = dynamic(() => import('@/components/ClientReport'), { loadin
 const WhatsappOfficial = dynamic(() => import('@/components/WhatsappOfficial'), { loading: () => <WorkspaceSkeleton variant="chat" /> });
 const WhatsappUnofficialModule = dynamic(() => import('./WhatsappUnofficial/WhatsappUnofficialModule'), { loading: () => <WorkspaceSkeleton variant="chat" /> });
 const AiAssistantModule = dynamic(() => import('./AiAssistant/AiAssistantModule'), { loading: () => <WorkspaceSkeleton variant="chat" /> });
+const GlobalQuickAiCommand = dynamic(() => import('./AiAssistant/GlobalQuickAiCommand'), { ssr: false });
 const CallAdminModule = dynamic(() => import('./CallCenter/CallAdminModule'), { loading: () => <WorkspaceSkeleton variant="analytics" /> });
 const AiCallCenterModule = dynamic(() => import('./AiCallCenter/AiCallCenterModule'), { loading: () => <WorkspaceSkeleton variant="callcenter" /> });
 const AiAdminModule = dynamic(() => import('./AiAdmin/AiAdminModule'), { loading: () => <WorkspaceSkeleton variant="settings" /> });
@@ -306,6 +308,9 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
 
   // Home Workspace is available to all authenticated employees
   if (tabId === 'home') return true;
+  if (tabId === 'call_contacts') {
+    return getModulePermissions(moduleAccess, userRole, 'call_contacts').view;
+  }
 
   const isAdmin = checkIsAdminRole(userRole);
   if (isAdmin) return true;
@@ -652,6 +657,7 @@ export default function CRMContainer({
   const effectiveTenantEntitlements = tenantEntitlements || moduleAccess?._tenantEntitlements || null;
   const effectiveTenantId = tenantId || moduleAccess?._tenantId || null;
   const isCallingEntitled = isFeatureEntitled('callcenter', effectiveTenantEntitlements, effectiveTenantId);
+  const canOpenCallContacts = isCallingEntitled && isTabPermitted('call_contacts', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail);
 
   const hasLeadsAccess = isAdmin || 
     !!(moduleAccess?.['leads']?.view || 
@@ -766,6 +772,7 @@ export default function CRMContainer({
     return path;
   });
   const [isMounted, setIsMounted] = useState(false);
+  const [pendingMinimizedLead, setPendingMinimizedLead] = useState(null);
   const [initialLeadStage] = useState(() => {
     const stageParam = typeof initialSearchParams !== 'undefined' ? initialSearchParams?.stage : null;
     if (stageParam === 'all') return null;
@@ -1843,7 +1850,7 @@ export default function CRMContainer({
       setMessageMenuExpanded(true);
       setEmailConfigMenuExpanded(true);
     }
-    if (['callcenter', 'calladmin', 'aicallcenter'].includes(cleanTab) || cleanTab.startsWith('calladmin/')) setCallCenterMenuExpanded(true);
+    if (['callcenter', 'calladmin', 'aicallcenter', 'call_contacts'].includes(cleanTab) || cleanTab.startsWith('calladmin/')) setCallCenterMenuExpanded(true);
     if (cleanTab === 'workplace' || cleanTab === 'workflow' || cleanTab.startsWith('workflow/')) setWorkflowMenuExpanded(true);
     if (cleanTab === 'settings' || cleanTab.startsWith('settings/') || cleanTab === 'sessions') setSettingsMenuExpanded(true);
     if (['saas_master', 'saas_studio'].includes(cleanTab) || cleanTab.startsWith('saas-master/')) setSaasMenuExpanded(true);
@@ -3804,7 +3811,7 @@ export default function CRMContainer({
       const allPossibleTabs = [
         'home', 'dashboard', 'leads', 'attendance', 'checklist', 'delegation', 'field_force',
         'registration', 'report', 'orders', 'mrp', 'mrp_against', 'recruiter', 'joining',
-        'party', 'channel_ops', 'location_master', 'sales_target_locations', 'ai', 'callcenter', 'whatsapp_official',
+        'party', 'channel_ops', 'location_master', 'sales_target_locations', 'ai', 'callcenter', 'call_contacts', 'whatsapp_official',
         'whatsapp_unofficial', 'calladmin', 'aicallcenter', 'email_config', 'user_management_new',
         'team', 'admin_message_config', 'settings'
       ];
@@ -3819,26 +3826,62 @@ export default function CRMContainer({
     if (tabId === 'ai' && activeTab !== 'ai') {
       const requestId = ++screenCaptureRequestRef.current;
       setLastScreenCapture(null);
+      let offscreenHost = null;
+      try {
+        const sourceEl = document.querySelector('.main-content') || document.body;
+        const clone = sourceEl.cloneNode(true);
+        const origCanvases = sourceEl.querySelectorAll('canvas');
+        const clonedCanvases = clone.querySelectorAll('canvas');
+        origCanvases.forEach((origCanvas, idx) => {
+          const targetCanvas = clonedCanvases[idx];
+          if (!targetCanvas || !origCanvas.width || !origCanvas.height) return;
+          try {
+            targetCanvas.width = origCanvas.width;
+            targetCanvas.height = origCanvas.height;
+            const ctx = targetCanvas.getContext('2d');
+            if (ctx) ctx.drawImage(origCanvas, 0, 0);
+          } catch (_) {}
+        });
+        offscreenHost = document.createElement('div');
+        offscreenHost.style.position = 'fixed';
+        offscreenHost.style.left = '-14000px';
+        offscreenHost.style.top = '0';
+        offscreenHost.style.width = `${sourceEl.offsetWidth || window.innerWidth}px`;
+        offscreenHost.style.height = `${sourceEl.offsetHeight || window.innerHeight}px`;
+        offscreenHost.style.overflow = 'hidden';
+        offscreenHost.style.pointerEvents = 'none';
+        offscreenHost.style.zIndex = '-1';
+        offscreenHost.style.background = 'var(--bg-primary, #f8fafc)';
+        offscreenHost.appendChild(clone);
+        document.body.appendChild(offscreenHost);
+      } catch (cloneErr) {
+        console.warn('Previous screen DOM clone failed:', cloneErr);
+        offscreenHost = null;
+      }
+
       const captureWhenIdle = () => {
-        if (screenCaptureRequestRef.current !== requestId) return;
+        if (screenCaptureRequestRef.current !== requestId) {
+          if (offscreenHost?.parentNode) offscreenHost.parentNode.removeChild(offscreenHost);
+          return;
+        }
+        const targetNode = offscreenHost || document.body;
         import('html2canvas')
-          .then(({ default: html2canvas }) => html2canvas(document.body, {
-            scale: Math.min(window.devicePixelRatio || 1, 1.5)
+          .then(({ default: html2canvas }) => html2canvas(targetNode, {
+            scale: Math.min(window.devicePixelRatio || 1, 1.35),
+            useCORS: true,
+            logging: false
           }))
           .then(canvas => {
             if (screenCaptureRequestRef.current === requestId) {
-              setLastScreenCapture(canvas.toDataURL('image/jpeg', 0.4));
+              setLastScreenCapture(canvas.toDataURL('image/jpeg', 0.7));
             }
           })
-          .catch(err => console.warn('Screenshot capture failed:', err));
+          .catch(err => console.warn('Screenshot capture failed:', err))
+          .finally(() => {
+            if (offscreenHost?.parentNode) offscreenHost.parentNode.removeChild(offscreenHost);
+          });
       };
-      window.requestAnimationFrame(() => {
-        if (window.requestIdleCallback) {
-          window.requestIdleCallback(captureWhenIdle, { timeout: 2500 });
-        } else {
-          window.setTimeout(captureWhenIdle, 0);
-        }
-      });
+      window.setTimeout(captureWhenIdle, 40);
     } else if (tabId !== 'ai') {
       screenCaptureRequestRef.current += 1;
       setLastScreenCapture(null);
@@ -5107,6 +5150,23 @@ export default function CRMContainer({
     };
   }, [userCompany, userRole, isAdmin, isMasterAdmin, moduleAccess]);
 
+  const canShowLeadProfileDock = isMounted && canRead && userId &&
+    isTabPermitted('leads', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail);
+  const leadProfileDockScope = canShowLeadProfileDock
+    ? JSON.stringify([userId, effectiveTenantId, userCompany, userRole])
+    : null;
+  const minimizedLeadDock = useMinimizedLeadProfiles(leadProfileDockScope, leads);
+
+  const restoreMinimizedLeadProfile = (id) => {
+    setPendingMinimizedLead({ scope: leadProfileDockScope, id });
+    if (activeTab !== 'leads') handleTabChange('leads');
+  };
+
+  const closeMinimizedLeadProfile = (id) => {
+    minimizedLeadDock.update(current => current.filter(profile => profile.id !== id));
+    setPendingMinimizedLead(current => current?.id === id ? null : current);
+  };
+
   if (isMounted && !isUserPlatformAllowed(moduleAccess, userRole, null, userEmail)) {
     const currentPlatKey = getActiveClientPlatformKey();
     const currentPlatMeta = PLATFORM_ACCESS_OPTIONS.find(p => p.key === currentPlatKey) || PLATFORM_ACCESS_OPTIONS[0];
@@ -5183,6 +5243,7 @@ export default function CRMContainer({
     }
     return Boolean(legacyAllowed);
   };
+  const canOpenCallingDesk = canShowSidebarModule('callcenter', isTabPermitted('callcenter', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['callcenter']?.view);
 
   const allowedAnalyticsChannelPages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)
     ? ANALYTICS_CHANNEL_PAGES.filter(page =>
@@ -5886,7 +5947,7 @@ export default function CRMContainer({
           )}
 
           {/* Call Center */}
-          {canShowSidebarModule('callcenter', isTabPermitted('callcenter', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['callcenter']?.view) && (
+          {(canOpenCallingDesk || canOpenCallContacts) && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
@@ -5896,10 +5957,10 @@ export default function CRMContainer({
                   } else {
                     setCallCenterMenuExpanded(!callCenterMenuExpanded);
                   }
-                  handleTabChange('callcenter');
+                  handleTabChange(canOpenCallingDesk ? 'callcenter' : 'call_contacts');
                 }}
                 className="nav-item" 
-                data-active={['callcenter', 'calladmin', 'aicallcenter'].includes(activeTab)}
+                data-active={['callcenter', 'calladmin', 'aicallcenter', 'call_contacts'].includes(activeTab)}
                 title={isSidebarCollapsed ? "Call Center" : undefined}
                 style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
               >
@@ -5912,13 +5973,18 @@ export default function CRMContainer({
               
               <div className={`submenu-list ${callCenterMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
-                  <button
+                  {canOpenCallingDesk && <button
                     onClick={() => handleTabChange('callcenter')}
                     className="submenu-item"
                     data-active={activeTab === 'callcenter'}
                   >
                     📞 Telecalling Desk
-                  </button>
+                  </button>}
+                  {canOpenCallContacts && <button type="button" className="submenu-item"
+                    data-active={activeTab === 'call_contacts'} onClick={() => handleTabChange('call_contacts')}>
+                    <BookUser size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
+                    Contact List
+                  </button>}
                   {canShowSidebarModule('calladmin', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['calladmin']?.view) && (
                     <button
                       onClick={() => handleTabChange('calladmin')}
@@ -7887,7 +7953,7 @@ export default function CRMContainer({
                     'Config Master — Public User Management'
                   )}
                   {!['home', 'dashboard', 'leads', 'orders', 'mrp', 'mrp_against', 'recruiter', 'joining', 'attendance', 'checklist', 'delegation', 'field_force', 'registration', 'report', 'aiadmin', 'aiknowledgebase', 'callcenter', 'calladmin', 'aicallcenter', 'team', 'user_management_new', 'client_registration', 'client_report', 'workplace', 'public_users', 'party', 'channel_ops', 'channel-operations', 'location_territory', 'location_master', 'sales_target_locations', 'whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config', 'admin_message_config', 'settings', 'saas_master', 'saas_studio', 'config_master'].includes(activeTab) && (
-                    activeTab ? activeTab.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Dashboard'
+                    activeTab === 'call_contacts' ? 'Contact List' : activeTab ? activeTab.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Dashboard'
                   )}
                 </h1>
               </div>
@@ -7995,32 +8061,23 @@ export default function CRMContainer({
               </div>
             )}
 
+            {/* Quick AI Voice Command & Summary Popover (Any Page) */}
+            {activeTab !== 'ai' && canShowSidebarModule('ai', isTabPermitted('ai', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['ai']?.view || moduleAccess['new_swan_ai']?.view) && (
+              <ErrorBoundary fallback={null}>
+                <GlobalQuickAiCommand
+                  userId={userId}
+                  userRole={userRole}
+                  userCompany={userCompany}
+                  tenantId={effectiveTenantId}
+                  activeTab={activeTab}
+                  onOpenFullAiChat={() => handleTabChange('ai')}
+                />
+              </ErrorBoundary>
+            )}
+
             {/* Softphone Launcher Button (Square Button Box) */}
             {isCallingEntitled && (
-              <button
-                type="button"
-                onClick={() => {
-                  window.dispatchEvent(new CustomEvent('toggle-softphone'));
-                }}
-                className="header-icon-btn desktop-only"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'var(--bg-surface)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: 'var(--text-primary)',
-                  transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-                  boxShadow: 'var(--shadow-xs)'
-                }}
-                title="Toggle CRM Softphone"
-              >
-                <PhoneCall size={17} />
-              </button>
+              <SoftphoneHeaderLauncher userId={userId} />
             )}
 
             {/* Notifications Button (Square Button Box) */}
@@ -9829,6 +9886,9 @@ export default function CRMContainer({
                         globalRolePermissions={globalRolePermissions}
                         pendingLeadToOpen={pendingLeadToOpen}
                         onLeadOpened={() => setPendingLeadToOpen(null)}
+                        minimizedLeadDock={minimizedLeadDock}
+                        pendingMinimizedLeadId={pendingMinimizedLead?.scope === leadProfileDockScope ? pendingMinimizedLead?.id : null}
+                        onMinimizedLeadOpened={setPendingMinimizedLead}
                       />
                     </React.Profiler>
                   )}
@@ -10211,6 +10271,12 @@ export default function CRMContainer({
               </KeepAliveTab>
 
               {/* Call Admin */}
+              {canOpenCallContacts && activeTab === 'call_contacts' && (
+                <ErrorBoundary>
+                  <CallContactsModule key={`${effectiveTenantId || ''}:${userId}`} userId={userId}
+                    tenantId={effectiveTenantId} adminCompanyFilter={adminCompanyFilter} />
+                </ErrorBoundary>
+              )}
               <KeepAliveTab 
                 isActive={activeTab === 'calladmin'} 
                 isVisited={isTabPermitted('calladmin', moduleAccess, userRole) && (visitedTabs.has('calladmin') || activeTab === 'calladmin')}
@@ -10554,8 +10620,15 @@ export default function CRMContainer({
           )}
         </div>
         </div>
+        {minimizedLeadDock.profiles.length > 0 && (
+          <MinimizedLeadProfiles
+            profiles={minimizedLeadDock.profiles}
+            onRestore={restoreMinimizedLeadProfile}
+            onClose={closeMinimizedLeadProfile}
+          />
+        )}
       </main>
-      {isCallingEntitled && <GlobalSoftphoneWidget userId={userId} />}
+      {isCallingEntitled && <GlobalSoftphoneWidget userId={userId} launcherPlacement="header" tenantId={effectiveTenantId} adminCompanyFilter={adminCompanyFilter} />}
       <GlobalRecordingDownloader />
       {userId && <ErrorBoundary key={`broadcast-${userId}`} fallback={null}><BroadcastNotificationReceiver key={userId} userId={userId} /></ErrorBoundary>}
 

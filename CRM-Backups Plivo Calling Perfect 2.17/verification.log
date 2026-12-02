@@ -1,0 +1,28 @@
+CRM Softphone v2.17 lock and backup verification
+Prepared at: 2026-11-30T15:57:21+05:30 (Asia/Kolkata)
+
+FRESH BACKUP CHECKS
+Current Softphone: v2.17
+Current main CRM reference: 2.5.1448
+Runtime version increments for this lock/backup task: none
+Snapshot source files: 95
+Source bytes: 8866463
+ZIP entries: 96
+ZIP CRC32: all entries passed
+ZIP source SHA-256: all 95 source entries passed
+Source files stable during snapshot: passed
+Historical protected backup files unchanged: 5
+Archive SHA-256: 6ae0f956bb4d98bb3ee87d4af2f3b3636e187e302a985e075e9e395abe2b3aea
+
+RECORDED COMPLETED FEATURE VERIFICATION (same chat, before documentation/backup)
+Command: node --test --test-reporter=spec tests/softphone-widget-effects.test.mjs tests/softphone-incoming-ringtone.test.mjs tests/softphone-incoming-call.test.mjs tests/softphone-contact-lookup.test.mjs tests/softphone-connection-recovery.test.mjs tests/plivo-incoming-routing.test.mjs tests/plivo-outbound-dial.test.mjs tests/plivo-outcomes.test.mjs tests/plivo-start-call.test.mjs tests/plivo-consultation.test.mjs
+Final feature run: 175 tests; 175 passed; 0 failed; 0 cancelled; 0 skipped.
+Lint: GlobalSoftphoneWidget.jsx and softphone-widget-effects.test.mjs: 0 errors, 0 warnings.
+SWC: widget and CRMContainer source compilation passed.
+Protected widget calling-function bodies compared with HEAD: 9 unchanged.
+Isolated Chrome UI: widths 1280, 390 and 320 px, each in light and dark theme; all six header-placement, footer-click, and open/close checks passed; zero browser page errors.
+Initial broader run: 174/175 passed; one existing incoming-routing token-tamper assertion failed intermittently when a final Base64 character replacement preserved decoded bytes. The unchanged helper matched HEAD; isolated rerun passed 19/19 and final combined run passed 175/175.
+No new real-carrier call was placed. Existing broader historical Call Admin/Desk failures are documented in the immutable v2.16 verification.log and are not represented as clean here. Runtime tests were not rerun solely for this documentation/backup task.
+
+SCOPE
+Only AGENTS.md changed for the lock; this backup creates the five specifically approved artifacts. No runtime source, environment credential, database, dependency, server process, production deployment, commit or push was changed by this task.

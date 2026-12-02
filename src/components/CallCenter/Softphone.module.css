@@ -281,6 +281,50 @@
 .launcherButton > svg { color: var(--sp-accent); }
 .launcherButton:hover { border-color: var(--sp-accent); }
 
+.launcherRoot.headerLauncher { position: relative; inset: auto; z-index: auto; display: inline-flex; flex: 0 0 36px; width: 36px; height: 36px; }
+.launcherButton.headerLauncherButton { position: relative; width: 36px; height: 36px; min-width: 36px; padding: 0; justify-content: center; border-radius: 10px !important; box-shadow: var(--shadow-xs, 0 1px 3px rgb(0 0 0 / 6%)); }
+.headerLauncherButton > .statusDot { position: absolute; top: 5px; right: 5px; background: var(--sp-muted); box-shadow: 0 0 0 2px var(--sp-surface); }
+.headerLauncherButton > .statusDot[data-state='online'] { background: var(--sp-success); }
+.headerLauncherButton > .statusDot[data-state='connecting'] { background: var(--sp-warning); }
+.headerLauncherButton > .statusDot[data-state='error'] { background: var(--sp-danger); }
+.headerLauncherButton[aria-expanded='true'] { background: var(--sp-accent-soft); border-color: var(--sp-accent); }
+.headerLauncherButton:disabled { cursor: default; opacity: .65; }
+.headerLauncherFeedback { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.incomingHistory { margin: 10px 0 12px; padding: 9px 10px; border-radius: 10px; background: var(--sp-quiet); font-size: 12px; line-height: 1.5; }
+.agentPicker { margin-top: 10px; padding: 10px; border: 1px solid var(--sp-border); border-radius: 12px; }
+.agentPickerHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.agentChoices { max-height: 160px; overflow: auto; margin: 6px 0 10px; }
+.agentChoice { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 4px; border-bottom: 1px solid var(--sp-border); cursor: pointer; text-align: left; font-size: 12px; }
+.agentChoice > input { width: 14px; height: 14px; min-height: 0; margin: 0; flex-shrink: 0; accent-color: var(--sp-accent); }
+.agentChoice > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.agentChoice small { display: block; color: var(--sp-muted); font-size: 10px; }
+.onlineLabel { color: var(--sp-success); font-size: 10px; white-space: nowrap; }
+.callChooser { padding: 14px 0; color: var(--sp-text); }
+.callChooser > strong { display: block; font-size: 14px; }
+.directChoiceNumber { display: block; color: var(--sp-muted); margin: 5px 0 12px; font-size: 13px; }
+.callChooser form { display: grid; gap: 12px; }
+.callChooser .field { margin: 0; }
+.chooserHint { margin: 7px 0; color: var(--sp-muted); font-size: 11px; line-height: 1.5; }
+.choiceActions { display: flex; gap: 8px; }
+.choiceActions > button { flex: 1; min-height: 38px; }
+.error { display: flex; align-items: center; gap: 6px; }
+.error > span { flex: 1; min-width: 0; }
+.contactPicker { margin-top: 10px; min-width: 0; }
+.contactSources { display: flex; gap: 4px; flex-wrap: wrap; }
+.contactSources > button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 6px 8px; border: 1px solid var(--sp-border); border-radius: 8px; color: var(--sp-muted); background: var(--sp-surface); cursor: pointer; font-size: 11px; }
+.contactSources > button[aria-pressed='true'] { color: var(--sp-accent); border-color: var(--sp-accent); background: var(--sp-accent-soft); }
+.contactSearch { display: flex; gap: 5px; align-items: center; margin-top: 8px; padding-left: 9px; border: 1px solid var(--sp-border); border-radius: 9px; color: var(--sp-muted); }
+.contactSearch input.textInput { border: 0; box-shadow: none; padding: 10px 6px; font-size: 12px; min-width: 0; }
+.contactSearchProgress { display: inline-flex; flex: 0 0 auto; padding-right: 8px; color: var(--sp-accent); }
+.contactResults { max-height: 190px; overflow: auto; overscroll-behavior: contain; margin-top: 6px; }
+.contactResult { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 8px 2px; border-bottom: 1px solid var(--sp-border); font-size: 12px; }
+.contactResult > span { min-width: 0; overflow-wrap: anywhere; }
+.contactResult small { display: block; color: var(--sp-muted); font-size: 10px; }
+.contactNumbers { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.contactNumbers > button { min-height: 34px; padding: 5px 7px; border: 1px solid var(--sp-border); border-radius: 7px; background: var(--sp-surface); color: var(--sp-accent); cursor: pointer; font-size: 11px; }
+.contactNumbers > button:disabled { cursor: default; opacity: .5; }
+
 @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modalArrive { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 

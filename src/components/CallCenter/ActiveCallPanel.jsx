@@ -3,14 +3,16 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PhoneOff, PhoneCall, Mic, MicOff, UserX, UserPlus, Loader2, Users, Pause, Play, UserRound, Headset } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useSoftphoneContacts } from './useSoftphoneContacts';
+import SoftphoneContactPicker from './SoftphoneContactPicker';
 import styles from './Softphone.module.css';
 
-export default function ActiveCallPanel({ session, onCallEnded, agentData, userId, onToggleMute, microphoneMuted = false, shortcutControlsRef, durationLabel = '00:00' }) {
+export default function ActiveCallPanel({ session, onCallEnded, agentData, userId, onToggleMute, microphoneMuted = false, shortcutControlsRef, durationLabel = '00:00', tenantId = null, adminCompanyFilter = 'All' }) {
   return <ActiveCallContent key={session?.room_name} session={session} onCallEnded={onCallEnded} agentData={agentData} userId={userId}
-    onToggleMute={onToggleMute} microphoneMuted={microphoneMuted} shortcutControlsRef={shortcutControlsRef} durationLabel={durationLabel} />;
+    onToggleMute={onToggleMute} microphoneMuted={microphoneMuted} shortcutControlsRef={shortcutControlsRef} durationLabel={durationLabel}
+    tenantId={tenantId} adminCompanyFilter={adminCompanyFilter} />;
 }
 
-function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMute, microphoneMuted, shortcutControlsRef, durationLabel }) {
+function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMute, microphoneMuted, shortcutControlsRef, durationLabel, tenantId, adminCompanyFilter }) {
   const [members, setMembers] = useState([]);
   const [newParticipant, setNewParticipant] = useState('');
   const [loadingAction, setLoadingAction] = useState(null);
@@ -61,6 +63,9 @@ function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMu
     message: '',
     onConfirm: null
   });
+  const [contactChoice, setContactChoice] = useState(null);
+  const contactScope = JSON.stringify([userId, tenantId, adminCompanyFilter, session.room_name]);
+  const chosenContact = contactChoice?.scope === contactScope ? contactChoice : null;
   const participantPhone = member => member.phoneNumber ||
     ((member.callUuid === session.customer_call_uuid || member.memberId === 'customer_leg')
       ? session.customer_number : member.direction === 'inbound' ? member.from : member.to);
@@ -317,13 +322,14 @@ function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMu
 
   const handleAddParticipant = async (e) => {
     e.preventDefault();
-    if (!newParticipant || newParticipant.length < 10) return;
+    if (!chosenContact && (!newParticipant || newParticipant.length < 10)) return;
     
     const ticket = beginControl('add_participant');
     if (!ticket) return;
     try {
-      await requestConsultation('start', { participantNumber: newParticipant });
+      await requestConsultation('start', chosenContact ? { contactRef: chosenContact.ref } : { participantNumber: newParticipant });
       setNewParticipant('');
+      setContactChoice(null);
     } catch (err) {
       controlError(ticket, err);
     } finally {
@@ -451,10 +457,10 @@ function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMu
                   {member.callUuid === session.agent_call_uuid || member.memberId === 'agent_leg' ? <Headset size={16} /> : <UserRound size={16} />}
                 </span>
                 <div className={styles.participantInfo}>
-                  <div className={styles.participantName} title={isAgent ? member.callerName : contactFor(rawPhone).name}>
+                  <div className={styles.participantName} title={member.contactName || (isAgent ? member.callerName : contactFor(rawPhone).name)}>
                     {(() => {
                       let name = isAgent ? member.callerName || (member.direction === 'inbound' ? member.from : member.to) || member.callUuid
-                        : contactFor(rawPhone).name;
+                        : (member.contactName || contactFor(rawPhone).name);
                       if (name && typeof name === 'string') {
                         if (name.startsWith('sip:')) {
                           name = name.replace('sip:', '').split('@')[0];
@@ -469,7 +475,7 @@ function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMu
                       return name;
                     })()}
                   </div>
-                  {phoneNumber && <div className={styles.participantNumber}>{phoneNumber}</div>}
+                  {(member.phoneLabel || phoneNumber) && <div className={styles.participantNumber}>{member.phoneLabel || phoneNumber}</div>}
                   {heldMembers[member.memberId] && <span className={styles.heldBadge}>On hold</span>}
                   <div className={styles.participantMeta} title={`ID: ${member.memberId} • Joined: ${member.joinTime}`}>ID: {member.memberId} • Joined: {member.joinTime}</div>
                 </div>
@@ -516,7 +522,7 @@ function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMu
         <div className={styles.activeActions}>
         <button
           type="button"
-          onClick={() => setShowAddParticipant(!showAddParticipant)}
+          onClick={() => { setShowAddParticipant(!showAddParticipant); setContactChoice(null); }}
           className={styles.secondaryButton}
           disabled={!!loadingAction}
         >
@@ -524,7 +530,17 @@ function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMu
         </button>
         </div>
         {showAddParticipant && (
+          <>
+          <SoftphoneContactPicker userId={userId || agentData?.user_id} tenantId={tenantId} branch={adminCompanyFilter}
+            roomName={session.room_name}
+            disabled={consultationBusy || !!loadingAction || session.status !== 'connected'}
+            onManual={() => setContactChoice(null)}
+            onSelect={choice => { setNewParticipant(''); setContactChoice({ ...choice, scope: contactScope }); }} />
           <form onSubmit={handleAddParticipant} className={styles.addCallForm}>
+            {chosenContact ? <div className={styles.numberField}>
+              <span className={styles.countryCode}>{chosenContact.name} · {chosenContact.label}</span>
+              <button type="button" className={styles.secondaryButton} onClick={() => setContactChoice(null)}>Use manual</button>
+            </div> :
             <div className={styles.numberField}>
               <span className={styles.countryCode}>+91</span>
               <input 
@@ -538,16 +554,17 @@ function ActiveCallContent({ session, onCallEnded, agentData, userId, onToggleMu
                 aria-label="Third person phone number"
                 inputMode="numeric"
               />
-            </div>
+            </div>}
             <button 
               type="submit"
-              disabled={consultationBusy || !!loadingAction || session.status !== 'connected' || newParticipant.length < 10}
+              disabled={consultationBusy || !!loadingAction || session.status !== 'connected' || (!chosenContact && newParticipant.length < 10)}
               className={styles.primaryButton}
             >
               {loadingAction === 'add_participant' ? <Loader2 size={13} className="spin" /> : <UserPlus size={13} />}
               Hold & Call
             </button>
           </form>
+          </>
         )}
       </div>
 

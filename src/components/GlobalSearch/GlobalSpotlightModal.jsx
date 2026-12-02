@@ -4,7 +4,7 @@ import {
   Search, X, FileText, Users, Bot, PhoneCall, Settings, LayoutDashboard, 
   Database, Briefcase, UserPlus, ShoppingCart, Boxes, MessageSquare, 
   CornerDownLeft, Shield, Sparkles, Building2, MapPin, 
-  Palette, Phone, User, Tag
+  Palette, Phone, User, Tag, BookUser
 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 
@@ -110,6 +110,7 @@ export default function GlobalSpotlightModal({
       { id: 'dashboard', name: 'Analytics Dashboard', category: 'General', icon: LayoutDashboard, keywords: ['stats', 'analytics', 'overview', 'summary', 'charts'] },
       { id: 'ai', name: 'AI Chatbot Assistant', category: 'General', icon: Bot, keywords: ['ai', 'chat', 'gpt', 'bot', 'assistant', 'ask'] },
       { id: 'callcenter', name: 'Telecalling Softphone (WebRTC)', category: 'General', icon: PhoneCall, keywords: ['calling', 'dialer', 'phone', 'microsip', 'calls'] },
+      { id: 'call_contacts', name: 'Contact List', category: 'General', icon: BookUser, keywords: ['contact list', 'call contacts', 'phonebook', 'directory', 'shared groups', 'assigned parties'] },
       { id: 'leads', name: 'Leads Database (All Leads)', category: 'Sales Pipeline', icon: Database, keywords: ['leads', 'customers', 'contacts', 'pipeline', 'sales'] },
       { id: 'orders', name: 'Order Management', category: 'Sales Pipeline', icon: ShoppingCart, keywords: ['orders', 'billing', 'sales orders'] },
       { id: 'mrp', name: 'MRP System', category: 'Production & MRP', icon: Boxes, keywords: ['mrp', 'manufacturing', 'material', 'production'] },

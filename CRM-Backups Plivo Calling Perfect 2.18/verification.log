@@ -1,0 +1,17 @@
+CRM Softphone v2.18 backup verification
+Capture time: 2026-11-30T18:43:35+05:30 (Asia/Kolkata)
+Git HEAD: d0def521fd5414d2a8cf137487fa775365eec855
+CRM reference: 2.5.1450
+Test command: node --test --test-reporter=spec tests/softphone-widget-effects.test.mjs tests/softphone-incoming-ringtone.test.mjs tests/softphone-incoming-call.test.mjs tests/softphone-contact-lookup.test.mjs tests/softphone-connection-recovery.test.mjs tests/plivo-incoming-routing.test.mjs tests/plivo-outbound-dial.test.mjs tests/plivo-outcomes.test.mjs tests/plivo-start-call.test.mjs tests/plivo-consultation.test.mjs tests/softphone-contact-picker.test.mjs
+Test exit code: 0
+Test summary: {"tests": 196, "suites": 0, "pass": 196, "fail": 0, "cancelled": 0, "skipped": 0, "todo": 0}
+Test boundary: automated test fixtures. No live calls, database writes or deployment.
+Archive: CRM-Softphone-v2.18.zip
+Archive bytes: 6439711
+Archive SHA-256: e71f04aec9526f1a3b4b0566fd70e8551a2e3cd3ae2e509704c9225a4190f758
+Entries: 103 (102 source files and one internal manifest)
+Pre-write verification: all ZIP entry CRCs and source byte lengths and SHA-256 hashes passed.
+Historical snapshot audit: 269 files compared by SHA-256; v2.17 checksum entries matched.
+Recovery boundary: source snapshot only. Restores require a separate approved scope.
+On-disk verification: archive SHA-256, ZIP CRC and every source hash matched.
+Workspace audit: tracked diff identical before and after capture; historical backup contents matched.

@@ -173,8 +173,8 @@ export const DEFAULT_CYCLE_DISCOUNTS = [
  */
 export const PROCESS_TO_TABS_MAP = {
   LEADS_ONLY: ['leads', 'registration', 'report'],
-  CALLING_STANDALONE: ['callcenter', 'calladmin', 'aicallcenter'],
-  LEADS_WITH_CALLING: ['leads', 'registration', 'report', 'callcenter', 'calladmin', 'aicallcenter'],
+  CALLING_STANDALONE: ['callcenter', 'call_contacts', 'calladmin', 'aicallcenter'],
+  LEADS_WITH_CALLING: ['leads', 'registration', 'report', 'callcenter', 'call_contacts', 'calladmin', 'aicallcenter'],
   TASK_DELEGATION: ['delegation'],
   SMART_CHECKLIST: ['checklist'],
   ATTENDANCE: ['attendance', 'joining'],
@@ -208,6 +208,7 @@ export const TAB_TO_ALLOWED_PROCESSES = {
   monthly_feedback: ['MONTHLY_PARTY_FEEDBACK'],
   end_customers: ['END_CUSTOMER_MASTER'],
   callcenter: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING'],
+  call_contacts: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING'],
   calladmin: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING'],
   aicallcenter: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING'],
   delegation: ['TASK_DELEGATION'],

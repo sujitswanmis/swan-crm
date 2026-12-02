@@ -183,9 +183,17 @@ async function requireReachableWebhook(baseUrl, fetcher = fetch) {
 
 export function consultationView(row, members = []) {
   if (!row) return null;
+  const directoryGuest = row.data.guest_directory_contact;
+  const directoryMembers = row.data.participant_directory_contacts || {};
+  const protectedNumbers = [directoryGuest ? row.data.guest_number : null,
+    ...Object.keys(directoryMembers).map(uuid => row.data.participant_numbers?.[uuid])].filter(Boolean);
+  const safeError = protectedNumbers.reduce((message, number) => {
+    const national = number.replace(/[^0-9]/g, '').slice(-10);
+    return message.replaceAll(number, 'saved contact').replaceAll(national, 'saved contact');
+  }, row.data.last_error || '');
   return {
     phase: row.phase, attemptId: row.attempt_id,
-    number: row.data.guest_number || '', error: row.data.last_error || '',
+    number: directoryGuest?.display || row.data.guest_number || '', error: safeError,
     providerCode: row.data.provider_code || null,
     customerHeld: (row.data.held_members || []).length > 0 &&
       (row.data.held_members || []).every(previous => members.some(p =>
@@ -193,17 +201,22 @@ export function consultationView(row, members = []) {
     canMerge: row.phase === 'consulting', busy: BUSY.includes(row.phase) || row.phase === 'failed',
     controlsOnly: !!row.data.controls_only,
     updatedAt: row.updated_at,
-    members: members.map(p => ({
+    members: members.map(p => {
+      const directory = p.callUuid === row.data.guest_call_uuid
+        ? directoryGuest : directoryMembers[p.callUuid];
+      return {
       memberId: p.memberId, callUuid: p.callUuid, muted: p.mute, held: p.hold,
       callerName: p.callUuid === row.data.agent_call_uuid ? 'Agent (You)' :
         p.callUuid === row.data.customer_call_uuid ? 'Customer' :
         p.callUuid === row.data.guest_call_uuid || row.data.participant_numbers?.[p.callUuid] ? 'Third person' : 'Participant',
-      phoneNumber: p.callUuid === row.data.agent_call_uuid ? '' : normalizeIndianPhoneNumber(
+      ...(directory && { contactName: directory.name, phoneLabel: directory.display }),
+      phoneNumber: directory || p.callUuid === row.data.agent_call_uuid ? '' : normalizeIndianPhoneNumber(
         p.callUuid === row.data.customer_call_uuid ? row.data.customer_number :
           p.callUuid === row.data.guest_call_uuid ? row.data.guest_number : row.data.participant_numbers?.[p.callUuid]
       ) || '',
       joinTime: p.joinTime ? new Date(p.joinTime).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Active',
-    })),
+      };
+    }),
   };
 }
 
@@ -316,6 +329,11 @@ export async function startConsultation(ctx, number, baseUrl, options = {}) {
   }
   let row = await loadConsultation(ctx.db, ctx.session.id);
   if (row && (BUSY.includes(row.phase) || row.phase === 'failed')) throw new ConsultationError('Finish or cancel the previous Add Call first.');
+  if (options.directoryContact && row) {
+    const numbers = Object.values(row.data.participant_numbers || {});
+    if (row.phase === 'merged' && row.data.guest_number) numbers.push(row.data.guest_number);
+    if (numbers.includes(dialTo)) throw new ConsultationError('This number is already in the call.');
+  }
   // Resolve only for a new guest dial, before holding/transferring either caller.
   // Status polling, callbacks, Merge, Cancel and manual controls keep their path.
   const fromNumber = directControl ? null : await consultationCallerId(ctx);
@@ -329,6 +347,15 @@ export async function startConsultation(ctx, number, baseUrl, options = {}) {
       ...(row?.data.guest_call_uuid && row?.data.guest_number
         ? { [row.data.guest_call_uuid]: row.data.guest_number } : {}),
     },
+    ...(options.directoryContact || row?.data.guest_directory_contact || row?.data.participant_directory_contacts ? {
+      guest_directory_contact: options.directoryContact
+        ? { name: options.directoryContact.name, display: options.directoryContact.display } : null,
+      participant_directory_contacts: {
+        ...row?.data.participant_directory_contacts,
+        ...(row?.data.guest_call_uuid && row?.data.guest_directory_contact
+          ? { [row.data.guest_call_uuid]: row.data.guest_directory_contact } : {}),
+      },
+    } : {}),
     guest_call_uuid: null, guest_request_uuid: null, guest_terminal: false,
     guest_member_id: null, last_error: '', provider_code: null,
     held_members: isConsultationSession(ctx.session) ? [] : [{ callUuid: ctx.session.customer_call_uuid, hold: false }],

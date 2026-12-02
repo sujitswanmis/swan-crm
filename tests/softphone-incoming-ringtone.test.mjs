@@ -93,10 +93,10 @@ function hooksFixture(audio, initialState = {}) {
   const load = (code, dependencies = {}) => {
     const loaded = { exports: {} };
     vm.runInNewContext(code, {
-      module: loaded, exports: loaded.exports, window: audio.window, navigator: audio.navigator, URL, URLSearchParams, AbortSignal, crypto: require('node:crypto').webcrypto,
+      module: loaded, exports: loaded.exports, window: audio.window, navigator: audio.navigator, URL, URLSearchParams, AbortSignal, AbortController, crypto: require('node:crypto').webcrypto,
       setTimeout: audio.schedule, clearTimeout: audio.cancel,
       fetch: async (url, init) => {
-        if (url === '/api/plivo/incoming-control') return audio.control(JSON.parse(init.body));
+        if (url === '/api/plivo/incoming-control') return audio.control(JSON.parse(init.body), init.signal);
         if (url === '/api/plivo/token') audio.tokenRequests = (audio.tokenRequests || 0) + 1;
         assert.ok(['/api/plivo/token', '/api/plivo/session-status'].includes(url), 'Tests must never contact live services');
         return { ok: true, headers: { get: () => 'application/json' },
@@ -240,9 +240,16 @@ async function widgetHarness({ outbound = false, legacy = false, control, header
     id: 'agent-a', user_id: 'user-a', plivo_endpoint_key: '174793004058391', plivo_username: 'test-sip'
   } });
   const callbacks = new Map(), actions = [], flags = [], routeActions = [];
-  audio.control = async body => {
-    if (control) return control(body);
-    if (body.action === 'options') return { ok: true, json: async () => ({ canNext: true, canForward: true, canDecline: true }) };
+  audio.control = async (body, signal) => {
+    if (control) {
+      const response = await control(body, signal);
+      if (body.action !== 'options' || !response.ok) return response;
+      const data = await response.json();
+      return { ...response, json: async () => ({ ...data,
+        agents: data.agents || (data.canNext ? [{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: 'Available Employee', employeeCode: 'EMP002', online: true }] : []) }) };
+    }
+    if (body.action === 'options') return { ok: true, json: async () => ({ canNext: true, canForward: true, canDecline: true,
+      agents: [{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: 'Available Employee', employeeCode: 'EMP002', online: true }] }) };
     routeActions.push(body);
     return { ok: true, json: async () => ({ success: true, action: body.action,
       message: body.action === 'decline' ? 'Call Declined' : body.action === 'next' ? 'Call sent to next agent' : 'Call forwarded to default number' }) };
@@ -298,7 +305,13 @@ async function widgetHarness({ outbound = false, legacy = false, control, header
       if (name === 'offline' || name === 'online') audio.navigator.onLine = name === 'online';
       for (const listener of audio.listeners.get(name) || []) listener(); return render();
     },
-    button(name) { return render().find(node => node.type === 'button' && label(node).trim() === name); }
+    button(name) { return render().find(node => node.type === 'button' && label(node).trim() === name); },
+    chooseNext() {
+      this.button('Next Agent').props.onClick();
+      const radio = render().find(node => node.type === 'input' && node.props.type === 'radio');
+      radio.props.onChange();
+      return this.button('Transfer to selected agent').props.onClick();
+    }
   };
 }
 
@@ -362,7 +375,9 @@ test('Forward, Next Agent and Decline use distinct authenticated actions and do 
   for (const [button, action] of [['Default Forward Call', 'forward'], ['Next Agent', 'next'], ['Decline Call', 'decline']]) {
     const h = await widgetHarness(); await h.incoming();
     assert.equal(h.button(button).props.disabled, false);
-    await h.button(button).props.onClick(); h.render();
+    if (button === 'Next Agent') await h.chooseNext();
+    else await h.button(button).props.onClick();
+    h.render();
     assert.equal(h.routeActions.length, 1); assert.equal(h.routeActions[0].action, action);
     assert.equal(h.routeActions[0].userId, 'user-a'); assert.equal(h.routeActions[0].inviteUuid, 'customer-call');
     assert.equal(h.actions.length, 0, 'Do not use SDK Reject as a substitute for a whole-call action');
@@ -379,7 +394,7 @@ test('missing routing metadata and unavailable options disable routing while kee
   for (const options of [{ legacy: true }, { control: async () => ({ ok: true, json: async () => ({ canForward: false, canNext: false, canDecline: true }) }) }]) {
     const h = await widgetHarness(options); await h.incoming();
     assert.equal(h.button('Default Forward Call').props.disabled, true);
-    assert.equal(h.button('Next Agent').props.disabled, true);
+    assert.equal(h.button('Next Agent').props.disabled, !!options.legacy);
     assert.equal(h.button('Answer').props.disabled, false);
     assert.equal(h.button('Silence this call').props.disabled, false);
     if (options.legacy) assert.equal(h.button('Decline Call').props.disabled, true);
@@ -391,7 +406,7 @@ test('an explicit routing rejection keeps the incoming call actionable and never
   const h = await widgetHarness({ control: async body => body.action === 'options'
     ? { ok: true, json: async () => ({ canForward: true, canNext: true, canDecline: true }) }
     : { ok: false, status: 409, json: async () => ({ error: 'Agent no longer available' }) } });
-  await h.incoming(); await h.button('Next Agent').props.onClick();
+  await h.incoming(); await h.chooseNext();
   assert.equal(h.state[7].callInfo.callUUID, 'customer-call');
   assert.equal(h.button('Answer').props.disabled, false);
   assert.ok(h.render().some(node => node.props?.role === 'status' && label(node).includes('Agent no longer available')));
@@ -441,7 +456,12 @@ test('each incoming routing button shows immediate progress while the response i
       return new Promise(resolve => { finish = () => resolve({ ok: true, json: async () => ({ success: true }) }); });
     } });
     await h.incoming();
-    const click = h.button(name).props.onClick;
+    let click = h.button(name).props.onClick;
+    if (name === 'Next Agent') {
+      click();
+      h.render().find(node => node.type === 'input' && node.props.type === 'radio').props.onChange();
+      click = h.button('Transfer to selected agent').props.onClick;
+    }
     const operation = click(); await click();
     assert.equal(h.button(pending).props['aria-busy'], true);
     assert.equal(h.button('Answer').props.disabled, true); assert.equal(requests, 1);
@@ -514,4 +534,60 @@ test('incomplete or malformed token chunks keep routing disabled while Answer an
     assert.equal(h.button('Silence this call').props.disabled, false);
     assert.equal(received.length, 0); h.unmount();
   }
+});
+
+test('incoming options retry one transient failure, never retry authorization failures, and keep Answer available', async () => {
+  for (const status of [503, 403]) {
+    let attempts = 0;
+    const h = await widgetHarness({ control: async () => {
+      attempts++;
+      return attempts === 1 ? { ok: false, status, json: async () => ({ error: 'Options unavailable' }) }
+        : { ok: true, json: async () => ({ canNext: true, canForward: true, canDecline: true }) };
+    } });
+    await h.incoming();
+    assert.equal(h.button('Answer').props.disabled, false);
+    const retry = [...h.audio.timers.entries()].find(([, fn]) => String(fn).includes('loadIncomingOptions'));
+    if (status === 503) {
+      assert.ok(retry); h.audio.timers.delete(retry[0]); retry[1](); await flush(); h.render();
+      assert.equal(attempts, 2); assert.equal(h.button('Default Forward Call').props.disabled, false);
+    } else { assert.equal(retry, undefined); assert.equal(attempts, 1); assert.ok(h.button('Retry call options')); }
+    h.unmount();
+  }
+});
+
+test('a failed retry stops automatically and cancellation aborts late options without recreating an invitation', async () => {
+  let attempts = 0;
+  const failed = await widgetHarness({ control: async () => { attempts++; throw new Error('Network unavailable'); } });
+  await failed.incoming();
+  const retry = [...failed.audio.timers.entries()].find(([, fn]) => String(fn).includes('loadIncomingOptions'));
+  failed.audio.timers.delete(retry[0]); retry[1](); await flush(); failed.render();
+  assert.equal(attempts, 2); assert.ok(failed.button('Retry call options'));
+  assert.ok(![...failed.audio.timers.values()].some(fn => String(fn).includes('loadIncomingOptions')));
+  failed.unmount();
+  let finish, signal;
+  const late = await widgetHarness({ control: (body, requestSignal) => { signal = requestSignal; return new Promise(resolve => { finish = resolve; }); } });
+  await late.incoming(); late.event('onIncomingCallCanceled', { callUUID: 'customer-call' });
+  assert.equal(signal.aborted, true);
+  finish({ ok: true, json: async () => ({ canForward: true, canNext: true, canDecline: true }) }); await flush();
+  assert.equal(late.state[7], null); assert.ok(!late.button('Answer')); late.unmount();
+});
+
+test('last-agent details are distinct from customer identity and Next Agent requires an explicit selected employee', async () => {
+  const actions = [];
+  const h = await widgetHarness({ control: async body => {
+    actions.push(body);
+    return { ok: true, json: async () => body.action === 'options' ? { canNext: true, canForward: true, canDecline: true,
+      lastOutboundCall: { agentName: 'Previous Employee', employeeCode: 'EMP005', at: '2026-11-30T10:00:00Z', outcome: 'no_answer' } } : { success: true, action: body.action } };
+  } });
+  const tree = await h.incoming();
+  assert.ok(tree.some(node => node.props?.className === 'incomingName' && label(node) === 'Tenant Business'));
+  const history = tree.find(node => node.props?.className === 'incomingHistory');
+  assert.match(label(history), /Previous Employee.*EMP005/); assert.match(label(history), /3:30:00 pm/i);
+  h.button('Next Agent').props.onClick(); h.render();
+  assert.equal(actions.filter(action => action.action === 'next').length, 0);
+  assert.equal(h.button('Transfer to selected agent').props.disabled, true);
+  h.render().find(node => node.type === 'input' && node.props.type === 'radio').props.onChange();
+  await h.button('Transfer to selected agent').props.onClick();
+  assert.equal(actions.find(action => action.action === 'next').targetAgentId, 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+  h.unmount();
 });

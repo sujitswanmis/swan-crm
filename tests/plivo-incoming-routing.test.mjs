@@ -56,7 +56,7 @@ function fixture(options = {}) {
       { user_id: 'foreign', company: 'Other Tenant', tenant_id: TENANT }
     ],
     tenants: [{ id: TENANT, name: 'Other Tenant', tenant_code: 'OT' }], tenant_entitlements: [],
-    call_sessions: [], call_incoming_routing: [], leads: []
+    call_sessions: [], call_incoming_routing: [], call_events: [], leads: []
   };
   const log = { writes: [], transfers: [], hangups: [], reads: [], accounts: [] };
   const db = { from(table) {
@@ -76,7 +76,7 @@ function fixture(options = {}) {
         let rows = tables[table].filter(row => filters.every(filter => filter(row))).slice(0, max);
         if (operation === 'insert') {
           if (table === 'call_incoming_routing' && tables[table].some(row => row.parent_call_uuid === payload.parent_call_uuid)) return { data: null, error: { code: '23505' } };
-          const row = { operation_id: null, requested_by: null, next_agent_id: null, ...copy(payload) };
+          const row = { operation_id: null, requested_by: null, next_agent_id: null, created_at: new Date().toISOString(), ...copy(payload) };
           tables[table].push(row); rows = [row]; log.writes.push({ table, operation });
         }
         if (operation === 'update') { rows.forEach(row => Object.assign(row, copy(payload))); log.writes.push({ table, operation, count: rows.length }); }
@@ -117,7 +117,10 @@ function fixture(options = {}) {
     plivo: { validateV3Signature: (...args) => options.validateSignature ? options.validateSignature(...args) : !options.badSignature, Client: class {
       constructor(account) { log.accounts.push(account); }
       calls = provider;
-      endpoints = { list: async () => [{ username: 'agent-a', sipRegistered: true }, { username: 'agent-b', sipRegistered: true }] };
+      endpoints = { list: async () => {
+        if (options.registrationError) throw new Error('Registration service unavailable');
+        return [{ username: 'agent-a', sipRegistered: true }, { username: 'agent-b', sipRegistered: !options.agentBOffline }];
+      } };
     } }
   };
   const load = compiled => {
@@ -166,7 +169,9 @@ test('tracked incoming calls carry per-agent signed invitations and public notif
 test('options find only available authorized agents in the same workspace and a configured non-looping default number', async () => {
   const app = fixture(); await app.prepare();
   let result = await app.action('options');
-  assert.equal(result.status, 200); assert.deepEqual(result.data, { canNext: true, canForward: true, canDecline: true });
+  assert.equal(result.status, 200);
+  assert.equal(result.data.canNext, true); assert.equal(result.data.canForward, true); assert.equal(result.data.canDecline, true);
+  assert.deepEqual(result.data.agents.map(agent => agent.id), [B]);
   app.tables.call_sessions.push({ agent_id: B, status: 'connected' });
   assert.equal((await app.action('options')).data.canNext, false);
   app.tables.call_sessions.length = 0; app.tables.call_agents[1].is_active = false;
@@ -176,6 +181,44 @@ test('options find only available authorized agents in the same workspace and a 
   app.tables.call_agents[4].mobile_number = CALLED;
   assert.equal((await app.action('options')).data.canForward, false);
   assert.equal(app.log.hangups.length + app.log.transfers.length, 0);
+});
+
+test('online options verify provider registration and retain Forward/Decline when registration or history reads fail', async () => {
+  const offline = fixture({ agentBOffline: true }); await offline.prepare();
+  assert.equal((await offline.action('options')).data.canNext, false);
+  const failed = fixture({ registrationError: true }); await failed.prepare();
+  const result = await failed.action('options');
+  assert.equal(result.status, 200); assert.equal(result.data.canNext, false);
+  assert.equal(result.data.canForward, true); assert.equal(result.data.canDecline, true);
+  assert.match(result.data.agentError, /could not be verified/);
+  assert.equal(failed.log.transfers.length + failed.log.hangups.length, 0);
+});
+
+test('an explicit Next Agent targets that authorized online employee and rejects stale or foreign selections before transfer', async () => {
+  for (const [options, selected, expected] of [[{}, B, 200], [{ agentBOffline: true }, B, 409], [{}, D, 409], [{}, A, 409], [{}, 'bad', 400]]) {
+    const app = fixture(options); await app.prepare();
+    const result = await app.action('next', { targetAgentId: selected });
+    assert.equal(result.status, expected);
+    assert.equal(app.log.transfers.length, expected === 200 ? 1 : 0);
+    if (expected === 200) assert.equal(app.tables.call_incoming_routing[0].next_agent_id, B);
+    else assert.equal(app.tables.call_incoming_routing[0].status, 'ringing');
+  }
+});
+
+test('last outbound history uses verified employee identity, excludes foreign tenants, and requires evidence for legacy direction labels', async () => {
+  const app = fixture(); await app.prepare();
+  app.tables.user_roles[1].emp_name = 'Verified Employee'; app.tables.user_roles[1].emp_id = 'EMP002';
+  const past = new Date(Date.now() - 60000).toISOString();
+  app.tables.call_sessions.push(
+    { agent_id: D, customer_number: CUSTOMER, created_at: past, call_direction: 'outbound', status: 'ended' },
+    { agent_id: B, customer_number: CUSTOMER, created_at: past, call_direction: 'inbound', room_name: 'room_legacy', status: 'ended', hangup_cause: 'no_answer' }
+  );
+  assert.equal((await app.action('options')).data.lastOutboundCall, null, 'Unverified legacy labels are not guessed');
+  app.tables.call_events.push({ room_name: 'room_legacy', event_type: 'dial_action' });
+  const history = (await app.action('options')).data.lastOutboundCall;
+  assert.equal(history.agentName, 'Verified Employee'); assert.equal(history.employeeCode, 'EMP002');
+  assert.equal(history.outcome, 'no_answer'); assert.equal(history.at, past);
+  assert.equal(app.log.transfers.length + app.log.hangups.length, 0);
 });
 
 test('Decline terminates the original customer leg and prevents every later mobile fallback', async () => {

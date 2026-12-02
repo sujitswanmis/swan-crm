@@ -19,8 +19,11 @@ const ROOM = 'room_tenant_test';
 const copy = value => JSON.parse(JSON.stringify(value));
 
 function setup(options = {}) {
-  const log = { queries: [], config: [], provider: [], calls: [] };
+  const log = { queries: [], config: [], provider: [], calls: [], contacts: [] };
   let session;
+  class CallContactsError extends Error {
+    constructor(message, status) { super(message); this.status = status; }
+  }
   const db = { from(table) {
     let columns, operation = 'select', payload;
     const filters = [];
@@ -40,9 +43,11 @@ function setup(options = {}) {
             if (columns === 'company' && options.fallbackError) return { data: null, error: options.fallbackError };
             return { data: options.missingRole ? null : { company: 'Tenant A', tenant_id: 'tenant-a', ...options.role }, error: null };
           }
-          if (table === 'call_agents') return { data: { id: 'agent-id', plivo_sip_uri: 'sip:agent@example.com', agent_code: options.agentCallerId || '' }, error: null };
+          if (table === 'call_agents') return { data: { id: 'agent-id', plivo_sip_uri: 'sip:agent@example.com',
+            agent_code: options.agentCallerId || '', is_active: options.agentActive }, error: null };
           assert.equal(table, 'call_sessions');
           if (operation === 'insert') {
+            if (options.missingDirectionColumn && payload.call_direction) return { data: null, error: { code: '42703', message: 'column call_direction does not exist' } };
             session = { id: 'session-id', ...copy(payload) };
             return { data: copy(session), error: null };
           }
@@ -73,6 +78,12 @@ function setup(options = {}) {
     '@/app/api/plivo/utils': { getPlivoWebhookBaseUrl: () => BASE },
     '@/app/api/plivo/phone-number': { normalizeIndianPhoneNumber },
     '@/app/api/plivo/outbound-intent': { outboundRoomToken: () => 'room-marker' },
+    '@/lib/callCenterContacts': { CallContactsError, resolveOutboundContact: async (client, viewer, room, contactRef) => {
+      assert.equal(client, db);
+      log.contacts.push([viewer, room, contactRef]);
+      if (options.deniedContact) throw new CallContactsError('Saved contact is no longer available.', 403);
+      return '+919876543212';
+    } },
     '@/utils/telephonyConfig': { getWorkspaceTelephonyConfig: async (...args) => {
       log.config.push(copy(args));
       return { authId: options.authId || 'tenant-auth', authToken: 'tenant-token', fromNumber: '+918035340622' };
@@ -89,7 +100,9 @@ function setup(options = {}) {
       return dependencies[name];
     },
   });
-  return { log, getSession: () => session, request: () => loaded.exports.POST({ json: async () => ({ customerNumber: '9876543210', callingMode: 'browser_webrtc', roomName: ROOM }) }) };
+  return { log, getSession: () => session, request: (overrides = {}) => loaded.exports.POST({
+    json: async () => ({ customerNumber: '9876543210', callingMode: 'browser_webrtc', roomName: ROOM, ...overrides }),
+  }) };
 }
 
 test('tenant-aware schema passes the caller company and tenant ID to the credential resolver', async () => {
@@ -171,4 +184,44 @@ test('unauthenticated requests cannot resolve credentials or create sessions', a
   assert.equal((await request()).status, 401);
   assert.equal(log.queries.length, 0);
   assert.equal(log.calls.length, 0);
+});
+
+test('new outbound sessions record direction without changing the provider call flow', async () => {
+  const app = setup();
+  assert.equal((await app.request()).status, 200);
+  assert.equal(app.getSession().call_direction, 'outbound');
+  assert.equal(app.log.calls.length, 1);
+});
+
+test('an explicitly missing legacy direction column retries only the failed insert and dials once', async () => {
+  const app = setup({ missingDirectionColumn: true });
+  assert.equal((await app.request()).status, 200);
+  assert.equal(app.getSession().call_direction, undefined);
+  assert.equal(app.log.queries.filter(query => query.table === 'call_sessions' && query.operation === 'insert').length, 2);
+  assert.equal(app.log.calls.length, 1);
+});
+
+test('saved contact calls resolve the selected number on the server and use the normal agent-first starts', async () => {
+  for (const [callingMode, endpoint] of [['browser_webrtc', 'sip:agent@example.com'], ['mobile', '+919988776655']]) {
+    const app = setup({ agentActive: true });
+    const response = await app.request({ customerNumber: undefined, contactRef: 'opaque-reference', callingMode, agentMobile: '9988776655' });
+    assert.equal(response.status, 200);
+    assert.deepEqual(app.log.contacts, [[USER, ROOM, 'opaque-reference']]);
+    assert.equal(app.getSession().customer_number, '+919876543212');
+    assert.equal(app.log.calls.length, 1);
+    assert.equal(app.log.calls[0][1], endpoint);
+  }
+});
+
+test('invalid or revoked saved selections do not create sessions or dial', async () => {
+  const app = setup({ deniedContact: true, agentActive: true });
+  const selection = { customerNumber: undefined, contactRef: 'opaque-reference' };
+  assert.equal((await app.request({ ...selection, roomName: undefined })).status, 400);
+  assert.equal((await app.request({ contactRef: selection.contactRef })).status, 400);
+  assert.equal((await app.request(selection)).status, 403);
+  assert.equal(app.log.queries.length, 0);
+  assert.equal(app.log.calls.length, 0);
+  const revokedAgent = setup({ agentActive: false });
+  assert.equal((await revokedAgent.request(selection)).status, 403);
+  assert.equal(revokedAgent.log.calls.length, 0);
 });

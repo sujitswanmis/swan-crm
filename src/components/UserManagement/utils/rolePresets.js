@@ -5,6 +5,9 @@
 import { INTEGRATION_TABS, CONFIG_MASTER_PAGES } from '../../../config/integrationsConfig.js';
 import { WHATSAPP_LOG_VIEW_IDS } from '../../../config/whatsappMessageLogsConfig.js';
 
+const contactAccess = { view: false, add: false, edit: false, delete: false };
+const adminContactAccess = { view: true, add: true, edit: true, delete: true };
+
 export const ROLE_PRESETS = [
   {
     key: 'master_admin',
@@ -907,7 +910,13 @@ export const ROLE_PRESETS = [
       }
     }
   }
-];
+].map(preset => ({
+  ...preset,
+  presetData: {
+    ...preset.presetData,
+    call_contacts: { ...(['master_admin', 'admin'].includes(preset.key) ? adminContactAccess : contactAccess) },
+  },
+}));
 
 // Register every tab of the single Integrations page, preserving stored permission IDs.
 for (const preset of ROLE_PRESETS) {

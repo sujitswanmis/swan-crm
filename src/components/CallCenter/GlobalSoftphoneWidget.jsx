@@ -149,7 +149,66 @@ if (typeof window !== 'undefined') {
   window.__crm_stop_all_ringing = (room) => globalRingController.stop(room);
 }
 
-const SOFTPHONE_VERSION = 'v2.16';
+const SOFTPHONE_VERSION = 'v2.23';
+
+const LAUNCHER_STATE_EVENT = 'crm:softphone-launcher-state';
+const LAUNCHER_REQUEST_EVENT = 'crm:softphone-launcher-request';
+const LAUNCHER_RETRY_EVENT = 'crm:softphone-launcher-retry';
+
+function notifySoftphoneLauncher(type, detail) {
+  try { window.dispatchEvent(new CustomEvent(type, { detail })); } catch { /* Launcher feedback must not affect a call. */ }
+}
+
+// Display-only header control. The mounted widget remains the sole SDK owner.
+export function SoftphoneHeaderLauncher({ userId }) {
+  const [launcherState, setLauncherState] = useState(null);
+  const state = launcherState?.userId === userId ? launcherState : null;
+  const profileState = state?.profileState || 'loading';
+  const connection = state?.connectionState || 'offline';
+  const loading = profileState === 'loading';
+  const retry = profileState === 'error';
+  const unavailable = profileState === 'unavailable';
+  const label = loading ? 'Loading CRM Softphone' : retry ? 'Retry loading CRM Softphone'
+    : unavailable ? 'CRM Softphone unavailable' : 'Open CRM Softphone';
+
+  useEffect(() => {
+    if (!userId) return;
+    const update = event => {
+      const detail = event.detail;
+      if (detail?.userId !== userId || !['loading', 'error', 'ready', 'unavailable'].includes(detail.profileState)) return;
+      const next = { userId, profileState: detail.profileState,
+        connectionState: ['offline', 'connecting', 'online', 'error'].includes(detail.connectionState) ? detail.connectionState : 'offline',
+        isOpen: detail.isOpen === true };
+      setLauncherState(previous => previous?.userId === next.userId && previous.profileState === next.profileState &&
+        previous.connectionState === next.connectionState && previous.isOpen === next.isOpen ? previous : next);
+    };
+    window.addEventListener(LAUNCHER_STATE_EVENT, update);
+    notifySoftphoneLauncher(LAUNCHER_REQUEST_EVENT, { userId });
+    return () => window.removeEventListener(LAUNCHER_STATE_EVENT, update);
+  }, [userId]);
+
+  return (
+    <div className={`${styles.launcherRoot} ${styles.headerLauncher}`}>
+      <button
+        type="button"
+        className={`header-icon-btn ${styles.launcherButton} ${styles.headerLauncherButton}`}
+        disabled={!userId || loading || unavailable}
+        aria-busy={loading}
+        aria-expanded={state?.isOpen === true}
+        aria-label={label}
+        title={profileState === 'ready' ? `Open CRM Softphone (${connection})` : label}
+        onClick={() => {
+          if (!userId || loading || unavailable) return;
+          notifySoftphoneLauncher(retry ? LAUNCHER_RETRY_EVENT : 'open-softphone', { userId });
+        }}
+      >
+        {loading ? <Loader2 size={17} className="spin" /> : retry ? <ShieldAlert size={17} /> : <PhoneCall size={17} />}
+        {!loading && <span className={styles.statusDot} data-state={retry ? 'error' : connection} aria-hidden="true" />}
+        <span className={styles.headerLauncherFeedback} role="status">{label}</span>
+      </button>
+    </div>
+  );
+}
 
 function readIncomingRoutingToken(headers) {
   const values = Object.fromEntries(Object.entries(headers || {}).map(([key, value]) =>
@@ -322,7 +381,7 @@ function speakOutcome(hindiText, englishText) {
   }
 }
 
-export default function GlobalSoftphoneWidget({ userId }) {
+export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'floating', tenantId = null, adminCompanyFilter = 'All' }) {
   const [isMinimized, setIsMinimized] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -563,6 +622,18 @@ export default function GlobalSoftphoneWidget({ userId }) {
   const [incomingOptions, setIncomingOptions] = useState(null);
   const [incomingActionState, setIncomingActionState] = useState(null);
   const [incomingOptionsRetry, setIncomingOptionsRetry] = useState(0);
+  const [incomingAgentPicker, setIncomingAgentPicker] = useState(null);
+  const [directCallChoice, setDirectCallChoice] = useState(null);
+  const directCallOriginRef = useRef(null);
+  const directChoiceRef = useRef(null);
+  const directChoiceScope = `${tenantId || ''}:${userId || ''}`;
+  const closeDirectChoice = () => {
+    directChoiceRef.current = null;
+    setDirectCallChoice(null);
+    const origin = directCallOriginRef.current;
+    directCallOriginRef.current = null;
+    if (origin?.isConnected) origin.focus?.();
+  };
   const profileLoadState = profileLoad?.userId === userId ? profileLoad.status : 'loading';
   const contactFor = useSoftphoneContacts(agentData?.id ? userId : null, [
     incomingCall?.callerNumber, activeSession?.customer_number, optimisticCall?.customerNumber,
@@ -575,6 +646,8 @@ export default function GlobalSoftphoneWidget({ userId }) {
   const routingOptions = incomingOptions?.uuid === incomingUuid && incomingOptions.userId === userId && incomingOptions.token === incomingToken ? incomingOptions : null;
   const incomingActionPending = incomingActionState?.uuid === incomingUuid && incomingActionState.userId === userId &&
     ['pending', 'unconfirmed'].includes(incomingActionState.status);
+  const showIncomingAgents = incomingAgentPicker?.uuid === incomingUuid && incomingAgentPicker.userId === userId;
+  const incomingAgents = routingOptions?.agents || [];
   useEffect(() => () => { incomingRoutingRef.current.inFlight = null; }, [userId]);
   useEffect(() => {
     if (incomingActionState?.status !== 'success') return;
@@ -584,22 +657,38 @@ export default function GlobalSoftphoneWidget({ userId }) {
   }, [incomingActionState]);
   useEffect(() => {
     if (!incomingUuid || !incomingToken || !userId) return;
-    let cancelled = false;
-    const loadIncomingOptions = async () => {
+    let cancelled = false, retryTimer = null, activeController = null;
+    const loadIncomingOptions = async (attempt = 1) => {
+      const controller = new AbortController();
+      activeController = controller;
+      const deadline = setTimeout(() => controller.abort(), 8000);
       try {
         const response = await fetch('/api/plivo/incoming-control', {
           method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'options', token: incomingToken, userId }), signal: AbortSignal.timeout(8000)
+          body: JSON.stringify({ action: 'options', token: incomingToken, userId }), signal: controller.signal
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Call options could not be loaded.');
+        if (!response.ok) {
+          const error = new Error(result.error || 'Call options could not be loaded.');
+          error.retryable = response.status === 429 || response.status >= 500;
+          throw error;
+        }
         if (!cancelled) setIncomingOptions({ uuid: incomingUuid, userId, token: incomingToken, ...result });
-      } catch {
-        if (!cancelled) setIncomingOptions({ uuid: incomingUuid, userId, token: incomingToken, error: 'Call options could not be loaded.' });
+      } catch (error) {
+        if (cancelled) return;
+        if (attempt < 2 && error.retryable !== false) {
+          setIncomingOptions({ uuid: incomingUuid, userId, token: incomingToken, retrying: true, error: 'Connection interrupted. Retrying call options…' });
+          retryTimer = setTimeout(() => loadIncomingOptions(attempt + 1), 500);
+        } else {
+          setIncomingOptions({ uuid: incomingUuid, userId, token: incomingToken, error: error.message || 'Call options could not be loaded.' });
+        }
+      } finally {
+        clearTimeout(deadline);
+        if (activeController === controller) activeController = null;
       }
     };
     loadIncomingOptions();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearTimeout(retryTimer); activeController?.abort(); };
   }, [incomingUuid, incomingToken, userId, incomingOptionsRetry]);
   const assignedEndpointKey = String(agentData?.plivo_endpoint_key || '').trim();
   const endpointReference = JSON.stringify([userId, agentData?.id, assignedEndpointKey, agentData?.plivo_username, agentData?.plivo_sip_uri]);
@@ -805,7 +894,8 @@ export default function GlobalSoftphoneWidget({ userId }) {
 
     if (room && announcedOutcomeRoomsRef.current.has(room)) return;
     if (room && !allowGeneric && !sessionData.customer_answer_time && sessionData.hangup_source !== 'agent' &&
-        ['', 'failed', 'initiated', 'call_cancelled'].includes(cause)) {
+        (['', 'failed', 'initiated', 'call_cancelled'].includes(cause) ||
+          (['setup_error', 'capacity_error', 'network_error', 'agent_dial_error'].includes(cause) && !sessionData.failure_details))) {
       if (pendingOutcomeRoomsRef.current.has(room)) return;
       pendingOutcomeRoomsRef.current.add(room);
       const checkCarrierCause = async (attempt = 1) => {
@@ -819,7 +909,8 @@ export default function GlobalSoftphoneWidget({ userId }) {
           }
         } catch (_error) {}
         const latestCause = (latest.hangup_cause || '').toLowerCase();
-        if (!['', 'failed', 'initiated', 'call_cancelled'].includes(latestCause)) {
+        if (!['', 'failed', 'initiated', 'call_cancelled'].includes(latestCause) &&
+            (!['setup_error', 'capacity_error', 'network_error', 'agent_dial_error'].includes(latestCause) || latest.failure_details)) {
           pendingOutcomeRoomsRef.current.delete(room);
           handleSessionTerminationAnnouncementRef.current?.(latest);
         } else if (attempt < 5) {
@@ -848,11 +939,15 @@ export default function GlobalSoftphoneWidget({ userId }) {
       return;
     }
 
+    if (sessionData.failure_details?.message) {
+      setErrorMessage(`${sessionData.failure_details.code}: ${sessionData.failure_details.message}`);
+    }
+
     if (cause === 'agent_unavailable' || cause === 'agent_dial_error') {
       triggerAnnouncement({
         type: 'failed',
         title: 'Agent Softphone Connect नहीं हुआ',
-        subtitle: 'Apna browser softphone, SIP app ya agent mobile connection check karein.',
+        subtitle: sessionData.failure_details?.message || 'Apna browser softphone, SIP app ya agent mobile connection check karein.',
         speech: 'Agent softphone connect nahi ho paya.',
         speechEnglish: 'The agent softphone could not connect.',
         customerNumber: cleanNum
@@ -949,7 +1044,7 @@ export default function GlobalSoftphoneWidget({ userId }) {
       triggerAnnouncement({
         type: 'failed',
         title: 'Network के कारण Call नहीं लगी',
-        subtitle: 'Carrier ne network ya routing error bataya.',
+        subtitle: sessionData.failure_details?.message || 'Carrier ne network ya routing error bataya.',
         speech: 'Network ke karan call connect nahi ho payi.',
         speechEnglish: 'The call failed due to a network issue.',
         customerNumber: cleanNum
@@ -958,7 +1053,7 @@ export default function GlobalSoftphoneWidget({ userId }) {
       triggerAnnouncement({
         type: 'failed',
         title: cause === 'capacity_error' ? 'Call Capacity Limit आया' : 'Call Setup में दिक्कत आई',
-        subtitle: cause === 'capacity_error' ? 'Provider ki call limit ya balance check karein.' : 'Provider settings ya call route check karein.',
+        subtitle: sessionData.failure_details?.message || (cause === 'capacity_error' ? 'Provider ki call limit ya balance check karein.' : 'Provider settings ya call route check karein.'),
         speech: cause === 'capacity_error' ? 'Call limit ki wajah se call nahi lagi.' : 'Call setup mein dikkat aayi.',
         speechEnglish: cause === 'capacity_error' ? 'The call limit was reached.' : 'The call could not be set up.',
         customerNumber: cleanNum
@@ -1528,7 +1623,7 @@ export default function GlobalSoftphoneWidget({ userId }) {
     }
   };
 
-  const routeIncomingCall = async action => {
+  const routeIncomingCall = async (action, targetAgentId = null) => {
     const client = plivoClientRef.current;
     const uuid = incomingCallUuid(incomingCall);
     const guard = incomingGuardRef.current;
@@ -1546,7 +1641,8 @@ export default function GlobalSoftphoneWidget({ userId }) {
     const request = async requestedAction => {
       const response = await fetch('/api/plivo/incoming-control', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: requestedAction, userId, token: incomingToken, inviteUuid: uuid, operationId: operation.operationId }),
+        body: JSON.stringify({ action: requestedAction, userId, token: incomingToken, inviteUuid: uuid, operationId: operation.operationId,
+          ...(action === 'next' && targetAgentId ? { targetAgentId } : {}) }),
         signal: AbortSignal.timeout(12000)
       });
       const data = await response.json();
@@ -1632,23 +1728,32 @@ export default function GlobalSoftphoneWidget({ userId }) {
     return () => window.removeEventListener('keydown', handleCallShortcut, true);
   });
 
-  const handleStartCall = async (e, directNumber = null) => {
+  const handleStartCall = async (e, directNumber = null, choice = null) => {
     e?.preventDefault?.();
+    const selectedMode = choice?.method || callingMode;
+    const landingNumber = choice?.mobile ?? agentMobile;
+    const contactRef = choice?.contactRef;
     const rawTarget = directNumber || customerNumber;
-    if (!rawTarget) return;
-    if (optimisticCallRef.current || activeSessionRef.current || activeCall) return;
-    if (callingMode === 'browser_webrtc' && connectionState !== 'online') {
+    if (!rawTarget && !contactRef) return;
+    if (startCallInFlightRef.current || optimisticCallRef.current || activeSessionRef.current || activeCall || incomingCall) return;
+    if (choice && choice.scope !== directChoiceScope) return;
+    if (contactRef && choice.branch !== adminCompanyFilter) return;
+    if (selectedMode === 'mobile' && !normalizeIndianPhoneNumber(landingNumber)) {
+      setErrorMessage('Valid agent mobile landing number required.');
+      return;
+    }
+    if (selectedMode === 'browser_webrtc' && connectionState !== 'online') {
       alert('Browser softphone connect hone ke baad call karein.');
       return;
     }
 
-    const formattedE164 = normalizeIndianPhoneNumber(rawTarget);
-    if (!formattedE164) {
+    const formattedE164 = contactRef ? null : normalizeIndianPhoneNumber(rawTarget);
+    if (!contactRef && !formattedE164) {
       alert('Valid 10-digit Indian phone number required');
       return;
     }
-    const display10Digit = formattedE164.slice(-10);
-    setCustomerNumber(display10Digit);
+    const display10Digit = formattedE164?.slice(-10);
+    if (!contactRef) setCustomerNumber(display10Digit);
 
     // Unhide and unminimize softphone so agent sees the call progress
     setIsHidden(false);
@@ -1656,22 +1761,32 @@ export default function GlobalSoftphoneWidget({ userId }) {
 
     // Dismiss previous announcement
     setCallAnnouncement(null);
+    setErrorMessage('');
+    if (choice?.requestId) {
+      directChoiceRef.current = null;
+      setDirectCallChoice(null);
+      directCallOriginRef.current = null;
+      setCallingMode(selectedMode);
+      setAgentMobile(landingNumber);
+      try { localStorage.setItem(`softphone_call_method:${directChoiceScope}`, selectedMode); } catch { /* Calling still works without storage. */ }
+    }
 
-    const clientRoomName = `room_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+    const clientRoomName = contactRef ? choice.roomName : `room_${Date.now()}_${Math.random().toString(36).substring(7)}`;
     startCallInFlightRef.current = clientRoomName;
 
     // 1. Set immediate optimistic UI state! (0 ms latency, completely steady)
     const optimisticState = {
       roomName: clientRoomName,
       customerNumber: display10Digit,
-      callingMode,
+      ...(contactRef && { contactDisplay: choice.display, contactName: choice.name }),
+      callingMode: selectedMode,
       status: 'initiating',
       startTime: Date.now()
     };
     setOptimisticCall(optimisticState);
     optimisticCallRef.current = optimisticState;
 
-    if (callingMode === 'browser_webrtc') {
+    if (selectedMode === 'browser_webrtc') {
       pendingOutboundCallRef.current = {
         roomName: clientRoomName,
         startedAt: Date.now()
@@ -1684,10 +1799,10 @@ export default function GlobalSoftphoneWidget({ userId }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           roomName: clientRoomName,
-          customerNumber: formattedE164,
-          callingMode,
+          ...(contactRef ? { contactRef } : { customerNumber: formattedE164 }),
+          callingMode: selectedMode,
           agentEndpoint: agentData?.plivo_sip_uri,
-          agentMobile: callingMode === 'mobile' ? agentMobile : undefined
+          agentMobile: selectedMode === 'mobile' ? landingNumber : undefined
         })
       });
       const contentType = res.headers.get('content-type') || '';
@@ -1728,6 +1843,7 @@ export default function GlobalSoftphoneWidget({ userId }) {
         stopRingingAudio(clientRoomName);
         setOptimisticCall(null);
         optimisticCallRef.current = null;
+        setErrorMessage(result.error);
         alert("Call Error: " + result.error);
       } else {
         if (!directNumber) setCustomerNumber('');
@@ -1768,6 +1884,11 @@ export default function GlobalSoftphoneWidget({ userId }) {
   // Global direct dial listener for table click-to-call actions
   useEffect(() => {
     const handleMakeCallEvent = (e) => {
+      const selection = e?.detail?.contactRef ? e.detail : null;
+      if (selection && (selection.viewer !== userId || (selection.tenantId || null) !== (tenantId || null) ||
+          selection.branch !== adminCompanyFilter || typeof selection.contactRef !== 'string' ||
+          !/^[A-Za-z0-9_-]{32,1024}$/.test(selection.contactRef) || !/^room_[A-Za-z0-9_]{1,64}$/.test(selection.roomName) ||
+          !/^•{6}\d{4}$/.test(selection.display))) return;
       const rawNum = e?.detail?.number || e?.detail?.phoneNumber || e?.detail;
       if (!rawNum) return;
 
@@ -1784,7 +1905,31 @@ export default function GlobalSoftphoneWidget({ userId }) {
         return;
       }
 
-      handleStartCallRef.current?.(null, String(rawNum));
+      if (startCallInFlightRef.current || optimisticCallRef.current) return;
+      const number = selection ? null : normalizeIndianPhoneNumber(String(rawNum));
+      if (!selection && !number) { setErrorMessage('Valid 10-digit Indian phone number required.'); return; }
+      const target = selection ? {
+        contactRef: selection.contactRef, roomName: selection.roomName, display: selection.display,
+        name: typeof selection.name === 'string' ? selection.name.slice(0, 120) : '', branch: selection.branch,
+      } : { number: number.slice(-10) };
+      if (selection?.startImmediately === true) {
+        directChoiceRef.current = null;
+        directCallOriginRef.current = null;
+        setDirectCallChoice(null);
+        void handleStartCallRef.current(null, null, {
+          ...target, method: callingMode === 'mobile' ? 'mobile' : 'browser_webrtc',
+          scope: directChoiceScope,
+        });
+        return;
+      }
+      let method = 'browser_webrtc';
+      try {
+        if (localStorage.getItem(`softphone_call_method:${directChoiceScope}`) === 'mobile') method = 'mobile';
+      } catch { /* Default method remains available when storage is blocked. */ }
+      directCallOriginRef.current = typeof document === 'undefined' ? null : document.activeElement;
+      const choice = { requestId: `${Date.now()}_${Math.random().toString(36).slice(2)}`, ...target, method, mobile: agentMobile, scope: directChoiceScope };
+      directChoiceRef.current = choice.requestId;
+      setDirectCallChoice(choice);
     };
 
     window.addEventListener('crm:make-call', handleMakeCallEvent);
@@ -1796,11 +1941,54 @@ export default function GlobalSoftphoneWidget({ userId }) {
       window.removeEventListener('crm:make-call', handleMakeCallEvent);
       delete window.__crm_direct_call;
     };
-  }, [activeCall, incomingCall]);
+  }, [activeCall, incomingCall, directChoiceScope, callingMode, agentMobile, userId, tenantId, adminCompanyFilter]);
+
+  useEffect(() => {
+    if (!directCallChoice) return;
+    if (directCallChoice.scope !== directChoiceScope ||
+        (directCallChoice.contactRef && directCallChoice.branch !== adminCompanyFilter) ||
+        activeCall || incomingCall || activeSession || optimisticCall) {
+      directChoiceRef.current = null;
+      directCallOriginRef.current = null;
+      const reset = setTimeout(() => setDirectCallChoice(null), 0);
+      return () => clearTimeout(reset);
+    }
+  }, [directCallChoice, directChoiceScope, adminCompanyFilter, activeCall, incomingCall, activeSession, optimisticCall]);
+
+  const directChoiceNumber = directCallChoice?.scope === directChoiceScope
+    ? directCallChoice.number || directCallChoice.contactRef : null;
+  useEffect(() => {
+    if (!directChoiceNumber) return;
+    const frame = window.requestAnimationFrame(() => nodeRef.current?.querySelector('[data-direct-choice]')?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [directChoiceNumber]);
+
+  const launcherProfileState = agentData ? 'ready' : profileLoadState === 'ready' ? 'unavailable' : profileLoadState;
+  const launcherIsOpen = !!agentData && (!isHidden || !!incomingUuid);
+  useEffect(() => {
+    if (launcherPlacement !== 'header' || !userId) return;
+    const publish = () => notifySoftphoneLauncher(LAUNCHER_STATE_EVENT, {
+      userId, profileState: launcherProfileState, connectionState, isOpen: launcherIsOpen
+    });
+    const requested = event => { if (event.detail?.userId === userId) publish(); };
+    const retry = event => {
+      if (event.detail?.userId !== userId || launcherProfileState !== 'error') return;
+      setProfileLoad(null);
+      setAgentData(null);
+      setProfileReloadAttempt(value => value + 1);
+    };
+    window.addEventListener(LAUNCHER_REQUEST_EVENT, requested);
+    window.addEventListener(LAUNCHER_RETRY_EVENT, retry);
+    publish();
+    return () => {
+      window.removeEventListener(LAUNCHER_REQUEST_EVENT, requested);
+      window.removeEventListener(LAUNCHER_RETRY_EVENT, retry);
+    };
+  }, [userId, launcherPlacement, launcherProfileState, connectionState, launcherIsOpen]);
 
   if (!userId) return null;
   if (!agentData) {
-    if (profileLoadState === 'ready') return null; // Verified: this user is not a call agent.
+    if (profileLoadState === 'ready' || launcherPlacement === 'header') return null; // Header owns loading/retry feedback when opted in.
     return (
       <div className={styles.launcherRoot}>
         <button
@@ -1825,7 +2013,7 @@ export default function GlobalSoftphoneWidget({ userId }) {
   // the live participant state and conference confirmation behavior.
   return (
     <>
-      {isHidden && !incomingCall && (
+      {isHidden && !incomingCall && launcherPlacement !== 'header' && (
       <div className={styles.launcherRoot}>
         <button
           type="button"
@@ -1930,7 +2118,8 @@ export default function GlobalSoftphoneWidget({ userId }) {
 
           {errorMessage && (
             <div className={styles.error} role="alert">
-              {errorMessage}
+              <span>{errorMessage}</span>
+              <button type="button" className={styles.iconButton} aria-label="Dismiss calling error" onClick={() => setErrorMessage('')}><X size={14} /></button>
             </div>
           )}
           {incomingActionState?.userId === userId && (!incomingUuid || incomingActionState.uuid === incomingUuid) && (
@@ -1969,6 +2158,19 @@ export default function GlobalSoftphoneWidget({ userId }) {
                 +91 {incomingCall.callerNumber?.replace(/\D/g, '').slice(-10) || incomingCall.callerName}
               </div>
 
+              <div className={styles.incomingHistory} role="status">
+                {routingOptions?.lastOutboundCall ? <>
+                  <span>Last called by </span><strong>{routingOptions.lastOutboundCall.agentName}</strong>
+                  {routingOptions.lastOutboundCall.employeeCode && <span> · {routingOptions.lastOutboundCall.employeeCode}</span>}
+                  <div className={styles.consultationHint}>
+                    {Number.isFinite(Date.parse(routingOptions.lastOutboundCall.at)) && new Date(routingOptions.lastOutboundCall.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                    {' · '}{({ connected: 'Connected', no_answer: 'No answer', busy: 'Busy', rejected: 'Declined' })[routingOptions.lastOutboundCall.outcome] || 'Call attempted'}
+                  </div>
+                </> : routingOptions?.historyUnavailable ? 'Last call history is temporarily unavailable.'
+                  : routingOptions && !routingOptions.error ? 'No verified outbound call history.'
+                    : incomingToken ? 'Loading last call details…' : 'Last call details are unavailable for this invitation.'}
+              </div>
+
               {/* Action Buttons */}
               <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
                 <button
@@ -1989,20 +2191,24 @@ export default function GlobalSoftphoneWidget({ userId }) {
               {!routingOptions && <div style={{ fontSize: '11px', marginBottom: '10px' }}>
                 {incomingToken ? 'Loading call options…' : 'Routing options are unavailable for this invitation.'}
               </div>}
-              {routingOptions?.error && <button type="button" className={`${styles.secondaryButton} ${styles.compactButton}`} onClick={() => setIncomingOptionsRetry(value => value + 1)} disabled={incomingActionPending}>
-                <RotateCcw size={14} /> Retry call options
-              </button>}
+              {routingOptions?.error && <div role="status" className={styles.consultationHint}>
+                <div>{routingOptions.error}</div>
+                {!routingOptions.retrying && <button type="button" className={`${styles.secondaryButton} ${styles.compactButton}`} onClick={() => setIncomingOptionsRetry(value => value + 1)} disabled={incomingActionPending}>
+                  <RotateCcw size={14} /> Retry call options
+                </button>}
+              </div>}
               <div className={styles.incomingActions} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
                 <button
                   type="button"
                   onClick={() => routeIncomingCall('forward')}
                   aria-busy={incomingActionPending && incomingActionState.action === 'forward'}
                   disabled={incomingActionPending || !routingOptions?.canForward}
+                  title={routingOptions?.forwardError || (!routingOptions?.canForward ? 'No usable default forwarding number is available.' : 'Forward to the configured mobile number')}
                   className={styles.secondaryButton}
                 >
                   {incomingActionPending && incomingActionState.action === 'forward' ? <><Loader2 size={15} className="spin" /> Forwarding…</> : <><PhoneForwarded size={15} /> Default Forward Call</>}
                 </button>
-                <button type="button" onClick={() => routeIncomingCall('next')} aria-busy={incomingActionPending && incomingActionState.action === 'next'} disabled={incomingActionPending || !routingOptions?.canNext} className={styles.secondaryButton}>
+                <button type="button" onClick={() => setIncomingAgentPicker({ uuid: incomingUuid, userId, selectedId: '' })} aria-busy={incomingActionPending && incomingActionState.action === 'next'} disabled={incomingActionPending || !routingOptions || !!routingOptions.error} className={styles.secondaryButton}>
                   {incomingActionPending && incomingActionState.action === 'next' ? <><Loader2 size={15} className="spin" /> Finding next agent…</> : <><SkipForward size={15} /> Next Agent</>}
                 </button>
                 <button
@@ -2023,6 +2229,26 @@ export default function GlobalSoftphoneWidget({ userId }) {
                   <Phone size={15} /> Answer
                 </button>
               </div>
+              {showIncomingAgents && !incomingActionPending && <div className={styles.agentPicker}>
+                <div className={styles.agentPickerHeader}>
+                  <strong>Choose an online agent</strong>
+                  <button type="button" className={styles.iconButton} aria-label="Refresh online agents" onClick={() => setIncomingOptionsRetry(value => value + 1)}><RotateCcw size={14} /></button>
+                </div>
+                {routingOptions?.agentError && <div role="status" className={styles.inlineError}>{routingOptions.agentError}</div>}
+                <div className={styles.agentChoices}>
+                  {incomingAgents.length ? incomingAgents.map(agent => <label key={agent.id} className={styles.agentChoice}>
+                    <input type="radio" name="incoming-agent" checked={incomingAgentPicker.selectedId === agent.id}
+                      onChange={() => setIncomingAgentPicker({ uuid: incomingUuid, userId, selectedId: agent.id })} />
+                    <span><strong>{agent.name}</strong>{agent.employeeCode && <small>{agent.employeeCode}</small>}</span>
+                    <span className={styles.onlineLabel}>Online</span>
+                  </label>) : <div role="status" className={styles.consultationHint}>No other eligible online agent is available. You can still answer this call.</div>}
+                </div>
+                <div className={styles.consultationActions}>
+                  <button type="button" className={styles.secondaryButton} onClick={() => setIncomingAgentPicker(null)}>Cancel selection</button>
+                  <button type="button" className={styles.primaryButton} disabled={!incomingAgents.some(agent => agent.id === incomingAgentPicker.selectedId)}
+                    onClick={() => routeIncomingCall('next', incomingAgentPicker.selectedId)}>Transfer to selected agent</button>
+                </div>
+              </div>}
             </div>
           )}
 
@@ -2095,10 +2321,10 @@ export default function GlobalSoftphoneWidget({ userId }) {
 
               {/* Target Number */}
               <div className={styles.incomingName}>
-                {contactFor(optimisticCall?.customerNumber || activeSession?.customer_number || activeCall?.remote).name}
+                {optimisticCall?.contactName || contactFor(optimisticCall?.customerNumber || activeSession?.customer_number || activeCall?.remote).name}
               </div>
               <div className={styles.directNumber}>
-                +91 {String(optimisticCall?.customerNumber || activeSession?.customer_number || activeCall?.remote || '').replace(/[^0-9]/g, '').slice(-10) || 'Customer'}
+                +91 {optimisticCall?.contactDisplay || String(optimisticCall?.customerNumber || activeSession?.customer_number || activeCall?.remote || '').replace(/[^0-9]/g, '').slice(-10) || 'Customer'}
               </div>
 
               <div className={styles.duration}>
@@ -2130,6 +2356,7 @@ export default function GlobalSoftphoneWidget({ userId }) {
           {activeSession && activeSession.status !== 'ended' && (
             <div>
               <ActiveCallPanel session={activeSession} agentData={agentData} userId={userId} onCallEnded={handleActivePanelCallEnded}
+                tenantId={tenantId} adminCompanyFilter={adminCompanyFilter}
                 durationLabel={formatDuration(callDuration)}
                 onToggleMute={activeCall && plivoClient && activeSession.calling_mode === 'browser_webrtc' ? toggleMute : undefined}
                 microphoneMuted={isMuted} shortcutControlsRef={callShortcutControlsRef} />
@@ -2137,7 +2364,52 @@ export default function GlobalSoftphoneWidget({ userId }) {
           )}
 
           {/* Outbound Dialer (Only visible when no active calls) */}
-          {!hasActiveInteraction && (
+          {!hasActiveInteraction && directCallChoice?.scope === directChoiceScope && (
+            <div className={styles.callChooser} role="dialog" aria-labelledby="crm-direct-call-title"
+              onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closeDirectChoice(); } }}>
+              <strong id="crm-direct-call-title">Choose calling method</strong>
+              <span className={styles.directChoiceNumber}>
+                {directCallChoice.name && `${directCallChoice.name} · `}+91 {directCallChoice.display || directCallChoice.number}
+              </span>
+              <form onSubmit={event => {
+                event.preventDefault();
+                if (directChoiceRef.current !== directCallChoice.requestId) return;
+                void handleStartCallRef.current?.(null, directCallChoice.number, directCallChoice);
+              }}>
+                <div className={styles.methodToggle} role="group" aria-label="Direct call method">
+                  {['browser_webrtc', 'mobile'].map(method => (
+                    <button key={method} type="button" data-direct-choice={method === 'browser_webrtc' ? true : undefined}
+                      aria-pressed={directCallChoice.method === method}
+                      onClick={() => setDirectCallChoice(previous => previous ? { ...previous, method } : null)}>{method === 'mobile' ? <Phone size={15} /> : <Headphones size={15} />}
+                      {method === 'mobile' ? 'Via Mobile' : 'Browser / WebRTC'}</button>
+                  ))}
+                </div>
+                {directCallChoice.method === 'mobile' ? (
+                  <div className={styles.field}>
+                    <label className={styles.label} htmlFor="crm-direct-agent-mobile">Agent mobile landing number</label>
+                    <div className={styles.numberField}><span className={styles.countryCode}>+91</span>
+                      <input id="crm-direct-agent-mobile" className={styles.textInput} inputMode="numeric" maxLength={10}
+                        value={directCallChoice.mobile} placeholder="Agent Mobile Number"
+                        onChange={event => {
+                          const mobile = event.target.value.replace(/[^0-9]/g, '');
+                          setDirectCallChoice(previous => previous ? { ...previous, mobile } : null);
+                        }} />
+                    </div>
+                    <small>Your mobile rings first, then the customer.</small>
+                  </div>
+                ) : <p className={styles.chooserHint} role="status">{connectionState === 'online'
+                  ? 'Browser ready. Allow microphone access when your browser asks.' : 'Connect the browser softphone above to use WebRTC.'}</p>}
+                <div className={styles.choiceActions}>
+                  <button type="button" className={styles.secondaryButton} onClick={closeDirectChoice}>Cancel</button>
+                  <button type="submit" className={styles.primaryButton}
+                    disabled={directCallChoice.method === 'browser_webrtc' ? connectionState !== 'online' : !normalizeIndianPhoneNumber(directCallChoice.mobile)}>
+                    <Phone size={15} /> Start call
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+          {!hasActiveInteraction && directCallChoice?.scope !== directChoiceScope && (
             <div className={styles.dialer}>
               <form onSubmit={handleStartCall}>
                 <div className={styles.field}>

@@ -6,7 +6,7 @@ import { logAuditAction } from '@/app/actions/audit';
 import { getLeadCallHistory, getTeamMembers } from '@/app/actions/team';
 import { enqueueOfflineAction, canPerformOfflineAction, sanitizeLeadPayloadForDb, showSyncToast } from '@/utils/offlineSync';
 import { normalizeLeadRecord, normalizeEmployeeName } from '@/utils/dataSanitizer';
-import { X, Send, Play, Pause, Phone, Volume2, RotateCw, Mic, MicOff, Check, Loader2, ChevronLeft, ChevronRight, ChevronDown, Building2, Navigation, MapPin, AlertTriangle, ShieldCheck, CheckCircle2, Image as ImageIcon, Calendar, Search } from 'lucide-react';
+import { X, Send, Play, Pause, Phone, Volume2, RotateCw, Mic, MicOff, Check, Loader2, ChevronLeft, ChevronRight, ChevronDown, Minus, Maximize2, Minimize2, Building2, Navigation, MapPin, AlertTriangle, ShieldCheck, CheckCircle2, Image as ImageIcon, Calendar, Search } from 'lucide-react';
 import { triggerWhatsappAutomationForStage } from '@/app/actions/whatsapp';
 import { triggerEmailAutomationForStage } from '@/app/actions/emailConfig';
 import { sendLeadToParty } from '@/app/actions/partyHandoff';
@@ -559,6 +559,127 @@ function CallAudioPlayer({ audioUrl }) {
   );
 }
 
+const leadProfileControlStyles = `
+  .lead-profile-window-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0.35rem;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .lead-profile-window-control:hover {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+  }
+  .lead-profile-window-control:focus-visible {
+    outline: 2px solid var(--accent-color, #2563eb);
+    outline-offset: -2px;
+  }
+`;
+
+export function MinimizedLeadProfiles({ profiles, onRestore, onClose }) {
+  return (
+    <div className="lead-profile-dock" role="group" aria-label="Minimized lead profiles">
+      {profiles.map(({ id, name, reference }) => {
+        const label = name || 'Unnamed Lead';
+        const identity = reference ? `${label} · #${reference}` : label;
+
+        return (
+          <div key={id} className="lead-profile-dock-entry">
+            <button
+              type="button"
+              className="lead-profile-window-control lead-profile-dock-restore"
+              onClick={() => onRestore(id)}
+              title={identity}
+              aria-label={`Restore lead profile for ${identity}`}
+              autoFocus
+            >
+              <Maximize2 size={16} aria-hidden="true" />
+              <span className="lead-profile-dock-identity">
+                <span className="lead-profile-dock-name">{label}</span>
+                {reference && <span className="lead-profile-dock-reference">#{reference}</span>}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="lead-profile-window-control"
+              onClick={() => onClose(id)}
+              title="Close lead profile"
+              aria-label={`Close minimized lead profile for ${identity}`}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+        );
+      })}
+      <style>{`
+        ${leadProfileControlStyles}
+        .lead-profile-dock {
+          position: fixed;
+          right: max(0.75rem, env(safe-area-inset-right));
+          bottom: calc(4.5rem + env(safe-area-inset-bottom));
+          z-index: 900;
+          display: grid;
+          gap: 0.35rem;
+          width: min(19rem, calc(100% - 1.5rem));
+          max-height: min(36dvh, 16rem);
+          overflow: auto;
+          padding: 0.25rem;
+          box-sizing: border-box;
+          overscroll-behavior: contain;
+          scrollbar-width: thin;
+        }
+        .lead-profile-dock-entry {
+          display: flex;
+          align-items: center;
+          gap: 0.2rem;
+          min-width: 0;
+          padding: 0.25rem;
+          border: 1px solid var(--border-light);
+          border-radius: 8px;
+          background: var(--bg-surface);
+          box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
+        }
+        .lead-profile-dock-restore {
+          flex: 1;
+          min-width: 0;
+          justify-content: flex-start;
+          gap: 0.5rem;
+          text-align: left;
+          color: var(--text-primary);
+        }
+        .lead-profile-dock-restore svg {
+          flex-shrink: 0;
+        }
+        .lead-profile-dock-identity {
+          display: grid;
+          gap: 0.1rem;
+          min-width: 0;
+        }
+        .lead-profile-dock-name,
+        .lead-profile-dock-reference {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .lead-profile-dock-name {
+          font-weight: 600;
+        }
+        .lead-profile-dock-reference {
+          color: var(--text-secondary);
+          font-size: 0.75rem;
+        }
+      `}</style>
+    </div>
+  );
+}
+
 export default function LeadProfilePanel({ 
   lead, 
   isOpen = true, 
@@ -578,11 +699,15 @@ export default function LeadProfilePanel({
   hasPrevLead = false,
   currentLeadIndex,
   totalLeadsCount,
-  onFieldTaskAssigned
+  onFieldTaskAssigned,
+  onMinimizeProfile,
+  restoredProfileDraft
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [activeLead, setActiveLead] = useState(lead);
   const currentLead = activeLead || lead || {};
+  const canManageWindow = Boolean(onMinimizeProfile) && mode === 'history';
+  const [isMaximized, setIsMaximized] = useState(restoredProfileDraft?.isMaximized ?? false);
 
   useEffect(() => {
     setActiveLead(lead);
@@ -636,7 +761,7 @@ export default function LeadProfilePanel({
       }).catch(() => {});
     }
   }, [lead?.id]);
-  const [newNote, setNewNote] = useState('');
+  const [newNote, setNewNote] = useState(restoredProfileDraft?.note ?? '');
   const [followUpDate, setFollowUpDate] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
@@ -650,7 +775,7 @@ export default function LeadProfilePanel({
   ));
   const isLeadPendingTransfer = Boolean(isLeadInS08 && currentStatus.toLowerCase().includes('pending'));
   const isLeadFrozen = Boolean(isLeadInS08 && !isLeadPendingTransfer);
-  const [statusForNewNote, setStatusForNewNote] = useState('');
+  const [statusForNewNote, setStatusForNewNote] = useState(restoredProfileDraft?.status ?? '');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusUpdateSuccess, setStatusUpdateSuccess] = useState(false);
   const [stages, setStages] = useState(propStages || DEFAULT_STAGES);
@@ -824,6 +949,23 @@ export default function LeadProfilePanel({
 
     setIsListening(false);
     setInterimTranscript('');
+  };
+
+  const handleMinimizeProfile = () => {
+    const pendingNote = listeningTargetRef.current === 'note' && latestInterimRef.current
+      ? hindiToHinglish(latestInterimRef.current).trim()
+      : '';
+    if (isListening) stopListening();
+
+    onMinimizeProfile({
+      name: currentLead.name,
+      reference: currentLead.lead_ref_id,
+      draft: {
+        note: pendingNote ? [newNote.trim(), pendingNote].filter(Boolean).join(' ') : newNote,
+        status: statusForNewNote,
+        isMaximized
+      }
+    });
   };
 
   const startListening = (target = 'note', langToUse = speechLang) => {
@@ -1241,8 +1383,9 @@ export default function LeadProfilePanel({
     setCurrentBuyingTimeline(lead.buying_timeline || '');
     setSavingField(null);
     setSavedFieldSuccess(null);
-    setNewNote('');
-    setStatusForNewNote('');
+    setNewNote(restoredProfileDraft?.note ?? '');
+    setStatusForNewNote(restoredProfileDraft?.status ?? '');
+    if (restoredProfileDraft) setIsMaximized(restoredProfileDraft.isMaximized);
     setInterimTranscript('');
     setCallLogs([]);
 
@@ -1461,7 +1604,7 @@ export default function LeadProfilePanel({
         window.removeEventListener('crm:call-ended', handleCallEnded);
       }
     };
-  }, [lead?.id, isOpen]);
+  }, [lead?.id, isOpen, restoredProfileDraft]);
 
   // Unified chronological timeline of notes & calls with strict key uniqueness
   const unifiedHistory = useMemo(() => {
@@ -1819,9 +1962,13 @@ export default function LeadProfilePanel({
 
   if (!isOpen || !lead) return null;
 
+  const fillViewport = canManageWindow && isMaximized;
+  const resizeLabel = fillViewport ? 'Restore normal size' : 'Maximize lead profile';
+
   return (
-    <div 
-      style={{ 
+    <div
+      className={canManageWindow ? 'lead-profile-window' : undefined}
+      style={{
           position: 'fixed', 
           top: 0, 
           left: 0, 
@@ -1829,22 +1976,22 @@ export default function LeadProfilePanel({
           bottom: 0, 
           backgroundColor: 'rgba(15, 23, 42, 0.65)', 
           backdropFilter: 'blur(4px)', 
-          zIndex: 9999, 
+          zIndex: 9999,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '1rem',
+          padding: fillViewport ? 'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)' : '1rem',
           animation: 'fadeInLeadModal 0.2s ease-out'
         }} 
       >
         {/* Centered Modal Card */}
         <div 
           style={{ 
-            width: 'min(980px, 96vw)', 
-            height: 'min(860px, 92vh)', 
+            width: fillViewport ? '100%' : 'min(980px, 96vw)',
+            height: fillViewport ? '100%' : 'min(860px, 92vh)',
             backgroundColor: 'var(--bg-surface)', 
-            zIndex: 10000, 
-            borderRadius: '16px',
+            zIndex: 10000,
+            borderRadius: fillViewport ? 0 : '16px',
             boxShadow: '0 25px 60px -15px rgba(0,0,0,0.35)', 
             display: 'flex', 
             flexDirection: 'column',
@@ -2010,13 +2157,46 @@ export default function LeadProfilePanel({
                   <button onClick={handleSaveEdit} style={{ padding: '0.3rem 0.65rem', border: 'none', background: 'var(--accent-color)', color: 'white', borderRadius: '6px', cursor: 'pointer', fontSize: '0.76rem' }}>Save</button>
                 </div>
               )}
-              <button 
-                onClick={onClose} 
-                title="Close (Esc)" 
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.35rem', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}
-              >
-                <X size={19} />
-              </button>
+              {canManageWindow ? (
+                <div className="lead-profile-window-controls" role="group" aria-label="Lead profile window controls">
+                  <button
+                    type="button"
+                    className="lead-profile-window-control"
+                    onClick={handleMinimizeProfile}
+                    autoFocus={Boolean(restoredProfileDraft)}
+                    title="Minimize lead profile"
+                    aria-label="Minimize lead profile"
+                  >
+                    <Minus size={18} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="lead-profile-window-control"
+                    onClick={() => setIsMaximized(maximized => !maximized)}
+                    title={resizeLabel}
+                    aria-label={resizeLabel}
+                  >
+                    {fillViewport ? <Minimize2 size={17} aria-hidden="true" /> : <Maximize2 size={17} aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    className="lead-profile-window-control"
+                    onClick={onClose}
+                    title="Close (Esc)"
+                    aria-label="Close lead profile"
+                  >
+                    <X size={19} aria-hidden="true" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={onClose}
+                  title="Close (Esc)"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.35rem', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}
+                >
+                  <X size={19} />
+                </button>
+              )}
             </div>
           </div>
 
@@ -4116,7 +4296,16 @@ export default function LeadProfilePanel({
         from { opacity: 0; transform: scale(0.96); }
         to { opacity: 1; transform: scale(1); }
       }
+      .lead-profile-window-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.15rem;
+      }
+      ${leadProfileControlStyles}
       @media (max-width: 768px) {
+        .lead-profile-window .lead-modal-left {
+          min-width: 0 !important;
+        }
         .lead-modal-body {
           flex-direction: column !important;
           overflow-y: auto !important;

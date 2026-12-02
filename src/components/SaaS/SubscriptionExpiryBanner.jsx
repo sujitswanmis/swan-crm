@@ -3,9 +3,82 @@
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, X, ArrowRight, ShieldAlert, UserPlus } from 'lucide-react';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Index by the rounded-up number of days remaining, minus one.
+const WARNING_STAGES = [
+  {
+    stage: '1D CRITICAL',
+    bg: '#b91c1c',
+    border: '#991b1b',
+    color: '#ffffff',
+    accent: '#ffffff',
+    ctaText: '#b91c1c',
+    badgeBg: 'rgba(255,255,255,0.22)',
+    badgeColor: '#ffffff',
+    urgentIcon: true,
+    solid: true
+  },
+  {
+    stage: '2D URGENT',
+    bg: '#fff1f2',
+    border: '#fda4af',
+    color: '#9f1239',
+    accent: '#be185d',
+    badgeBg: '#ffe4e6',
+    badgeColor: '#9f1239',
+    urgentIcon: true
+  },
+  {
+    stage: '3D ACTION',
+    bg: '#fff7ed',
+    border: '#fdba74',
+    color: '#9a3412',
+    accent: '#c2410c',
+    badgeBg: '#ffedd5',
+    badgeColor: '#9a3412'
+  },
+  {
+    stage: '4D FOLLOW-UP',
+    bg: '#fefce8',
+    border: '#fde047',
+    color: '#854d0e',
+    accent: '#854d0e',
+    badgeBg: '#fef08a',
+    badgeColor: '#713f12'
+  },
+  {
+    stage: '5D REMINDER',
+    bg: '#f0fdf4',
+    border: '#86efac',
+    color: '#166534',
+    accent: '#15803d',
+    badgeBg: '#dcfce7',
+    badgeColor: '#166534'
+  },
+  {
+    stage: '6D HEADS-UP',
+    bg: '#eff6ff',
+    border: '#93c5fd',
+    color: '#1e40af',
+    accent: '#2563eb',
+    badgeBg: '#dbeafe',
+    badgeColor: '#1d4ed8'
+  },
+  {
+    stage: '7D NOTICE',
+    bg: '#f0fdfa',
+    border: '#5eead4',
+    color: '#115e59',
+    accent: '#0f766e',
+    badgeBg: '#ccfbf1',
+    badgeColor: '#115e59'
+  }
+];
+
 /**
  * SubscriptionExpiryBanner
- * Renders a sticky warning banner at top of workspace when subscription has <= 7 days remaining
+ * Warns when the saved subscription expiry is no more than seven days away.
  */
 export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin = false, canManageBilling = false }) {
   const [dismissed, setDismissed] = useState(false);
@@ -21,129 +94,35 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
   }, []);
 
   const expiryMs = subscription?.valid_until ? new Date(subscription.valid_until).getTime() : NaN;
-  const hasValidExpiryTs = !Number.isNaN(expiryMs);
-  const isLiveExpired = nowMs !== null && hasValidExpiryTs && expiryMs <= nowMs;
-
   if (
+    nowMs === null ||
+    !Number.isFinite(expiryMs) ||
     isMasterAdmin ||
     !subscription ||
     subscription.is_master_hq ||
     subscription.never_expires ||
-    !subscription.is_expiring_soon ||
-    subscription.is_expired ||
-    isLiveExpired ||
-    (hasValidExpiryTs && nowMs === null)
+    subscription.is_expired
   ) {
     return null;
   }
 
-  const daysRemaining = Math.max(0, Number(subscription.days_remaining) || 0);
-  const hasLiveDiff = nowMs !== null && !Number.isNaN(expiryMs) && expiryMs > nowMs;
-
-  let ceilDays = Math.max(1, daysRemaining || 1);
-  let isFinalHour = false;
-  let countdownText = `${ceilDays} ${ceilDays === 1 ? 'day' : 'days'}`;
-
-  if (hasLiveDiff) {
-    const diffMs = expiryMs - nowMs;
-    ceilDays = Math.max(1, Math.ceil(diffMs / 86400000));
-    isFinalHour = diffMs < 3600000;
-
-    const totalMinutes = Math.max(1, Math.floor(diffMs / 60000));
-    const days = Math.floor(totalMinutes / (24 * 60));
-    const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
-    const minutes = totalMinutes % 60;
-
-    const parts = [];
-    if (days > 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
-    if (days > 0 || hours > 0) parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`);
-    parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
-    countdownText = parts.join(' ');
-  }
-
-  // Final hour alert cannot stay dismissed
-  if (dismissed && !isFinalHour) {
+  const diffMs = expiryMs - nowMs;
+  const isFinalHour = diffMs < 60 * 60 * 1000;
+  if (diffMs <= 0 || diffMs > WARNING_STAGES.length * DAY_MS || (dismissed && !isFinalHour)) {
     return null;
   }
 
-  // 5-Stage Escalating Color Theme (7d -> 5d -> 3d -> 2d -> 1d -> <1h)
-  const theme = isFinalHour
-    ? {
-        stage: 'EXPIRING <1 HR',
-        bg: 'linear-gradient(90deg, #b91c1c 0%, #dc2626 100%)',
-        border: '#991b1b',
-        color: '#ffffff',
-        accent: '#ffffff',
-        ctaText: '#b91c1c',
-        badgeBg: 'rgba(255,255,255,0.22)',
-        badgeColor: '#ffffff',
-        urgentIcon: true,
-        solid: true
-      }
-    : ceilDays <= 1
-      ? {
-          stage: '1D FINAL DAY',
-          bg: '#fef2f2',
-          border: '#fca5a5',
-          color: '#991b1b',
-          accent: '#dc2626',
-          ctaText: '#ffffff',
-          badgeBg: '#fee2e2',
-          badgeColor: '#991b1b',
-          urgentIcon: true,
-          solid: false
-        }
-      : ceilDays === 2
-        ? {
-            stage: '2D URGENT',
-            bg: '#fff1f2',
-            border: '#fda4af',
-            color: '#9f1239',
-            accent: '#e11d48',
-            ctaText: '#ffffff',
-            badgeBg: '#ffe4e6',
-            badgeColor: '#9f1239',
-            urgentIcon: true,
-            solid: false
-          }
-        : ceilDays === 3
-          ? {
-              stage: '3D ACTION',
-              bg: '#fff7ed',
-              border: '#fdba74',
-              color: '#9a3412',
-              accent: '#ea580c',
-              ctaText: '#ffffff',
-              badgeBg: '#ffedd5',
-              badgeColor: '#9a3412',
-              urgentIcon: false,
-              solid: false
-            }
-          : ceilDays <= 5
-            ? {
-                stage: '5D REMINDER',
-                bg: '#fefce8',
-                border: '#fde047',
-                color: '#854d0e',
-                accent: '#ca8a04',
-                ctaText: '#ffffff',
-                badgeBg: '#fef08a',
-                badgeColor: '#854d0e',
-                urgentIcon: false,
-                solid: false
-              }
-            : {
-                stage: '7D NOTICE',
-                bg: '#eff6ff',
-                border: '#93c5fd',
-                color: '#1e40af',
-                accent: '#2563eb',
-                ctaText: '#ffffff',
-                badgeBg: '#dbeafe',
-                badgeColor: '#1d4ed8',
-                urgentIcon: false,
-                solid: false
-              };
+  const theme = WARNING_STAGES[Math.ceil(diffMs / DAY_MS) - 1];
+  const totalMinutes = Math.max(1, Math.floor(diffMs / 60000));
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const minutes = totalMinutes % 60;
+
+  const parts = [];
+  if (days > 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+  if (days > 0 || hours > 0) parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`);
+  parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
+  const countdownText = parts.join(' ');
 
   return (
     <div
@@ -224,7 +203,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
               }}
               style={{
                 backgroundColor: theme.accent,
-                color: theme.ctaText,
+                color: theme.ctaText || '#ffffff',
                 border: 'none',
                 borderRadius: '6px',
                 padding: '0.35rem 0.8rem',

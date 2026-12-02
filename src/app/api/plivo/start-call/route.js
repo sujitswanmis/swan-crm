@@ -15,19 +15,19 @@ export async function POST(req) {
     }
 
     const body = await req.json();
-    const { customerNumber, callingMode, agentMobile, roomName: clientRoomName } = body;
+    const { customerNumber, contactRef, callingMode, agentMobile, roomName: clientRoomName } = body;
 
-    if (!customerNumber || !callingMode) {
+    if ((!customerNumber && !contactRef) || !callingMode || (customerNumber && contactRef)) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
     }
     if (!['browser_webrtc', 'mobile', 'external_softphone'].includes(callingMode)) {
       return NextResponse.json({ error: 'Invalid calling mode' }, { status: 400 });
     }
-    if (clientRoomName && !/^room_[A-Za-z0-9_]{1,64}$/.test(clientRoomName)) {
+    if ((clientRoomName || contactRef) && !/^room_[A-Za-z0-9_]{1,64}$/.test(clientRoomName)) {
       return NextResponse.json({ error: 'Invalid call room' }, { status: 400 });
     }
-    const normalizedCustomerNumber = normalizeIndianPhoneNumber(customerNumber);
-    if (!normalizedCustomerNumber) {
+    let normalizedCustomerNumber = normalizeIndianPhoneNumber(customerNumber);
+    if (!contactRef && !normalizedCustomerNumber) {
       return NextResponse.json({ error: 'Valid 10-digit Indian phone number required' }, { status: 400 });
     }
 
@@ -36,6 +36,15 @@ export async function POST(req) {
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
+    if (contactRef) {
+      const { resolveOutboundContact, CallContactsError } = await import('@/lib/callCenterContacts');
+      try {
+        normalizedCustomerNumber = await resolveOutboundContact(adminClient, user.id, clientRoomName, contactRef);
+      } catch (error) {
+        if (error instanceof CallContactsError) return NextResponse.json({ error: error.message }, { status: error.status });
+        throw error;
+      }
+    }
 
     let { data: userRole, error: roleError } = await adminClient
       .from('user_roles')
@@ -96,7 +105,7 @@ export async function POST(req) {
     if (!agentData) {
       return NextResponse.json({ error: 'Agent profile not found' }, { status: 404 });
     }
-    if (agentData.is_active === false) {
+    if (agentData.is_active === false || (contactRef && agentData.is_active !== true)) {
       return NextResponse.json({ error: 'Your call center access has been revoked. Contact your administrator.' }, { status: 403 });
     }
     const dialTo = callingMode === 'mobile'
@@ -106,20 +115,26 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Valid agent endpoint or mobile number required' }, { status: 400 });
     }
 
-    const { data: sessionData, error: sessionError } = await adminClient
-      .from('call_sessions')
-      .insert({
+    const sessionPayload = {
         room_name: roomName,
         agent_id: agentData.id,
         customer_number: normalizedCustomerNumber,
         calling_mode: callingMode,
+        call_direction: 'outbound',
         status: 'initiated',
         start_time: new Date().toISOString(),
         agent_dial_to: dialTo,
         conference_name: (process.env.PLIVO_OUTBOUND_FLOW === 'conference' || body?.flow === 'conference') ? roomName : null
-      })
-      .select()
-      .single();
+      };
+    let sessionResult = await adminClient.from('call_sessions').insert(sessionPayload).select().single();
+    // A rejected insert is atomic. Only an explicitly missing direction column
+    // may retry the legacy payload; never retry a successful/ambiguous write.
+    if (['42703', 'PGRST204'].includes(sessionResult.error?.code) && /call_direction/i.test(sessionResult.error?.message || '')) {
+      const legacyPayload = { ...sessionPayload };
+      delete legacyPayload.call_direction;
+      sessionResult = await adminClient.from('call_sessions').insert(legacyPayload).select().single();
+    }
+    const { data: sessionData, error: sessionError } = sessionResult;
 
     if (sessionError) {
       console.error('Session Error:', sessionError);

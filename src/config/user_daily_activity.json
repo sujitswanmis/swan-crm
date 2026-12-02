@@ -213,10 +213,36 @@
       "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
-      "activeSeconds": 343,
-      "idleSeconds": 30377,
+      "activeSeconds": 933,
+      "idleSeconds": 60167,
       "firstSeen": "2026-11-28T18:30:12.713511+00:00",
-      "lastSeen": "2026-11-29T11:51:33.631Z",
+      "lastSeen": "2026-11-29T17:38:06.247Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    },
+    "15e6a4bb-ca0c-4743-bf79-494ae64074ee": {
+      "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "email": "supujacreations@gmail.com",
+      "empName": "SuPuja Creations",
+      "activeSeconds": 3130,
+      "idleSeconds": 4504,
+      "firstSeen": "2026-11-29T07:29:09.102366+00:00",
+      "lastSeen": "2026-11-29T13:49:42.698Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-11-30": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 5347,
+      "idleSeconds": 102840,
+      "firstSeen": "2026-11-29T19:13:07.890935+00:00",
+      "lastSeen": "2026-11-30T18:28:58.273Z",
       "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
       "lastIp": "::1"
@@ -225,11 +251,39 @@
       "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
       "email": "supujacreations@gmail.com",
       "empName": "SuPuja Creations",
-      "activeSeconds": 1076,
-      "idleSeconds": 2902,
-      "firstSeen": "2026-11-29T07:29:09.102366+00:00",
-      "lastSeen": "2026-11-29T13:01:20.267Z",
+      "activeSeconds": 678,
+      "idleSeconds": 2091,
+      "firstSeen": "2026-11-30T06:36:31.867474+00:00",
+      "lastSeen": "2026-11-30T07:22:32.146Z",
       "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-01": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 11137,
+      "idleSeconds": 40670,
+      "firstSeen": "2026-11-30T18:30:05.533387+00:00",
+      "lastSeen": "2026-12-01T13:51:10.251Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-02": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 4833,
+      "idleSeconds": 11775,
+      "firstSeen": "2026-12-02T04:48:12.833171+00:00",
+      "lastSeen": "2026-12-02T08:27:30.789Z",
+      "status": "working",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
       "lastIp": "::1"
     }
