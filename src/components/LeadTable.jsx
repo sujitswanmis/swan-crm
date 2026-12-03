@@ -35,6 +35,7 @@ const LeadProfilePanel = dynamic(() => import('./LeadProfilePanel'));
 export const MinimizedLeadProfiles = dynamic(() => import('./LeadProfilePanel').then(module => module.MinimizedLeadProfiles));
 const ClientRegistration = dynamic(() => import('./ClientRegistration'));
 const WhatsappSendModal = dynamic(() => import('./WhatsappSendModal'));
+const EmailSendModal = dynamic(() => import('./EmailConfig/EmailSendModal'));
 const LeadDashboard = dynamic(() => import('./LeadDashboard'));
 
 const LEAD_PROFILE_DOCK_STORAGE_KEY = 'crm:minimized-lead-profiles:v1';
@@ -1134,6 +1135,14 @@ const columns = [
           >
             API
           </button>
+          <button 
+            type="button"
+            onClick={() => info.table.options.meta?.onOpenEmail(lead)}
+            title="Send Official Email"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '28px', backgroundColor: '#0284c7', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '10px' }}
+          >
+            MAIL
+          </button>
         </div>
       );
     }
@@ -1703,6 +1712,7 @@ export default function LeadTable({
     return () => window.removeEventListener('open_lead_details', handleOpenLeadDetails);
   }, [data, teamMembers, openLeadProfile]);
   const [whatsappModalLead, setWhatsappModalLead] = useState(null);
+  const [emailModalLead, setEmailModalLead] = useState(null);
   const [activeRowId, setActiveRowId] = useState(null);
   const [isImporting, setIsImporting] = useState(false);
   const [viewMode, setViewMode] = useTableViewPreference('lead-data', { desktopKey: 'crm_lead_view_mode' });
@@ -2235,6 +2245,9 @@ export default function LeadTable({
       onOpenProfile: openLeadProfile,
       onOpenWhatsapp: (lead) => {
         setWhatsappModalLead(lead);
+      },
+      onOpenEmail: (lead) => {
+        setEmailModalLead(lead);
       },
       updateLeadInState: (processedLead) => {
         if (processedLead?.id) {
@@ -3214,6 +3227,26 @@ export default function LeadTable({
                       >
                         💬 WA
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setEmailModalLead(lead)}
+                        style={{
+                          background: 'rgba(2, 132, 199, 0.12)',
+                          border: '1px solid #0284c7',
+                          color: '#0284c7',
+                          borderRadius: '4px',
+                          cursor: 'pointer',
+                          padding: '0.15rem 0.4rem',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.2rem',
+                          fontSize: '0.72rem',
+                          fontWeight: 700
+                        }}
+                        title="Send Official Email"
+                      >
+                        ✉️ Email
+                      </button>
                     </div>
                   )}
 
@@ -3891,6 +3924,9 @@ export default function LeadTable({
 
       {whatsappModalLead && (
         <WhatsappSendModal lead={whatsappModalLead} onClose={() => setWhatsappModalLead(null)} />
+      )}
+      {emailModalLead && (
+        <EmailSendModal lead={emailModalLead} onClose={() => setEmailModalLead(null)} />
       )}
 
       {/* Custom Centered Popup for Status Change Confirmation */}
