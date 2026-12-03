@@ -31,12 +31,12 @@
     "ios": {
       "platform": "ios",
       "latest_version_code": 1,
-      "latest_version_name": "v1.0 (2.5.1333)",
+      "latest_version_name": "v1.0 (2.5.1486)",
       "min_supported_version_code": 1,
-      "download_url": "https://apps.apple.com/app/spc-workspace",
-      "release_notes": "Official iOS mobile application with live GPS telemetry, smart checklist, and multi-tenant push notifications.",
+      "download_url": "https://app.supujacreations.com/api/public/ios-ipa",
+      "release_notes": "Official SPC Workspace iOS v1.0 (2.5.1486) with branded AppIcon & Splash, native FieldTracker permissions/notifications bridge, and live Web Push.",
       "updated_by": "SuPuja Creations",
-      "updated_at": "2026-11-23T03:19:00.000+05:30"
+      "updated_at": "2026-12-03T16:25:00.000+05:30"
     }
   }
 }

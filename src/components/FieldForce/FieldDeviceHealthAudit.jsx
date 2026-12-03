@@ -459,7 +459,7 @@ export default function FieldDeviceHealthAudit({
                 🪟 Windows: {allPolicies?.windows?.latest_version_name ? (allPolicies.windows.latest_version_name.startsWith('v') ? allPolicies.windows.latest_version_name : `v${allPolicies.windows.latest_version_name}`) : 'v3.0'}
               </span>
               <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--spc-view-violet-bg)', color: 'var(--spc-view-violet)', border: '1px solid #e9d5ff' }}>
-                🍎 iOS: {allPolicies?.ios?.latest_version_name || 'v1.0 (2.5.1333)'}
+                🍎 iOS: {allPolicies?.ios?.latest_version_name || 'v1.0 (2.5.1486)'}
               </span>
             </div>
             <div style={{ fontSize: 12, color: 'var(--spc-view-muted)', marginTop: 2 }}>
@@ -507,6 +507,26 @@ export default function FieldDeviceHealthAudit({
             }}
           >
             <Download size={14} /> Desktop Setup (.exe)
+          </a>
+
+          <a
+            href={allPolicies?.ios?.download_url || '/api/public/ios-ipa'}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '7px 12px',
+              borderRadius: 8,
+              background: '#6d28d9',
+              color: '#ffffff',
+              fontSize: 12,
+              fontWeight: 700,
+              textDecoration: 'none'
+            }}
+          >
+            <Download size={14} /> Download iOS v{allPolicies?.ios?.latest_version_code || 1} (.ipa)
           </a>
 
           {isPrivilegedRole && (
@@ -644,7 +664,7 @@ export default function FieldDeviceHealthAudit({
               />
             </label>
             <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)' }}>
-              {policyPlatform === 'windows' ? 'Desktop Installer (.exe) Download URL' : policyPlatform === 'ios' ? 'Apple App Store / TestFlight URL' : 'APK Download URL / Endpoint'}
+              {policyPlatform === 'windows' ? 'Desktop Installer (.exe) Download URL' : policyPlatform === 'ios' ? 'iOS IPA / App Store / TestFlight URL' : 'APK Download URL / Endpoint'}
               <input
                 type="text"
                 value={policyForm.download_url}

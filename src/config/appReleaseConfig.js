@@ -29,11 +29,11 @@ export const DEFAULT_WINDOWS_RELEASE_POLICY = {
 export const DEFAULT_IOS_RELEASE_POLICY = {
   platform: 'ios',
   latest_version_code: 1,
-  latest_version_name: 'v1.0 (2.5.1333)',
+  latest_version_name: 'v1.0 (2.5.1486)',
   min_supported_version_code: 1,
-  download_url: 'https://apps.apple.com/app/spc-workspace',
+  download_url: 'https://app.supujacreations.com/api/public/ios-ipa',
   release_notes:
-    'Official iOS mobile application with live GPS telemetry, smart checklist, and multi-tenant push notifications.'
+    'Official SPC Workspace iOS v1.0 (2.5.1486) with branded AppIcon & Splash, native FieldTracker permissions/notifications bridge, and live Web Push.'
 };
 
 export const PLATFORM_RELEASE_DEFAULTS = {
