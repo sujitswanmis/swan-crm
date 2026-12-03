@@ -97,6 +97,10 @@ export default function SubscriptionExpiredModal({
     );
   }
 
+  const tenantCode = subscription.tenant_code?.trim().toUpperCase() || '';
+  const tenantName = subscription.tenant_name?.trim();
+  const tenantLabel = [/^TNT\d{5,}$/.test(tenantCode) ? tenantCode : null, tenantName].filter(Boolean).join(' — ');
+
   return (
     <div
       style={{
@@ -146,7 +150,10 @@ export default function SubscriptionExpiredModal({
           Subscription Expired
         </h2>
         <p style={{ color: '#4b5563', fontSize: '0.92rem', lineHeight: '1.6', marginBottom: '1.5rem' }}>
-          Your company&apos;s CRM subscription expired on <strong>{validUntilFormatted}</strong>. Your data is 100% safe and secure.{' '}
+          {tenantLabel ? (
+            <>The Workplace subscription for <strong>{tenantLabel}</strong></>
+          ) : 'Your Workplace subscription'}{' '}
+          expired on <strong>{validUntilFormatted}</strong>. Your data is 100% safe and secure.{' '}
           {canManageBilling
             ? 'Please open Billing & Proforma Invoice to renew your plan and restore access.'
             : 'Please contact your Workspace Administrator to renew your plan and restore access.'}

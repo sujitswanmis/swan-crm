@@ -2,83 +2,87 @@
 
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, X, ArrowRight, ShieldAlert, UserPlus } from 'lucide-react';
+import { saasDateKey } from '@/lib/saasBilling';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Index by the rounded-up number of days remaining, minus one.
+// Index by the number of IST calendar days until expiry.
 const WARNING_STAGES = [
   {
-    stage: '1D CRITICAL',
-    bg: '#b91c1c',
-    border: '#991b1b',
+    stage: 'Aaj expire hoga · 0 din',
+    bg: '#991B1B',
+    border: '#7f1d1d',
     color: '#ffffff',
     accent: '#ffffff',
-    ctaText: '#b91c1c',
-    badgeBg: 'rgba(255,255,255,0.22)',
-    badgeColor: '#ffffff',
+    ctaText: '#991b1b',
+    badgeBg: '#fee2e2',
+    badgeColor: '#7f1d1d',
     urgentIcon: true,
     solid: true
   },
   {
-    stage: '2D URGENT',
-    bg: '#fff1f2',
-    border: '#fda4af',
-    color: '#9f1239',
-    accent: '#be185d',
-    badgeBg: '#ffe4e6',
-    badgeColor: '#9f1239',
+    stage: '1 din baaki',
+    bg: '#DC2626',
+    border: '#991b1b',
+    color: '#ffffff',
+    accent: '#ffffff',
+    ctaText: '#991b1b',
+    badgeBg: '#fee2e2',
+    badgeColor: '#7f1d1d',
+    urgentIcon: true,
+    solid: true
+  },
+  {
+    stage: '2 din baaki',
+    bg: '#EA580C',
+    border: '#431407',
+    color: '#1c1917',
+    accent: '#431407',
+    badgeBg: '#ffedd5',
+    badgeColor: '#7c2d12',
     urgentIcon: true
   },
   {
-    stage: '3D ACTION',
-    bg: '#fff7ed',
-    border: '#fdba74',
-    color: '#9a3412',
-    accent: '#c2410c',
+    stage: '3 din baaki',
+    bg: '#FB923C',
+    border: '#9a3412',
+    color: '#431407',
+    accent: '#7c2d12',
     badgeBg: '#ffedd5',
-    badgeColor: '#9a3412'
+    badgeColor: '#7c2d12'
   },
   {
-    stage: '4D FOLLOW-UP',
-    bg: '#fefce8',
-    border: '#fde047',
-    color: '#854d0e',
-    accent: '#854d0e',
-    badgeBg: '#fef08a',
+    stage: '4 din baaki',
+    bg: '#FCD34D',
+    border: '#a16207',
+    color: '#422006',
+    accent: '#713f12',
+    badgeBg: '#fef3c7',
     badgeColor: '#713f12'
   },
   {
-    stage: '5D REMINDER',
-    bg: '#f0fdf4',
-    border: '#86efac',
-    color: '#166534',
-    accent: '#15803d',
-    badgeBg: '#dcfce7',
-    badgeColor: '#166534'
+    stage: '5 din baaki',
+    bg: '#FEF3C7',
+    border: '#d97706',
+    color: '#78350f',
+    accent: '#92400e',
+    badgeBg: '#fffbeb',
+    badgeColor: '#78350f'
   },
   {
-    stage: '6D HEADS-UP',
-    bg: '#eff6ff',
-    border: '#93c5fd',
-    color: '#1e40af',
-    accent: '#2563eb',
-    badgeBg: '#dbeafe',
-    badgeColor: '#1d4ed8'
-  },
-  {
-    stage: '7D NOTICE',
-    bg: '#f0fdfa',
-    border: '#5eead4',
-    color: '#115e59',
-    accent: '#0f766e',
-    badgeBg: '#ccfbf1',
-    badgeColor: '#115e59'
+    stage: '6 din baaki',
+    bg: '#DBEAFE',
+    border: '#60a5fa',
+    color: '#1e3a8a',
+    accent: '#1d4ed8',
+    badgeBg: '#eff6ff',
+    badgeColor: '#1e40af'
   }
 ];
 
 /**
  * SubscriptionExpiryBanner
- * Warns when the saved subscription expiry is no more than seven days away.
+ * Warns from six IST calendar days before the saved subscription expiry.
  */
 export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin = false, canManageBilling = false }) {
   const [dismissed, setDismissed] = useState(false);
@@ -108,11 +112,16 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
 
   const diffMs = expiryMs - nowMs;
   const isFinalHour = diffMs < 60 * 60 * 1000;
-  if (diffMs <= 0 || diffMs > WARNING_STAGES.length * DAY_MS || (dismissed && !isFinalHour)) {
+  if (diffMs <= 0 || (dismissed && !isFinalHour)) {
     return null;
   }
 
-  const theme = WARNING_STAGES[Math.ceil(diffMs / DAY_MS) - 1];
+  const todayStartMs = Date.parse(`${saasDateKey(nowMs)}T00:00:00+05:30`);
+  const expiryDayStartMs = Date.parse(`${saasDateKey(expiryMs)}T00:00:00+05:30`);
+  const daysRemaining = (expiryDayStartMs - todayStartMs) / DAY_MS;
+  const theme = WARNING_STAGES[daysRemaining];
+  if (!theme) return null;
+
   const totalMinutes = Math.max(1, Math.floor(diffMs / 60000));
   const days = Math.floor(totalMinutes / (24 * 60));
   const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
@@ -180,7 +189,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
                 window.dispatchEvent(new CustomEvent('open-addon-modal'));
               }}
               style={{
-                backgroundColor: theme.solid ? 'rgba(255,255,255,0.16)' : '#ffffff',
+                backgroundColor: theme.solid ? 'transparent' : '#ffffff',
                 color: theme.solid ? '#ffffff' : theme.color,
                 border: theme.solid ? '1px solid rgba(255,255,255,0.45)' : `1px solid ${theme.border}`,
                 borderRadius: '6px',
