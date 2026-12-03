@@ -1,0 +1,18 @@
+CRM Softphone v2.23 source snapshot verification
+
+Captured 2026-12-02T14:02:16+05:30
+Git HEAD 519baa3d241463209ca54b937cb031c288989dc1
+CRM version 2.5.1480
+Source files 119 and one internal source manifest
+Archive bytes 6542204
+Archive SHA-256 bee8c55b6ab7337d425a14d91a97f3b9dfccfa495d9ff8a2d61150084d0781a4
+PASS ZIP entry list, CRCs, source sizes, and SHA-256 hashes matched SOURCE_MANIFEST.json.
+PASS Captured source files matched the working tree before artifact creation.
+The backup tests used local fixtures. Live carrier test pending.
+
+Regression run 1 across 13 suites
+# tests 232
+# pass 232
+# fail 0
+# skipped 0
+Test process exit status 0

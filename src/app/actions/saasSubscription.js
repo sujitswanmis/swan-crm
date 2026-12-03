@@ -357,6 +357,8 @@ export async function getTenantSubscription(tenantId = DEFAULT_TENANT_ID) {
       success: true,
       subscription: {
         ...sub,
+        tenant_name: tenantRow?.name ?? null,
+        tenant_code: tenantRow?.tenant_code ?? null,
         days_remaining: days,
         is_expired: isExpired,
         is_expiring_soon: isExpiringSoon,
