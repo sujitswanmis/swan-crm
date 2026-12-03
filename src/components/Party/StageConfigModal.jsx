@@ -751,6 +751,8 @@ export default function StageConfigModal({
   onClose,
   onSwitchTab,
   modalParty,
+  tenantId = null,
+  userCompany = '',
   onDeleteParty,
   approvals = {},
   // S01
@@ -812,15 +814,22 @@ export default function StageConfigModal({
   useEffect(() => {
     if (!isOpen) return;
     let isMounted = true;
-    getTenantBranches(s00Form?.our_company || 'New Swan Group')
+    getTenantBranches(tenantId || userCompany || s00Form?.our_company || 'New Swan Group')
       .then(res => {
         if (isMounted && res?.success && Array.isArray(res.branches)) {
-          setTenantBranches(res.branches.filter(b => b.is_active !== false));
+          const activeBranches = res.branches.filter(b => b.is_active !== false);
+          setTenantBranches(activeBranches);
+          if (!modalParty && !s00Form?.our_company && activeBranches.length > 0) {
+            const firstCode = activeBranches[0].custom_code || activeBranches[0].legacy_code || activeBranches[0].branch_code || '';
+            if (firstCode) {
+              setS00Form(prev => (prev.our_company ? prev : { ...prev, our_company: firstCode }));
+            }
+          }
         }
       })
       .catch(() => {});
     return () => { isMounted = false; };
-  }, [isOpen, s00Form?.our_company]);
+  }, [isOpen, tenantId, userCompany, s00Form?.our_company, modalParty, setS00Form]);
 
   if (!isOpen || !['s01', 's02', 's03', 's04', 's05', 's06', 's07', 's08'].includes(activeTab)) {
     return null;
@@ -1212,7 +1221,7 @@ export default function StageConfigModal({
                         <UniversalBranchSelect
                           label="Our Company / Branch"
                           required
-                          value={s00Form.our_company || 'NSMLR'}
+                          value={s00Form.our_company || ''}
                           onChange={val => setS00Form({ ...s00Form, our_company: val })}
                           branches={tenantBranches}
                           placeholder="Select Company / Branch"

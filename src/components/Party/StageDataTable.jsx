@@ -7,10 +7,11 @@ import {
   Search, Filter, CheckCircle2, Clock, AlertCircle, ArrowRight,
   Building2, ShieldCheck, Check, Plus, ExternalLink, RefreshCw,
   Users, MapPin, Phone, Shield, ChevronRight, Trash2, Eye,
-  Upload, Download, FileText, AlertTriangle
+  Upload, Download, FileText, AlertTriangle, ArrowRightLeft, UserPlus, X
 } from 'lucide-react';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
 import PartyImportModal from './PartyImportModal';
+import S07BulkTeamModal from './S07BulkTeamModal';
 import { B2B_OPERATIONAL_STATUSES } from './StageConfigModal';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { matchesCompanyToken, expandCompanyAliases } from '@/utils/branchAccess';
@@ -117,11 +118,20 @@ export default function StageDataTable({
   onDeleteParty,
   refreshData,
   tenantId = null,
-  userName = ''
+  userName = '',
+  employees = [],
+  canBulkManageS07 = false
 }) {
   const meta = STAGE_CONFIGS[stageId] || STAGE_CONFIGS.s01;
+  const isS07 = stageId === 's07';
+  const isS07BulkEnabled = isS07 && canBulkManageS07 === true;
   const [tableView, setTableView] = useTableViewPreference('Party/StageDataTable-1');
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showBulkS07Modal, setShowBulkS07Modal] = useState(false);
+  const [bulkS07InitialTab, setBulkS07InitialTab] = useState('ASSIGN');
+  const [selectedS07Ids, setSelectedS07Ids] = useState([]);
+  const [s07EmployeeFilter, setS07EmployeeFilter] = useState('ALL');
+  const [bulkBanner, setBulkBanner] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'APPROVED'
   const [companyFilter, setCompanyFilter] = useState('ALL');
@@ -202,6 +212,25 @@ export default function StageDataTable({
     };
   }, [tierFilteredParties, partyApprovalMap, meta]);
 
+  // Assigned S07 employee options (computed for S07 filter only)
+  const s07EmployeeOptions = useMemo(() => {
+    if (!isS07) return [];
+    const counts = new Map();
+    for (const p of tierFilteredParties) {
+      const seen = new Set();
+      for (const a of p.team_assignments || []) {
+        const name = String(a.employee_name || '').trim();
+        if (!name) continue;
+        const key = name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!counts.has(key)) counts.set(key, { name, count: 0 });
+        counts.get(key).count += 1;
+      }
+    }
+    return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [isS07, tierFilteredParties]);
+
   // Filter parties by search term and status
   const displayedParties = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -219,6 +248,19 @@ export default function StageDataTable({
         const rawCodeBranch = (p.party_universal_code || '').split('-')[1];
         const partyComp = p.our_company || rawCodeBranch || 'NSMLR';
         if (!matchesCompanyToken(partyComp, expandCompanyAliases(companyFilter))) return false;
+      }
+
+      // S07 Assigned Employee Filter
+      if (isS07 && s07EmployeeFilter !== 'ALL') {
+        const assigns = p.team_assignments || [];
+        if (s07EmployeeFilter === 'UNASSIGNED') {
+          if (assigns.length > 0) return false;
+        } else {
+          const targetLower = s07EmployeeFilter.toLowerCase();
+          if (!assigns.some(a => String(a.employee_name || '').trim().toLowerCase() === targetLower)) {
+            return false;
+          }
+        }
       }
 
       // Search Term Filter
@@ -239,6 +281,9 @@ export default function StageDataTable({
       const district = (p.district_name || '').toLowerCase();
       const state = (p.state_name || '').toLowerCase();
       const gstin = (p.gstin || '').toLowerCase();
+      const teamText = isS07
+        ? (p.team_assignments || []).map(a => `${a.role_in_party || ''} ${a.employee_name || ''}`).join(' ').toLowerCase()
+        : '';
 
       return (
         code.includes(term) ||
@@ -249,10 +294,11 @@ export default function StageDataTable({
         contactPerson.includes(term) ||
         district.includes(term) ||
         state.includes(term) ||
-        gstin.includes(term)
+        gstin.includes(term) ||
+        (teamText && teamText.includes(term))
       );
     });
-  }, [tierFilteredParties, partyApprovalMap, meta, statusFilter, companyFilter, searchTerm]);
+  }, [tierFilteredParties, partyApprovalMap, meta, statusFilter, companyFilter, searchTerm, isS07, s07EmployeeFilter]);
 
   // Pagination calculations
   const totalRecords = displayedParties.length;
@@ -265,6 +311,38 @@ export default function StageDataTable({
     const start = (validCurrentPage - 1) * effectivePageSize;
     return displayedParties.slice(start, start + effectivePageSize);
   }, [displayedParties, validCurrentPage, effectivePageSize, pageSize]);
+
+  // S07 Bulk selection helpers
+  const selectedS07IdSet = useMemo(() => new Set(selectedS07Ids), [selectedS07Ids]);
+  const selectedS07Parties = useMemo(
+    () => (isS07BulkEnabled ? displayedParties.filter(p => selectedS07IdSet.has(p.id)) : []),
+    [isS07BulkEnabled, displayedParties, selectedS07IdSet]
+  );
+  const isAllS07PageSelected = useMemo(() => {
+    if (!isS07BulkEnabled || paginatedParties.length === 0) return false;
+    return paginatedParties.every(p => selectedS07IdSet.has(p.id));
+  }, [isS07BulkEnabled, paginatedParties, selectedS07IdSet]);
+
+  const handleToggleS07PageAll = () => {
+    if (!isS07BulkEnabled) return;
+    const pageIds = paginatedParties.map(p => p.id);
+    if (isAllS07PageSelected) {
+      const pageSet = new Set(pageIds);
+      setSelectedS07Ids(prev => prev.filter(id => !pageSet.has(id)));
+    } else {
+      setSelectedS07Ids(prev => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const handleToggleS07Row = (partyId) => {
+    if (!isS07BulkEnabled) return;
+    setSelectedS07Ids(prev => (prev.includes(partyId) ? prev.filter(id => id !== partyId) : [...prev, partyId]));
+  };
+
+  const openS07BulkModal = (tab = 'ASSIGN') => {
+    setBulkS07InitialTab(tab);
+    setShowBulkS07Modal(true);
+  };
 
   // Export Current Stage Filtered Parties to CSV
   const handleExportStageCSV = () => {
@@ -785,6 +863,53 @@ export default function StageDataTable({
             </button>
           )}
 
+          {/* S07 Bulk Assign & Transfer Buttons */}
+          {isS07BulkEnabled && (
+            <>
+              <button
+                type="button"
+                onClick={() => openS07BulkModal('ASSIGN')}
+                style={{
+                  padding: '0.55rem 1rem',
+                  background: 'linear-gradient(135deg, #7c3aed, #6d28d9)',
+                  border: 'none',
+                  borderRadius: '8px',
+                  color: '#fff',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontSize: '0.84rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  boxShadow: '0 2px 8px rgba(124, 58, 237, 0.25)'
+                }}
+                title="Bulk assign team roles across selected or filtered S07 parties"
+              >
+                <UserPlus size={15} /> Bulk Assign
+              </button>
+              <button
+                type="button"
+                onClick={() => openS07BulkModal('TRANSFER')}
+                style={{
+                  padding: '0.55rem 1rem',
+                  background: 'rgba(37, 99, 235, 0.14)',
+                  border: '1px solid rgba(37, 99, 235, 0.4)',
+                  borderRadius: '8px',
+                  color: '#2563eb',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  fontSize: '0.84rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem'
+                }}
+                title="Transfer S07 parties from one employee to another in bulk"
+              >
+                <ArrowRightLeft size={15} /> Bulk Transfer
+              </button>
+            </>
+          )}
+
           {/* Export CSV for Current Stage */}
           <button
             type="button"
@@ -828,7 +953,7 @@ export default function StageDataTable({
             type="text"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            placeholder="Search firm, code, mobile, district, GSTIN..."
+            placeholder={isS07 ? 'Search firm, code, mobile, district, team member...' : 'Search firm, code, mobile, district, GSTIN...'}
             style={{
               width: '100%',
               padding: '0.5rem 0.75rem 0.5rem 2.2rem',
@@ -937,8 +1062,68 @@ export default function StageDataTable({
               }}
             />
           </div>
+
+          {isS07 && (
+            <select
+              value={s07EmployeeFilter}
+              onChange={e => { setS07EmployeeFilter(e.target.value); setCurrentPage(1); }}
+              style={{
+                minHeight: '34px',
+                padding: '0.35rem 0.7rem',
+                borderRadius: '8px',
+                border: '1px solid var(--border-light)',
+                background: 'var(--bg-primary)',
+                color: 'var(--text-primary)',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                maxWidth: '240px'
+              }}
+              title="Filter S07 parties by assigned sales/service team member"
+            >
+              <option value="ALL">All Assigned Staff</option>
+              <option value="UNASSIGNED">⚠️ Unassigned / No Team</option>
+              {s07EmployeeOptions.map(emp => (
+                <option key={emp.name} value={emp.name}>
+                  {emp.name} ({emp.count})
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
+
+      {/* S07 Bulk Action Feedback Banner */}
+      {isS07 && bulkBanner && (
+        <div
+          style={{
+            marginBottom: '0.85rem',
+            padding: '0.65rem 0.9rem',
+            borderRadius: '8px',
+            background: bulkBanner.type === 'success' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.14)',
+            border: `1px solid ${bulkBanner.type === 'success' ? 'rgba(16, 185, 129, 0.4)' : 'rgba(245, 158, 11, 0.45)'}`,
+            color: bulkBanner.type === 'success' ? '#059669' : '#b45309',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            fontSize: '0.82rem',
+            fontWeight: 700
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+            <CheckCircle2 size={16} />
+            {bulkBanner.text}
+          </span>
+          <button
+            type="button"
+            onClick={() => setBulkBanner(null)}
+            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+            aria-label="Dismiss notification"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       {/* Table Container */}
       <div style={{
@@ -952,6 +1137,18 @@ export default function StageDataTable({
         <MobileTableView id="Party/StageDataTable-1" view={tableView} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
           <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)' }}>
             <tr style={{ borderBottom: '1px solid var(--border-light, #cbd5e1)', color: 'var(--table-header-text, #1e293b)' }}>
+              {isS07BulkEnabled && (
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.65rem', width: '42px', textAlign: 'center' }}>
+                  <input
+                    type="checkbox"
+                    checked={isAllS07PageSelected}
+                    onChange={handleToggleS07PageAll}
+                    title="Select all parties on this page"
+                    aria-label="Select all parties on this page"
+                    style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                  />
+                </th>
+              )}
               <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Universal Code</th>
               <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Our Company</th>
               <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Firm &amp; Legal Name</th>
@@ -965,17 +1162,17 @@ export default function StageDataTable({
           <tbody>
             {displayedParties.length === 0 ? (
               <tr>
-                <td colSpan="8" style={{ padding: '2.5rem 1rem', textAlign: 'center' }}>
+                <td colSpan={isS07BulkEnabled ? 9 : 8} style={{ padding: '2.5rem 1rem', textAlign: 'center' }}>
                   <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.98rem', marginBottom: '0.3rem' }}>
                     No channel partners found.
                   </div>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: 0 }}>
                     {searchTerm ? `No records match search term "${searchTerm}".` : 'No channel partner records currently match this filter criteria.'}
                   </p>
-                  {(searchTerm || statusFilter !== 'ALL') && (
+                  {(searchTerm || statusFilter !== 'ALL' || (isS07 && s07EmployeeFilter !== 'ALL')) && (
                     <button
                       type="button"
-                      onClick={() => { setSearchTerm(''); setStatusFilter('ALL'); }}
+                      onClick={() => { setSearchTerm(''); setStatusFilter('ALL'); setS07EmployeeFilter('ALL'); setCurrentPage(1); }}
                       style={{
                         marginTop: '0.75rem',
                         padding: '0.4rem 0.85rem',
@@ -998,6 +1195,7 @@ export default function StageDataTable({
                 const approvals = partyApprovalMap.get(party.id) || {};
                 const isApproved = meta.checkApproval(approvals);
                 const isSelected = activePartyId === party.id;
+                const isBulkChecked = isS07BulkEnabled && selectedS07IdSet.has(party.id);
 
                 // Tier badge colors with high-contrast text for both themes
                 const tierColors = {
@@ -1012,11 +1210,22 @@ export default function StageDataTable({
                     key={party.id}
                     style={{
                       borderBottom: '1px solid var(--border-light)',
-                      background: isSelected ? 'rgba(16,185,129,0.08)' : 'transparent',
-                      borderLeft: isSelected ? '3px solid #10b981' : '3px solid transparent',
+                      background: isBulkChecked ? 'rgba(124,58,237,0.08)' : isSelected ? 'rgba(16,185,129,0.08)' : 'transparent',
+                      borderLeft: isSelected ? '3px solid #10b981' : isBulkChecked ? '3px solid #7c3aed' : '3px solid transparent',
                       transition: 'background 0.15s'
                     }}
                   >
+                    {isS07BulkEnabled && (
+                      <td style={{ padding: '0.75rem 0.65rem', textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={isBulkChecked}
+                          onChange={() => handleToggleS07Row(party.id)}
+                          aria-label={`Select ${party.firm_name}`}
+                          style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                        />
+                      </td>
+                    )}
                     {/* Universal Code */}
                     <td style={{ padding: '0.75rem 0.9rem', fontWeight: 700, color: '#38bdf8' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
@@ -1265,6 +1474,112 @@ export default function StageDataTable({
         </table></MobileTableView>
       </div>
 
+      {/* Floating Bulk Action Bar for S07 */}
+      {isS07BulkEnabled && selectedS07Parties.length > 0 && (
+        <div
+          style={{
+            position: 'sticky',
+            bottom: '1rem',
+            zIndex: 40,
+            margin: '0.75rem auto 0.25rem auto',
+            maxWidth: '760px',
+            background: 'rgba(15, 23, 42, 0.96)',
+            backdropFilter: 'blur(8px)',
+            border: '1.5px solid #7c3aed',
+            borderRadius: '12px',
+            padding: '0.65rem 1.1rem',
+            boxShadow: '0 8px 30px rgba(0,0,0,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            color: '#fff'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.84rem', flexWrap: 'wrap' }}>
+            <span style={{ padding: '0.2rem 0.55rem', background: '#7c3aed', borderRadius: '6px', fontSize: '0.8rem' }}>
+              {selectedS07Parties.length}
+            </span>
+            <span>Parties Selected</span>
+            {displayedParties.length > selectedS07Parties.length && (
+              <button
+                type="button"
+                onClick={() => setSelectedS07Ids(displayedParties.map(p => p.id))}
+                style={{
+                  background: 'rgba(56, 189, 248, 0.15)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                  color: '#38bdf8',
+                  borderRadius: '6px',
+                  padding: '0.22rem 0.55rem',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                Select All Filtered ({displayedParties.length})
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => openS07BulkModal('ASSIGN')}
+              style={{
+                padding: '0.42rem 0.85rem',
+                background: '#7c3aed',
+                border: 'none',
+                color: '#fff',
+                borderRadius: '6px',
+                fontWeight: 700,
+                fontSize: '0.78rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem'
+              }}
+            >
+              <UserPlus size={13} /> Bulk Assign
+            </button>
+            <button
+              type="button"
+              onClick={() => openS07BulkModal('TRANSFER')}
+              style={{
+                padding: '0.42rem 0.85rem',
+                background: '#2563eb',
+                border: 'none',
+                color: '#fff',
+                borderRadius: '6px',
+                fontWeight: 700,
+                fontSize: '0.78rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem'
+              }}
+            >
+              <ArrowRightLeft size={13} /> Bulk Transfer
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedS07Ids([])}
+              style={{
+                padding: '0.42rem 0.7rem',
+                background: 'transparent',
+                border: '1px solid rgba(255,255,255,0.2)',
+                color: '#cbd5e1',
+                borderRadius: '6px',
+                fontSize: '0.78rem',
+                cursor: 'pointer'
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Unified Standard Bottom Page Navigation */}
       <StandardTablePagination
         currentPage={validCurrentPage}
@@ -1286,6 +1601,33 @@ export default function StageDataTable({
           existingParties={parties}
           tenantId={tenantId}
           userName={userName}
+        />
+      )}
+
+      {/* S07 Bulk Team Assign & Transfer Modal */}
+      {isS07BulkEnabled && showBulkS07Modal && (
+        <S07BulkTeamModal
+          key={`${bulkS07InitialTab}:${selectedS07Parties.length}`}
+          isOpen={showBulkS07Modal}
+          initialTab={bulkS07InitialTab}
+          onClose={() => setShowBulkS07Modal(false)}
+          selectedParties={selectedS07Parties}
+          filteredParties={displayedParties}
+          employees={employees}
+          tenantId={tenantId}
+          userName={userName}
+          onSuccess={async (res, opts = {}) => {
+            if (typeof refreshData === 'function') {
+              await refreshData(true);
+            }
+            if (!opts.keepModalOpen) {
+              setSelectedS07Ids([]);
+            }
+            setBulkBanner({
+              type: (res?.errors?.length || 0) > 0 ? 'warning' : 'success',
+              text: `S07 Bulk Update Complete: ${res?.updatedCount || 0} updated${res?.unchangedCount ? `, ${res.unchangedCount} unchanged` : ''}${(res?.errors?.length || 0) > 0 ? `, ${res.errors.length} warning(s)` : ''}.`
+            });
+          }}
         />
       )}
     </div>

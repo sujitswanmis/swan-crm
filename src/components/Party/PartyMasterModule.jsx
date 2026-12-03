@@ -39,6 +39,7 @@ import StageDataTable from './StageDataTable';
 import StageConfigModal, { B2B_OPERATIONAL_STATUSES } from './StageConfigModal';
 import PartyMasterDashboard from './PartyMasterDashboard';
 import { getUserBranchAccess, matchesEntityBranchScope, getScopedBranchFilterOptions } from '@/utils/branchAccess';
+import { getSubItemPermissions } from '@/utils/permissionUtils';
 import EndCustomerMasterModule from '../Orders/EndCustomerMasterModule';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
@@ -216,6 +217,18 @@ export default function PartyMasterModule({
   adminCompanyFilter = 'All'
 }) {
   const effectiveUserName = userName || 'Admin';
+  const canBulkManageS07 = useMemo(() => {
+    const roleStr = String(userRole || '').trim().toLowerCase();
+    const isMaster = roleStr === 'master_admin' || roleStr === 'masteradmin' || moduleAccess?.is_master_admin === true;
+    const isAdmin = isMaster || roleStr === 'admin' || roleStr === 'superadmin';
+    if (isAdmin) return true;
+    const s07Perm = getSubItemPermissions(moduleAccess, userRole, 'party', 's07');
+    const hasBulkPower =
+      moduleAccess?.can_bulk_actions === true ||
+      moduleAccess?.party?.is_manager === true ||
+      moduleAccess?.is_manager === true;
+    return s07Perm.view === true && s07Perm.edit === true && hasBulkPower;
+  }, [userRole, moduleAccess]);
   const effectiveTenantId = useMemo(() => {
     if (tenantId && tenantId !== 'default' && tenantId !== '00000000-0000-0000-0000-000000000001') {
       return tenantId;
@@ -349,7 +362,7 @@ export default function PartyMasterModule({
 
   // S00 Form State (With All Specific Contact Fields)
   const [s00Form, setS00Form] = useState({
-    our_company: defaultCompanyToken || 'NSMLR',
+    our_company: defaultCompanyToken || (isSwanWorkspace ? 'NSMLR' : ''),
     party_type: 'Dealer',
     firm_name: '',
     legal_name: '',
@@ -1569,7 +1582,7 @@ export default function PartyMasterModule({
     setWizardStep('S00');
     setS00ContactTab('biz');
     setS00Form({
-      our_company: defaultCompanyToken || 'NSMLR',
+      our_company: defaultCompanyToken || (isSwanWorkspace ? 'NSMLR' : ''),
       party_type: 'Dealer',
       firm_name: '',
       legal_name: '',
@@ -3644,6 +3657,8 @@ export default function PartyMasterModule({
           onDeleteParty={handleDeleteParty}
           refreshData={loadInitialData}
           userName={effectiveUserName}
+          employees={employees}
+          canBulkManageS07={canBulkManageS07}
         />
       )}
 
@@ -3678,6 +3693,8 @@ export default function PartyMasterModule({
           setIsStageModalOpen(true);
         }}
         modalParty={wizardParty || parties.find(p => p.id === activePartyId)}
+        tenantId={effectiveTenantId}
+        userCompany={userCompany}
         onDeleteParty={handleDeleteParty}
         approvals={getStageApprovalStatus(wizardParty || parties.find(p => p.id === activePartyId))}
         // S01
