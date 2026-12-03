@@ -2,6 +2,9 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { logAuditAction } from '@/app/actions/audit';
+import { createClient as createSessionClient } from '@/utils/supabase/server';
+import { getSubItemPermissions } from '@/utils/permissionUtils';
+import { getUserBranchAccess, matchesEntityBranchScope } from '@/utils/branchAccess';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -339,57 +342,107 @@ export async function getPartyList(tenantId = DEFAULT_TENANT_ID, options = {}) {
 }
 
 /**
- * Helper to generate atomic branch-prefixed party codes (e.g., PTY-NSMLR-000000001, PTY-NSTLP-000000001)
- * Now fully dynamic and synchronized with Party Master Config (tenants can set prefixes, padding & start numbers)
+ * Normalize branch/company token into a clean branch code for Party IDs (PTY-{BRANCH}-{SEQ})
  */
-export async function generateBranchPartyCode(adminClient, rawBranch = 'NSMLR', tenantId = 'TNT00002') {
-  const branch = ['NSTL', 'NSTLP'].includes(String(rawBranch || '').toUpperCase().trim())
-    ? 'NSTLP'
-    : String(rawBranch || 'NSMLR').toUpperCase().trim().replace(/[^A-Z0-9]/g, '') || 'NSMLR';
+function resolvePartyBranchCode(rawBranch = '', tenantUuid = DEFAULT_TENANT_ID) {
+  const cleanCompUpper = String(rawBranch || '').toUpperCase().trim();
 
-  let codePrefix = 'PTY-';
-  let includeBranch = true;
-  let padLength = 9;
-  let startSeq = 1;
+  if (!cleanCompUpper) {
+    if (tenantUuid === '0a37b8e8-1c28-4e19-8891-951fc3f8f8af') return 'SUPUJA';
+    if (tenantUuid === '922d3e72-6588-457f-a562-4f1bdbf10d98') return 'HQ';
+    return 'NSMLR';
+  }
+
+  if (['NSTL', 'NSTLP'].includes(cleanCompUpper)) return 'NSTLP';
+  if (cleanCompUpper.startsWith('NSE') || cleanCompUpper.includes('ENTERPRISES')) {
+    const digitMatch = cleanCompUpper.match(/\d+/);
+    return digitMatch ? `NSE${digitMatch[0]}` : (cleanCompUpper.replace(/[^A-Z0-9]/g, '').slice(0, 16) || 'NSMLR');
+  }
+  if (cleanCompUpper.includes('AUTOCOMP') || cleanCompUpper.startsWith('NSACPL')) return 'NSACPL1';
+  if (cleanCompUpper === 'NSG' || cleanCompUpper.includes('HEADQUARTER')) return 'NSG';
+  if (cleanCompUpper.includes('SUPUJA')) return 'SUPUJA';
+  return cleanCompUpper.replace(/[^A-Z0-9]/g, '').slice(0, 16) || 'NSMLR';
+}
+
+async function getPartyCodeConfig(tenantId = 'TNT00002', branch = 'All Branches') {
+  const defaults = {
+    partyPrefix: 'PTY-',
+    includeBranch: true,
+    padLength: 6,
+    startSeq: 1,
+    distPrefix: 'DST-',
+    dlrPrefix: 'DLR-',
+    subPrefix: 'SUB-'
+  };
 
   try {
     const { getPartyMasterConfig } = await import('@/app/actions/partyMasterConfig');
     const cfgRes = await getPartyMasterConfig(tenantId, branch);
-    if (cfgRes?.success && cfgRes.config?.general) {
-      const g = cfgRes.config.general;
-      if (g.party_code_prefix) codePrefix = g.party_code_prefix.trim();
-      if (g.include_branch_code !== undefined) includeBranch = g.include_branch_code;
-      if (g.sequence_padding) padLength = parseInt(g.sequence_padding, 10) || 9;
-      if (g.start_sequence) startSeq = parseInt(g.start_sequence, 10) || 1;
-    }
+    const g = cfgRes?.success ? cfgRes.config?.general : null;
+    if (!g) return defaults;
+
+    const parsedPad = parseInt(g.sequence_padding, 10);
+    const parsedStart = parseInt(g.start_sequence, 10);
+    return {
+      partyPrefix: g.party_code_prefix ? String(g.party_code_prefix).trim() : defaults.partyPrefix,
+      includeBranch: g.include_branch_code !== undefined ? Boolean(g.include_branch_code) : defaults.includeBranch,
+      padLength: (!isNaN(parsedPad) && parsedPad > 0) ? parsedPad : defaults.padLength,
+      startSeq: (!isNaN(parsedStart) && parsedStart > 0) ? parsedStart : defaults.startSeq,
+      distPrefix: g.distributor_code_prefix ? String(g.distributor_code_prefix).trim() : defaults.distPrefix,
+      dlrPrefix: g.dealer_code_prefix ? String(g.dealer_code_prefix).trim() : defaults.dlrPrefix,
+      subPrefix: g.subdealer_code_prefix ? String(g.subdealer_code_prefix).trim() : defaults.subPrefix
+    };
   } catch (_) {
-    // Graceful fallback to standard defaults
+    return defaults;
   }
+}
 
-  const prefix = includeBranch ? `${codePrefix}${branch}-` : `${codePrefix}`;
-
-  const { data: latest } = await adminClient
-    .from('party_master')
-    .select('party_universal_code')
-    .like('party_universal_code', `${prefix}%`)
-    .order('party_universal_code', { ascending: false })
-    .limit(20);
-
+async function getMaxPartySequenceForPrefix(adminClient, prefix, startSeq = 1) {
   let maxNum = startSeq > 0 ? (startSeq - 1) : 0;
-  if (latest && latest.length > 0) {
-    for (const row of latest) {
+  const PAGE_SIZE = 1000;
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await adminClient
+      .from('party_master')
+      .select('party_universal_code')
+      .like('party_universal_code', `${prefix}%`)
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error || !Array.isArray(data) || data.length === 0) break;
+
+    for (const row of data) {
       const code = row.party_universal_code || '';
-      if (code.startsWith(prefix)) {
-        const numPart = parseInt(code.slice(prefix.length), 10);
+      if (!code.startsWith(prefix)) continue;
+      const tail = code.slice(prefix.length);
+      if (/^\d+$/.test(tail)) {
+        const numPart = parseInt(tail, 10);
         if (!isNaN(numPart) && numPart > maxNum) {
           maxNum = numPart;
         }
       }
     }
+
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
   }
 
-  const nextSeq = maxNum + 1;
-  const seqFormatted = String(nextSeq).padStart(padLength, '0');
+  return maxNum;
+}
+
+/**
+ * Helper to generate atomic branch-prefixed party codes (e.g., PTY-NSMLR-000001, PTY-NSTLP-000001)
+ * Fully dynamic and synchronized with Party Master Config (prefixes, padding & start numbers)
+ */
+export async function generateBranchPartyCode(adminClient, rawBranch = 'NSMLR', tenantId = 'TNT00002', minSeqFloor = 0) {
+  const resolvedUuid = await resolveDbTenantUuid(tenantId);
+  const branch = resolvePartyBranchCode(rawBranch, resolvedUuid);
+  const cfg = await getPartyCodeConfig(tenantId, branch);
+  const prefix = cfg.includeBranch ? `${cfg.partyPrefix}${branch}-` : `${cfg.partyPrefix}`;
+
+  const maxNum = await getMaxPartySequenceForPrefix(adminClient, prefix, cfg.startSeq);
+  const nextSeq = Math.max(maxNum, minSeqFloor) + 1;
+  const seqFormatted = String(nextSeq).padStart(cfg.padLength, '0');
   return `${prefix}${seqFormatted}`;
 }
 
@@ -398,55 +451,19 @@ export async function generateBranchPartyCode(adminClient, rawBranch = 'NSMLR', 
  */
 export async function generateBranchPartyCodesBatch(adminClient, branchCounts = {}, tenantId = 'TNT00002') {
   const result = {};
-
-  let codePrefix = 'PTY-';
-  let includeBranch = true;
-  let padLength = 9;
-  let startSeq = 1;
-
-  try {
-    const { getPartyMasterConfig } = await import('@/app/actions/partyMasterConfig');
-    const cfgRes = await getPartyMasterConfig(tenantId, 'All Branches');
-    if (cfgRes?.success && cfgRes.config?.general) {
-      const g = cfgRes.config.general;
-      if (g.party_code_prefix) codePrefix = g.party_code_prefix.trim();
-      if (g.include_branch_code !== undefined) includeBranch = g.include_branch_code;
-      if (g.sequence_padding) padLength = parseInt(g.sequence_padding, 10) || 9;
-      if (g.start_sequence) startSeq = parseInt(g.start_sequence, 10) || 1;
-    }
-  } catch (_) {}
+  const resolvedUuid = await resolveDbTenantUuid(tenantId);
 
   for (const [rawBranch, count] of Object.entries(branchCounts)) {
     if (!count || count <= 0) continue;
-    const branch = ['NSTL', 'NSTLP'].includes(String(rawBranch || '').toUpperCase().trim())
-      ? 'NSTLP'
-      : String(rawBranch || 'NSMLR').toUpperCase().trim().replace(/[^A-Z0-9]/g, '') || 'NSMLR';
+    const branch = resolvePartyBranchCode(rawBranch, resolvedUuid);
+    const cfg = await getPartyCodeConfig(tenantId, branch);
+    const prefix = cfg.includeBranch ? `${cfg.partyPrefix}${branch}-` : `${cfg.partyPrefix}`;
 
-    const prefix = includeBranch ? `${codePrefix}${branch}-` : `${codePrefix}`;
-
-    const { data: latest } = await adminClient
-      .from('party_master')
-      .select('party_universal_code')
-      .like('party_universal_code', `${prefix}%`)
-      .order('party_universal_code', { ascending: false })
-      .limit(20);
-
-    let maxNum = startSeq > 0 ? (startSeq - 1) : 0;
-    if (latest && latest.length > 0) {
-      for (const row of latest) {
-        const code = row.party_universal_code || '';
-        if (code.startsWith(prefix)) {
-          const numPart = parseInt(code.slice(prefix.length), 10);
-          if (!isNaN(numPart) && numPart > maxNum) {
-            maxNum = numPart;
-          }
-        }
-      }
-    }
+    const maxNum = await getMaxPartySequenceForPrefix(adminClient, prefix, cfg.startSeq);
 
     const codes = [];
     for (let i = 1; i <= count; i++) {
-      const seqFormatted = String(maxNum + i).padStart(padLength, '0');
+      const seqFormatted = String(maxNum + i).padStart(cfg.padLength, '0');
       codes.push(`${prefix}${seqFormatted}`);
     }
     result[branch] = codes;
@@ -456,35 +473,21 @@ export async function generateBranchPartyCodesBatch(adminClient, branchCounts = 
 }
 
 /**
- * Helper to generate atomic channel codes (e.g. DLR-NSMLR-000000001, DST-NSTLP-000000001)
+ * Helper to generate atomic channel codes (e.g. DLR-NSMLR-000001, DST-NSTLP-000001)
  */
 async function generateChannelCode(adminClient, partyType, branchCode = 'NSMLR', seqNumber = null, tenantId = 'TNT00002') {
-  let distPfx = 'DST-';
-  let dlrPfx = 'DLR-';
-  let subPfx = 'SUB-';
+  const resolvedUuid = await resolveDbTenantUuid(tenantId);
+  const cleanBranch = resolvePartyBranchCode(branchCode, resolvedUuid);
+  const cfg = await getPartyCodeConfig(tenantId, cleanBranch);
 
-  try {
-    const { getPartyMasterConfig } = await import('@/app/actions/partyMasterConfig');
-    const cfgRes = await getPartyMasterConfig(tenantId, branchCode);
-    if (cfgRes?.success && cfgRes.config?.general) {
-      const g = cfgRes.config.general;
-      if (g.distributor_code_prefix) distPfx = g.distributor_code_prefix;
-      if (g.dealer_code_prefix) dlrPfx = g.dealer_code_prefix;
-      if (g.subdealer_code_prefix) subPfx = g.subdealer_code_prefix;
-    }
-  } catch (_) {}
+  const pfx = partyType === 'Distributor'
+    ? cfg.distPrefix.replace(/-$/, '')
+    : partyType === 'Sub-Dealer'
+      ? cfg.subPrefix.replace(/-$/, '')
+      : cfg.dlrPrefix.replace(/-$/, '');
 
-  const pfx = partyType === 'Distributor' 
-    ? distPfx.replace(/-$/, '') 
-    : partyType === 'Sub-Dealer' 
-      ? subPfx.replace(/-$/, '') 
-      : dlrPfx.replace(/-$/, '');
-
-  const cleanBranch = ['NSTL', 'NSTLP'].includes(String(branchCode || '').toUpperCase().trim()) ? 'NSTLP' : 'NSMLR';
-  if (seqNumber) {
-    return `${pfx}-${cleanBranch}-${seqNumber}`;
-  }
-  return `${pfx}-${cleanBranch}-${Date.now().toString().slice(-6)}`;
+  const seqPart = seqNumber || String(Date.now().toString().slice(-cfg.padLength)).padStart(cfg.padLength, '0');
+  return cfg.includeBranch ? `${pfx}-${cleanBranch}-${seqPart}` : `${pfx}-${seqPart}`;
 }
 
 const VALID_PARTY_MASTER_COLUMNS = [
@@ -521,29 +524,9 @@ export async function createPartyMaster(partyData, tenantId = DEFAULT_TENANT_ID,
   const { primary_contact_name, ...cleanPartyData } = partyData;
 
   const resolvedTenantUuid = await resolveDbTenantUuid(tenantId);
-  const rawComp = cleanPartyData.our_company || (typeof tenantId === 'string' && ['NSMLR', 'NSTLP', 'NSTL'].includes(tenantId.toUpperCase().trim()) ? tenantId : 'NSMLR');
-  const cleanCompUpper = String(rawComp || '').toUpperCase().trim();
-  let branchCode = 'NSMLR';
-  if (['NSTL', 'NSTLP'].includes(cleanCompUpper)) {
-    branchCode = 'NSTLP';
-  } else if (cleanCompUpper.startsWith('NSE') || cleanCompUpper.includes('ENTERPRISES')) {
-    const digitMatch = cleanCompUpper.match(/\d+/);
-    branchCode = digitMatch ? `NSE${digitMatch[0]}` : cleanCompUpper.replace(/[^A-Z0-9]/g, '');
-  } else if (cleanCompUpper.includes('AUTOCOMP') || cleanCompUpper.startsWith('NSACPL')) {
-    branchCode = 'NSACPL1';
-  } else if (cleanCompUpper === 'NSG' || cleanCompUpper.includes('HEADQUARTER')) {
-    branchCode = 'NSG';
-  } else if (cleanCompUpper && cleanCompUpper !== 'NSMLR') {
-    branchCode = cleanCompUpper.replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'NSMLR';
-  }
-
-  // Generate branch-prefixed atomic PTY code (e.g., PTY-NSMLR-000000001)
-  const partyCode = await generateBranchPartyCode(adminClient, branchCode, resolvedTenantUuid || tenantId);
-  const seqMatch = partyCode.match(/-(\d+)$/);
-  const seqNumber = seqMatch ? seqMatch[1] : null;
-
+  const rawComp = cleanPartyData.our_company || (typeof tenantId === 'string' && ['NSMLR', 'NSTLP', 'NSTL'].includes(tenantId.toUpperCase().trim()) ? tenantId : '');
+  const branchCode = resolvePartyBranchCode(rawComp, resolvedTenantUuid);
   const partyType = partyData.party_type || partyData.party_category || 'Dealer';
-  const channelCode = await generateChannelCode(adminClient, partyType, branchCode, seqNumber, resolvedTenantUuid || tenantId);
 
   const sanitizedStatus = VALID_PARTY_STATUSES.includes(cleanPartyData.party_status)
     ? cleanPartyData.party_status
@@ -559,7 +542,7 @@ export async function createPartyMaster(partyData, tenantId = DEFAULT_TENANT_ID,
 
   const dbPayload = {
     tenant_id: resolvedTenantUuid,
-    party_universal_code: partyCode,
+    party_universal_code: '',
     firm_name: cleanPartyData.firm_name || cleanPartyData.company || 'Draft Firm',
     legal_name: cleanPartyData.legal_name || cleanPartyData.firm_name || cleanPartyData.company || null,
     trade_name: cleanPartyData.trade_name || null,
@@ -581,21 +564,48 @@ export async function createPartyMaster(partyData, tenantId = DEFAULT_TENANT_ID,
     created_by: isUuid(cleanPartyData.created_by) ? String(cleanPartyData.created_by).trim() : null
   };
 
-  let { data: party, error } = await adminClient
-    .from('party_master')
-    .insert([dbPayload])
-    .select()
-    .single();
+  let party = null;
+  let error = null;
+  let channelCode = '';
+  let minSeqFloor = 0;
 
-  if (error && String(error.message || '').includes('sales_target_location_id')) {
-    delete dbPayload.sales_target_location_id;
-    const retryRes = await adminClient
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const partyCode = await generateBranchPartyCode(adminClient, branchCode, resolvedTenantUuid || tenantId, minSeqFloor);
+    const seqMatch = partyCode.match(/-(\d+)$/);
+    const seqNumber = seqMatch ? seqMatch[1] : null;
+    channelCode = await generateChannelCode(adminClient, partyType, branchCode, seqNumber, resolvedTenantUuid || tenantId);
+    dbPayload.party_universal_code = partyCode;
+
+    let res = await adminClient
       .from('party_master')
       .insert([dbPayload])
       .select()
       .single();
-    party = retryRes.data;
-    error = retryRes.error;
+
+    if (res.error && String(res.error.message || '').includes('sales_target_location_id')) {
+      delete dbPayload.sales_target_location_id;
+      res = await adminClient
+        .from('party_master')
+        .insert([dbPayload])
+        .select()
+        .single();
+    }
+
+    party = res.data;
+    error = res.error;
+    if (!error) break;
+
+    const isCodeCollision =
+      error.code === '23505' &&
+      String(error.message || '').includes('party_universal_code');
+    if (!isCodeCollision) break;
+
+    const collidedNum = seqNumber ? parseInt(seqNumber, 10) : 0;
+    if (!isNaN(collidedNum) && collidedNum > minSeqFloor) {
+      minSeqFloor = collidedNum;
+    } else {
+      minSeqFloor += 1;
+    }
   }
 
   if (error) {
@@ -941,14 +951,37 @@ export async function updatePartyStep(partyId, stepName, stepData, tenantId = DE
       const roleType = stepData.party_type === 'Distributor' ? 'DISTRIBUTOR' : (stepData.party_type === 'Sub-Dealer' ? 'DIRECT_CUSTOMER' : 'DEALER');
       const { data: existingRoles } = await adminClient
         .from('party_roles')
-        .select('id')
+        .select('id, role_type, role_code')
         .eq('party_id', partyId)
         .limit(1);
 
+      const codeMatch = String(currentParty.party_universal_code || '').match(/-(\d+)$/);
+      const seqPart = codeMatch ? codeMatch[1] : null;
+      const currentMeta = parsePartyMeta(currentParty.business_nature);
+      const branchToken = stepData.our_company || currentParty.our_company || currentMeta.our_company || '';
+      const resolvedUuid = await resolveDbTenantUuid(currentParty.tenant_id || tenantId);
+      const nextRoleCode = await generateChannelCode(
+        adminClient,
+        stepData.party_type,
+        resolvePartyBranchCode(branchToken, resolvedUuid),
+        seqPart,
+        resolvedUuid || tenantId
+      );
+
       if (existingRoles && existingRoles.length > 0) {
-        await adminClient.from('party_roles').update({ role_type: roleType }).eq('id', existingRoles[0].id);
+        const existingRole = existingRoles[0];
+        const roleUpdate = { role_type: roleType };
+        if (!existingRole.role_code || existingRole.role_type !== roleType) {
+          roleUpdate.role_code = nextRoleCode;
+        }
+        await adminClient.from('party_roles').update(roleUpdate).eq('id', existingRole.id);
       } else {
-        await adminClient.from('party_roles').insert([{ party_id: partyId, role_type: roleType, status: 'ACTIVE' }]);
+        await adminClient.from('party_roles').insert([{
+          party_id: partyId,
+          role_type: roleType,
+          role_code: nextRoleCode,
+          status: 'ACTIVE'
+        }]);
       }
     } catch (e) {
       console.warn('Could not update party_roles:', e.message);
@@ -2061,10 +2094,11 @@ export async function bulkImportPartyMaster(partiesList = [], importMode = 'FULL
     const seenBatchMobiles = new Set();
 
     // Pre-calculate branch counts and allocate sequential batch codes
+    const defaultBranchFallback = resolvePartyBranchCode('', tenantId);
     const branchCounts = {};
     partiesList.forEach(r => {
-      const rawComp = String(r.our_company || r['Operating Company'] || r.company_name || 'NSMLR').trim().toUpperCase();
-      const comp = ['NSTL', 'NSTLP'].includes(rawComp) ? 'NSTLP' : 'NSMLR';
+      const rawComp = String(r.our_company || r['Operating Company'] || r.company_name || defaultBranchFallback).trim();
+      const comp = resolvePartyBranchCode(rawComp, tenantId);
       branchCounts[comp] = (branchCounts[comp] || 0) + 1;
     });
 
@@ -2133,8 +2167,8 @@ export async function bulkImportPartyMaster(partiesList = [], importMode = 'FULL
       if (cleanMobile) existingMobiles.add(cleanMobile);
       if (gstin) existingGSTINs.add(gstin);
 
-      const rawComp = String(row.our_company || row['Operating Company'] || row.company_name || 'NSMLR').trim().toUpperCase();
-      const ourCompany = ['NSTL', 'NSTLP'].includes(rawComp) ? 'NSTLP' : 'NSMLR';
+      const rawComp = String(row.our_company || row['Operating Company'] || row.company_name || defaultBranchFallback).trim();
+      const ourCompany = resolvePartyBranchCode(rawComp, tenantId);
 
       // Pick next sequential branch-prefixed party code
       branchCodeIndex[ourCompany] = branchCodeIndex[ourCompany] || 0;
@@ -2153,8 +2187,7 @@ export async function bulkImportPartyMaster(partiesList = [], importMode = 'FULL
         else partyType = 'Dealer';
       }
 
-      const channelPrefix = partyType === 'Distributor' ? 'DIS' : partyType === 'Sub-Dealer' ? 'SDL' : 'DLR';
-      const channelCode = seqNumber ? `${channelPrefix}-${ourCompany}-${seqNumber}` : `${channelPrefix}-${ourCompany}-${Date.now().toString().slice(-6)}`;
+      const channelCode = await generateChannelCode(adminClient, partyType, ourCompany, seqNumber, tenantId);
 
       let constitution = String(row.constitution_type || row['Constitution Type'] || 'PROPRIETORSHIP').trim().toUpperCase();
       if (!['PROPRIETORSHIP', 'PARTNERSHIP', 'PVT_LTD', 'LTD', 'LLP'].includes(constitution)) {
@@ -2549,5 +2582,454 @@ export async function checkPartyAndLeadDuplicates(rawPhones = [], tenantId = DEF
     return { partyDuplicates: {}, leadDuplicates: {}, gstinDuplicates: {} };
   }
 }
+
+const S07_TEAM_ROLES = new Set([
+  'NSM',
+  'RSM',
+  'ASM',
+  'Sales Executive',
+  'Telecaller',
+  'Sales Coordinator',
+  'CRM',
+  'Service Person'
+]);
+
+function normalizeS07Item(item = {}) {
+  const role = String(item.role_in_party || '').trim();
+  const employeeName = String(item.employee_name || '').trim();
+  if (!role || !employeeName || !S07_TEAM_ROLES.has(role)) return null;
+  return {
+    role_in_party: role,
+    employee_id: item.employee_id || null,
+    employee_name: employeeName,
+    assignment_type: item.assignment_type || 'Primary',
+    status: item.status || 'Active'
+  };
+}
+
+function deduplicateS07Assignments(items = []) {
+  const seen = new Set();
+  const result = [];
+  for (const raw of items) {
+    const clean = normalizeS07Item(raw);
+    if (!clean) continue;
+    const key = `${clean.role_in_party}::${clean.employee_name.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(clean);
+  }
+  return result;
+}
+
+function buildS07Signature(items = []) {
+  return deduplicateS07Assignments(items)
+    .map(a => `${a.role_in_party}::${a.employee_name.toLowerCase()}`)
+    .sort()
+    .join('|');
+}
+
+function computeBulkS07NextAssignments(existingRaw = [], operation = {}) {
+  const existing = deduplicateS07Assignments(existingRaw);
+  const mode = String(operation.mode || 'ASSIGN').toUpperCase();
+
+  if (mode === 'TRANSFER') {
+    const fromName = String(operation.fromEmployeeName || '').trim().toLowerCase();
+    const fromId = String(operation.fromEmployeeId || '').trim();
+    const roleScope = String(operation.roleScope || 'ALL').trim();
+    const transferAction = String(operation.transferAction || 'TRANSFER_REPLACE').toUpperCase();
+    const toEmployees = Array.isArray(operation.toEmployees) ? operation.toEmployees : [];
+
+    if (!fromName && !fromId) {
+      throw new Error('Select a source employee to transfer from.');
+    }
+    if (transferAction === 'TRANSFER_REPLACE' && toEmployees.length === 0) {
+      throw new Error('Select at least one target employee to transfer to.');
+    }
+
+    const matchedRoles = new Set();
+    const kept = [];
+    for (const item of existing) {
+      const matchesRole = roleScope === 'ALL' || item.role_in_party === roleScope;
+      const matchesEmp =
+        (fromName && item.employee_name.toLowerCase() === fromName) ||
+        (fromId && item.employee_id && String(item.employee_id) === fromId);
+
+      if (matchesRole && matchesEmp) {
+        matchedRoles.add(item.role_in_party);
+      } else {
+        kept.push(item);
+      }
+    }
+
+    if (matchedRoles.size === 0) {
+      return { nextAssignments: existing, changed: false, matchedRoles: [] };
+    }
+
+    const additions = [];
+    if (transferAction === 'TRANSFER_REPLACE') {
+      for (const role of matchedRoles) {
+        for (const target of toEmployees) {
+          const targetName = String(target?.employee_name || target?.emp_name || target || '').trim();
+          if (!targetName) continue;
+          additions.push({
+            role_in_party: role,
+            employee_id: target?.employee_id || target?.id || null,
+            employee_name: targetName,
+            assignment_type: 'Primary',
+            status: 'Active'
+          });
+        }
+      }
+    }
+
+    const nextAssignments = deduplicateS07Assignments([...kept, ...additions]);
+    const changed = buildS07Signature(existing) !== buildS07Signature(nextAssignments) || matchedRoles.size > 0;
+    return { nextAssignments, changed, matchedRoles: Array.from(matchedRoles) };
+  }
+
+  // ASSIGN mode
+  const strategy = String(operation.strategy || 'ADD_MERGE').toUpperCase();
+  const roleTeamMap = operation.roleTeamMap && typeof operation.roleTeamMap === 'object' ? operation.roleTeamMap : {};
+  const explicitRoles = Array.isArray(operation.selectedRoles)
+    ? operation.selectedRoles.filter(r => S07_TEAM_ROLES.has(r))
+    : [];
+
+  const normalizedIncomingByRole = {};
+  for (const [role, entries] of Object.entries(roleTeamMap)) {
+    if (!S07_TEAM_ROLES.has(role) || !Array.isArray(entries)) continue;
+    normalizedIncomingByRole[role] = entries
+      .map(entry => ({
+        role_in_party: role,
+        employee_id: entry?.employee_id || entry?.id || null,
+        employee_name: String(entry?.employee_name || entry?.emp_name || entry || '').trim(),
+        assignment_type: 'Primary',
+        status: 'Active'
+      }))
+      .filter(entry => entry.employee_name);
+  }
+
+  let nextRaw = [];
+  if (strategy === 'REPLACE_ALL_ROLES') {
+    nextRaw = Object.values(normalizedIncomingByRole).flat();
+  } else if (strategy === 'REPLACE_SELECTED_ROLES') {
+    const targetRoles = new Set(
+      explicitRoles.length > 0
+        ? explicitRoles
+        : Object.entries(normalizedIncomingByRole)
+            .filter(([, list]) => list.length > 0)
+            .map(([role]) => role)
+    );
+    if (targetRoles.size === 0) {
+      throw new Error('Select at least one role or employee to update.');
+    }
+    const kept = existing.filter(item => !targetRoles.has(item.role_in_party));
+    const incoming = Array.from(targetRoles).flatMap(role => normalizedIncomingByRole[role] || []);
+    nextRaw = [...kept, ...incoming];
+  } else {
+    // ADD_MERGE (default safe additive merge)
+    const incoming = Object.values(normalizedIncomingByRole).flat();
+    if (incoming.length === 0) {
+      throw new Error('Select at least one employee in any S07 role to assign.');
+    }
+    nextRaw = [...existing, ...incoming];
+  }
+
+  const nextAssignments = deduplicateS07Assignments(nextRaw);
+  const changed = buildS07Signature(existing) !== buildS07Signature(nextAssignments);
+  return { nextAssignments, changed, matchedRoles: [] };
+}
+
+async function requirePartyS07BulkAccess(adminClient, requestedTenantId) {
+  const session = await createSessionClient();
+  const { data: { user }, error: authErr } = await session.auth.getUser();
+  if (authErr || !user) {
+    throw new Error('Please sign in again before updating S07 teams.');
+  }
+
+  const { data: roleRow, error: roleErr } = await adminClient
+    .from('user_roles')
+    .select('*')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (roleErr || !roleRow || roleRow.is_approved === false) {
+    throw new Error('Could not verify your workspace access.');
+  }
+
+  const roleStr = String(roleRow.role || '').trim().toLowerCase();
+  const ma = roleRow.module_access || {};
+  const isMaster = roleStr === 'master_admin' || roleStr === 'masteradmin' || ma?.is_master_admin === true;
+  const isAdmin = isMaster || roleStr === 'admin' || roleStr === 'superadmin';
+  const s07Perm = getSubItemPermissions(ma, roleRow.role, 'party', 's07');
+  const hasBulkPower = ma?.can_bulk_actions === true || ma?.party?.is_manager === true || ma?.is_manager === true;
+
+  if (!isAdmin && !(s07Perm.view === true && s07Perm.edit === true && hasBulkPower)) {
+    throw new Error('You do not have permission to perform S07 bulk team assignment or transfer.');
+  }
+
+  const targetTenantUuid = await resolveDbTenantUuid(requestedTenantId);
+  if (!isMaster) {
+    const userTenantUuid = await resolveDbTenantUuid(
+      roleRow.tenant_id || ma?._tenantId || roleRow.company || DEFAULT_TENANT_ID
+    );
+    if (userTenantUuid !== targetTenantUuid) {
+      throw new Error('Workspace access denied for S07 bulk team update.');
+    }
+  }
+
+  const isSwanWorkspace = targetTenantUuid === DEFAULT_TENANT_ID;
+  const branchAccess = getUserBranchAccess({
+    userCompany: roleRow.company || '',
+    userBranchName: roleRow.branch_name || '',
+    moduleAccess: ma,
+    userRole: roleRow.role || '',
+    isMasterAdmin: isMaster,
+    isSwanWorkspace
+  }, targetTenantUuid);
+
+  const actorName = roleRow.emp_name || roleRow.name || (user.email ? user.email.split('@')[0] : 'System Admin');
+  return { user, roleRow, targetTenantUuid, isSwanWorkspace, branchAccess, actorName };
+}
+
+/**
+ * Bulk Assign or Bulk Transfer S07 Sales & Service Teams across multiple parties.
+ * Preserves active partner status, validates tenant/branch scope & permissions, and records IST audit logs.
+ */
+export async function bulkUpdatePartyS07Teams(payload = {}) {
+  const adminClient = getAdminClient();
+  const {
+    partyIds = [],
+    tenantId = DEFAULT_TENANT_ID,
+    updatedBy = '',
+    actionType = 'CONFIRM',
+    operation = {}
+  } = payload || {};
+
+  const uniquePartyIds = Array.from(new Set((Array.isArray(partyIds) ? partyIds : []).filter(Boolean)));
+  if (uniquePartyIds.length === 0) {
+    return { success: false, error: 'Please select at least one party for S07 bulk update.' };
+  }
+
+  try {
+    const {
+      targetTenantUuid,
+      isSwanWorkspace,
+      branchAccess,
+      actorName: sessionActorName
+    } = await requirePartyS07BulkAccess(adminClient, tenantId);
+
+    const effectiveActor = String(sessionActorName || updatedBy || 'System Admin').trim();
+    const safeActionType = ['CONFIRM', 'PARTIAL', 'DRAFT'].includes(String(actionType).toUpperCase())
+      ? String(actionType).toUpperCase()
+      : 'CONFIRM';
+
+    const [{ data: partyRows, error: partyErr }, { data: existingTeamRows }] = await Promise.all([
+      adminClient
+        .from('party_master')
+        .select('id, tenant_id, firm_name, party_universal_code, our_company, business_nature, onboarding_stage, party_status')
+        .eq('tenant_id', targetTenantUuid)
+        .in('id', uniquePartyIds),
+      adminClient
+        .from('party_team_assignments')
+        .select('party_id, role_in_party, employee_id, employee_name, assignment_type, status')
+        .eq('tenant_id', targetTenantUuid)
+        .in('party_id', uniquePartyIds)
+    ]);
+
+    if (partyErr) {
+      throw new Error(partyErr.message || 'Could not load target parties.');
+    }
+
+    const partyById = new Map((partyRows || []).map(p => [p.id, p]));
+    const dbTeamMap = new Map();
+    for (const row of existingTeamRows || []) {
+      if (!dbTeamMap.has(row.party_id)) dbTeamMap.set(row.party_id, []);
+      dbTeamMap.get(row.party_id).push(row);
+    }
+
+    const pendingUpdates = [];
+    const errors = [];
+    let unchangedCount = 0;
+
+    for (const pid of uniquePartyIds) {
+      const party = partyById.get(pid);
+      if (!party) {
+        errors.push(`Party ${pid}: Not found in active workspace.`);
+        continue;
+      }
+
+      const existingMeta = parsePartyMeta(party.business_nature);
+      const rawCompany = party.our_company || existingMeta.our_company || (isSwanWorkspace ? 'NSMLR' : '');
+      if (rawCompany && !matchesEntityBranchScope(rawCompany, branchAccess, 'All')) {
+        errors.push(`"${party.firm_name}": Outside your assigned branch scope.`);
+        continue;
+      }
+
+      const dbTeams = dbTeamMap.get(pid);
+      const currentAssignments = (Array.isArray(dbTeams) && dbTeams.length > 0)
+        ? dbTeams
+        : (Array.isArray(existingMeta.team_assignments) ? existingMeta.team_assignments : []);
+
+      const { nextAssignments, changed } = computeBulkS07NextAssignments(currentAssignments, operation);
+      const existingS07Val = existingMeta?.stages?.s07;
+      const targetS07Val = nextAssignments.length > 0
+        ? (safeActionType === 'DRAFT' ? 'DRAFT' : safeActionType === 'PARTIAL' ? 'PARTIAL' : true)
+        : false;
+
+      const stageStatusChanged =
+        String(operation.mode || 'ASSIGN').toUpperCase() === 'ASSIGN' &&
+        nextAssignments.length > 0 &&
+        existingS07Val !== targetS07Val;
+
+      if (!changed && !stageStatusChanged) {
+        unchangedCount++;
+        continue;
+      }
+
+      pendingUpdates.push({ party, existingMeta, nextAssignments, targetS07Val });
+    }
+
+    // Validate all target employee_ids once against employees table to avoid legacy FK violations
+    const candidateEmpIds = Array.from(new Set(
+      pendingUpdates.flatMap(u => u.nextAssignments.map(a => a.employee_id).filter(Boolean))
+    ));
+    const validEmpIdSet = new Set();
+    if (candidateEmpIds.length > 0) {
+      try {
+        const { data: validEmps } = await adminClient
+          .from('employees')
+          .select('id')
+          .in('id', candidateEmpIds);
+        (validEmps || []).forEach(e => validEmpIdSet.add(e.id));
+      } catch (_) {}
+    }
+
+    const istTime = getISTTimestamp();
+    const isTransfer = String(operation.mode || '').toUpperCase() === 'TRANSFER';
+    const actionLabel = isTransfer ? 'Bulk Sales Team Transfer' : 'Bulk Sales Team Assignment';
+    let updatedCount = 0;
+
+    const CHUNK_SIZE = 10;
+    for (let i = 0; i < pendingUpdates.length; i += CHUNK_SIZE) {
+      const chunk = pendingUpdates.slice(i, i + CHUNK_SIZE);
+      const settled = await Promise.allSettled(chunk.map(async ({ party, existingMeta, nextAssignments, targetS07Val }) => {
+        const { error: delErr } = await adminClient
+          .from('party_team_assignments')
+          .delete()
+          .eq('party_id', party.id);
+
+        if (delErr) {
+          console.warn('party_team_assignments delete notice:', delErr.message);
+        }
+
+        if (nextAssignments.length > 0) {
+          const records = nextAssignments.map(a => ({
+            tenant_id: targetTenantUuid,
+            party_id: party.id,
+            employee_id: (a.employee_id && validEmpIdSet.has(a.employee_id)) ? a.employee_id : null,
+            employee_name: a.employee_name,
+            role_in_party: a.role_in_party,
+            assignment_type: a.assignment_type || 'Primary',
+            status: 'Active'
+          }));
+          const { error: insErr } = await adminClient
+            .from('party_team_assignments')
+            .insert(records);
+          if (insErr) {
+            console.warn('party_team_assignments insert notice:', insErr.message);
+          }
+        }
+
+        const hasTeams = nextAssignments.length > 0;
+        const effectiveAction = hasTeams ? safeActionType : 'PENDING';
+        const stageAudit = { ...(existingMeta.stage_audit || {}) };
+        stageAudit.s07 = {
+          completed: hasTeams && safeActionType === 'CONFIRM',
+          status: effectiveAction,
+          emp_name: effectiveActor,
+          timestamp: istTime,
+          step_name: actionLabel
+        };
+
+        const mergedMeta = {
+          ...existingMeta,
+          team_assignments: nextAssignments,
+          stages: {
+            ...(existingMeta.stages || {}),
+            s07: targetS07Val
+          },
+          stage_audit: stageAudit,
+          last_activity: {
+            stage: 'S07',
+            status: effectiveAction,
+            emp_name: effectiveActor,
+            timestamp: istTime
+          }
+        };
+
+        const partyUpdatePayload = {
+          business_nature: 'SWAN_PARTY_META:' + JSON.stringify(mergedMeta),
+          updated_at: new Date().toISOString()
+        };
+
+        // Advance onboarding_stage only when party is pre-S08 and teams exist; never downgrade Active parties
+        if (
+          hasTeams &&
+          safeActionType !== 'DRAFT' &&
+          party.onboarding_stage !== 'S08_Party_Activation' &&
+          party.party_status !== 'Active'
+        ) {
+          partyUpdatePayload.onboarding_stage = 'S08_Party_Activation';
+        }
+
+        const { error: updErr } = await adminClient
+          .from('party_master')
+          .update(partyUpdatePayload)
+          .eq('id', party.id);
+
+        if (updErr) {
+          throw new Error(`"${party.firm_name}": ${updErr.message}`);
+        }
+      }));
+
+      for (const outcome of settled) {
+        if (outcome.status === 'fulfilled') {
+          updatedCount++;
+        } else {
+          errors.push(outcome.reason?.message || 'Unknown update failure');
+        }
+      }
+    }
+
+    try {
+      const detailText = isTransfer
+        ? `Transferred S07 role "${operation.roleScope || 'ALL'}" from "${operation.fromEmployeeName || ''}" (${operation.transferAction || 'TRANSFER_REPLACE'}) across ${updatedCount} parties (${unchangedCount} unchanged) by ${effectiveActor}`
+        : `Bulk assigned S07 teams (${operation.strategy || 'ADD_MERGE'}, status ${safeActionType}) across ${updatedCount} parties (${unchangedCount} unchanged) by ${effectiveActor}`;
+      await logAuditAction(
+        isTransfer ? 'S07 Bulk Team Transfer' : 'S07 Bulk Team Assignment',
+        detailText
+      );
+    } catch (_) {}
+
+    return {
+      success: updatedCount > 0 || errors.length === 0,
+      updatedCount,
+      unchangedCount,
+      errorCount: errors.length,
+      errors
+    };
+  } catch (err) {
+    console.error('bulkUpdatePartyS07Teams error:', err);
+    return {
+      success: false,
+      updatedCount: 0,
+      unchangedCount: 0,
+      errorCount: 1,
+      errors: [err.message || 'Failed to run S07 bulk team update'],
+      error: err.message || 'Failed to run S07 bulk team update'
+    };
+  }
+}
+
 
 

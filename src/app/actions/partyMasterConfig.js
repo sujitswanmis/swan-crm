@@ -11,11 +11,30 @@ const CONFIG_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'party_master
 function normalizeTenantCode(tenantId) {
   if (!tenantId) return 'TNT00002';
   const str = String(tenantId).trim();
-  if (str === 'TNT00001' || str.toLowerCase().includes('supuja')) return 'TNT00001';
-  if (str === 'TNT00002' || str.toLowerCase().includes('swan')) return 'TNT00002';
-  if (str === 'TNT00003' || str.toLowerCase().includes('testing')) return 'TNT00003';
-  if (str.startsWith('TNT')) return str;
-  if (str === '00000000-0000-0000-0000-000000000001') return 'TNT00001';
+  const lower = str.toLowerCase();
+  if (
+    str === 'TNT00001' ||
+    lower === '0a37b8e8-1c28-4e19-8891-951fc3f8f8af' ||
+    lower === 'e7d483b2-3fcb-4eb2-9d39-e932b7bb5ff4' ||
+    lower.includes('supuja')
+  ) {
+    return 'TNT00001';
+  }
+  if (
+    str === 'TNT00002' ||
+    lower === '00000000-0000-0000-0000-000000000001' ||
+    lower.includes('swan')
+  ) {
+    return 'TNT00002';
+  }
+  if (
+    str === 'TNT00003' ||
+    lower === '922d3e72-6588-457f-a562-4f1bdbf10d98' ||
+    lower.includes('testing')
+  ) {
+    return 'TNT00003';
+  }
+  if (/^TNT\d+$/i.test(str)) return str.toUpperCase();
   return 'TNT00002';
 }
 
@@ -23,7 +42,7 @@ const DEFAULT_FALLBACK_CONFIG = {
   general: {
     party_code_prefix: 'PTY-',
     include_branch_code: true,
-    sequence_padding: 9,
+    sequence_padding: 6,
     start_sequence: 1,
     distributor_code_prefix: 'DST-',
     dealer_code_prefix: 'DLR-',
@@ -206,13 +225,42 @@ export async function getPartyMasterConfig(tenantId = 'TNT00002', branchName = '
 
     let branchConfig = tenantConfig[effectiveBranch];
     if (!branchConfig && effectiveBranch !== 'All Branches') {
-      const match = effectiveBranch.match(/\[([A-Z0-9-]+)\]/);
-      if (match) {
-        const uid = match[1];
-        const foundKey = Object.keys(tenantConfig).find(k => k.includes(`[${uid}]`));
-        if (foundKey) {
-          branchConfig = tenantConfig[foundKey];
-        }
+      const upperTarget = effectiveBranch.toUpperCase().trim();
+      const bracketMatch = effectiveBranch.match(/\[([A-Z0-9-]+)\]/i);
+      const targetCode = (bracketMatch ? bracketMatch[1] : upperTarget).toUpperCase();
+
+      const directCaseKey = Object.keys(tenantConfig).find(
+        k => k.toUpperCase().trim() === upperTarget || k.toUpperCase().includes(`[${targetCode}]`)
+      );
+      if (directCaseKey) {
+        branchConfig = tenantConfig[directCaseKey];
+      } else {
+        try {
+          const { getTenantBranches } = await import('@/app/actions/tenantBranches');
+          const brRes = await getTenantBranches(tenantCode);
+          const matchedBranch = (brRes?.branches || []).find(b =>
+            [b.custom_code, b.legacy_code, b.branch_code, b.id, b.branch_name]
+              .filter(Boolean)
+              .some(v => String(v).toUpperCase().trim() === targetCode)
+          );
+          if (matchedBranch) {
+            const candidateKeys = [
+              matchedBranch.branch_name,
+              matchedBranch.branch_code,
+              matchedBranch.custom_code,
+              matchedBranch.id
+            ].filter(Boolean);
+            for (const ck of candidateKeys) {
+              const foundKey = Object.keys(tenantConfig).find(
+                k => k.toLowerCase().trim() === String(ck).toLowerCase().trim()
+              );
+              if (foundKey) {
+                branchConfig = tenantConfig[foundKey];
+                break;
+              }
+            }
+          }
+        } catch (_) {}
       }
     }
 

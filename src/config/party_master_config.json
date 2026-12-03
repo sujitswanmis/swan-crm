@@ -4,7 +4,7 @@
       "general": {
         "party_code_prefix": "PTY-",
         "include_branch_code": true,
-        "sequence_padding": 9,
+        "sequence_padding": 6,
         "start_sequence": 1,
         "distributor_code_prefix": "DST-",
         "dealer_code_prefix": "DLR-",
@@ -24,7 +24,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 30,
           "default_min_security_deposit": 50000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         },
         {
           "id": "Dealer",
@@ -36,7 +38,10 @@
           "requires_parent_hub": true,
           "default_credit_days": 15,
           "default_min_security_deposit": 25000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING", "DISTRIBUTOR_BILLED"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING",
+            "DISTRIBUTOR_BILLED"
+          ]
         },
         {
           "id": "Sub-Dealer",
@@ -48,7 +53,10 @@
           "requires_parent_hub": true,
           "default_credit_days": 7,
           "default_min_security_deposit": 10000,
-          "allowed_billing_routes": ["DISTRIBUTOR_BILLED", "DEALER_BILLED"]
+          "allowed_billing_routes": [
+            "DISTRIBUTOR_BILLED",
+            "DEALER_BILLED"
+          ]
         },
         {
           "id": "Direct Customer",
@@ -60,7 +68,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 0,
           "default_min_security_deposit": 0,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         },
         {
           "id": "OEM",
@@ -72,7 +82,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 45,
           "default_min_security_deposit": 100000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         }
       ],
       "stages": [
@@ -82,7 +94,11 @@
           "description": "Incoming leads transferred from Lead Pipeline S08 awaiting Party Master verification",
           "mandatory_confirmation": true,
           "auto_advance": false,
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S01",
@@ -91,31 +107,54 @@
           "mandatory": true,
           "require_gstin": true,
           "require_pan": true,
-          "allowed_roles": ["admin", "crm", "sales_manager", "sales_coordinator"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager",
+            "sales_coordinator"
+          ]
         },
         {
           "id": "S02",
           "name": "Distributor Registration",
           "description": "Distributor profile, warehouse details, and parent hub setup",
           "mandatory": false,
-          "applicable_tiers": ["Distributor"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Distributor"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S03",
           "name": "Dealer Registration",
           "description": "Dealer profile, showroom/retail counters, and parent distributor mapping",
           "mandatory": false,
-          "applicable_tiers": ["Dealer"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Dealer"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S04",
           "name": "Sub-Dealer Registration",
           "description": "Sub-Dealer profile, village/tehsil counters, and dealer mapping",
           "mandatory": false,
-          "applicable_tiers": ["Sub-Dealer"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Sub-Dealer"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S05",
@@ -124,7 +163,11 @@
           "mandatory": true,
           "require_security_cheques": true,
           "require_bank_details": true,
-          "allowed_roles": ["admin", "crm", "accounts_team"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "accounts_team"
+          ]
         },
         {
           "id": "S06",
@@ -132,15 +175,26 @@
           "description": "Authorized product groups/brands and assigned operational territory (State/District)",
           "mandatory": true,
           "territory_granularity": "DISTRICT",
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S07",
           "name": "Sales Team Assignment",
           "description": "Dedicated sales manager, executive, telecaller, and service person allocation",
           "mandatory": true,
-          "mandatory_roles": ["Sales Executive", "Telecaller"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "mandatory_roles": [
+            "Sales Executive",
+            "Telecaller"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S08",
@@ -148,7 +202,10 @@
           "description": "Final operational sign-off and live business activation",
           "mandatory": true,
           "default_status": "Active",
-          "allowed_roles": ["admin", "crm"]
+          "allowed_roles": [
+            "admin",
+            "crm"
+          ]
         }
       ],
       "order_calling_defaults": {
@@ -163,7 +220,8 @@
         "default_credit_days": 30,
         "default_payment_mode": "RTGS / Bank Transfer",
         "grace_period_days": 7
-      }
+      },
+      "updated_at": "2026-12-03T17:14:01.070Z"
     }
   },
   "TNT00001": {
@@ -171,7 +229,7 @@
       "general": {
         "party_code_prefix": "PTY-",
         "include_branch_code": true,
-        "sequence_padding": 9,
+        "sequence_padding": 6,
         "start_sequence": 1,
         "distributor_code_prefix": "DST-",
         "dealer_code_prefix": "DLR-",
@@ -191,7 +249,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 30,
           "default_min_security_deposit": 50000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         },
         {
           "id": "Dealer",
@@ -203,7 +263,10 @@
           "requires_parent_hub": true,
           "default_credit_days": 15,
           "default_min_security_deposit": 25000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING", "DISTRIBUTOR_BILLED"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING",
+            "DISTRIBUTOR_BILLED"
+          ]
         },
         {
           "id": "Sub-Dealer",
@@ -215,7 +278,10 @@
           "requires_parent_hub": true,
           "default_credit_days": 7,
           "default_min_security_deposit": 10000,
-          "allowed_billing_routes": ["DISTRIBUTOR_BILLED", "DEALER_BILLED"]
+          "allowed_billing_routes": [
+            "DISTRIBUTOR_BILLED",
+            "DEALER_BILLED"
+          ]
         },
         {
           "id": "Direct Customer",
@@ -227,7 +293,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 0,
           "default_min_security_deposit": 0,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         },
         {
           "id": "OEM",
@@ -239,7 +307,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 45,
           "default_min_security_deposit": 100000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         }
       ],
       "stages": [
@@ -249,7 +319,11 @@
           "description": "Incoming leads transferred from Lead Pipeline S08 awaiting Party Master verification",
           "mandatory_confirmation": true,
           "auto_advance": false,
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S01",
@@ -258,31 +332,54 @@
           "mandatory": true,
           "require_gstin": true,
           "require_pan": true,
-          "allowed_roles": ["admin", "crm", "sales_manager", "sales_coordinator"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager",
+            "sales_coordinator"
+          ]
         },
         {
           "id": "S02",
           "name": "Distributor Registration",
           "description": "Distributor profile, warehouse details, and parent hub setup",
           "mandatory": false,
-          "applicable_tiers": ["Distributor"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Distributor"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S03",
           "name": "Dealer Registration",
           "description": "Dealer profile, showroom/retail counters, and parent distributor mapping",
           "mandatory": false,
-          "applicable_tiers": ["Dealer"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Dealer"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S04",
           "name": "Sub-Dealer Registration",
           "description": "Sub-Dealer profile, village/tehsil counters, and dealer mapping",
           "mandatory": false,
-          "applicable_tiers": ["Sub-Dealer"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Sub-Dealer"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S05",
@@ -291,7 +388,11 @@
           "mandatory": true,
           "require_security_cheques": true,
           "require_bank_details": true,
-          "allowed_roles": ["admin", "crm", "accounts_team"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "accounts_team"
+          ]
         },
         {
           "id": "S06",
@@ -299,15 +400,26 @@
           "description": "Authorized product groups/brands and assigned operational territory (State/District)",
           "mandatory": true,
           "territory_granularity": "DISTRICT",
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S07",
           "name": "Sales Team Assignment",
           "description": "Dedicated sales manager, executive, telecaller, and service person allocation",
           "mandatory": true,
-          "mandatory_roles": ["Sales Executive", "Telecaller"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "mandatory_roles": [
+            "Sales Executive",
+            "Telecaller"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S08",
@@ -315,7 +427,10 @@
           "description": "Final operational sign-off and live business activation",
           "mandatory": true,
           "default_status": "Active",
-          "allowed_roles": ["admin", "crm"]
+          "allowed_roles": [
+            "admin",
+            "crm"
+          ]
         }
       ],
       "order_calling_defaults": {
@@ -338,7 +453,7 @@
       "general": {
         "party_code_prefix": "PTY-",
         "include_branch_code": true,
-        "sequence_padding": 9,
+        "sequence_padding": 6,
         "start_sequence": 1,
         "distributor_code_prefix": "DST-",
         "dealer_code_prefix": "DLR-",
@@ -358,7 +473,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 30,
           "default_min_security_deposit": 50000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         },
         {
           "id": "Dealer",
@@ -370,7 +487,10 @@
           "requires_parent_hub": true,
           "default_credit_days": 15,
           "default_min_security_deposit": 25000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING", "DISTRIBUTOR_BILLED"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING",
+            "DISTRIBUTOR_BILLED"
+          ]
         },
         {
           "id": "Sub-Dealer",
@@ -382,7 +502,10 @@
           "requires_parent_hub": true,
           "default_credit_days": 7,
           "default_min_security_deposit": 10000,
-          "allowed_billing_routes": ["DISTRIBUTOR_BILLED", "DEALER_BILLED"]
+          "allowed_billing_routes": [
+            "DISTRIBUTOR_BILLED",
+            "DEALER_BILLED"
+          ]
         },
         {
           "id": "Direct Customer",
@@ -394,7 +517,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 0,
           "default_min_security_deposit": 0,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         },
         {
           "id": "OEM",
@@ -406,7 +531,9 @@
           "requires_parent_hub": false,
           "default_credit_days": 45,
           "default_min_security_deposit": 100000,
-          "allowed_billing_routes": ["DIRECT_COMPANY_BILLING"]
+          "allowed_billing_routes": [
+            "DIRECT_COMPANY_BILLING"
+          ]
         }
       ],
       "stages": [
@@ -416,7 +543,11 @@
           "description": "Incoming leads transferred from Lead Pipeline S08 awaiting Party Master verification",
           "mandatory_confirmation": true,
           "auto_advance": false,
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S01",
@@ -425,31 +556,54 @@
           "mandatory": true,
           "require_gstin": true,
           "require_pan": true,
-          "allowed_roles": ["admin", "crm", "sales_manager", "sales_coordinator"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager",
+            "sales_coordinator"
+          ]
         },
         {
           "id": "S02",
           "name": "Distributor Registration",
           "description": "Distributor profile, warehouse details, and parent hub setup",
           "mandatory": false,
-          "applicable_tiers": ["Distributor"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Distributor"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S03",
           "name": "Dealer Registration",
           "description": "Dealer profile, showroom/retail counters, and parent distributor mapping",
           "mandatory": false,
-          "applicable_tiers": ["Dealer"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Dealer"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S04",
           "name": "Sub-Dealer Registration",
           "description": "Sub-Dealer profile, village/tehsil counters, and dealer mapping",
           "mandatory": false,
-          "applicable_tiers": ["Sub-Dealer"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "applicable_tiers": [
+            "Sub-Dealer"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S05",
@@ -458,7 +612,11 @@
           "mandatory": true,
           "require_security_cheques": true,
           "require_bank_details": true,
-          "allowed_roles": ["admin", "crm", "accounts_team"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "accounts_team"
+          ]
         },
         {
           "id": "S06",
@@ -466,15 +624,26 @@
           "description": "Authorized product groups/brands and assigned operational territory (State/District)",
           "mandatory": true,
           "territory_granularity": "DISTRICT",
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S07",
           "name": "Sales Team Assignment",
           "description": "Dedicated sales manager, executive, telecaller, and service person allocation",
           "mandatory": true,
-          "mandatory_roles": ["Sales Executive", "Telecaller"],
-          "allowed_roles": ["admin", "crm", "sales_manager"]
+          "mandatory_roles": [
+            "Sales Executive",
+            "Telecaller"
+          ],
+          "allowed_roles": [
+            "admin",
+            "crm",
+            "sales_manager"
+          ]
         },
         {
           "id": "S08",
@@ -482,7 +651,10 @@
           "description": "Final operational sign-off and live business activation",
           "mandatory": true,
           "default_status": "Active",
-          "allowed_roles": ["admin", "crm"]
+          "allowed_roles": [
+            "admin",
+            "crm"
+          ]
         }
       ],
       "order_calling_defaults": {

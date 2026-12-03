@@ -216,18 +216,18 @@ export default function PartyMasterConfig({
 
   // Dynamic Live Preview of Universal Party Code
   const samplePartyCode = useMemo(() => {
-    if (!config?.general) return 'PTY-NSMLR-000000001';
+    if (!config?.general) return 'PTY-NSMLR-000001';
     const pfx = config.general.party_code_prefix || 'PTY-';
     const br = config.general.include_branch_code ? 'NSMLR-' : '';
-    const pad = parseInt(config.general.sequence_padding, 10) || 9;
+    const pad = parseInt(config.general.sequence_padding, 10) || 6;
     const start = parseInt(config.general.start_sequence, 10) || 1;
     const seqStr = String(start).padStart(pad, '0');
     return `${pfx}${br}${seqStr}`;
   }, [config?.general]);
 
   const sampleChannelCodes = useMemo(() => {
-    if (!config?.general) return { dst: 'DST-NSMLR-000000001', dlr: 'DLR-NSMLR-000000001', sub: 'SUB-NSMLR-000000001' };
-    const pad = parseInt(config.general.sequence_padding, 10) || 9;
+    if (!config?.general) return { dst: 'DST-NSMLR-000001', dlr: 'DLR-NSMLR-000001', sub: 'SUB-NSMLR-000001' };
+    const pad = parseInt(config.general.sequence_padding, 10) || 6;
     const start = parseInt(config.general.start_sequence, 10) || 1;
     const seqStr = String(start).padStart(pad, '0');
     return {
@@ -556,8 +556,8 @@ export default function PartyMasterConfig({
                     type="number"
                     min="4"
                     max="12"
-                    value={config?.general?.sequence_padding || 9}
-                    onChange={(e) => updateGeneral('sequence_padding', parseInt(e.target.value, 10) || 9)}
+                    value={config?.general?.sequence_padding || 6}
+                    onChange={(e) => updateGeneral('sequence_padding', parseInt(e.target.value, 10) || 6)}
                     style={{
                       width: '80px',
                       padding: '0.5rem 0.75rem',
@@ -599,7 +599,7 @@ export default function PartyMasterConfig({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px solid var(--border-light, #f1f5f9)' }}>
                 <div>
                   <div style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-primary)' }}>Include Branch Code</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>e.g. PTY-<strong>NSMLR</strong>-000000001</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>e.g. PTY-<strong>NSMLR</strong>-000001</div>
                 </div>
                 <input
                   type="checkbox"
