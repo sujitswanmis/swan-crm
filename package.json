@@ -1,6 +1,6 @@
 {
   "name": "crm",
-  "version": "2.5.1492",
+  "version": "2.5.1493",
   "private": true,
   "main": "desktop/main.js",
   "scripts": {

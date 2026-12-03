@@ -4,6 +4,17 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { resolveDbTenantUuid } from './partyMaster';
 import { logAuditAction } from './audit';
+import {
+  ALL_DELEGATION_CATEGORIES,
+  DEFAULT_DELEGATION_CATEGORY,
+  DELEGATION_CODE_PREFIX,
+  formatDelegationTaskCode,
+  getDelegationPriorityFilterValues,
+  getDelegationPriorityMeta,
+  mergeCustomCategories,
+  normalizeCustomCategoryName,
+  normalizeDelegationPriority
+} from '@/config/delegationCategories';
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 
@@ -14,6 +25,125 @@ const getAdminClient = () => {
   );
 };
 
+function isDelegationTaskCodeDuplicateError(error) {
+  if (!error) return false;
+  const code = String(error.code || '');
+  const msg = String(error.message || '').toLowerCase();
+  const details = String(error.details || '').toLowerCase();
+  return (
+    msg.includes('delegation_tasks_task_code_key') ||
+    msg.includes('delegation_tasks_tenant_task_code_key') ||
+    (code === '23505' && (msg.includes('task_code') || details.includes('task_code')))
+  );
+}
+
+function isDelegationPriorityConstraintError(error) {
+  if (!error) return false;
+  const code = String(error.code || '');
+  const msg = String(error.message || '').toLowerCase();
+  return code === '23514' && (msg.includes('priority') || msg.includes('delegation_tasks_priority_check'));
+}
+
+async function getNextDelegationCodeNumber(adminClient, tenantId, { includeAllTenants = false } = {}) {
+  const pattern = new RegExp(`^${DELEGATION_CODE_PREFIX}-(\\d{1,12})$`, 'i');
+  let maxNumeric = 0;
+  try {
+    let query = adminClient
+      .from('delegation_tasks')
+      .select('task_code')
+      .ilike('task_code', `${DELEGATION_CODE_PREFIX}-%`)
+      .order('created_at', { ascending: false })
+      .limit(1000);
+
+    if (!includeAllTenants && tenantId) {
+      query = query.eq('tenant_id', tenantId);
+    }
+
+    const { data } = await query;
+    for (const row of data || []) {
+      const match = String(row?.task_code || '').trim().match(pattern);
+      if (!match) continue;
+      const num = Number.parseInt(match[1], 10);
+      if (Number.isFinite(num) && num > maxNumeric && num < 999999999999) {
+        maxNumeric = num;
+      }
+    }
+  } catch (err) {
+    console.warn('Could not inspect existing DTSK- task_code values:', err?.message || err);
+  }
+  return maxNumeric + 1;
+}
+
+async function reserveSequentialDelegationCode(adminClient, tenantId, minimum = 0) {
+  try {
+    const { data, error } = await adminClient.rpc('reserve_delegation_task_code', {
+      p_tenant_id: tenantId,
+      p_minimum: minimum
+    });
+    if (!error && data) {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row?.task_code) {
+        return {
+          code: row.task_code,
+          num: Number(row.next_value) || minimum + 1,
+          viaRpc: true
+        };
+      }
+    }
+    if (error && !['PGRST202', '42883'].includes(String(error.code || ''))) {
+      console.warn('reserve_delegation_task_code RPC fallback:', error.message);
+    }
+  } catch (err) {
+    console.warn('reserve_delegation_task_code RPC unreachable, using fallback:', err?.message || err);
+  }
+
+  const nextNum = Math.max(minimum + 1, await getNextDelegationCodeNumber(adminClient, tenantId));
+  return {
+    code: formatDelegationTaskCode(nextNum),
+    num: nextNum,
+    viaRpc: false
+  };
+}
+
+async function insertDelegationTaskWithSequentialCode(adminClient, basePayload, explicitTaskCode, tenantId) {
+  const cleanExplicit = String(explicitTaskCode || '').trim();
+  const hasExplicitCode = Boolean(cleanExplicit && cleanExplicit !== 'PENDING-SYNC');
+
+  let reserved = hasExplicitCode
+    ? { code: cleanExplicit, num: 0, viaRpc: false }
+    : await reserveSequentialDelegationCode(adminClient, tenantId, 0);
+
+  let lastResult = { data: null, error: null };
+
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const { data, error } = await adminClient
+      .from('delegation_tasks')
+      .insert([{ ...basePayload, task_code: reserved.code }])
+      .select()
+      .single();
+
+    if (!error) {
+      return { data, error: null };
+    }
+
+    lastResult = { data, error };
+    if (!isDelegationTaskCodeDuplicateError(error)) {
+      return lastResult;
+    }
+
+    // If old global UNIQUE(task_code) constraint is still present on DB, inspect across all tenants
+    const isGlobalConstraint = String(error.message || '').toLowerCase().includes('delegation_tasks_task_code_key');
+    if (isGlobalConstraint) {
+      const globalNext = Math.max((reserved.num || 0) + 1, await getNextDelegationCodeNumber(adminClient, tenantId, { includeAllTenants: true }));
+      reserved = { code: formatDelegationTaskCode(globalNext), num: globalNext, viaRpc: false };
+    } else {
+      reserved = await reserveSequentialDelegationCode(adminClient, tenantId, reserved.num || 0);
+    }
+  }
+
+  return lastResult;
+}
+
 // ==========================================
 // 1. TASK CRUD & WORKFLOW ACTIONS
 // ==========================================
@@ -23,16 +153,16 @@ export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_I
   const adminClient = getAdminClient();
   try {
     const id = taskData.id || crypto.randomUUID();
-    const taskCode = taskData.task_code || `TSK-${Math.floor(10000 + Math.random() * 90000)}`;
+    const normalizedPriority = normalizeDelegationPriority(taskData.priority);
+    const priorityMeta = getDelegationPriorityMeta(normalizedPriority);
 
-    const payload = {
+    const basePayload = {
       id,
       tenant_id: tenantId,
-      task_code: taskCode,
       title: (taskData.title || '').trim(),
       description: taskData.description || '',
-      priority: (taskData.priority || 'MEDIUM').toUpperCase(),
-      category: taskData.category || 'OPERATIONS',
+      priority: normalizedPriority,
+      category: String(taskData.category || '').trim() || DEFAULT_DELEGATION_CATEGORY,
       delegated_by_id: taskData.delegated_by_id || null,
       delegated_by_name: taskData.delegated_by_name || 'Delegator',
       delegated_by_email: (taskData.delegated_by_email || '').trim().toLowerCase(),
@@ -50,13 +180,34 @@ export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_I
       updated_at: new Date().toISOString()
     };
 
-    const { data, error } = await adminClient
-      .from('delegation_tasks')
-      .insert([payload])
-      .select()
-      .single();
+    const { data, error } = await insertDelegationTaskWithSequentialCode(
+      adminClient,
+      basePayload,
+      taskData.task_code,
+      tenantId
+    );
 
-    if (error) throw error;
+    if (error) {
+      if (isDelegationPriorityConstraintError(error)) {
+        throw new Error(
+          'Priority P1-P5 database setup pending: Please apply migrations/63_delegation_priority_p1_p5_and_task_code_seq.sql in Supabase SQL Editor.'
+        );
+      }
+      throw error;
+    }
+
+    const assignedCode = data?.task_code || basePayload.task_code;
+
+    // Auto-sync any custom category into tenant's synced category list
+    if (basePayload.category && !ALL_DELEGATION_CATEGORIES.some(c => c.toLowerCase() === basePayload.category.toLowerCase())) {
+      try {
+        await addTenantCustomDelegationCategory({
+          categoryName: basePayload.category,
+          createdByName: basePayload.delegated_by_name,
+          createdByEmail: basePayload.delegated_by_email
+        }, tenantId);
+      } catch (_) {}
+    }
 
     // Log creation activity
     await logTaskActivity({
@@ -64,34 +215,34 @@ export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_I
       actorName: taskData.delegated_by_name || 'Delegator',
       actorEmail: taskData.delegated_by_email || '',
       activityType: 'CREATED',
-      message: `Task delegated to ${taskData.assigned_to_name} with deadline ${new Date(payload.deadline).toLocaleString('en-IN')}`,
-      metadata: { priority: payload.priority, deadline: payload.deadline },
+      message: `Task ${assignedCode} delegated to ${taskData.assigned_to_name} (${priorityMeta.label}) with deadline ${new Date(basePayload.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`,
+      metadata: { priority: normalizedPriority, task_code: assignedCode, deadline: basePayload.deadline },
       tenantId
     });
 
     try {
       await logAuditAction({
         action: 'Create Delegation Task',
-        target: `Delegated "${payload.title}" (${payload.task_code}) to ${payload.assigned_to_name} [Priority: ${payload.priority}]`,
-        userEmail: payload.delegated_by_email,
-        userName: payload.delegated_by_name
+        target: `Delegated "${basePayload.title}" (${assignedCode}) to ${basePayload.assigned_to_name} [Priority: ${priorityMeta.label}]`,
+        userEmail: basePayload.delegated_by_email,
+        userName: basePayload.delegated_by_name
       });
     } catch (_) {}
 
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
-      const istDue = payload.deadline
-        ? new Date(payload.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
+      const istDue = basePayload.deadline
+        ? new Date(basePayload.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
         : '';
       await triggerPushAlert({
-        userIds: payload.assigned_to_id ? [payload.assigned_to_id] : [],
-        emails: payload.assigned_to_email ? [payload.assigned_to_email] : [],
-        excludeEmails: payload.delegated_by_email ? [payload.delegated_by_email] : [],
-        title: `🎯 New Task Assigned: ${payload.title}`,
-        body: `By ${payload.delegated_by_name} • Priority: ${payload.priority}${istDue ? ` • Due: ${istDue}` : ''}`,
+        userIds: basePayload.assigned_to_id ? [basePayload.assigned_to_id] : [],
+        emails: basePayload.assigned_to_email ? [basePayload.assigned_to_email] : [],
+        excludeEmails: basePayload.delegated_by_email ? [basePayload.delegated_by_email] : [],
+        title: `🎯 New Task Assigned (${assignedCode}): ${basePayload.title}`,
+        body: `By ${basePayload.delegated_by_name} • ${priorityMeta.icon} ${priorityMeta.label}${istDue ? ` • Due: ${istDue}` : ''}`,
         url: '/delegation',
         tag: `delegation-new-${id}`,
-        data: { type: 'delegation_assigned', taskId: String(id), taskCode }
+        data: { type: 'delegation_assigned', taskId: String(id), taskCode: assignedCode }
       });
     } catch (_) {}
 
@@ -138,7 +289,7 @@ export async function getDelegatedTasks({
     }
 
     if (priority && priority !== 'ALL') {
-      query = query.eq('priority', priority.toUpperCase());
+      query = query.in('priority', getDelegationPriorityFilterValues(priority));
     }
 
     const { data, error } = await query;
@@ -268,6 +419,40 @@ export async function updateTaskStatus({
       }
     } catch (_) {}
 
+    // Non-blocking Official Email Stage Automation for Delegation Tasks
+    try {
+      const upperStatus = String(status || '').toUpperCase();
+      const stageMap = {
+        COMPLETED: 'Task Completed / Closed',
+        REOPENED: 'Task Sent Back / Reopened',
+        REJECTED: 'Task Sent Back / Reopened',
+        SUBMITTED: 'Task Submitted for Verification'
+      };
+      const delegationStage = stageMap[upperStatus];
+      const recEmails = upperStatus === 'SUBMITTED'
+        ? [data?.delegated_by_email, data?.assigned_to_email].filter(Boolean)
+        : [data?.assigned_to_email, data?.delegated_by_email].filter(Boolean);
+      const uniqueEmails = Array.from(new Set(recEmails));
+      if (delegationStage && uniqueEmails.length > 0) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        await triggerEmailAutomationForModule({
+          moduleId: 'delegation',
+          stageName: delegationStage,
+          company: tenantId,
+          entityId: data?.id || taskId,
+          recipientEmails: uniqueEmails,
+          recipientName: data?.assigned_to_name || user?.name || 'Team Member',
+          entityData: {
+            task_title: data?.title || '',
+            task_code: data?.task_code || String(taskId),
+            stage: delegationStage,
+            due_date: data?.due_date || '',
+            delegated_by: data?.delegated_by_name || user?.name || ''
+          }
+        });
+      }
+    } catch (_) {}
+
     return { success: true, data };
   } catch (err) {
     console.error('Error updating task status:', err.message);
@@ -320,6 +505,30 @@ export async function verifyAndCompleteTask({
         userEmail: user?.email,
         userName: user?.name
       });
+    } catch (_) {}
+
+    // Non-blocking Official Email Stage Automation for Delegation Completed / Closed
+    try {
+      const recEmails = Array.from(new Set([data?.assigned_to_email, data?.delegated_by_email].filter(Boolean)));
+      if (recEmails.length > 0) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        await triggerEmailAutomationForModule({
+          moduleId: 'delegation',
+          stageName: 'Task Completed / Closed',
+          company: tenantId,
+          entityId: data?.id || taskId,
+          recipientEmails: recEmails,
+          recipientName: data?.assigned_to_name || user?.name || 'Team Member',
+          entityData: {
+            task_title: data?.title || '',
+            task_code: data?.task_code || String(taskId),
+            stage: 'Task Completed / Closed',
+            due_date: data?.due_date || '',
+            delegated_by: data?.delegated_by_name || user?.name || '',
+            remarks: feedbackRemarks || ''
+          }
+        });
+      }
     } catch (_) {}
 
     return { success: true, data };
@@ -390,6 +599,30 @@ export async function reopenTask({
         tag: `delegation-reopen-${taskId}`,
         data: { type: 'delegation_reopened', taskId: String(taskId) }
       });
+    } catch (_) {}
+
+    // Non-blocking Official Email Stage Automation for Delegation Reopened
+    try {
+      const recEmails = Array.from(new Set([data?.assigned_to_email, data?.delegated_by_email].filter(Boolean)));
+      if (recEmails.length > 0) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        await triggerEmailAutomationForModule({
+          moduleId: 'delegation',
+          stageName: 'Task Sent Back / Reopened',
+          company: tenantId,
+          entityId: data?.id || taskId,
+          recipientEmails: recEmails,
+          recipientName: data?.assigned_to_name || user?.name || 'Team Member',
+          entityData: {
+            task_title: data?.title || '',
+            task_code: data?.task_code || String(taskId),
+            stage: 'Task Sent Back / Reopened',
+            due_date: data?.due_date || '',
+            delegated_by: data?.delegated_by_name || user?.name || '',
+            remarks: remarks || ''
+          }
+        });
+      }
     } catch (_) {}
 
     return { success: true, data };
@@ -546,5 +779,92 @@ export async function getDelegationAnalytics(userEmail = '', tenantId = DEFAULT_
         delegatedTotal: 0, delegatedPendingReview: 0, delegatedCompleted: 0, delegatedOverdue: 0
       }
     };
+  }
+}
+
+// ==========================================
+// 5. TENANT CUSTOM CATEGORIES (AUTO-SYNC)
+// ==========================================
+
+function getDelegationCategoryStorageKey(tenantUuid) {
+  return `delegation_custom_categories_${tenantUuid}`;
+}
+
+export async function getTenantCustomDelegationCategories(tenantId = DEFAULT_TENANT_ID) {
+  const resolvedTenant = await resolveDbTenantUuid(tenantId);
+  const adminClient = getAdminClient();
+  try {
+    const { data, error } = await adminClient
+      .from('system_settings')
+      .select('value')
+      .eq('key', getDelegationCategoryStorageKey(resolvedTenant))
+      .maybeSingle();
+
+    if (error) {
+      console.warn('Could not load custom delegation categories:', error.message);
+      return { success: true, categories: [] };
+    }
+
+    const categories = mergeCustomCategories(data?.value?.categories || []);
+    return { success: true, categories };
+  } catch (err) {
+    console.warn('Error fetching custom delegation categories:', err.message);
+    return { success: true, categories: [] };
+  }
+}
+
+export async function addTenantCustomDelegationCategory(
+  { categoryName = '', createdByName = '', createdByEmail = '' } = {},
+  tenantId = DEFAULT_TENANT_ID
+) {
+  const cleanName = normalizeCustomCategoryName(categoryName);
+  if (!cleanName) {
+    return { success: false, error: 'Category name cannot be empty.' };
+  }
+
+  const coreMatch = ALL_DELEGATION_CATEGORIES.find(c => c.toLowerCase() === cleanName.toLowerCase());
+  const resolvedTenant = await resolveDbTenantUuid(tenantId);
+  const adminClient = getAdminClient();
+  const storageKey = getDelegationCategoryStorageKey(resolvedTenant);
+
+  try {
+    const { data: existingRow } = await adminClient
+      .from('system_settings')
+      .select('value')
+      .eq('key', storageKey)
+      .maybeSingle();
+
+    const existingList = mergeCustomCategories(existingRow?.value?.categories || []);
+    if (coreMatch) {
+      return { success: true, category: coreMatch, categories: existingList, alreadyExists: true };
+    }
+
+    const customMatch = existingList.find(c => c.toLowerCase() === cleanName.toLowerCase());
+    if (customMatch) {
+      return { success: true, category: customMatch, categories: existingList, alreadyExists: true };
+    }
+
+    const updatedCategories = mergeCustomCategories([...existingList, cleanName]);
+    const nowIso = new Date().toISOString();
+
+    const { error: upsertErr } = await adminClient
+      .from('system_settings')
+      .upsert({
+        key: storageKey,
+        value: {
+          tenant_id: resolvedTenant,
+          categories: updatedCategories,
+          updated_at: nowIso,
+          last_added_by: createdByName || createdByEmail || 'Employee'
+        },
+        updated_at: nowIso
+      }, { onConflict: 'key' });
+
+    if (upsertErr) throw upsertErr;
+
+    return { success: true, category: cleanName, categories: updatedCategories, alreadyExists: false };
+  } catch (err) {
+    console.warn('Error saving custom delegation category:', err.message);
+    return { success: false, error: err.message };
   }
 }
