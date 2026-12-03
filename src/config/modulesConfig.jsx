@@ -480,6 +480,7 @@ export const MODULES_CONFIG = [
       { id: 'smtp', label: '⚙️ SMTP Server Settings' },
       { id: 'templates', label: '📝 Email Templates' },
       { id: 'automations', label: '⚡ Stage Automations' },
+      { id: 'campaigns', label: '📢 Broadcast Campaigns' },
       { id: 'test', label: '🚀 Live Email Test' },
       { id: 'logs', label: '📜 Sent History' }
     ],
@@ -487,6 +488,7 @@ export const MODULES_CONFIG = [
       { id: 'smtp', label: 'SMTP Server Settings' },
       { id: 'templates', label: 'Email Templates' },
       { id: 'automations', label: 'Stage Automations' },
+      { id: 'campaigns', label: 'Broadcast Campaigns' },
       { id: 'test', label: 'Live Email Test' },
       { id: 'logs', label: 'Sent History' }
     ],

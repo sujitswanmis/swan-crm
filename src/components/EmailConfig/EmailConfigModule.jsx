@@ -7,8 +7,11 @@ import {
   RefreshCw, Shield, Key, Eye, EyeOff, Server, Play, Clock, 
   Sparkles, Briefcase, Database, Tag, Copy, Check, ChevronRight, X,
   LayoutGrid, List, ChevronLeft, ChevronsLeft, ChevronsRight, CheckSquare, Square,
-  Search, Star, Building2, Smartphone, Monitor, MousePointer, Activity, MapPin, Sliders
+  Search, Star, Building2, Smartphone, Monitor, MousePointer, Activity, MapPin, Sliders,
+  Repeat, Zap, Filter
 } from 'lucide-react';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import EmailCampaignStudio from '@/components/EmailConfig/EmailCampaignStudio';
 import { 
   getEmailConfig, 
   saveEmailConfig, 
@@ -35,9 +38,223 @@ const ALL_EMAIL_CONFIG_TABS = [
   { id: 'smtp', label: '⚙️ SMTP Server Settings' },
   { id: 'templates', label: '📝 Email Templates' },
   { id: 'automations', label: '⚡ Stage Automations' },
+  { id: 'campaigns', label: '📢 Broadcast Campaigns' },
   { id: 'test', label: '🚀 Live Email Test' },
   { id: 'logs', label: '📜 Sent History' }
 ];
+
+const EMAIL_MODULE_CATEGORIES = [
+  { id: 'leads', label: 'Lead Management', icon: '🎯', defaultRecipient: 'lead_business_email', color: '#10b981' },
+  { id: 'party', label: 'Party Master', icon: '🏢', defaultRecipient: 'party_business_email', color: '#0284c7' },
+  { id: 'end_customers', label: 'End Customer Master', icon: '🚜', defaultRecipient: 'end_customer_p1', color: '#16a34a' },
+  { id: 'orders', label: 'Order to Delivery Pipeline', icon: '🚚', defaultRecipient: 'order_party_email', color: '#3b82f6' },
+  { id: 'complaints', label: 'Complaint Management', icon: '⚠️', defaultRecipient: 'complaint_end_customer', color: '#ef4444' },
+  { id: 'delegation', label: 'Delegation Tasks', icon: '📋', defaultRecipient: 'assignee_employee', color: '#8b5cf6' },
+  { id: 'attendance', label: 'Smart Attendance & Punch', icon: '⏱️', defaultRecipient: 'employee', color: '#f59e0b' },
+  { id: 'leaves', label: 'Leaves & Regularization', icon: '🏖️', defaultRecipient: 'employee', color: '#06b6d4' },
+  { id: 'recruitment', label: 'Recruitment Hub', icon: '🧑‍💼', defaultRecipient: 'candidate', color: '#ec4899' },
+  { id: 'general', label: 'General & Broadcast', icon: '📢', defaultRecipient: 'party_business_email', color: '#64748b' },
+];
+
+const EMAIL_MODULE_RECIPIENT_OPTIONS = {
+  leads: [
+    { id: 'lead_business_email', label: 'Official Business Email (1st Priority, fallback CP1)', icon: '🏢' },
+    { id: 'lead_cp1_email', label: 'Contact Person 1 - CP1 Email (2nd Priority)', icon: '👤' },
+    { id: 'lead_cp2_email', label: 'Contact Person 2 - CP2 Email (3rd Priority)', icon: '👥' },
+    { id: 'lead_cp3_email', label: 'Contact Person 3 - CP3 Email (4th Priority)', icon: '👥' },
+    { id: 'lead_all_emails', label: 'All Available Lead Emails (Multi-Send)', icon: '📢' },
+  ],
+  party: [
+    { id: 'party_business_email', label: 'Party Official Email (1st Priority, fallback CP1)', icon: '🏢' },
+    { id: 'party_cp1_email', label: 'Party Primary Contact CP1 Email', icon: '👤' },
+    { id: 'party_all_emails', label: 'All Party Emails (Multi-Send)', icon: '📢' },
+  ],
+  end_customers: [
+    { id: 'end_customer_p1', label: 'End Customer Primary Email 1', icon: '🚜' },
+    { id: 'end_customer_p2', label: 'End Customer Alternate Email', icon: '📧' },
+    { id: 'end_customer_all', label: 'Both Primary & Alternate Emails', icon: '📢' },
+  ],
+  orders: [
+    { id: 'order_party_email', label: 'Party Business Email (Order Billing/Dispatch)', icon: '🏢' },
+    { id: 'order_party_cp1', label: 'Order Desk Primary Contact Email', icon: '👤' },
+    { id: 'order_party_all', label: 'All Order Party Contacts', icon: '📢' },
+  ],
+  complaints: [
+    { id: 'complaint_end_customer', label: 'End Customer Primary Email', icon: '🚜' },
+    { id: 'complaint_party_email', label: 'Linked Party / Dealer Email', icon: '🏢' },
+    { id: 'complaint_all_concerned', label: 'All Concerned (Customer + Dealer)', icon: '📢' },
+  ],
+  delegation: [
+    { id: 'assignee_employee', label: 'Task Assignee Official Email', icon: '🧑‍💼' },
+    { id: 'delegator_hod', label: 'Delegator / HOD Email', icon: '👔' },
+  ],
+  attendance: [
+    { id: 'employee', label: 'Employee Official Email', icon: '🧑‍💼' },
+    { id: 'hod', label: 'HOD / Reporting Manager Email', icon: '👔' },
+  ],
+  leaves: [
+    { id: 'employee', label: 'Applicant Staff Email', icon: '🧑‍💼' },
+    { id: 'hod', label: 'Approving Manager / HOD Email', icon: '👔' },
+  ],
+  recruitment: [
+    { id: 'candidate', label: 'Job Candidate Email', icon: '🎓' },
+    { id: 'recruiter_hr', label: 'HR / Recruiter Email', icon: '🧑‍💼' },
+  ],
+  general: [
+    { id: 'party_business_email', label: 'Party Business Email', icon: '🏢' },
+    { id: 'end_customer_p1', label: 'End Customer Email', icon: '🚜' },
+    { id: 'employee', label: 'Internal Team Email', icon: '🧑‍💼' },
+    { id: 'general_all', label: 'All Entities Broadcast', icon: '📢' },
+  ],
+};
+
+const EMAIL_AUTOMATION_MODULE_STAGES = {
+  party: [
+    'Party Onboarded / Registered',
+    'KYC & GST Approved',
+    'Credit Limit Updated',
+    'Order Placed / Invoice Raised',
+    'Payment Overdue Reminder',
+    'Price List / Catalog Updated',
+  ],
+  end_customers: [
+    'Machine Purchased / Registered',
+    'Installation & Commissioning Done',
+    'Free Service Due Reminder',
+    'AMC Renewal Reminder',
+    'Warranty Expiring Soon',
+    'Festival / Seasonal Greeting',
+  ],
+  orders: [
+    'S01 - Order Confirmation',
+    'S02 - Advance Payment Receipt',
+    'S03 - Technical Approval',
+    'S04 - Dispatch Planning',
+    'S05 - Material Allocation',
+    'S06 - Quality Check & Packing',
+    'S07 - Transport Booking',
+    'S08 - Dispatched / LR Shared',
+    'S09 - In Transit Tracking',
+    'S10 - Reached Destination Hub',
+    'S11 - Balance Payment Reminder',
+    'S12 - Delivered to Party',
+    'S13 - Post-Delivery Feedback & Installation',
+  ],
+  complaints: [
+    'C01 - Complaint Registered',
+    'C02 - Technician / Team Assigned',
+    'C03 - Field Visit Scheduled',
+    'C04 - Parts Dispatched / Under Repair',
+    'C05 - Resolved & Closed',
+    'C06 - Feedback Requested',
+  ],
+  delegation: [
+    'Task Assigned to Assignee',
+    'Task Due Today Reminder',
+    'Task Overdue Escalation',
+    'Task Completed / Closed',
+    'Task Sent Back / Reopened',
+  ],
+  attendance: [
+    'Daily Morning Punch-In Reminder',
+    'Missed Punch-In Alert',
+    'Late Arrival Notification',
+    'Missed Punch-Out Reminder',
+    'Daily Attendance Summary',
+  ],
+  leaves: [
+    'Leave / Regularization Applied',
+    'Leave Approved by HOD',
+    'Leave Rejected by HOD',
+    'Upcoming Approved Leave Reminder',
+  ],
+  recruitment: [
+    'S00 - Requirements Received',
+    'S01 - JDs Prepared & Posted',
+    'S02 - Resume Filtered',
+    'S03 - Interview Executed',
+    'S04 - Test Result Updated',
+    'S07 - Shortlisted',
+    'S08 - LOI Released',
+    'S09 - Joined',
+  ],
+  general: [
+    'Daily Scheduled Digest',
+    'Weekly Scheduled Update',
+    'Monthly Scheduled Notice',
+    'Manual / Event Trigger',
+  ],
+};
+
+function getEmailCategoryMeta(catId) {
+  return EMAIL_MODULE_CATEGORIES.find(c => c.id === catId) || EMAIL_MODULE_CATEGORIES[0];
+}
+
+function getEmailRecipientsForCategory(catId) {
+  return EMAIL_MODULE_RECIPIENT_OPTIONS[catId] || EMAIL_MODULE_RECIPIENT_OPTIONS.leads;
+}
+
+function getEmailRecipientMeta(recId, catId = null) {
+  if (catId && EMAIL_MODULE_RECIPIENT_OPTIONS[catId]) {
+    const found = EMAIL_MODULE_RECIPIENT_OPTIONS[catId].find(r => r.id === recId);
+    if (found) return found;
+  }
+  for (const key of Object.keys(EMAIL_MODULE_RECIPIENT_OPTIONS)) {
+    const found = EMAIL_MODULE_RECIPIENT_OPTIONS[key].find(r => r.id === recId);
+    if (found) return found;
+  }
+  return { id: recId || 'default', label: recId || 'Default Contact', icon: '📧' };
+}
+
+function parseEmailAutomationStage(rawStageName, pipelineFallback = null) {
+  const raw = String(rawStageName || '').trim();
+  const match = raw.match(/^\[([A-Z_]+)(?:\|([a-z0-9_]+))?\]\s*(.*)$/i);
+  if (match) {
+    const candidateMod = String(match[1] || '').toLowerCase();
+    const catMeta = EMAIL_MODULE_CATEGORIES.find(c => c.id === candidateMod);
+    if (catMeta) {
+      return {
+        moduleId: catMeta.id,
+        recipientId: match[2] ? match[2].toLowerCase() : catMeta.defaultRecipient,
+        stageLabel: (match[3] || '').trim(),
+      };
+    }
+  }
+  const fallbackMod = pipelineFallback === 'recruiter' ? 'recruitment' : 'leads';
+  return {
+    moduleId: fallbackMod,
+    recipientId: getEmailCategoryMeta(fallbackMod).defaultRecipient,
+    stageLabel: raw,
+  };
+}
+
+function encodeEmailAutomationStage(moduleId, recipientId, rawStage) {
+  const cleanStage = parseEmailAutomationStage(rawStage).stageLabel || String(rawStage || '').trim();
+  if (!cleanStage) return '';
+  const mod = moduleId || 'leads';
+  const defaultRec = getEmailCategoryMeta(mod).defaultRecipient;
+  const rec = recipientId || defaultRec;
+  if (mod === 'leads' && rec === defaultRec) {
+    return cleanStage;
+  }
+  return `[${mod.toUpperCase()}|${rec}] ${cleanStage}`;
+}
+
+function mapTemplateToEmailModuleId(tpl) {
+  if (!tpl) return 'leads';
+  const pipe = String(tpl.target_pipeline || '').toLowerCase();
+  const cat = String(tpl.category || '').toLowerCase();
+  if (pipe === 'recruiter' || cat.includes('hr') || cat.includes('recruit')) return 'recruitment';
+  if (cat.includes('party') || cat.includes('dealer')) return 'party';
+  if (cat.includes('order')) return 'orders';
+  if (cat.includes('complaint') || cat.includes('support')) return 'complaints';
+  if (cat.includes('end customer') || cat.includes('service')) return 'end_customers';
+  if (cat.includes('attendance')) return 'attendance';
+  if (cat.includes('leave')) return 'leaves';
+  if (cat.includes('delegation')) return 'delegation';
+  if (cat.includes('general') || cat.includes('newsletter') || cat.includes('promo')) return 'general';
+  return 'leads';
+}
 
 const SMTP_PRESETS = [
   {
@@ -129,6 +346,7 @@ export default function EmailConfigModule({
   userRole = '', 
   userCompany = '', 
   isMasterAdmin = false,
+  tenantId = null,
   initialTab = null,
   onSubTabChange = null
 }) {
@@ -243,6 +461,7 @@ export default function EmailConfigModule({
   // Templates State
   const [templates, setTemplates] = useState([]);
   const [templateFilter, setTemplateFilter] = useState('all');
+  const [templateModuleFilter, setTemplateModuleFilter] = useState('ALL');
   const [templateBranchFilter, setTemplateBranchFilter] = useState('all');
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [templateModalTab, setTemplateModalTab] = useState('editor'); // 'editor' | 'preview'
@@ -251,6 +470,8 @@ export default function EmailConfigModule({
   const [currentTemplate, setCurrentTemplate] = useState({
     id: '',
     category: 'Sales Pipeline',
+    module_category: 'leads',
+    default_recipient: 'lead_business_email',
     template_type: 'marketing', // 'plain' | 'marketing' | 'custom_html'
     design_preset: 'marketing',
     template_name: '',
@@ -365,8 +586,20 @@ export default function EmailConfigModule({
     is_active: true,
     stage_name: '',
     template_id: '',
+    smtp_account_id: '',
     frequency: 'Once'
   });
+  const [autoModule, setAutoModule] = useState('leads');
+  const [autoRecipient, setAutoRecipient] = useState('lead_business_email');
+  const [autoRawStage, setAutoRawStage] = useState('');
+  const [showAllAutoCategoryTemplates, setShowAllAutoCategoryTemplates] = useState(false);
+  const [autoSearch, setAutoSearch] = useState('');
+  const [autoModuleFilter, setAutoModuleFilter] = useState('ALL');
+  const [autoCompanyFilter, setAutoCompanyFilter] = useState('ALL');
+  const [autoStatusFilter, setAutoStatusFilter] = useState('ALL');
+  const [autoFrequencyFilter, setAutoFrequencyFilter] = useState('ALL');
+  const [autoPage, setAutoPage] = useState(1);
+  const [autoPageSize, setAutoPageSize] = useState(15);
 
   // Column Resizing for Automations Table (Mandatory Lead Data Pattern)
   const [autoColWidths, setAutoColWidths] = useState(() => {
@@ -437,6 +670,14 @@ export default function EmailConfigModule({
 
   // Logs State
   const [logs, setLogs] = useState([]);
+  const [logSearch, setLogSearch] = useState('');
+  const [logStatusFilter, setLogStatusFilter] = useState('ALL');
+  const [logDatePreset, setLogDatePreset] = useState('ALL');
+  const [logCustomFrom, setLogCustomFrom] = useState('');
+  const [logCustomTo, setLogCustomTo] = useState('');
+  const [logModuleFilter, setLogModuleFilter] = useState('ALL');
+  const [logPage, setLogPage] = useState(1);
+  const [logPageSize, setLogPageSize] = useState(15);
 
   // Test Email State (Tab 4)
   const [testEmailRecipient, setTestEmailRecipient] = useState('');
@@ -706,7 +947,7 @@ export default function EmailConfigModule({
   const handleDeleteSmtpAccount = async (accId, accName) => {
     if (!confirm(`Are you sure you want to delete SMTP Server "${accName}"?`)) return;
     try {
-      const res = await deleteSmtpAccount(accId);
+      const res = await deleteSmtpAccount(accId, getActiveComp());
       if (res.success) {
         setSaveSuccessMsg(`SMTP Server "${accName}" deleted.`);
         await loadConfig();
@@ -721,7 +962,7 @@ export default function EmailConfigModule({
 
   const handleSetDefaultSmtp = async (accId, accName) => {
     try {
-      const res = await setDefaultSmtpAccount(accId);
+      const res = await setDefaultSmtpAccount(accId, getActiveComp());
       if (res.success) {
         setSaveSuccessMsg(`Set "${accName}" as default primary SMTP server.`);
         await loadConfig();
@@ -767,7 +1008,14 @@ export default function EmailConfigModule({
     setTestModalSending(true);
     setTestModalResult(null);
     try {
-      const res = await sendTestEmail(testModalRecipient, testModalAccount);
+      const res = await sendTestEmail(
+        testModalRecipient,
+        testModalAccount,
+        testModalAccount?.id || null,
+        null,
+        null,
+        getActiveComp()
+      );
       if (res.success) {
         setTestModalResult({ success: true, message: res.message });
         loadConfig();
@@ -836,6 +1084,7 @@ export default function EmailConfigModule({
   const filteredTemplates = templates.filter(t => {
     if (templateFilter === 'sales' && !(t.target_pipeline === 'sales' || t.category === 'Sales Pipeline')) return false;
     if (templateFilter === 'recruiter' && !(t.target_pipeline === 'recruiter' || t.category === 'HR & Recruitment')) return false;
+    if (templateModuleFilter !== 'ALL' && mapTemplateToEmailModuleId(t) !== templateModuleFilter) return false;
     if (templateBranchFilter !== 'all' && (t.branch || 'All Branches') !== templateBranchFilter) return false;
 
     if (!templateSearch.trim()) return true;
@@ -851,15 +1100,15 @@ export default function EmailConfigModule({
     );
   });
 
-  const totalTemplatePages = Math.max(1, Math.ceil(filteredTemplates.length / templatePerPage));
-  const paginatedTemplates = filteredTemplates.slice(
-    (templatePage - 1) * templatePerPage,
-    templatePage * templatePerPage
-  );
+  const isAllTemplatesPerPage = Number(templatePerPage) >= 100000;
+  const totalTemplatePages = isAllTemplatesPerPage ? 1 : Math.max(1, Math.ceil(filteredTemplates.length / templatePerPage));
+  const paginatedTemplates = isAllTemplatesPerPage
+    ? filteredTemplates
+    : filteredTemplates.slice((templatePage - 1) * templatePerPage, templatePage * templatePerPage);
 
   useEffect(() => {
     setTemplatePage(1);
-  }, [templateFilter, templateBranchFilter, templateSearch, templatePerPage]);
+  }, [templateFilter, templateModuleFilter, templateBranchFilter, templateSearch, templatePerPage]);
 
   const handlePerPageChange = (size) => {
     setTemplatePerPage(size);
@@ -910,7 +1159,11 @@ export default function EmailConfigModule({
     const targetTenant = tenantsList.find(t => t.id === selectedTenantId) || null;
     const comp = targetTenant ? (targetTenant.name || targetTenant.tenant_code) : (userCompany || 'New Swan Group');
     setModalTenantId(selectedTenantId || '');
-    const pipe = pipelineOverride || (templateFilter === 'recruiter' ? 'recruiter' : 'sales');
+    const pipe = pipelineOverride || (templateModuleFilter === 'recruitment' || templateFilter === 'recruiter' ? 'recruiter' : 'sales');
+    const modId = pipelineOverride
+      ? (pipelineOverride === 'recruiter' ? 'recruitment' : 'leads')
+      : (templateModuleFilter !== 'ALL' ? templateModuleFilter : (pipe === 'recruiter' ? 'recruitment' : 'leads'));
+    const catMeta = getEmailCategoryMeta(modId);
 
     try {
       const bRes = await getTenantBranches(targetTenant ? (targetTenant.name || targetTenant.id) : comp);
@@ -925,7 +1178,9 @@ export default function EmailConfigModule({
 
     setCurrentTemplate({
       id: '',
-      category: pipe === 'recruiter' ? 'HR & Recruitment' : 'Sales Pipeline',
+      category: modId === 'leads' ? 'Sales Pipeline' : (modId === 'recruitment' ? 'HR & Recruitment' : catMeta.label),
+      module_category: modId,
+      default_recipient: catMeta.defaultRecipient,
       template_type: 'marketing',
       design_preset: 'drag_drop',
       template_name: '',
@@ -941,7 +1196,7 @@ export default function EmailConfigModule({
       cta_button_color: '#2563eb',
       coupon_code: 'VIP-SAVE30',
       target_pipeline: pipe,
-      target_stage: pipe === 'recruiter' ? 'S03' : '01 - New Stage',
+      target_stage: pipe === 'recruiter' ? 'S03' : (modId === 'leads' ? '01 - New Stage' : ((EMAIL_AUTOMATION_MODULE_STAGES[modId] && EMAIL_AUTOMATION_MODULE_STAGES[modId][0]) || '01 - New Stage')),
       target_tenant_id: selectedTenantId || '',
       client_name: comp,
       branch: 'All Branches'
@@ -979,9 +1234,13 @@ export default function EmailConfigModule({
     }
 
     const isCustomHtml = tpl.design_preset === 'custom_html' || tpl.template_type === 'custom_html';
+    const inferredMod = tpl.module_category || mapTemplateToEmailModuleId(tpl);
+    const inferredRec = tpl.default_recipient || getEmailCategoryMeta(inferredMod).defaultRecipient;
 
     setCurrentTemplate({
       ...tpl,
+      module_category: inferredMod,
+      default_recipient: inferredRec,
       template_type: isCustomHtml ? 'custom_html' : 'marketing',
       design_preset: isCustomHtml ? 'custom_html' : 'drag_drop',
       badge_text: tpl.badge_text || '',
@@ -1034,7 +1293,14 @@ export default function EmailConfigModule({
     try {
       const targetAccount = smtpAccounts.find(a => a.id === selectedTestSmtpId) || smtp;
       const targetComp = getActiveComp();
-      const res = await sendTestEmail(testEmailRecipient, targetAccount, testSelectedTemplateId, targetComp);
+      const res = await sendTestEmail(
+        testEmailRecipient,
+        targetAccount,
+        targetAccount?.id || null,
+        testSelectedTemplateId || null,
+        null,
+        targetComp
+      );
       if (res.success) {
         setTestResult({ success: true, message: res.message });
         loadConfig();
@@ -1118,9 +1384,78 @@ export default function EmailConfigModule({
     }
   };
 
+  const handleOpenCreateAuto = () => {
+    const defMod = 'leads';
+    setAutoModule(defMod);
+    setAutoRecipient(getEmailCategoryMeta(defMod).defaultRecipient);
+    setAutoRawStage('');
+    setShowAllAutoCategoryTemplates(false);
+    setCurrentAuto({
+      id: '',
+      name: '',
+      company: 'All',
+      is_active: true,
+      stage_name: '',
+      template_id: templates[0]?.id || '',
+      smtp_account_id: '',
+      frequency: 'Once'
+    });
+    setShowAutoForm(true);
+  };
+
+  const handleOpenEditAuto = (auto) => {
+    const rawStage = auto.stage_name || auto.stage_id || '';
+    const parsed = parseEmailAutomationStage(rawStage, auto.pipeline);
+    setAutoModule(parsed.moduleId);
+    setAutoRecipient(parsed.recipientId);
+    setAutoRawStage(parsed.stageLabel);
+    setShowAllAutoCategoryTemplates(false);
+    setCurrentAuto({
+      id: auto.id,
+      name: auto.name || '',
+      company: auto.company || 'All',
+      is_active: auto.is_active !== false,
+      stage_name: rawStage,
+      template_id: auto.template_id || '',
+      smtp_account_id: auto.smtp_account_id || '',
+      frequency: auto.frequency || 'Once'
+    });
+    setShowAutoForm(true);
+  };
+
+  const handleSelectAutoModule = (nextMod) => {
+    const defRec = getEmailCategoryMeta(nextMod).defaultRecipient;
+    setAutoModule(nextMod);
+    setAutoRecipient(defRec);
+    setAutoRawStage('');
+    setCurrentAuto(prev => ({
+      ...prev,
+      stage_name: ''
+    }));
+  };
+
+  const handleSelectAutoRawStage = (nextRawStage) => {
+    setAutoRawStage(nextRawStage);
+    setCurrentAuto(prev => ({
+      ...prev,
+      stage_name: encodeEmailAutomationStage(autoModule, autoRecipient, nextRawStage)
+    }));
+  };
+
+  const handleSelectAutoRecipient = (nextRec) => {
+    setAutoRecipient(nextRec);
+    setCurrentAuto(prev => ({
+      ...prev,
+      stage_name: autoRawStage ? encodeEmailAutomationStage(autoModule, nextRec, autoRawStage) : ''
+    }));
+  };
+
   const handleSaveAutomation = async () => {
-    if (!currentAuto.stage_name) {
-      alert('Please select a target CRM Stage for this automation rule.');
+    const finalStageName = autoRawStage
+      ? encodeEmailAutomationStage(autoModule, autoRecipient, autoRawStage)
+      : currentAuto.stage_name;
+    if (!finalStageName) {
+      alert('Please select a target CRM Stage or Trigger Event for this automation rule.');
       return;
     }
     if (!currentAuto.template_id) {
@@ -1130,15 +1465,19 @@ export default function EmailConfigModule({
     setSaving(true);
     try {
       const targetComp = getActiveComp();
+      const catMeta = getEmailCategoryMeta(autoModule);
       const autoData = {
         ...currentAuto,
-        name: currentAuto.name?.trim() || `${currentAuto.company || 'All'} - ${currentAuto.stage_name}`,
-        stage_id: currentAuto.stage_name,
-        stage_label: currentAuto.stage_name
+        pipeline: autoModule === 'recruitment' ? 'recruiter' : 'sales',
+        name: currentAuto.name?.trim() || `${catMeta.label} (${currentAuto.company || 'All'}) - ${autoRawStage || finalStageName}`,
+        stage_name: finalStageName,
+        stage_id: finalStageName,
+        stage_label: autoRawStage || finalStageName
       };
       const res = await saveEmailAutomation(autoData, targetComp);
       if (res.success) {
         setShowAutoForm(false);
+        setAutoRawStage('');
         setCurrentAuto({
           id: '',
           name: '',
@@ -1146,6 +1485,7 @@ export default function EmailConfigModule({
           is_active: true,
           stage_name: '',
           template_id: '',
+          smtp_account_id: '',
           frequency: 'Once'
         });
         setSaveSuccessMsg('Stage automation rule saved successfully!');
@@ -1251,6 +1591,7 @@ export default function EmailConfigModule({
           { id: 'smtp', label: '⚙️ SMTP Server Settings', count: smtpAccounts.length },
           { id: 'templates', label: '📝 Email Templates', count: templates.length },
           { id: 'automations', label: '⚡ Stage Automations', count: automations.length },
+          { id: 'campaigns', label: '📢 Broadcast Campaigns', count: null },
           { id: 'test', label: '🚀 Live Email Test', count: null },
           { id: 'logs', label: '📜 Sent History', count: logs.length }
         ].filter(tab => visibleTabs.some(vt => vt.id === tab.id)).map(tab => (
@@ -1678,6 +2019,32 @@ export default function EmailConfigModule({
                       );
                     })
                     .filter(Boolean)}
+                </select>
+              </div>
+
+              {/* 10 CRM Modules Filter Dropdown */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
+                <Filter size={14} style={{ color: 'var(--text-secondary)' }} />
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Module:</span>
+                <select
+                  value={templateModuleFilter}
+                  onChange={(e) => setTemplateModuleFilter(e.target.value)}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    fontSize: '0.8rem',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    outline: 'none'
+                  }}
+                >
+                  <option value="ALL">🧩 All Modules (10)</option>
+                  {EMAIL_MODULE_CATEGORIES.map(cat => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.icon} {cat.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -2125,10 +2492,10 @@ export default function EmailConfigModule({
 
           {/* 2. TABLE / SELECTION LIST VIEW (MANDATORY LEAD DATA COLUMN RESIZING PATTERN) */}
           {filteredTemplates.length > 0 && templateViewMode === 'table' && (
-            <div style={{ overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '10px', backgroundColor: 'var(--bg-surface)' }}>
+            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 320px)', minHeight: '380px', border: '1px solid var(--border-light)', borderRadius: '10px 10px 0 0', backgroundColor: 'var(--bg-surface)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', tableLayout: 'fixed' }}>
-                <thead>
-                  <tr style={{ borderBottom: '2px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', textAlign: 'left', color: 'var(--text-secondary)' }}>
+                <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                  <tr style={{ borderBottom: '2px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', textAlign: 'left', color: 'var(--text-secondary)' }}>
                     
                     {/* Checkbox Header */}
                     <th style={{ width: `${emailColWidths.select}px`, padding: '0.75rem 0.6rem', textAlign: 'center', position: 'relative' }}>
@@ -2364,148 +2731,21 @@ export default function EmailConfigModule({
             </div>
           )}
 
-          {/* PAGINATION NAVIGATION BAR */}
+          {/* PAGINATION NAVIGATION BAR (Config Master StandardTablePagination) */}
           {filteredTemplates.length > 0 && (
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '1rem',
-              marginTop: '0.5rem',
-              padding: '0.85rem 1.15rem',
-              backgroundColor: 'var(--bg-primary)',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)'
-            }}>
-              <div style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                Showing <strong>{(templatePage - 1) * templatePerPage + 1}</strong> to <strong>{Math.min(templatePage * templatePerPage, filteredTemplates.length)}</strong> of <strong>{filteredTemplates.length}</strong> template(s)
-                {templateSearch && <span> (filtered from {templates.length} total)</span>}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => setTemplatePage(1)}
-                  disabled={templatePage === 1}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: templatePage === 1 ? 'var(--text-tertiary, #9ca3af)' : 'var(--text-primary)',
-                    cursor: templatePage === 1 ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    fontSize: '0.78rem',
-                    fontWeight: 600
-                  }}
-                  title="First Page"
-                >
-                  <ChevronsLeft size={14} /> First
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTemplatePage(prev => Math.max(1, prev - 1))}
-                  disabled={templatePage === 1}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: templatePage === 1 ? 'var(--text-tertiary, #9ca3af)' : 'var(--text-primary)',
-                    cursor: templatePage === 1 ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    fontSize: '0.78rem',
-                    fontWeight: 600
-                  }}
-                  title="Previous Page"
-                >
-                  <ChevronLeft size={14} /> Prev
-                </button>
-
-                {/* NUMBERED PAGE PILLS WITH ELLIPSIS */}
-                {Array.from({ length: totalTemplatePages }, (_, i) => i + 1)
-                  .filter(p => p === 1 || p === totalTemplatePages || Math.abs(p - templatePage) <= 1)
-                  .reduce((acc, p, idx, arr) => {
-                    if (idx > 0 && p - arr[idx - 1] > 1) {
-                      acc.push('ellipsis-' + p);
-                    }
-                    acc.push(p);
-                    return acc;
-                  }, [])
-                  .map(item => {
-                    if (typeof item === 'string' && item.startsWith('ellipsis')) {
-                      return <span key={item} style={{ padding: '0 0.35rem', color: 'var(--text-secondary)' }}>...</span>;
-                    }
-                    const isCurrent = item === templatePage;
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setTemplatePage(item)}
-                        style={{
-                          minWidth: '32px',
-                          height: '32px',
-                          borderRadius: '4px',
-                          border: isCurrent ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                          backgroundColor: isCurrent ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface)',
-                          color: isCurrent ? '#fff' : 'var(--text-primary)',
-                          fontWeight: isCurrent ? 700 : 500,
-                          fontSize: '0.82rem',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-
-                <button
-                  type="button"
-                  onClick={() => setTemplatePage(prev => Math.min(totalTemplatePages, prev + 1))}
-                  disabled={templatePage === totalTemplatePages}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: templatePage === totalTemplatePages ? 'var(--text-tertiary, #9ca3af)' : 'var(--text-primary)',
-                    cursor: templatePage === totalTemplatePages ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    fontSize: '0.78rem',
-                    fontWeight: 600
-                  }}
-                  title="Next Page"
-                >
-                  Next <ChevronRight size={14} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTemplatePage(totalTemplatePages)}
-                  disabled={templatePage === totalTemplatePages}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: templatePage === totalTemplatePages ? 'var(--text-tertiary, #9ca3af)' : 'var(--text-primary)',
-                    cursor: templatePage === totalTemplatePages ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    fontSize: '0.78rem',
-                    fontWeight: 600
-                  }}
-                  title="Last Page"
-                >
-                  Last <ChevronsRight size={14} />
-                </button>
-              </div>
-            </div>
+            <StandardTablePagination
+              currentPage={templatePage}
+              totalRecords={filteredTemplates.length}
+              pageSize={templatePerPage}
+              onPageChange={setTemplatePage}
+              onPageSizeChange={handlePerPageChange}
+              style={{
+                marginTop: templateViewMode === 'grid' ? '0.75rem' : 0,
+                borderRadius: templateViewMode === 'table' ? '0 0 10px 10px' : '10px',
+                border: '1px solid var(--border-light)',
+                borderTop: templateViewMode === 'table' ? 'none' : '1px solid var(--border-light)'
+              }}
+            />
           )}
         </div>
       )}
@@ -2513,34 +2753,48 @@ export default function EmailConfigModule({
       {/* ========================================================================= */}
       {/* TAB 3: STAGE-BASED AUTOMATION RULES */}
       {/* ========================================================================= */}
-      {activeTab === 'automations' && visibleTabs.some(vt => vt.id === 'automations') && (
+      {/* TAB 3: STAGE-BASED AUTOMATION RULES (10 CRM MODULES - WHATSAPP PARITY) */}
+      {/* ========================================================================= */}
+      {activeTab === 'automations' && visibleTabs.some(vt => vt.id === 'automations') && (() => {
+        const filteredEmailAutomations = automations.filter(auto => {
+          const parsedStage = parseEmailAutomationStage(auto.stage_name || auto.stage_id || auto.stage_label || '', auto.pipeline);
+          const catMeta = getEmailCategoryMeta(parsedStage.moduleId);
+          if (autoSearch.trim()) {
+            const q = autoSearch.toLowerCase().trim();
+            const tplObj = templates.find(t => t.id === auto.template_id);
+            const hay = `${auto.name || ''} ${parsedStage.stageLabel} ${catMeta.label} ${auto.company || ''} ${tplObj?.template_name || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          if (autoModuleFilter !== 'ALL' && parsedStage.moduleId !== autoModuleFilter) return false;
+          if (autoCompanyFilter !== 'ALL' && String(auto.company || 'All').toLowerCase() !== autoCompanyFilter.toLowerCase()) return false;
+          if (autoStatusFilter === 'ACTIVE' && auto.is_active === false) return false;
+          if (autoStatusFilter === 'PAUSED' && auto.is_active !== false) return false;
+          if (autoFrequencyFilter !== 'ALL' && String(auto.frequency || 'Once').toLowerCase() !== autoFrequencyFilter.toLowerCase()) return false;
+          return true;
+        });
+
+        const paginatedEmailAutos = autoPageSize === 100000
+          ? filteredEmailAutomations
+          : filteredEmailAutomations.slice((autoPage - 1) * autoPageSize, autoPage * autoPageSize);
+
+        return (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.25rem 0', color: 'var(--text-primary)' }}>
-                Stage-Based Automation Rules
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.25rem 0', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Repeat size={20} color="#2563eb" />
+                Stage-Based Email Automation Rules
               </h2>
               <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Map your templates to specific CRM stages to send automated drip campaigns.
+                Map your visual HTML templates across all 10 CRM modules with recipient priority and scheduled triggers.
               </p>
             </div>
             <button 
               type="button"
-              onClick={() => {
-                setCurrentAuto({
-                  id: '',
-                  name: '',
-                  company: 'All',
-                  is_active: true,
-                  stage_name: '',
-                  template_id: templates[0]?.id || '',
-                  frequency: 'Once'
-                });
-                setShowAutoForm(true);
-              }}
+              onClick={handleOpenCreateAuto}
               style={{
-                padding: '0.55rem 1.15rem',
-                background: '#10b981',
+                padding: '0.58rem 1.2rem',
+                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
                 color: 'white',
                 border: 'none',
                 borderRadius: '8px',
@@ -2548,136 +2802,283 @@ export default function EmailConfigModule({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.5rem',
-                fontWeight: 600,
+                fontWeight: 700,
                 fontSize: '0.88rem',
-                boxShadow: '0 2px 4px rgba(16, 185, 129, 0.2)'
+                boxShadow: '0 3px 10px rgba(37, 99, 235, 0.25)'
               }}
             >
               <Plus size={18} /> Add New Rule
             </button>
           </div>
 
-          {/* Inline Rule Form */}
-          {showAutoForm && (
-            <div style={{ backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.5rem', marginBottom: '1.75rem', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
-              <h3 style={{ marginTop: 0, marginBottom: '1.5rem', fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                {currentAuto.id ? 'Edit' : 'New'} Automation Rule
-              </h3>
-              
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '1.75rem' }}>
-                <div className="form-group">
-                  <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Company</label>
-                  <select 
-                    value={currentAuto.company || 'All'} 
-                    onChange={e => setCurrentAuto({...currentAuto, company: e.target.value})}
-                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.88rem' }}
-                  >
-                    <option value="All">All Companies</option>
-                    <option value="NSMLR">NSMLR Only</option>
-                    <option value="NSTLP">NSTLP Only</option>
-                    {branches.filter(b => b.branch_name && b.branch_name !== 'NSMLR' && b.branch_name !== 'NSTLP').map(b => (
-                      <option key={b.id || b.branch_name} value={b.branch_name}>{b.branch_name}</option>
-                    ))}
-                  </select>
-                </div>
+          {/* Modal Form (Synced with WhatsApp Official) */}
+          {showAutoForm && (() => {
+            const activeCatMeta = getEmailCategoryMeta(autoModule);
+            const moduleRecipientOpts = getEmailRecipientsForCategory(autoModule);
+            const moduleStageOpts = EMAIL_AUTOMATION_MODULE_STAGES[autoModule] || [];
+            const modalTemplates = templates.filter(tpl => {
+              if (tpl.id === currentAuto.template_id) return true;
+              const tplCompOk = !currentAuto.company || currentAuto.company === 'All' || !tpl.branch || tpl.branch === 'All Branches' || tpl.branch === currentAuto.company || tpl.client_name === currentAuto.company;
+              if (showAllAutoCategoryTemplates) return tplCompOk;
+              const mappedMod = mapTemplateToEmailModuleId(tpl);
+              return tplCompOk && (mappedMod === autoModule || (autoModule === 'leads' && mappedMod === 'general'));
+            });
+            const selectedTplObj = templates.find(t => t.id === currentAuto.template_id) || null;
+            const compiledPreview = selectedTplObj ? compileEmailTemplateHtml({
+              template: selectedTplObj,
+              data: { name: 'Valued Partner', company: currentAuto.company === 'All' ? 'New Swan Group' : currentAuto.company, phone: '+91 98765 43210', lead_ref_id: 'CRM-101' },
+              companyName: 'New Swan Group',
+              senderName: 'CRM Messaging Team'
+            }) : null;
 
-                <div className="form-group">
-                  <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Status</label>
-                  <select 
-                    value={currentAuto.is_active ? 'active' : 'inactive'} 
-                    onChange={e => setCurrentAuto({...currentAuto, is_active: e.target.value === 'active'})}
-                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: currentAuto.is_active ? '#16a34a' : '#ef4444', fontWeight: 600, fontSize: '0.88rem' }}
-                  >
-                    <option value="active">Active (Sending)</option>
-                    <option value="inactive">Paused (Inactive)</option>
-                  </select>
-                </div>
+            return (
+              <div
+                style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(3px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+                onClick={() => setShowAutoForm(false)}
+              >
+                <div
+                  style={{ backgroundColor: 'var(--bg-surface)', borderRadius: '12px', width: '100%', maxWidth: '740px', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid var(--border-light)' }}
+                  onClick={e => e.stopPropagation()}
+                >
+                  <div style={{ padding: '1.15rem 1.5rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-primary)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <div style={{ width: '34px', height: '34px', borderRadius: '8px', backgroundColor: 'rgba(37,99,235,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+                        <Zap size={18} />
+                      </div>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700 }}>{currentAuto.id ? 'Edit' : 'New'} Email Automation Rule</h3>
+                        <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          Multi-module trigger configuration synced with Email Templates Library
+                        </p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => setShowAutoForm(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}><X size={18} /></button>
+                  </div>
 
-                <div className="form-group" style={{ gridColumn: 'span 2' }}>
-                  <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>If Lead is in Stage:</label>
-                  <select 
-                    value={currentAuto.stage_name || ''} 
-                    onChange={e => setCurrentAuto({...currentAuto, stage_name: e.target.value})} 
-                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.88rem' }}
-                  >
-                    <option value="">Select Stage</option>
-                    {stages.map((stageObj, i) => {
-                      const stageNum = i + 1;
-                      const cleanStageName = (stageObj.name || '').replace(/^\d+\s*-\s*/, '');
-                      return (
-                        <optgroup key={`email-stage-${i}`} label={stageObj.name}>
-                          {(stageObj.substages || []).map((sub, j) => {
-                            const subNum = String(j + 1).padStart(2, '0');
-                            const prefix = `${stageNum};${subNum}>${cleanStageName}>`;
-                            const val = sub.startsWith(prefix) ? sub : `${prefix}${sub.includes('>') ? sub.split('>').pop() : sub}`;
-                            return <option key={val} value={val}>{val}</option>;
-                          })}
-                        </optgroup>
-                      );
-                    })}
-                  </select>
-                </div>
+                  <div style={{ padding: '1.35rem 1.5rem' }}>
+                    {/* 1. Target CRM Module Selector */}
+                    <div style={{ marginBottom: '1.15rem' }}>
+                      <label style={{ fontSize: '0.82rem', fontWeight: 700, display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                        <span>1. Target CRM Module / Category</span>
+                        <span style={{ fontSize: '0.74rem', color: activeCatMeta.color }}>{activeCatMeta.icon} {activeCatMeta.label}</span>
+                      </label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                        {EMAIL_MODULE_CATEGORIES.map(cat => {
+                          const isAct = autoModule === cat.id;
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => handleSelectAutoModule(cat.id)}
+                              style={{
+                                display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.38rem 0.68rem', borderRadius: '8px', fontSize: '0.76rem',
+                                fontWeight: isAct ? 700 : 500, cursor: 'pointer',
+                                border: isAct ? `1.5px solid ${cat.color}` : '1px solid var(--border-light)',
+                                backgroundColor: isAct ? `${cat.color}18` : 'var(--bg-primary)',
+                                color: isAct ? cat.color : 'var(--text-primary)'
+                              }}
+                            >
+                              <span>{cat.icon}</span>
+                              <span>{cat.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                <div className="form-group">
-                  <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Send this Template:</label>
-                  <select 
-                    value={currentAuto.template_id || ''} 
-                    onChange={e => setCurrentAuto({...currentAuto, template_id: e.target.value})}
-                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.88rem' }}
-                  >
-                    <option value="">-- Select Template --</option>
-                    {templates.filter(tpl => !currentAuto.company || currentAuto.company === 'All' || tpl.branch === 'All Branches' || tpl.branch === currentAuto.company || tpl.client_name === currentAuto.company).map(tpl => (
-                      <option key={tpl.id} value={tpl.id}>
-                        {tpl.template_name} ({tpl.branch || tpl.client_name || 'All'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.15rem' }}>
+                      <div>
+                        <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>Company / Branch</label>
+                        <select value={currentAuto.company || 'All'} onChange={e => setCurrentAuto({ ...currentAuto, company: e.target.value })} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                          <option value="All">All Companies</option>
+                          <option value="NSMLR">NSMLR Only</option>
+                          <option value="NSTLP">NSTLP Only</option>
+                          {branches.filter(b => b.branch_name && b.branch_name !== 'NSMLR' && b.branch_name !== 'NSTLP').map(b => (
+                            <option key={b.id || b.branch_name} value={b.branch_name}>{b.branch_name}</option>
+                          ))}
+                        </select>
+                      </div>
 
-                <div className="form-group">
-                  <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Frequency:</label>
-                  <select 
-                    value={currentAuto.frequency || 'Once'} 
-                    onChange={e => setCurrentAuto({...currentAuto, frequency: e.target.value})}
-                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.88rem' }}
-                  >
-                    <option value="Once">Send Once (On Entry)</option>
-                    <option value="Weekly">Weekly (Every 7 Days)</option>
-                    <option value="Monthly">Monthly (Every 30 Days)</option>
-                    <option value="Quarterly">Quarterly (Every 90 Days)</option>
-                  </select>
+                      <div>
+                        <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>Status</label>
+                        <select value={currentAuto.is_active ? 'active' : 'inactive'} onChange={e => setCurrentAuto({ ...currentAuto, is_active: e.target.value === 'active' })} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: currentAuto.is_active ? '#16a34a' : '#ef4444', fontWeight: 600 }}>
+                          <option value="active">Active (Sending)</option>
+                          <option value="inactive">Paused (Inactive)</option>
+                        </select>
+                      </div>
+
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
+                          {activeCatMeta.icon} If {activeCatMeta.label} reaches Stage / Trigger Event:
+                        </label>
+                        {autoModule === 'leads' ? (
+                          <select value={autoRawStage} onChange={e => handleSelectAutoRawStage(e.target.value)} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                            <option value="">Select Lead Stage</option>
+                            {autoRawStage && !stages.some(st => st.substages?.some((sub, j) => {
+                              const stageNum = stages.indexOf(st) + 1;
+                              const cleanStageName = (st.name || '').replace(/^\d+\s*-\s*/, '');
+                              const subNum = String(j + 1).padStart(2, '0');
+                              const prefix = `${stageNum};${subNum}>${cleanStageName}>`;
+                              const val = sub.startsWith(prefix) ? sub : `${prefix}${sub.includes('>') ? sub.split('>').pop() : sub}`;
+                              return val === autoRawStage;
+                            })) && <option value={autoRawStage}>{autoRawStage}</option>}
+                            {stages.map((stageObj, i) => {
+                              const stageNum = i + 1;
+                              const cleanStageName = (stageObj.name || '').replace(/^\d+\s*-\s*/, '');
+                              return (
+                                <optgroup key={`email-stage-${i}`} label={stageObj.name}>
+                                  {(stageObj.substages || []).map((sub, j) => {
+                                    const subNum = String(j + 1).padStart(2, '0');
+                                    const prefix = `${stageNum};${subNum}>${cleanStageName}>`;
+                                    const val = sub.startsWith(prefix) ? sub : `${prefix}${sub.includes('>') ? sub.split('>').pop() : sub}`;
+                                    return <option key={val} value={val}>{val}</option>;
+                                  })}
+                                </optgroup>
+                              );
+                            })}
+                          </select>
+                        ) : (
+                          <select value={autoRawStage} onChange={e => handleSelectAutoRawStage(e.target.value)} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                            <option value="">Select {activeCatMeta.label} Stage / Event</option>
+                            {autoRawStage && !moduleStageOpts.includes(autoRawStage) && <option value={autoRawStage}>{autoRawStage}</option>}
+                            {moduleStageOpts.map(st => <option key={st} value={st}>{st}</option>)}
+                          </select>
+                        )}
+                      </div>
+
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          <label style={{ fontSize: '0.84rem', fontWeight: 600, margin: 0 }}>
+                            Send Email Template: <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>({modalTemplates.length} matching)</span>
+                          </label>
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                            <input type="checkbox" checked={showAllAutoCategoryTemplates} onChange={e => setShowAllAutoCategoryTemplates(e.target.checked)} />
+                            <span>Show templates from all 10 categories</span>
+                          </label>
+                        </div>
+                        <select value={currentAuto.template_id || ''} onChange={e => setCurrentAuto({ ...currentAuto, template_id: e.target.value })} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                          <option value="">-- Select Email Template --</option>
+                          {modalTemplates.map(tpl => (
+                            <option key={tpl.id} value={tpl.id}>
+                              {tpl.template_name} ({tpl.category || tpl.branch || 'All'})
+                            </option>
+                          ))}
+                        </select>
+                        {selectedTplObj && compiledPreview && (
+                          <div style={{ marginTop: '0.6rem', padding: '0.7rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
+                            <div style={{ fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.35rem', color: '#2563eb' }}>
+                              Subject: {compiledPreview.subject}
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', maxHeight: '72px', overflow: 'hidden', whiteSpace: 'pre-wrap' }}>
+                              {compiledPreview.text?.slice(0, 240) || selectedTplObj.message_body?.slice(0, 240)}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>Target Recipient Email Priority:</label>
+                        <select value={autoRecipient} onChange={e => handleSelectAutoRecipient(e.target.value)} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                          {moduleRecipientOpts.map(r => (
+                            <option key={r.id} value={r.id}>{r.icon} {r.label}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>Frequency:</label>
+                        <select value={currentAuto.frequency || 'Once'} onChange={e => setCurrentAuto({ ...currentAuto, frequency: e.target.value })} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                          <option value="Once">Send Once (On Entry)</option>
+                          <option value="Daily">Daily (Every 24 Hours)</option>
+                          <option value="Weekly">Weekly (Every 7 Days)</option>
+                          <option value="Monthly">Monthly (Every 30 Days)</option>
+                          <option value="Quarterly">Quarterly (Every 90 Days)</option>
+                        </select>
+                      </div>
+
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>SMTP Server Override (Optional):</label>
+                        <select value={currentAuto.smtp_account_id || ''} onChange={e => setCurrentAuto({ ...currentAuto, smtp_account_id: e.target.value })} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                          <option value="">Use Default Workspace SMTP Server</option>
+                          {smtpAccounts.map(acc => (
+                            <option key={acc.id} value={acc.id}>{acc.account_name} ({acc.from_email || acc.username})</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid var(--border-light)', paddingTop: '1rem' }}>
+                      <button type="button" onClick={() => setShowAutoForm(false)} style={{ padding: '0.55rem 1.2rem', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border-light)', borderRadius: '6px', cursor: 'pointer', fontWeight: 500 }}>Cancel</button>
+                      <button type="button" onClick={handleSaveAutomation} disabled={saving} style={{ padding: '0.55rem 1.4rem', background: 'var(--accent-color, #2563eb)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}>
+                        {saving ? 'Saving...' : (currentAuto.id ? 'Update Rule' : 'Save Rule')}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
+            );
+          })()}
 
-              <div style={{ display: 'flex', gap: '0.75rem' }}>
-                <button 
-                  type="button"
-                  onClick={handleSaveAutomation} 
-                  disabled={saving} 
-                  style={{ padding: '0.6rem 1.5rem', background: 'var(--accent-color, #2563eb)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, fontSize: '0.88rem' }}
-                >
-                  {saving ? 'Saving...' : 'Save Rule'}
-                </button>
-                <button 
-                  type="button"
-                  onClick={() => setShowAutoForm(false)} 
-                  style={{ padding: '0.6rem 1.5rem', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border-light)', borderRadius: '6px', cursor: 'pointer', fontWeight: 500, fontSize: '0.88rem' }}
-                >
-                  Cancel
-                </button>
-              </div>
+          {/* Toolbar Filters */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'center', marginBottom: '1rem', padding: '0.85rem 1rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
+            <div style={{ position: 'relative', flex: '1 1 220px' }}>
+              <Search size={14} style={{ position: 'absolute', left: '0.7rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+              <input
+                type="text"
+                placeholder="Search stage, module, template, company..."
+                value={autoSearch}
+                onChange={e => { setAutoSearch(e.target.value); setAutoPage(1); }}
+                style={{ width: '100%', padding: '0.45rem 0.7rem 0.45rem 2.1rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.84rem' }}
+              />
             </div>
-          )}
+
+            <select value={autoModuleFilter} onChange={e => { setAutoModuleFilter(e.target.value); setAutoPage(1); }} style={{ padding: '0.45rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', fontWeight: 600 }}>
+              <option value="ALL">All Modules (10)</option>
+              {EMAIL_MODULE_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+            </select>
+
+            <select value={autoCompanyFilter} onChange={e => { setAutoCompanyFilter(e.target.value); setAutoPage(1); }} style={{ padding: '0.45rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}>
+              <option value="ALL">All Companies</option>
+              <option value="All">Universal (All)</option>
+              <option value="NSMLR">NSMLR</option>
+              <option value="NSTLP">NSTLP</option>
+            </select>
+
+            <select value={autoStatusFilter} onChange={e => { setAutoStatusFilter(e.target.value); setAutoPage(1); }} style={{ padding: '0.45rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}>
+              <option value="ALL">All Statuses</option>
+              <option value="ACTIVE">🟢 Active Only</option>
+              <option value="PAUSED">⚪ Paused Only</option>
+            </select>
+
+            <select value={autoFrequencyFilter} onChange={e => { setAutoFrequencyFilter(e.target.value); setAutoPage(1); }} style={{ padding: '0.45rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}>
+              <option value="ALL">All Frequencies</option>
+              <option value="Once">Once</option>
+              <option value="Daily">Daily</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Monthly">Monthly</option>
+              <option value="Quarterly">Quarterly</option>
+            </select>
+
+            {(autoSearch || autoModuleFilter !== 'ALL' || autoCompanyFilter !== 'ALL' || autoStatusFilter !== 'ALL' || autoFrequencyFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => { setAutoSearch(''); setAutoModuleFilter('ALL'); setAutoCompanyFilter('ALL'); setAutoStatusFilter('ALL'); setAutoFrequencyFilter('ALL'); setAutoPage(1); }}
+                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px dashed var(--border-light)', background: 'transparent', fontSize: '0.8rem', cursor: 'pointer' }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
 
           {/* Rules Table */}
-          <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: '280px', borderRadius: '8px 8px 0 0', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
             <MobileTableView id="EmailConfig-Automations-1">
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', tableLayout: 'fixed' }}>
-                <thead style={{ backgroundColor: 'var(--th-bg, #f8fafc)' }}>
+                <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <tr style={{ borderBottom: '1px solid var(--border-light)' }}>
                     {[
                       { key: 'company', label: 'Company' },
-                      { key: 'stage', label: 'Target Stage' },
+                      { key: 'stage', label: 'Module & Target Stage' },
                       { key: 'template', label: 'Template Assigned' },
                       { key: 'frequency', label: 'Frequency' },
                       { key: 'status', label: 'Status' },
@@ -2702,34 +3103,25 @@ export default function EmailConfigModule({
                           onMouseDown={(e) => handleAutoColResizeMouseDown(e, col.key)}
                           onDoubleClick={() => handleResetAutoColWidth(col.key)}
                           title="Drag to resize, double click to reset"
-                          style={{
-                            position: 'absolute',
-                            top: 0,
-                            right: 0,
-                            width: '7px',
-                            height: '100%',
-                            cursor: 'col-resize',
-                            userSelect: 'none',
-                            touchAction: 'none',
-                            backgroundColor: resizingAutoCol === col.key ? 'var(--accent-color, #2563eb)' : 'transparent',
-                            transition: 'background-color 0.15s ease'
-                          }}
+                          style={{ position: 'absolute', top: 0, right: 0, width: '7px', height: '100%', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingAutoCol === col.key ? 'var(--accent-color, #2563eb)' : 'transparent' }}
                         />
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {automations.length === 0 ? (
+                  {paginatedEmailAutos.length === 0 ? (
                     <tr>
-                      <td colSpan="6" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                        No automation rules defined yet.
+                      <td colSpan="6" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                        No email automation rules match your filter.
                       </td>
                     </tr>
                   ) : (
-                    automations.map(auto => {
+                    paginatedEmailAutos.map(auto => {
                       const matchedTemplate = templates.find(t => t.id === auto.template_id);
-                      const displayStage = auto.stage_name || auto.stage_id || auto.stage_label || 'Any Stage';
+                      const parsedStage = parseEmailAutomationStage(auto.stage_name || auto.stage_id || auto.stage_label || '', auto.pipeline);
+                      const catMeta = getEmailCategoryMeta(parsedStage.moduleId);
+                      const recMeta = getEmailRecipientMeta(parsedStage.recipientId, parsedStage.moduleId);
 
                       return (
                         <tr key={auto.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
@@ -2738,37 +3130,38 @@ export default function EmailConfigModule({
                               {auto.company || 'All'}
                             </span>
                           </td>
-                          <td style={{ padding: '1rem', fontWeight: 500, fontSize: '0.88rem', width: autoColWidths.stage, wordBreak: 'break-word' }}>
-                            {displayStage}
+                          <td style={{ padding: '1rem', width: autoColWidths.stage, wordBreak: 'break-word' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '999px', backgroundColor: `${catMeta.color}18`, color: catMeta.color }}>
+                                  {catMeta.icon} {catMeta.label}
+                                </span>
+                                <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                                  {recMeta.icon} {recMeta.label.split('(')[0].trim()}
+                                </span>
+                              </div>
+                              <div style={{ fontWeight: 600, fontSize: '0.86rem', color: 'var(--text-primary)' }}>{parsedStage.stageLabel || 'Any Stage'}</div>
+                            </div>
                           </td>
                           <td style={{ padding: '1rem', width: autoColWidths.template, wordBreak: 'break-word' }}>
                             {matchedTemplate ? (
-                              <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.88rem' }}>
-                                {matchedTemplate.template_name}
-                              </span>
+                              <div>
+                                <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.86rem' }}>{matchedTemplate.template_name}</div>
+                                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{matchedTemplate.category || 'Visual Template'}</div>
+                              </div>
                             ) : (
-                              <span style={{ color: '#ef4444', fontSize: '0.85rem' }}>
-                                Missing Template
-                              </span>
+                              <span style={{ color: '#ef4444', fontSize: '0.85rem' }}>Missing Template</span>
                             )}
                           </td>
                           <td style={{ padding: '1rem', width: autoColWidths.frequency }}>
-                            <span style={{ padding: '0.2rem 0.5rem', backgroundColor: '#e0f2fe', color: '#0284c7', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 500 }}>
+                            <span style={{ padding: '0.2rem 0.5rem', backgroundColor: '#e0f2fe', color: '#0284c7', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 600 }}>
                               {auto.frequency || 'Once'}
                             </span>
                           </td>
                           <td style={{ padding: '1rem', width: autoColWidths.status }}>
-                            <span 
+                            <span
                               onClick={() => handleToggleAutoActive(auto)}
-                              style={{ 
-                                display: 'inline-flex', 
-                                alignItems: 'center', 
-                                gap: '0.35rem', 
-                                color: auto.is_active ? '#10b981' : '#94a3b8', 
-                                fontSize: '0.85rem', 
-                                fontWeight: 500,
-                                cursor: 'pointer'
-                              }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: auto.is_active ? '#10b981' : '#94a3b8', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}
                               title="Click to toggle status"
                             >
                               <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: auto.is_active ? '#10b981' : '#94a3b8' }}></div>
@@ -2777,31 +3170,8 @@ export default function EmailConfigModule({
                           </td>
                           <td style={{ padding: '1rem', textAlign: 'right', width: autoColWidths.actions }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                              <button 
-                                type="button"
-                                onClick={() => {
-                                  setCurrentAuto({
-                                    id: auto.id,
-                                    name: auto.name || '',
-                                    company: auto.company || 'All',
-                                    is_active: auto.is_active !== false,
-                                    stage_name: auto.stage_name || auto.stage_id || '',
-                                    template_id: auto.template_id || '',
-                                    frequency: auto.frequency || 'Once'
-                                  });
-                                  setShowAutoForm(true);
-                                }} 
-                                style={{ padding: '0.4rem', background: 'transparent', color: '#475569', border: 'none', cursor: 'pointer', fontSize: '0.85rem' }}
-                              >
-                                Edit
-                              </button>
-                              <button 
-                                type="button"
-                                onClick={() => handleDeleteAutomation(auto.id)} 
-                                style={{ padding: '0.4rem', background: 'transparent', color: '#ef4444', border: 'none', cursor: 'pointer', fontSize: '0.85rem' }}
-                              >
-                                Delete
-                              </button>
+                              <button type="button" onClick={() => handleOpenEditAuto(auto)} style={{ padding: '0.4rem', background: 'transparent', color: '#475569', border: 'none', cursor: 'pointer', fontSize: '0.85rem' }}>Edit</button>
+                              <button type="button" onClick={() => handleDeleteAutomation(auto.id)} style={{ padding: '0.4rem', background: 'transparent', color: '#ef4444', border: 'none', cursor: 'pointer', fontSize: '0.85rem' }}>Delete</button>
                             </div>
                           </td>
                         </tr>
@@ -2812,7 +3182,31 @@ export default function EmailConfigModule({
               </table>
             </MobileTableView>
           </div>
+
+          <StandardTablePagination
+            currentPage={autoPage}
+            totalRecords={filteredEmailAutomations.length}
+            pageSize={autoPageSize}
+            onPageChange={setAutoPage}
+            onPageSizeChange={(sz) => { setAutoPageSize(sz); setAutoPage(1); }}
+            style={{ borderRadius: '0 0 8px 8px', border: '1px solid var(--border-light)' }}
+          />
         </div>
+        );
+      })()}
+
+      {/* ========================================================================= */}
+      {/* TAB 3.5: EMAIL BROADCAST CAMPAIGNS STUDIO                                 */}
+      {/* ========================================================================= */}
+      {activeTab === 'campaigns' && visibleTabs.some(vt => vt.id === 'campaigns') && (
+        <EmailCampaignStudio
+          templates={templates}
+          smtpAccounts={smtpAccounts}
+          branches={branches}
+          tenantId={tenantId}
+          companyOrTenantId={getActiveComp()}
+          onRefreshLogs={loadConfig}
+        />
       )}
 
       {/* ========================================================================= */}
@@ -2932,7 +3326,69 @@ export default function EmailConfigModule({
       {/* ========================================================================= */}
       {/* TAB 5: SENT HISTORY / LOGS */}
       {/* ========================================================================= */}
-      {activeTab === 'logs' && visibleTabs.some(vt => vt.id === 'logs') && (
+      {activeTab === 'logs' && visibleTabs.some(vt => vt.id === 'logs') && (() => {
+        const istFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+        const todayIstYmd = istFmt.format(new Date());
+        const yesterdayIstYmd = istFmt.format(new Date(Date.now() - 86400000));
+        const last7StartIstYmd = istFmt.format(new Date(Date.now() - 6 * 86400000));
+        const monthStartIstYmd = `${todayIstYmd.slice(0, 7)}-01`;
+        const getLogIstYmd = (log) => {
+          const raw = log?.sent_at || log?.created_at || log?.timestamp || '';
+          const parsed = Date.parse(raw);
+          if (!Number.isFinite(parsed)) return '';
+          try {
+            return istFmt.format(new Date(parsed));
+          } catch {
+            return '';
+          }
+        };
+
+        const filteredLogs = logs.filter(log => {
+          const isSentOk = !log.status || ['Sent', 'Delivered'].includes(log.status);
+          const hasOpened = !!log.opened_at || (log.open_count && log.open_count > 0);
+          const hasClicked = !!log.clicked_at || (log.click_count && log.click_count > 0);
+          if (logStatusFilter === 'SENT' && !isSentOk) return false;
+          if (logStatusFilter === 'FAILED' && isSentOk) return false;
+          if (logStatusFilter === 'OPENED' && !hasOpened) return false;
+          if (logStatusFilter === 'CLICKED' && !hasClicked) return false;
+
+          if (logModuleFilter !== 'ALL') {
+            const rawMod = String(log.module_id || log.source_module || log.module || '').toLowerCase();
+            if (logModuleFilter === 'campaigns') {
+              if (!log.campaign_name && rawMod !== 'campaigns' && rawMod !== 'general') return false;
+            } else if (logModuleFilter === 'test') {
+              if (log.trigger_type !== 'test' && rawMod !== 'test' && !String(log.subject || '').toLowerCase().includes('test')) return false;
+            } else if (rawMod !== logModuleFilter) {
+              return false;
+            }
+          }
+
+          if (logDatePreset !== 'ALL') {
+            const logYmd = getLogIstYmd(log);
+            if (!logYmd) return false;
+            if (logDatePreset === 'TODAY' && logYmd !== todayIstYmd) return false;
+            if (logDatePreset === 'YESTERDAY' && logYmd !== yesterdayIstYmd) return false;
+            if (logDatePreset === 'LAST_7' && logYmd < last7StartIstYmd) return false;
+            if (logDatePreset === 'THIS_MONTH' && logYmd < monthStartIstYmd) return false;
+            if (logDatePreset === 'CUSTOM') {
+              if (logCustomFrom && logYmd < logCustomFrom) return false;
+              if (logCustomTo && logYmd > logCustomTo) return false;
+            }
+          }
+
+          if (logSearch.trim()) {
+            const q = logSearch.toLowerCase().trim();
+            const hay = `${log.recipient || ''} ${log.recipient_name || ''} ${log.subject || ''} ${log.template_name || ''} ${log.company || ''} ${log.campaign_name || ''} ${log.module_id || ''} ${log.stage_name || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const paginatedLogs = logPageSize === 100000
+          ? filteredLogs
+          : filteredLogs.slice((logPage - 1) * logPageSize, logPage * logPageSize);
+
+        return (
         <div className="card" style={{ padding: '1.5rem', borderRadius: '14px' }}>
           
           {/* Top Realtime Tracking Analytics Cards */}
@@ -2955,7 +3411,7 @@ export default function EmailConfigModule({
                       {totalDispatched}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                      Outbound emails sent
+                      Outbound emails logged
                     </div>
                   </div>
 
@@ -2989,91 +3445,189 @@ export default function EmailConfigModule({
             })()}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
             <h3 style={{ fontSize: '1.05rem', fontWeight: 600, margin: 0 }}>
               Recent Dispatched Emails & Tracking Logs
             </h3>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              Showing {logs.length} logged message(s)
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                placeholder="Search recipient, subject, campaign..."
+                value={logSearch}
+                onChange={e => { setLogSearch(e.target.value); setLogPage(1); }}
+                style={{ padding: '0.42rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', minWidth: '220px' }}
+              />
+              <select
+                value={logStatusFilter}
+                onChange={e => { setLogStatusFilter(e.target.value); setLogPage(1); }}
+                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', fontWeight: 600 }}
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="SENT">🟢 Sent</option>
+                <option value="OPENED">👁️ Opened</option>
+                <option value="CLICKED">🖱️ Clicked</option>
+                <option value="FAILED">🔴 Failed</option>
+              </select>
+              <select
+                value={logModuleFilter}
+                onChange={e => { setLogModuleFilter(e.target.value); setLogPage(1); }}
+                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', fontWeight: 600 }}
+              >
+                <option value="ALL">🧩 All Sources / Modules</option>
+                <option value="leads">🎯 Lead Management</option>
+                <option value="party">🏢 Party Master</option>
+                <option value="end_customers">🚜 End Customers</option>
+                <option value="orders">🚚 Order Pipeline</option>
+                <option value="complaints">⚠️ Complaints</option>
+                <option value="delegation">📋 Delegation</option>
+                <option value="leaves">🏖️ Leaves & HR</option>
+                <option value="campaigns">📢 Broadcast Campaigns</option>
+                <option value="test">🚀 Live Test</option>
+              </select>
+              <select
+                value={logDatePreset}
+                onChange={e => { setLogDatePreset(e.target.value); setLogPage(1); }}
+                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', fontWeight: 600 }}
+              >
+                <option value="ALL">📅 All Dates (IST)</option>
+                <option value="TODAY">📅 Today (IST)</option>
+                <option value="YESTERDAY">📅 Yesterday (IST)</option>
+                <option value="LAST_7">📅 Last 7 Days (IST)</option>
+                <option value="THIS_MONTH">📅 This Month (IST)</option>
+                <option value="CUSTOM">📅 Custom IST Range</option>
+              </select>
+              {logDatePreset === 'CUSTOM' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <input
+                    type="date"
+                    value={logCustomFrom}
+                    onChange={e => { setLogCustomFrom(e.target.value); setLogPage(1); }}
+                    style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.8rem' }}
+                  />
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>to</span>
+                  <input
+                    type="date"
+                    value={logCustomTo}
+                    onChange={e => { setLogCustomTo(e.target.value); setLogPage(1); }}
+                    style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.8rem' }}
+                  />
+                </div>
+              )}
+              {(logSearch || logStatusFilter !== 'ALL' || logModuleFilter !== 'ALL' || logDatePreset !== 'ALL') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogSearch('');
+                    setLogStatusFilter('ALL');
+                    setLogModuleFilter('ALL');
+                    setLogDatePreset('ALL');
+                    setLogCustomFrom('');
+                    setLogCustomTo('');
+                    setLogPage(1);
+                  }}
+                  style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
 
-          {logs.length === 0 ? (
+          {filteredLogs.length === 0 ? (
             <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
               <Mail size={36} style={{ opacity: 0.3, margin: '0 auto 0.75rem auto' }} />
-              <div>No dispatched emails recorded yet.</div>
+              <div>No dispatched emails match your filter.</div>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '10px' }}>
-              <MobileTableView id="EmailConfig/EmailConfigModule-1"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                    <th style={{ padding: '0.75rem' }}>Recipient</th>
-                    <th style={{ padding: '0.75rem' }}>Subject / Template</th>
-                    <th style={{ padding: '0.75rem' }}>Status</th>
-                    <th style={{ padding: '0.75rem' }}>Realtime Tracking</th>
-                    <th style={{ padding: '0.75rem' }}>Timestamp (IST)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {logs.map(log => {
-                    const hasClicked = !!log.clicked_at || (log.click_count && log.click_count > 0);
-                    const hasOpened = !!log.opened_at || (log.open_count && log.open_count > 0);
+            <>
+              <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: '280px', border: '1px solid var(--border-light)', borderRadius: '10px 10px 0 0' }}>
+                <MobileTableView id="EmailConfig/EmailConfigModule-1"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                  <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                    <tr style={{ borderBottom: '1px solid var(--border-light)', textAlign: 'left', color: 'var(--text-secondary)' }}>
+                      <th style={{ padding: '0.75rem' }}>Recipient</th>
+                      <th style={{ padding: '0.75rem' }}>Subject / Template</th>
+                      <th style={{ padding: '0.75rem' }}>Status</th>
+                      <th style={{ padding: '0.75rem' }}>Realtime Tracking</th>
+                      <th style={{ padding: '0.75rem' }}>Timestamp (IST)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedLogs.map(log => {
+                      const hasClicked = !!log.clicked_at || (log.click_count && log.click_count > 0);
+                      const hasOpened = !!log.opened_at || (log.open_count && log.open_count > 0);
+                      const isSentOk = !log.status || ['Sent', 'Delivered'].includes(log.status);
+                      const formattedTime = (log.sent_at && Number.isFinite(Date.parse(log.sent_at)))
+                        ? new Date(log.sent_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })
+                        : (log.timestamp || '—');
 
-                    return (
-                      <tr key={log.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                        <td style={{ padding: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                          <div>{log.recipient}</div>
-                          {log.company && <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{log.company}</div>}
-                        </td>
-                        <td style={{ padding: '0.75rem', color: 'var(--text-secondary)' }}>
-                          <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{log.subject}</div>
-                          {log.template_name && (
-                            <div style={{ fontSize: '0.72rem', color: 'var(--accent-color)', marginTop: '0.15rem' }}>
-                              Template: {log.template_name}
-                            </div>
-                          )}
-                        </td>
-                        <td style={{ padding: '0.75rem' }}>
-                          <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', borderRadius: '6px', background: log.status === 'Sent' ? '#dcfce7' : '#fee2e2', color: log.status === 'Sent' ? '#166534' : '#b91c1c', fontWeight: 700 }}>
-                            {log.status || 'Sent'}
-                          </span>
-                        </td>
-                        <td style={{ padding: '0.75rem' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                            {hasClicked ? (
-                              <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', borderRadius: '6px', background: '#dbeafe', color: '#1e40af', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem', width: 'fit-content' }}>
-                                <MousePointer size={11} />
-                                <span>Clicked ({log.click_count || 1}x)</span>
-                              </span>
-                            ) : null}
-                            {hasOpened ? (
-                              <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', borderRadius: '6px', background: '#dcfce7', color: '#166534', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem', width: 'fit-content' }}>
-                                <Eye size={11} />
-                                <span>Opened {log.opened_at ? `(${log.opened_at})` : ''}</span>
-                              </span>
-                            ) : (
-                              !hasClicked && (
-                                <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', borderRadius: '6px', background: '#f3f4f6', color: '#6b7280', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '0.3rem', width: 'fit-content' }}>
-                                  <Clock size={11} />
-                                  <span>Sent (Unopened)</span>
-                                </span>
-                              )
+                      return (
+                        <tr key={log.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
+                          <td style={{ padding: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            <div>{log.recipient}</div>
+                            {(log.recipient_name || log.company) && (
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                                {[log.recipient_name, log.company].filter(Boolean).join(' • ')}
+                              </div>
                             )}
-                          </div>
-                        </td>
-                        <td style={{ padding: '0.75rem', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
-                          {log.timestamp ? new Date(log.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table></MobileTableView>
-            </div>
+                          </td>
+                          <td style={{ padding: '0.75rem', color: 'var(--text-secondary)' }}>
+                            <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{log.subject}</div>
+                            {(log.template_name || log.campaign_name) && (
+                              <div style={{ fontSize: '0.72rem', color: 'var(--accent-color)', marginTop: '0.15rem' }}>
+                                {[log.template_name ? `Template: ${log.template_name}` : '', log.campaign_name ? `Campaign: ${log.campaign_name}` : ''].filter(Boolean).join(' • ')}
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ padding: '0.75rem' }}>
+                            <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', borderRadius: '6px', background: isSentOk ? '#dcfce7' : '#fee2e2', color: isSentOk ? '#166534' : '#b91c1c', fontWeight: 700 }}>
+                              {isSentOk ? 'Sent' : (log.status || 'Failed')}
+                            </span>
+                          </td>
+                          <td style={{ padding: '0.75rem' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                              {hasClicked ? (
+                                <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', borderRadius: '6px', background: '#dbeafe', color: '#1e40af', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem', width: 'fit-content' }}>
+                                  <MousePointer size={11} />
+                                  <span>Clicked ({log.click_count || 1}x)</span>
+                                </span>
+                              ) : null}
+                              {hasOpened ? (
+                                <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', borderRadius: '6px', background: '#dcfce7', color: '#166534', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.3rem', width: 'fit-content' }}>
+                                  <Eye size={11} />
+                                  <span>Opened {log.opened_at ? `(${log.opened_at})` : ''}</span>
+                                </span>
+                              ) : (
+                                !hasClicked && (
+                                  <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', borderRadius: '6px', background: '#f3f4f6', color: '#6b7280', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '0.3rem', width: 'fit-content' }}>
+                                    <Clock size={11} />
+                                    <span>Sent (Unopened)</span>
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          </td>
+                          <td style={{ padding: '0.75rem', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                            {formattedTime}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table></MobileTableView>
+              </div>
+              <StandardTablePagination
+                currentPage={logPage}
+                totalRecords={filteredLogs.length}
+                pageSize={logPageSize}
+                onPageChange={setLogPage}
+                onPageSizeChange={(sz) => { setLogPageSize(sz); setLogPage(1); }}
+                style={{ borderRadius: '0 0 10px 10px', border: '1px solid var(--border-light)', borderTop: 'none' }}
+              />
+            </>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* Access Denied Card if current tab is not allowed */}
       {!visibleTabs.some(vt => vt.id === activeTab) && (
@@ -3356,40 +3910,101 @@ export default function EmailConfigModule({
                   </div>
                 </div>
 
-                {/* 3. Pipeline & Target Stage */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.35rem' }}>Target Pipeline *</label>
-                    <select
-                      value={currentTemplate.target_pipeline || 'sales'}
-                      onChange={(e) => setCurrentTemplate({
-                        ...currentTemplate,
-                        target_pipeline: e.target.value,
-                        category: e.target.value === 'recruiter' ? 'HR & Recruitment' : 'Sales Pipeline',
-                        target_stage: e.target.value === 'recruiter' ? 'S03' : '01 - New Stage'
-                      })}
-                      style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.88rem', backgroundColor: 'var(--bg-surface)' }}
-                    >
-                      <option value="sales">📊 Sales Pipeline (Leads)</option>
-                      <option value="recruiter">💼 HR & Recruitment (Candidates)</option>
-                    </select>
-                  </div>
+                {/* 3. CRM Module Category, Recipient Priority, Pipeline & Target Stage */}
+                {(() => {
+                  const activeModId = currentTemplate.module_category || mapTemplateToEmailModuleId(currentTemplate);
+                  const recOptions = getEmailRecipientsForCategory(activeModId);
+                  const activeRecId = currentTemplate.default_recipient || getEmailCategoryMeta(activeModId).defaultRecipient;
+                  const stageList = activeModId === 'recruitment'
+                    ? RECRUITER_STAGES.map(s => ({ value: s.id, label: s.label }))
+                    : activeModId === 'leads'
+                      ? SALES_STAGES.map(s => ({ value: s, label: s }))
+                      : (EMAIL_AUTOMATION_MODULE_STAGES[activeModId] || SALES_STAGES).map(s => ({ value: s, label: s }));
+                  const hasCurrentStage = stageList.some(s => s.value === currentTemplate.target_stage);
 
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.35rem' }}>Target Stage *</label>
-                    <select
-                      value={currentTemplate.target_stage || ''}
-                      onChange={(e) => setCurrentTemplate({ ...currentTemplate, target_stage: e.target.value })}
-                      style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.88rem', backgroundColor: 'var(--bg-surface)' }}
-                    >
-                      {currentTemplate.target_pipeline === 'recruiter' ? (
-                        RECRUITER_STAGES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)
-                      ) : (
-                        SALES_STAGES.map(s => <option key={s} value={s}>{s}</option>)
-                      )}
-                    </select>
-                  </div>
-                </div>
+                  return (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.35rem' }}>CRM Module Category *</label>
+                        <select
+                          value={activeModId}
+                          onChange={(e) => {
+                            const newMod = e.target.value;
+                            const catMeta = getEmailCategoryMeta(newMod);
+                            const nextPipe = newMod === 'recruitment' ? 'recruiter' : 'sales';
+                            const nextStages = newMod === 'recruitment'
+                              ? ['S03']
+                              : (newMod === 'leads' ? SALES_STAGES : (EMAIL_AUTOMATION_MODULE_STAGES[newMod] || SALES_STAGES));
+                            setCurrentTemplate({
+                              ...currentTemplate,
+                              module_category: newMod,
+                              target_pipeline: nextPipe,
+                              category: newMod === 'leads' ? 'Sales Pipeline' : (newMod === 'recruitment' ? 'HR & Recruitment' : catMeta.label),
+                              default_recipient: catMeta.defaultRecipient,
+                              target_stage: nextStages[0] || currentTemplate.target_stage || '01 - New Stage'
+                            });
+                          }}
+                          style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.88rem', backgroundColor: 'var(--bg-surface)' }}
+                        >
+                          {EMAIL_MODULE_CATEGORIES.map(cat => (
+                            <option key={cat.id} value={cat.id}>{cat.icon} {cat.label}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.35rem' }}>Default Recipient Priority</label>
+                        <select
+                          value={activeRecId}
+                          onChange={(e) => setCurrentTemplate({ ...currentTemplate, default_recipient: e.target.value })}
+                          style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.88rem', backgroundColor: 'var(--bg-surface)' }}
+                        >
+                          {recOptions.map(opt => (
+                            <option key={opt.id} value={opt.id}>{opt.icon} {opt.label}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.35rem' }}>Target Pipeline *</label>
+                        <select
+                          value={currentTemplate.target_pipeline || 'sales'}
+                          onChange={(e) => {
+                            const nextPipe = e.target.value;
+                            const nextMod = nextPipe === 'recruiter' ? 'recruitment' : (activeModId === 'recruitment' ? 'leads' : activeModId);
+                            const catMeta = getEmailCategoryMeta(nextMod);
+                            setCurrentTemplate({
+                              ...currentTemplate,
+                              target_pipeline: nextPipe,
+                              module_category: nextMod,
+                              category: nextPipe === 'recruiter' ? 'HR & Recruitment' : (nextMod === 'leads' ? 'Sales Pipeline' : catMeta.label),
+                              default_recipient: catMeta.defaultRecipient,
+                              target_stage: nextPipe === 'recruiter' ? 'S03' : (nextMod === 'leads' ? '01 - New Stage' : ((EMAIL_AUTOMATION_MODULE_STAGES[nextMod] && EMAIL_AUTOMATION_MODULE_STAGES[nextMod][0]) || '01 - New Stage'))
+                            });
+                          }}
+                          style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.88rem', backgroundColor: 'var(--bg-surface)' }}
+                        >
+                          <option value="sales">📊 Sales / Operations Pipeline</option>
+                          <option value="recruiter">💼 HR & Recruitment (Candidates)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.35rem' }}>Target Stage *</label>
+                        <select
+                          value={currentTemplate.target_stage || ''}
+                          onChange={(e) => setCurrentTemplate({ ...currentTemplate, target_stage: e.target.value })}
+                          style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.88rem', backgroundColor: 'var(--bg-surface)' }}
+                        >
+                          {!hasCurrentStage && currentTemplate.target_stage && (
+                            <option value={currentTemplate.target_stage}>{currentTemplate.target_stage}</option>
+                          )}
+                          {stageList.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* 4. Template Name & Subject */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
@@ -3570,14 +4185,25 @@ export default function EmailConfigModule({
                 {/* 8. Placeholders Helper Box */}
                 <div style={{ background: 'var(--bg-primary)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', marginBottom: '1rem' }}>
                   <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
-                    💡 Click to Copy Dynamic Placeholders:
+                    💡 Click to Copy Dynamic Placeholders ({getEmailCategoryMeta(currentTemplate.module_category || mapTemplateToEmailModuleId(currentTemplate)).label}):
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                    {(currentTemplate.target_pipeline === 'recruiter' ? [
-                      '{{candidate_name}}', '{{candidate_email}}', '{{candidate_phone}}', '{{job_title}}', '{{candidate_id}}', '{{recruiter_name}}'
-                    ] : [
-                      '{{name}}', '{{phone}}', '{{company}}', '{{lead_ref_id}}', '{{stage}}', '{{rep_name}}'
-                    ]).map(tag => (
+                    {(() => {
+                      const activeModId = currentTemplate.module_category || mapTemplateToEmailModuleId(currentTemplate);
+                      const modPlaceholders = {
+                        leads: ['{{name}}', '{{phone}}', '{{company}}', '{{lead_ref_id}}', '{{stage}}', '{{rep_name}}'],
+                        party: ['{{name}}', '{{party_code}}', '{{phone}}', '{{email}}', '{{company}}', '{{stage}}'],
+                        end_customers: ['{{name}}', '{{phone}}', '{{email}}', '{{machine_model}}', '{{serial_number}}', '{{company}}'],
+                        orders: ['{{name}}', '{{order_number}}', '{{stage}}', '{{phone}}', '{{email}}', '{{company}}'],
+                        complaints: ['{{name}}', '{{ticket_number}}', '{{stage}}', '{{phone}}', '{{email}}', '{{company}}'],
+                        delegation: ['{{name}}', '{{task_title}}', '{{task_code}}', '{{stage}}', '{{due_date}}', '{{delegated_by}}'],
+                        attendance: ['{{name}}', '{{employee_code}}', '{{date}}', '{{punch_time}}', '{{stage}}', '{{company}}'],
+                        leaves: ['{{name}}', '{{leave_type}}', '{{from_date}}', '{{to_date}}', '{{stage}}', '{{approved_by}}'],
+                        recruitment: ['{{candidate_name}}', '{{candidate_email}}', '{{candidate_phone}}', '{{job_title}}', '{{candidate_id}}', '{{recruiter_name}}'],
+                        general: ['{{name}}', '{{company}}', '{{phone}}', '{{email}}', '{{date}}', '{{rep_name}}']
+                      };
+                      return modPlaceholders[activeModId] || modPlaceholders.leads;
+                    })().map(tag => (
                       <button
                         key={tag}
                         type="button"

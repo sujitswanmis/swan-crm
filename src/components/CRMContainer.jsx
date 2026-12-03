@@ -1203,9 +1203,9 @@ export default function CRMContainer({
     let queryTab = (searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
     if (cleanPath && (cleanPath.startsWith('email-config/') || cleanPath.startsWith('email_config/') || cleanPath.startsWith('email/'))) {
       const sub = cleanPath.split('/')[1];
-      if (['smtp', 'templates', 'automations', 'test', 'logs'].includes(sub)) return sub;
+      if (['smtp', 'templates', 'automations', 'campaigns', 'test', 'logs'].includes(sub)) return sub;
     }
-    if (queryTab && ['smtp', 'templates', 'automations', 'test', 'logs'].includes(queryTab)) {
+    if (queryTab && ['smtp', 'templates', 'automations', 'campaigns', 'test', 'logs'].includes(queryTab)) {
       return queryTab;
     }
     return 'smtp';
@@ -7763,6 +7763,18 @@ export default function CRMContainer({
                               </button>
                             )}
 
+                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'campaigns', ssrSafePlatformKey).view && (
+                              <button
+                                onClick={() => handleEmailSubTabChange('campaigns')}
+                                className="submenu-item"
+                                data-active={activeTab === 'email_config' && emailSubTab === 'campaigns'}
+                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
+                              >
+                                {renderMiniSubBadge(<Megaphone />, '#2563eb')}
+                                <span>Broadcast Campaigns</span>
+                              </button>
+                            )}
+
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'test', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('test')}
@@ -10631,6 +10643,7 @@ export default function CRMContainer({
                     userRole={userRole} 
                     userCompany={userCompany} 
                     isMasterAdmin={isMasterAdmin} 
+                    tenantId={effectiveTenantId}
                     initialTab={emailSubTab}
                     onSubTabChange={(sub) => {
                       setEmailSubTab(sub);
