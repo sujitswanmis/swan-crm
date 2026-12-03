@@ -14,15 +14,15 @@ on:
 jobs:
   build-ios:
     name: Build iOS IPA & Archive
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install Dependencies
         run: npm install --no-audit --no-fund --ignore-scripts
@@ -45,10 +45,14 @@ jobs:
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -archivePath build/App.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
 
       - name: Package Sideload-Ready Unsigned IPA
         run: |
@@ -60,7 +64,7 @@ jobs:
           ls -lh ../SPC-Workspace-iOS.ipa
 
       - name: Upload iOS IPA Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SPC-Workspace-iOS-IPA
           path: ios/App/build/SPC-Workspace-iOS.ipa
