@@ -400,6 +400,32 @@ export function alignSnappedSegmentToWaypoints(stitchedCoords, tripPoints) {
 
 const osrmChunkCache = new Map();
 
+function pointToPolylineDistanceMeters(lat, lng, coords) {
+  if (!Array.isArray(coords) || coords.length === 0) return Infinity;
+  const cosLat = Math.cos((Number(lat) * Math.PI) / 180);
+  const metersPerDegLat = 111320;
+  const metersPerDegLng = 111320 * cosLat;
+  if (coords.length === 1) {
+    const dy = (Number(coords[0][1]) - Number(lat)) * metersPerDegLat;
+    const dx = (Number(coords[0][0]) - Number(lng)) * metersPerDegLng;
+    return Math.hypot(dx, dy);
+  }
+  let best = Infinity;
+  for (let i = 1; i < coords.length; i++) {
+    const ax = (Number(coords[i - 1][0]) - Number(lng)) * metersPerDegLng;
+    const ay = (Number(coords[i - 1][1]) - Number(lat)) * metersPerDegLat;
+    const bx = (Number(coords[i][0]) - Number(lng)) * metersPerDegLng;
+    const by = (Number(coords[i][1]) - Number(lat)) * metersPerDegLat;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    const t = lenSq > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lenSq)) : 0;
+    const dist = Math.hypot(ax + t * dx, ay + t * dy);
+    if (dist < best) best = dist;
+  }
+  return best;
+}
+
 function rememberOsrmChunk(cacheKey, value) {
   if (osrmChunkCache.size >= 150) {
     const oldestKey = osrmChunkCache.keys().next().value;
@@ -424,7 +450,7 @@ async function fetchOsrmMatchChunk(chunk, { wideFallback = false, rejectUnsuppor
     })
     .join(';');
 
-  const cacheKey = `${rejectUnsupportedDetours ? 'guarded-v2:' : ''}${wideFallback ? 'W' : 'T'}:${coordStr}|${radiusStr}`;
+  const cacheKey = `${rejectUnsupportedDetours ? 'guarded-v3:' : ''}${wideFallback ? 'W' : 'T'}:${coordStr}|${radiusStr}`;
   if (osrmChunkCache.has(cacheKey)) {
     return osrmChunkCache.get(cacheKey);
   }
@@ -477,6 +503,29 @@ async function fetchOsrmMatchChunk(chunk, { wideFallback = false, rejectUnsuppor
         // trace when the added road travel has no reliable matching evidence.
         if ((lowConfidence && distance > recordedDistance * 1.25 + 60) ||
             distance > recordedDistance * 1.65 + 100) return null;
+
+        // Wrong-side / divided-carriageway lateral guard:
+        // OSRM `driving` enforces car one-way rules and forces wrong-side two-wheeler or
+        // service-lane riders laterally across a divider (>=12-18m) onto the opposite lane.
+        // When crisp moving GPS points prove the actual side ridden, preserve raw GPS geometry.
+        const crispMovingPts = chunk.filter(
+          (p) => p?.accuracy_meters != null && Number(p.accuracy_meters) <= 18 && Number(p.speed || 0) >= 5
+        );
+        if (crispMovingPts.length >= 1) {
+          let sumShift = 0;
+          let maxShift = 0;
+          let shifted12Count = 0;
+          for (const pt of crispMovingPts) {
+            const perpMeters = pointToPolylineDistanceMeters(pt.lat, pt.lng, coords);
+            sumShift += perpMeters;
+            if (perpMeters > maxShift) maxShift = perpMeters;
+            if (perpMeters >= 12) shifted12Count++;
+          }
+          const avgShift = sumShift / crispMovingPts.length;
+          if (avgShift >= 12 || (maxShift >= 18 && shifted12Count >= Math.min(2, crispMovingPts.length))) {
+            return null;
+          }
+        }
       }
       const result = { coords, distance };
       rememberOsrmChunk(cacheKey, result);
