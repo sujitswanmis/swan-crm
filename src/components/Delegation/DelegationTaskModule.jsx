@@ -1,11 +1,11 @@
 'use client';
 
 import MobileTableView from '@/components/common/MobileTableView';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Clock, Calendar, AlertTriangle, CheckCircle2, AlertCircle, Plus,
   Search, Filter, RefreshCw, User, Users, ArrowRight, MessageSquare,
-  Star, Check, X, ShieldCheck, ChevronRight, Send, CheckSquare,
+  Star, Check, X, ShieldCheck, ChevronRight, ChevronDown, Send, CheckSquare,
   FileText, ExternalLink, Flame, Sparkles, Award, CornerDownRight, RotateCcw,
   BarChart3, TrendingUp, Layers, Eye, Activity, CheckCircle, LayoutGrid, List
 } from 'lucide-react';
@@ -17,7 +17,9 @@ import {
   reopenTask,
   addTaskComment,
   getTaskActivities,
-  getDelegationAnalytics
+  getDelegationAnalytics,
+  getTenantCustomDelegationCategories,
+  addTenantCustomDelegationCategory
 } from '@/app/actions/delegationTask';
 import { getEmployeesMaster } from '@/app/actions/employee';
 import { getReportingTeam } from '@/utils/reportingHierarchy';
@@ -25,6 +27,22 @@ import { createClient } from '@/utils/supabase/client';
 import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSelect';
 import { enqueueOfflineAction, canPerformOfflineAction, saveDelegationTasksLocally, getLocalDelegationTasks, getPendingQueue } from '@/utils/offlineSync';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import {
+  ALL_DELEGATION_CATEGORIES,
+  DEFAULT_DELEGATION_CATEGORY,
+  DEFAULT_DELEGATION_PRIORITY,
+  DELEGATION_PRIORITY_CONFIG,
+  DELEGATION_PRIORITY_ORDER,
+  filterDelegationCategoryGroups,
+  getDelegationCategoryMeta,
+  getDelegationPriorityMeta,
+  getMergedDelegationCategoryGroups,
+  hasExactDelegationCategory,
+  isHighDelegationPriority,
+  mergeCustomCategories,
+  normalizeCustomCategoryName,
+  normalizeDelegationPriority
+} from '@/config/delegationCategories';
 
 const DELEGATION_DEFAULT_COL_WIDTHS = {
   task: 270,
@@ -50,23 +68,233 @@ const DELEGATION_MIN_COL_WIDTHS = {
   actions: 90
 };
 
-const PRIORITY_CONFIG = {
-  URGENT: { label: 'Urgent', color: '#ef4444', bg: '#fee2e2', icon: '🔥' },
-  HIGH: { label: 'High', color: '#f97316', bg: '#ffedd5', icon: '⚡' },
-  MEDIUM: { label: 'Medium', color: '#3b82f6', bg: '#dbeafe', icon: '📌' },
-  LOW: { label: 'Low', color: '#64748b', bg: '#f1f5f9', icon: '☕' }
-};
+function SearchableDelegationCategorySelect({ value, onChange, customCategories = [], onAddCustomCategory = null }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [addingCustom, setAddingCustom] = useState(false);
+  const containerRef = useRef(null);
+  const searchRef = useRef(null);
 
-const CATEGORIES = [
-  'OPERATIONS',
-  'SALES & CRM',
-  'ACCOUNTS & FINANCE',
-  'HUMAN RESOURCE',
-  'TECHNICAL & IT',
-  'ADMINISTRATION',
-  'CUSTOMER SUPPORT',
-  'OTHER'
-];
+  const selectedMeta = useMemo(() => getDelegationCategoryMeta(value, customCategories), [value, customCategories]);
+  const filteredGroups = useMemo(() => filterDelegationCategoryGroups(query, customCategories), [query, customCategories]);
+  const trimmedQuery = normalizeCustomCategoryName(query);
+  const canCreateCustom = Boolean(
+    onAddCustomCategory &&
+    trimmedQuery.length >= 2 &&
+    !hasExactDelegationCategory(trimmedQuery, customCategories)
+  );
+
+  const closeDropdown = () => {
+    setIsOpen(false);
+    setQuery('');
+  };
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        closeDropdown();
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      const timer = setTimeout(() => searchRef.current?.focus(), 40);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [isOpen]);
+
+  const handleCreateCustomClick = async () => {
+    if (!canCreateCustom || addingCustom) return;
+    setAddingCustom(true);
+    try {
+      const added = await onAddCustomCategory(trimmedQuery);
+      onChange(added || trimmedQuery);
+      closeDropdown();
+    } finally {
+      setAddingCustom(false);
+    }
+  };
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+      <button
+        type="button"
+        onClick={() => (isOpen ? closeDropdown() : setIsOpen(true))}
+        style={{
+          padding: '0.58rem 0.65rem',
+          borderRadius: '6px',
+          border: isOpen ? '1.5px solid #3b82f6' : '1px solid var(--border-color, #cbd5e1)',
+          background: 'var(--card-bg, #ffffff)',
+          color: 'var(--text-primary, #1e293b)',
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.4rem',
+          cursor: 'pointer',
+          textAlign: 'left',
+          fontSize: '0.86rem'
+        }}
+      >
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span>{selectedMeta.icon}</span>
+          <span style={{ fontWeight: 500 }}>{selectedMeta.category}</span>
+        </span>
+        <ChevronDown size={15} style={{ flexShrink: 0, color: '#64748b', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+      </button>
+
+      {isOpen && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            zIndex: 80,
+            background: 'var(--card-bg, #ffffff)',
+            border: '1px solid var(--border-color, #cbd5e1)',
+            borderRadius: '10px',
+            boxShadow: '0 14px 32px rgba(15, 23, 42, 0.16)',
+            overflow: 'hidden'
+          }}
+        >
+          <div style={{ padding: '0.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#f8fafc' }}>
+            <Search size={14} color="#64748b" />
+            <input
+              ref={searchRef}
+              type="text"
+              placeholder="Search or type new custom category..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') closeDropdown();
+              }}
+              style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '0.8rem', color: 'var(--text-primary, #1e293b)' }}
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#94a3b8', padding: 0, display: 'flex' }}
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          {canCreateCustom && (
+            <div style={{ padding: '0.4rem', borderBottom: '1px solid #e2e8f0', background: '#eff6ff' }}>
+              <button
+                type="button"
+                disabled={addingCustom}
+                onClick={handleCreateCustomClick}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.4rem',
+                  padding: '0.45rem 0.6rem',
+                  borderRadius: '6px',
+                  border: '1px dashed #3b82f6',
+                  background: '#ffffff',
+                  color: '#1d4ed8',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: addingCustom ? 'wait' : 'pointer',
+                  textAlign: 'left'
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden' }}>
+                  <Plus size={14} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {addingCustom ? 'Adding & syncing...' : `Add "${trimmedQuery}" as Custom Category`}
+                  </span>
+                </span>
+                <span style={{ fontSize: '0.68rem', background: '#dbeafe', color: '#1e40af', padding: '0.1rem 0.4rem', borderRadius: '999px', flexShrink: 0 }}>
+                  Auto-Sync
+                </span>
+              </button>
+            </div>
+          )}
+
+          <div style={{ maxHeight: '250px', overflowY: 'auto', padding: '0.35rem' }}>
+            {filteredGroups.length === 0 ? (
+              <div style={{ padding: '0.85rem', textAlign: 'center', fontSize: '0.78rem', color: '#64748b' }}>
+                {trimmedQuery.length >= 2
+                  ? `No built-in match — click "Add ${trimmedQuery}" above to save & sync it.`
+                  : 'Type at least 2 characters to search or add a custom category.'}
+              </div>
+            ) : (
+              filteredGroups.map(group => (
+                <div key={group.id} style={{ marginBottom: '0.4rem' }}>
+                  <div style={{
+                    padding: '0.32rem 0.55rem',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                    color: group.id === 'custom_categories' ? '#6d28d9' : '#475569',
+                    background: group.id === 'custom_categories' ? '#f5f3ff' : '#f1f5f9',
+                    borderRadius: '5px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between'
+                  }}>
+                    <span>{group.icon} {group.domain}</span>
+                    <span style={{ fontSize: '0.68rem', color: '#64748b' }}>{group.categories.length}</span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', marginTop: '0.2rem' }}>
+                    {group.categories.map(cat => {
+                      const isSelected = cat === value;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => {
+                            onChange(cat);
+                            closeDropdown();
+                          }}
+                          style={{
+                            textAlign: 'left',
+                            padding: '0.4rem 0.65rem',
+                            border: 'none',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            fontSize: '0.8rem',
+                            fontWeight: isSelected ? 700 : 500,
+                            background: isSelected ? '#eff6ff' : 'transparent',
+                            color: isSelected ? '#1d4ed8' : 'var(--text-primary, #1e293b)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between'
+                          }}
+                        >
+                          <span>{cat}</span>
+                          {isSelected && <Check size={14} color="#2563eb" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {onAddCustomCategory && !trimmedQuery && (
+            <div style={{ padding: '0.4rem 0.6rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc', fontSize: '0.72rem', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>✨ Need another category? Type its name above to add &amp; sync.</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const istDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -116,7 +344,7 @@ export default function DelegationTaskModule({
   // Tabs: 'dashboard' (Delegation Dashboard) | 'to_me' (Delegated To Me) | 'by_me' (Delegated By Me) | 'all' (Team Board)
   const [activeTab, setActiveTab] = useState(initialSubTab || 'dashboard');
   const [viewMode, setViewMode] = useState('tiles'); // 'tiles' | 'table'
-  const [taskDateRange, setTaskDateRange] = useState('today'); // 'all' | 'today' | 'yesterday' | 'this_week' | 'this_month' | 'last_30_days' | 'custom'
+  const [taskDateRange, setTaskDateRange] = useState('all'); // 'all' | 'today' | 'yesterday' | 'this_week' | 'this_month' | 'last_30_days' | 'custom'
   const [taskCustomStartDate, setTaskCustomStartDate] = useState('');
   const [taskCustomEndDate, setTaskCustomEndDate] = useState('');
   const [tasks, setTasks] = useState([]);
@@ -127,6 +355,7 @@ export default function DelegationTaskModule({
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
   const [employeesList, setEmployeesList] = useState([]);
+  const [customCategories, setCustomCategories] = useState([]);
   const [teamBoardFilter, setTeamBoardFilter] = useState('MY_TEAM'); // 'MY_TEAM' | 'ALL'
 
   // Interactive Column Resizing
@@ -144,7 +373,7 @@ export default function DelegationTaskModule({
 
   // Dashboard specific filters
   const [dashboardScope, setDashboardScope] = useState(isAdmin ? 'COMPANY_WIDE' : 'MY_DELEGATIONS');
-  const [dashboardTimeRange, setDashboardTimeRange] = useState('today');
+  const [dashboardTimeRange, setDashboardTimeRange] = useState('all');
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [dashboardDept, setDashboardDept] = useState('ALL');
@@ -210,8 +439,8 @@ export default function DelegationTaskModule({
   const [createForm, setCreateForm] = useState({
     title: '',
     description: '',
-    priority: 'MEDIUM',
-    category: 'OPERATIONS',
+    priority: DEFAULT_DELEGATION_PRIORITY,
+    category: DEFAULT_DELEGATION_CATEGORY,
     assigned_to_email: '',
     assigned_to_name: '',
     assigned_to_department: 'General',
@@ -285,6 +514,80 @@ export default function DelegationTaskModule({
     const tomorrowKey = getISTDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000));
     setCreateForm(prev => ({ ...prev, deadlineDate: tomorrowKey }));
   }, [effectiveTenantId, userCompany, userEmail]);
+
+  // Load & auto-sync tenant custom categories
+  useEffect(() => {
+    const cacheKey = `delegation_custom_cats_${effectiveTenantId}`;
+    let active = true;
+    const loadCustomCats = async () => {
+      try {
+        const cachedRaw = typeof window !== 'undefined' ? window.localStorage.getItem(cacheKey) : null;
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw);
+          if (active && Array.isArray(parsed)) setCustomCategories(mergeCustomCategories(parsed));
+        }
+      } catch (_) {}
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      try {
+        const res = await getTenantCustomDelegationCategories(effectiveTenantId);
+        if (active && res?.success && Array.isArray(res.categories)) {
+          const merged = mergeCustomCategories(res.categories);
+          setCustomCategories(merged);
+          try { window.localStorage.setItem(cacheKey, JSON.stringify(merged)); } catch (_) {}
+        }
+      } catch (_) {}
+    };
+
+    loadCustomCats();
+    const handleSyncEvent = (ev) => {
+      if (!ev?.detail?.tenantId || ev.detail.tenantId === effectiveTenantId) {
+        if (Array.isArray(ev?.detail?.categories)) {
+          setCustomCategories(mergeCustomCategories(ev.detail.categories));
+        } else {
+          loadCustomCats();
+        }
+      }
+    };
+    window.addEventListener('delegation_categories_updated', handleSyncEvent);
+    return () => {
+      active = false;
+      window.removeEventListener('delegation_categories_updated', handleSyncEvent);
+    };
+  }, [effectiveTenantId]);
+
+  const handleAddCustomCategory = async (rawName) => {
+    const cleanName = normalizeCustomCategoryName(rawName);
+    if (!cleanName) return DEFAULT_DELEGATION_CATEGORY;
+
+    const cacheKey = `delegation_custom_cats_${effectiveTenantId}`;
+    const optimisticList = mergeCustomCategories([...customCategories, cleanName]);
+    setCustomCategories(optimisticList);
+    try { window.localStorage.setItem(cacheKey, JSON.stringify(optimisticList)); } catch (_) {}
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showNotification(`✨ Custom category "${cleanName}" added locally (will sync when online).`);
+      return cleanName;
+    }
+
+    try {
+      const res = await addTenantCustomDelegationCategory(
+        { categoryName: cleanName, createdByName: userName, createdByEmail: userEmail },
+        effectiveTenantId
+      );
+      if (res?.success) {
+        const syncedList = mergeCustomCategories(res.categories || optimisticList);
+        setCustomCategories(syncedList);
+        try { window.localStorage.setItem(cacheKey, JSON.stringify(syncedList)); } catch (_) {}
+        window.dispatchEvent(new CustomEvent('delegation_categories_updated', {
+          detail: { tenantId: effectiveTenantId, categories: syncedList }
+        }));
+        showNotification(`✨ Custom category "${res.category || cleanName}" added & synced!`);
+        return res.category || cleanName;
+      }
+    } catch (_) {}
+    return cleanName;
+  };
 
   useEffect(() => {
     loadTasks();
@@ -385,6 +688,25 @@ export default function DelegationTaskModule({
     (allDashboardTasks || []).forEach(t => { if (t.assigned_to_department) set.add(t.assigned_to_department); });
     return Array.from(set).sort();
   }, [employeesList, allDashboardTasks]);
+
+  // Legacy categories present in historical tasks (excluding core 18 & synced custom categories)
+  const legacyCategories = useMemo(() => {
+    const knownSet = new Set([
+      ...ALL_DELEGATION_CATEGORIES.map(c => c.toLowerCase()),
+      ...customCategories.map(c => c.toLowerCase())
+    ]);
+    const legacy = new Set();
+    (allDashboardTasks || []).forEach(t => {
+      const cat = String(t.category || '').trim();
+      if (cat && !knownSet.has(cat.toLowerCase())) legacy.add(cat);
+    });
+    return Array.from(legacy).sort();
+  }, [allDashboardTasks, customCategories]);
+
+  const dashboardCategoryGroups = useMemo(
+    () => getMergedDelegationCategoryGroups(customCategories),
+    [customCategories]
+  );
 
   // Filter tasks by selected Quick Date Range in task list view
   const filteredTasks = useMemo(() => {
@@ -502,7 +824,7 @@ export default function DelegationTaskModule({
       baseTasks = baseTasks.filter(t => (t.assigned_to_department || 'General') === dashboardDept);
     }
     if (dashboardCategory !== 'ALL') {
-      baseTasks = baseTasks.filter(t => (t.category || 'OPERATIONS') === dashboardCategory);
+      baseTasks = baseTasks.filter(t => (t.category || DEFAULT_DELEGATION_CATEGORY) === dashboardCategory);
     }
 
     // 4. Core KPI Totals
@@ -537,15 +859,12 @@ export default function DelegationTaskModule({
       ? (ratedTasks.reduce((acc, t) => acc + (t.rating || 5), 0) / ratedTasks.length).toFixed(1) 
       : '5.0';
 
-    // Priority Distribution
-    const priorityStats = {
-      URGENT: { total: 0, completed: 0, overdue: 0, inProgress: 0 },
-      HIGH: { total: 0, completed: 0, overdue: 0, inProgress: 0 },
-      MEDIUM: { total: 0, completed: 0, overdue: 0, inProgress: 0 },
-      LOW: { total: 0, completed: 0, overdue: 0, inProgress: 0 }
-    };
+    // Priority Distribution (P1-P5 with automatic legacy mapping)
+    const priorityStats = Object.fromEntries(
+      DELEGATION_PRIORITY_ORDER.map(key => [key, { total: 0, completed: 0, overdue: 0, inProgress: 0 }])
+    );
     baseTasks.forEach(t => {
-      const p = t.priority || 'MEDIUM';
+      const p = normalizeDelegationPriority(t.priority);
       if (priorityStats[p]) {
         priorityStats[p].total++;
         if (t.status === 'COMPLETED') priorityStats[p].completed++;
@@ -559,7 +878,7 @@ export default function DelegationTaskModule({
     // Category Distribution
     const categoryMap = {};
     baseTasks.forEach(t => {
-      const c = t.category || 'OPERATIONS';
+      const c = t.category || DEFAULT_DELEGATION_CATEGORY;
       if (!categoryMap[c]) categoryMap[c] = { total: 0, completed: 0, overdue: 0 };
       categoryMap[c].total++;
       if (t.status === 'COMPLETED') categoryMap[c].completed++;
@@ -725,10 +1044,10 @@ export default function DelegationTaskModule({
       return a.name.localeCompare(b.name);
     });
 
-    // Critical Overdue & Urgent Action Items
+    // Critical Overdue & High-Priority Action Items
     const criticalTasks = baseTasks.filter(t => 
       !['COMPLETED', 'CANCELLED'].includes(t.status) && 
-      (new Date(t.deadline) < now || t.priority === 'URGENT' || t.priority === 'HIGH')
+      (new Date(t.deadline) < now || isHighDelegationPriority(t.priority))
     ).sort((a, b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 8);
 
     // Recent Submissions Waiting Review
@@ -811,8 +1130,8 @@ export default function DelegationTaskModule({
     setCreateForm({
       title: '',
       description: '',
-      priority: 'MEDIUM',
-      category: 'OPERATIONS',
+      priority: DEFAULT_DELEGATION_PRIORITY,
+      category: DEFAULT_DELEGATION_CATEGORY,
       assigned_to_email: '',
       assigned_to_name: '',
       assigned_to_department: 'General',
@@ -862,6 +1181,25 @@ export default function DelegationTaskModule({
     const deadlineIso = new Date(`${createForm.deadlineDate}T${createForm.deadlineTime || '18:00'}:00+05:30`).toISOString();
     const cleanSubtasks = createForm.subtasks.filter(s => s.title && s.title.trim() !== '');
 
+    const buildOfflineTask = (offlineTaskId) => ({
+      id: offlineTaskId,
+      task_code: 'PENDING-SYNC',
+      tenantId: effectiveTenantId,
+      title: createForm.title,
+      description: createForm.description,
+      priority: createForm.priority,
+      category: createForm.category,
+      delegated_by_name: userName || 'Delegator',
+      delegated_by_email: userEmail,
+      assigned_to_name: createForm.assigned_to_name || 'Assignee',
+      assigned_to_email: createForm.assigned_to_email,
+      assigned_to_department: createForm.assigned_to_department,
+      deadline: deadlineIso,
+      subtasks: cleanSubtasks,
+      status: 'PENDING',
+      created_at: new Date().toISOString()
+    });
+
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       const check = canPerformOfflineAction('delegationCreate');
       if (!check.allowed) {
@@ -873,23 +1211,7 @@ export default function DelegationTaskModule({
         showNotification('This browser cannot create a secure offline task ID.', true);
         return;
       }
-      const offlineTask = {
-        id: offlineTaskId,
-        tenantId: effectiveTenantId,
-        title: createForm.title,
-        description: createForm.description,
-        priority: createForm.priority,
-        category: createForm.category,
-        delegated_by_name: userName || 'Delegator',
-        delegated_by_email: userEmail,
-        assigned_to_name: createForm.assigned_to_name || 'Assignee',
-        assigned_to_email: createForm.assigned_to_email,
-        assigned_to_department: createForm.assigned_to_department,
-        deadline: deadlineIso,
-        subtasks: cleanSubtasks,
-        status: 'PENDING',
-        created_at: new Date().toISOString()
-      };
+      const offlineTask = buildOfflineTask(offlineTaskId);
       const queued = await enqueueOfflineAction('create', 'delegation_task', offlineTask);
       if (!queued) {
         showNotification('Task could not be saved on this device. Please retry.', true);
@@ -917,7 +1239,8 @@ export default function DelegationTaskModule({
       }, effectiveTenantId);
 
       if (res.success) {
-        showNotification(`✅ Task successfully delegated to ${createForm.assigned_to_name}!`);
+        const codeLabel = res.data?.task_code ? ` (${res.data.task_code})` : '';
+        showNotification(`✅ Task${codeLabel} successfully delegated to ${createForm.assigned_to_name}!`);
         setCreateModalOpen(false);
         loadTasks();
         loadAnalytics();
@@ -933,23 +1256,7 @@ export default function DelegationTaskModule({
           showNotification('This browser cannot create a secure offline task ID.', true);
           return;
         }
-        const offlineTask = {
-          id: offlineTaskId,
-          tenantId: effectiveTenantId,
-          title: createForm.title,
-          description: createForm.description,
-          priority: createForm.priority,
-          category: createForm.category,
-          delegated_by_name: userName || 'Delegator',
-          delegated_by_email: userEmail,
-          assigned_to_name: createForm.assigned_to_name || 'Assignee',
-          assigned_to_email: createForm.assigned_to_email,
-          assigned_to_department: createForm.assigned_to_department,
-          deadline: deadlineIso,
-          subtasks: cleanSubtasks,
-          status: 'PENDING',
-          created_at: new Date().toISOString()
-        };
+        const offlineTask = buildOfflineTask(offlineTaskId);
         const queued = await enqueueOfflineAction('create', 'delegation_task', offlineTask);
         if (!queued) {
           showNotification('Task could not be saved on this device. Please retry.', true);
@@ -1562,12 +1869,23 @@ export default function DelegationTaskModule({
               <select
                 value={dashboardCategory}
                 onChange={(e) => setDashboardCategory(e.target.value)}
-                style={{ padding: '0.38rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 500 }}
+                style={{ padding: '0.38rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 500, maxWidth: '280px' }}
               >
                 <option value="ALL">📂 All Categories</option>
-                {CATEGORIES.map(c => (
-                  <option key={c} value={c}>{c}</option>
+                {dashboardCategoryGroups.map(group => (
+                  <optgroup key={group.id} label={`${group.icon} ${group.domain}`}>
+                    {group.categories.map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </optgroup>
                 ))}
+                {legacyCategories.length > 0 && (
+                  <optgroup label="🏷️ Legacy Categories">
+                    {legacyCategories.map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
           </div>
@@ -1721,9 +2039,9 @@ export default function DelegationTaskModule({
                 </h3>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
                 {Object.entries(dashboardAnalytics.priorityStats).map(([prioKey, stats]) => {
-                  const cfg = PRIORITY_CONFIG[prioKey] || PRIORITY_CONFIG.MEDIUM;
+                  const cfg = getDelegationPriorityMeta(prioKey);
                   const complPct = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
                   return (
                     <div
@@ -1771,7 +2089,7 @@ export default function DelegationTaskModule({
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '0.75rem' }}>
                 {dashboardAnalytics.criticalTasks.map(task => {
-                  const prio = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.MEDIUM;
+                  const prio = getDelegationPriorityMeta(task.priority);
                   const deadlineBadge = formatDeadlineBadge(task.deadline, task.status);
                   return (
                     <div
@@ -2229,10 +2547,12 @@ export default function DelegationTaskModule({
               style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
             >
               <option value="ALL">All Priorities</option>
-              <option value="URGENT">🔥 Urgent</option>
-              <option value="HIGH">⚡ High</option>
-              <option value="MEDIUM">📌 Medium</option>
-              <option value="LOW">☕ Low</option>
+              {DELEGATION_PRIORITY_ORDER.map(key => {
+                const cfg = DELEGATION_PRIORITY_CONFIG[key];
+                return (
+                  <option key={key} value={key}>{cfg.icon} {cfg.label}</option>
+                );
+              })}
             </select>
 
             {/* View Mode Toggle: Tiles (Cards) vs Table */}
@@ -2398,7 +2718,8 @@ export default function DelegationTaskModule({
       {activeTab !== 'dashboard' && !loading && filteredTasks.length > 0 && viewMode === 'tiles' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
           {filteredTasks.map(task => {
-            const prio = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.MEDIUM;
+            const prio = getDelegationPriorityMeta(task.priority);
+            const catMeta = getDelegationCategoryMeta(task.category, customCategories);
             const deadlineBadge = formatDeadlineBadge(task.deadline, task.status);
             const isAssignedToMe = (task.assigned_to_email || '').toLowerCase() === (userEmail || '').toLowerCase();
             const isDelegatedByMe = (task.delegated_by_email || '').toLowerCase() === (userEmail || '').toLowerCase();
@@ -2419,8 +2740,8 @@ export default function DelegationTaskModule({
                 }}
               >
                 {/* Header: Priority & Category & Code */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
                     <span style={{
                       background: prio.bg,
                       color: prio.color,
@@ -2430,17 +2751,18 @@ export default function DelegationTaskModule({
                       fontWeight: 700,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.25rem'
+                      gap: '0.25rem',
+                      whiteSpace: 'nowrap'
                     }}>
                       {prio.icon} {prio.label}
                     </span>
-                    <span style={{ fontSize: '0.75rem', background: 'var(--bg-primary, #f1f5f9)', padding: '0.2rem 0.5rem', borderRadius: '4px', color: 'var(--text-secondary, #475569)', fontWeight: 600 }}>
-                      {task.category}
+                    <span style={{ fontSize: '0.75rem', background: 'var(--bg-primary, #f1f5f9)', padding: '0.2rem 0.5rem', borderRadius: '4px', color: 'var(--text-secondary, #475569)', fontWeight: 600 }} title={catMeta.domain}>
+                      {catMeta.icon} {task.category}
                     </span>
                   </div>
 
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontFamily: 'monospace', fontWeight: 600 }}>
-                    {task.task_code}
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontFamily: 'monospace', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                    {task.task_code || 'PENDING-SYNC'}
                   </span>
                 </div>
 
@@ -2632,7 +2954,7 @@ export default function DelegationTaskModule({
           boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
         }}>
           <div style={{ overflowX: 'auto' }}>
-            <MobileTableView id="Delegation/DelegationTaskModule-2"><table style={{ width: `${getTaskTotalWidth()}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+            <MobileTableView id="Delegation/DelegationTaskModule-2" hideToggle view="table"><table style={{ width: `${getTaskTotalWidth()}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '1.5px solid #e2e8f0', color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   <th style={{ width: `${taskColWidths.task}px`, padding: '0.75rem 0.85rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
@@ -2693,7 +3015,8 @@ export default function DelegationTaskModule({
               </thead>
               <tbody>
                 {filteredTasks.map(task => {
-                  const prio = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.MEDIUM;
+                  const prio = getDelegationPriorityMeta(task.priority);
+                  const catMeta = getDelegationCategoryMeta(task.category, customCategories);
                   const deadlineBadge = formatDeadlineBadge(task.deadline, task.status);
                   const isAssignedToMe = (task.assigned_to_email || '').toLowerCase() === (userEmail || '').toLowerCase();
                   const isDelegatedByMe = (task.delegated_by_email || '').toLowerCase() === (userEmail || '').toLowerCase();
@@ -2726,7 +3049,7 @@ export default function DelegationTaskModule({
                             {prio.icon} {prio.label}
                           </span>
                           <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'monospace', fontWeight: 600 }}>
-                            {task.task_code}
+                            {task.task_code || 'PENDING-SYNC'}
                           </span>
                         </div>
                         <div
@@ -2744,9 +3067,9 @@ export default function DelegationTaskModule({
                       </td>
 
                       {/* Category */}
-                      <td style={{ width: `${taskColWidths.category}px`, padding: '0.85rem 1rem', whiteSpace: 'normal', wordBreak: 'break-word', boxSizing: 'border-box', verticalAlign: 'top' }} title={task.category}>
+                      <td style={{ width: `${taskColWidths.category}px`, padding: '0.85rem 1rem', whiteSpace: 'normal', wordBreak: 'break-word', boxSizing: 'border-box', verticalAlign: 'top' }} title={`${catMeta.domain}: ${task.category}`}>
                         <span style={{ background: '#f1f5f9', padding: '0.2rem 0.5rem', borderRadius: '4px', color: '#475569', fontSize: '0.75rem', fontWeight: 600, display: 'inline-block' }}>
-                          {task.category}
+                          {catMeta.icon} {task.category}
                         </span>
                       </td>
 
@@ -3029,10 +3352,12 @@ export default function DelegationTaskModule({
                     onChange={(e) => setCreateForm(prev => ({ ...prev, priority: e.target.value }))}
                     style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', width: '100%' }}
                   >
-                    <option value="URGENT">🔥 Urgent (Top Priority)</option>
-                    <option value="HIGH">⚡ High Priority</option>
-                    <option value="MEDIUM">📌 Medium Priority</option>
-                    <option value="LOW">☕ Low Priority</option>
+                    {DELEGATION_PRIORITY_ORDER.map(key => {
+                      const cfg = DELEGATION_PRIORITY_CONFIG[key];
+                      return (
+                        <option key={key} value={key}>{cfg.icon} {cfg.label}</option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -3040,13 +3365,12 @@ export default function DelegationTaskModule({
                   <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
                     Category
                   </label>
-                  <select
+                  <SearchableDelegationCategorySelect
                     value={createForm.category}
-                    onChange={(e) => setCreateForm(prev => ({ ...prev, category: e.target.value }))}
-                    style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', width: '100%' }}
-                  >
-                    {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                    customCategories={customCategories}
+                    onAddCustomCategory={handleAddCustomCategory}
+                    onChange={(cat) => setCreateForm(prev => ({ ...prev, category: cat }))}
+                  />
                 </div>
               </div>
 
@@ -3532,7 +3856,8 @@ export default function DelegationTaskModule({
                 }
 
                 return filtered.map(t => {
-                  const prio = PRIORITY_CONFIG[t.priority] || PRIORITY_CONFIG.MEDIUM;
+                  const prio = getDelegationPriorityMeta(t.priority);
+                  const catMeta = getDelegationCategoryMeta(t.category, customCategories);
                   const deadlineBadge = formatDeadlineBadge(t.deadline, t.status);
                   const completedSubtasks = (t.subtasks || []).filter(s => s.completed).length;
                   const totalSubtasks = (t.subtasks || []).length;
@@ -3553,15 +3878,15 @@ export default function DelegationTaskModule({
                     >
                       {/* Top info */}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                           <span style={{ background: prio.bg, color: prio.color, padding: '0.12rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
                             {prio.icon} {prio.label}
                           </span>
-                          <span style={{ fontSize: '0.75rem', background: '#f1f5f9', color: '#475569', padding: '0.12rem 0.45rem', borderRadius: '4px', fontWeight: 600 }}>
-                            {t.category}
+                          <span style={{ fontSize: '0.75rem', background: '#f1f5f9', color: '#475569', padding: '0.12rem 0.45rem', borderRadius: '4px', fontWeight: 600 }} title={catMeta.domain}>
+                            {catMeta.icon} {t.category}
                           </span>
                           <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#94a3b8', fontWeight: 600 }}>
-                            {t.task_code}
+                            {t.task_code || 'PENDING-SYNC'}
                           </span>
                         </div>
 

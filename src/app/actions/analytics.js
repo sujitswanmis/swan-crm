@@ -1,6 +1,11 @@
 'use server';
 
 import { createClient } from '@/utils/supabase/server';
+import {
+  DEFAULT_DELEGATION_PRIORITY,
+  isHighDelegationPriority,
+  normalizeDelegationPriority
+} from '@/config/delegationCategories';
 
 export async function getDashboardMetrics(input, dateFilter = 'Today') {
   let leadIds = [];
@@ -192,15 +197,15 @@ export async function getUserAssignedWorkSummary({
       cancelled: tasks.filter(t => t.status === 'CANCELLED').length,
       overdue: tasks.filter(t => !['COMPLETED', 'CANCELLED'].includes(t.status) && (t.is_overdue || (t.deadline && new Date(t.deadline) < now))).length,
       priorityBreakdown: {
-        high: tasks.filter(t => t.priority === 'HIGH' || t.priority === 'URGENT').length,
-        medium: tasks.filter(t => t.priority === 'MEDIUM' || !t.priority).length,
-        low: tasks.filter(t => t.priority === 'LOW').length
+        high: tasks.filter(t => isHighDelegationPriority(t.priority)).length,
+        medium: tasks.filter(t => normalizeDelegationPriority(t.priority) === 'P4').length,
+        low: tasks.filter(t => normalizeDelegationPriority(t.priority) === 'P5').length
       },
       recentTasks: tasks.slice(0, 60).map(t => ({
         id: t.id,
         task_code: t.task_code,
         title: t.title,
-        priority: t.priority || 'MEDIUM',
+        priority: t.priority || DEFAULT_DELEGATION_PRIORITY,
         category: t.category || 'GENERAL',
         deadline: t.deadline,
         status: t.status,

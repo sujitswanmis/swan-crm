@@ -14,6 +14,13 @@ import { createTaskPlannerItem } from '@/app/actions/taskPlanner';
 import { createComplaintTicketDirect } from '@/app/actions/orderFulfillment';
 import { logAuditAction } from '@/app/actions/audit';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
+import {
+  DEFAULT_DELEGATION_CATEGORY,
+  DEFAULT_DELEGATION_PRIORITY,
+  getDelegationPriorityFilterValues,
+  isUrgentOrCriticalPriority,
+  normalizeDelegationPriority
+} from '@/config/delegationCategories';
 
 function parseTemplateMeta(rawDesc = '') {
   const match = String(rawDesc || '').match(/<!--__SWAN_SCHEDULE_META__([\s\S]*?)__END_META__-->/);
@@ -299,7 +306,7 @@ const READ_TOOLS = [
         properties: {
           direction: { type: 'string', enum: ['all', 'assigned_by_me', 'assigned_to_me'] },
           status: { type: 'string', enum: ['all', 'pending', 'in_progress', 'completed', 'overdue', 'urgent', 'reopened', 'submitted'] },
-          priority: { type: 'string', enum: ['all', 'URGENT', 'HIGH', 'MEDIUM', 'LOW'] },
+          priority: { type: 'string', enum: ['all', 'P1', 'P2', 'P3', 'P4', 'P5', 'URGENT', 'HIGH', 'MEDIUM', 'LOW'] },
           employee: { type: 'string' },
           scope: { type: 'string', enum: ['me', 'team', 'all'] }
         }
@@ -515,8 +522,8 @@ const WRITE_TOOLS = [
           assigned_to_query: { type: 'string', description: "Name, email, or employee ID of the person receiving the task" },
           title: { type: 'string', description: "Short clear task title" },
           description: { type: 'string', description: "Detailed task instructions" },
-          priority: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] },
-          category: { type: 'string', description: "Department or category e.g. SALES, OPERATIONS, ACCOUNTS, HR" },
+          priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5', 'LOW', 'MEDIUM', 'HIGH', 'URGENT'] },
+          category: { type: 'string', description: "Work category (e.g. Operations & Daily Execution, Billing, Invoicing & Payments, Client Follow-up & Account Mgmt, IT, Software & Systems) or any custom category" },
           deadline_ist: { type: 'string', description: "Optional deadline in YYYY-MM-DD or YYYY-MM-DDTHH:mm (IST)" }
         },
         required: ['assigned_to_query', 'title']
@@ -1527,11 +1534,12 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
 
       if (args.status && args.status !== 'all') {
         if (args.status === 'overdue') filtered = filtered.filter(t => t.is_overdue);
-        else if (args.status === 'urgent') filtered = filtered.filter(t => t.priority === 'URGENT' && !['COMPLETED', 'CANCELLED'].includes(t.status));
+        else if (args.status === 'urgent') filtered = filtered.filter(t => isUrgentOrCriticalPriority(t.priority) && !['COMPLETED', 'CANCELLED'].includes(t.status));
         else filtered = filtered.filter(t => String(t.status || '').toLowerCase() === args.status.toLowerCase());
       }
       if (args.priority && args.priority !== 'all') {
-        filtered = filtered.filter(t => String(t.priority || '').toUpperCase() === args.priority.toUpperCase());
+        const allowed = getDelegationPriorityFilterValues(args.priority);
+        filtered = filtered.filter(t => allowed.includes(String(t.priority || '').toUpperCase()));
       }
 
       return JSON.stringify({
@@ -1547,7 +1555,7 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
           reopened: filtered.filter(t => t.status === 'REOPENED').length,
           submitted: filtered.filter(t => t.status === 'SUBMITTED').length,
           overdue: filtered.filter(t => t.is_overdue).length,
-          urgent: filtered.filter(t => t.priority === 'URGENT' && !['COMPLETED', 'CANCELLED'].includes(t.status)).length
+          urgent: filtered.filter(t => isUrgentOrCriticalPriority(t.priority) && !['COMPLETED', 'CANCELLED'].includes(t.status)).length
         },
         logged_in_user_perspective: {
           user_name: ctx.user.name,
@@ -2499,8 +2507,8 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
       const result = await createDelegationTask({
         title: args.title,
         description: args.description || '',
-        priority: args.priority || 'MEDIUM',
-        category: args.category || 'OPERATIONS',
+        priority: normalizeDelegationPriority(args.priority || DEFAULT_DELEGATION_PRIORITY),
+        category: args.category || DEFAULT_DELEGATION_CATEGORY,
         delegated_by_id: ctx.user.userId,
         delegated_by_name: ctx.user.name,
         delegated_by_email: ctx.user.email,

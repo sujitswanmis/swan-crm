@@ -1,21 +1,20 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { X, Check, Loader2, Users, AlertCircle, Plus, Trash2, Calendar, Clock, Flag, Folder } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { X, Check, Loader2, Users, AlertCircle, Plus, Trash2, Calendar, Clock, Flag, Folder, Search } from 'lucide-react';
 import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSelect';
 import { getEmployeesMaster } from '@/app/actions/employee';
-import { createDelegationTask } from '@/app/actions/delegationTask';
-
-const CATEGORIES = [
-  'OPERATIONS',
-  'SALES & CRM',
-  'ACCOUNTS & FINANCE',
-  'HUMAN RESOURCE',
-  'TECHNICAL & IT',
-  'ADMINISTRATION',
-  'CUSTOMER SUPPORT',
-  'OTHER'
-];
+import { createDelegationTask, getTenantCustomDelegationCategories, addTenantCustomDelegationCategory } from '@/app/actions/delegationTask';
+import {
+  DEFAULT_DELEGATION_CATEGORY,
+  DEFAULT_DELEGATION_PRIORITY,
+  DELEGATION_PRIORITY_CONFIG,
+  DELEGATION_PRIORITY_ORDER,
+  filterDelegationCategoryGroups,
+  hasExactDelegationCategory,
+  mergeCustomCategories,
+  normalizeCustomCategoryName
+} from '@/config/delegationCategories';
 
 export default function InstantDelegationModal({
   isOpen,
@@ -44,8 +43,8 @@ export default function InstantDelegationModal({
   const [form, setForm] = useState({
     title: '',
     description: '',
-    priority: 'MEDIUM',
-    category: 'OPERATIONS',
+    priority: DEFAULT_DELEGATION_PRIORITY,
+    category: DEFAULT_DELEGATION_CATEGORY,
     assigned_to_email: '',
     assigned_to_name: '',
     assigned_to_department: 'General',
@@ -53,6 +52,19 @@ export default function InstantDelegationModal({
     deadlineTime: '18:00',
     subtasks: []
   });
+
+  const [categorySearch, setCategorySearch] = useState('');
+  const [customCategories, setCustomCategories] = useState([]);
+  const [addingCustomCat, setAddingCustomCat] = useState(false);
+  const filteredCategoryGroups = useMemo(
+    () => filterDelegationCategoryGroups(categorySearch, customCategories),
+    [categorySearch, customCategories]
+  );
+  const trimmedCategorySearch = normalizeCustomCategoryName(categorySearch);
+  const canAddCustomCat = Boolean(
+    trimmedCategorySearch.length >= 2 &&
+    !hasExactDelegationCategory(trimmedCategorySearch, customCategories)
+  );
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -64,8 +76,8 @@ export default function InstantDelegationModal({
       setForm({
         title: '',
         description: '',
-        priority: 'MEDIUM',
-        category: 'OPERATIONS',
+        priority: DEFAULT_DELEGATION_PRIORITY,
+        category: DEFAULT_DELEGATION_CATEGORY,
         assigned_to_email: '',
         assigned_to_name: '',
         assigned_to_department: 'General',
@@ -73,6 +85,7 @@ export default function InstantDelegationModal({
         deadlineTime: '18:00',
         subtasks: []
       });
+      setCategorySearch('');
       setErrorMsg('');
       setSuccessMsg('');
       return;
@@ -81,6 +94,25 @@ export default function InstantDelegationModal({
     setForm(prev => ({ ...prev, deadlineDate: getTomorrowIST() }));
 
     let active = true;
+    const scopeKey = tenantId || 'default';
+    const cacheKey = `delegation_custom_cats_${scopeKey}`;
+    try {
+      const raw = window.localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setCustomCategories(mergeCustomCategories(parsed));
+      }
+    } catch (_) {}
+    getTenantCustomDelegationCategories(tenantId || undefined)
+      .then(res => {
+        if (active && res?.success && Array.isArray(res.categories)) {
+          const merged = mergeCustomCategories(res.categories);
+          setCustomCategories(merged);
+          try { window.localStorage.setItem(cacheKey, JSON.stringify(merged)); } catch (_) {}
+        }
+      })
+      .catch(() => {});
+
     if (Array.isArray(teamMembers) && teamMembers.length > 0) {
       setEmployeesList(teamMembers);
     } else {
@@ -162,7 +194,8 @@ export default function InstantDelegationModal({
 
       const res = await createDelegationTask(payload, tenantId || undefined);
       if (res?.success) {
-        setSuccessMsg(`✅ Task successfully delegated to ${form.assigned_to_name}!`);
+        const codeSuffix = res?.data?.task_code ? ` (${res.data.task_code})` : '';
+        setSuccessMsg(`✅ Task${codeSuffix} successfully delegated to ${form.assigned_to_name}!`);
         window.dispatchEvent(new CustomEvent('delegation_task_updated'));
         if (onTaskCreated) onTaskCreated(res.data);
         setTimeout(() => {
@@ -385,10 +418,12 @@ export default function InstantDelegationModal({
                   background: 'var(--bg-surface, #ffffff)'
                 }}
               >
-                <option value="URGENT">🔥 Urgent (Top Priority)</option>
-                <option value="HIGH">⚡ High Priority</option>
-                <option value="MEDIUM">📌 Medium Priority</option>
-                <option value="LOW">☕ Low Priority</option>
+                {DELEGATION_PRIORITY_ORDER.map(key => {
+                  const cfg = DELEGATION_PRIORITY_CONFIG[key];
+                  return (
+                    <option key={key} value={key}>{cfg.icon} {cfg.label}</option>
+                  );
+                })}
               </select>
             </div>
 
@@ -397,21 +432,94 @@ export default function InstantDelegationModal({
                 <Folder size={13} color="#0284c7" />
                 <span>Category</span>
               </label>
-              <select
-                value={form.category}
-                onChange={e => setForm(prev => ({ ...prev, category: e.target.value }))}
-                style={{
-                  width: '100%',
-                  padding: '0.58rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  fontSize: '0.84rem',
-                  color: 'var(--text-primary, #0f172a)',
-                  background: 'var(--bg-surface, #ffffff)'
-                }}
-              >
-                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.32rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #cbd5e1)', background: 'var(--bg-primary, #f8fafc)' }}>
+                  <Search size={12} color="#64748b" />
+                  <input
+                    type="text"
+                    placeholder="Search or type custom category..."
+                    value={categorySearch}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCategorySearch(val);
+                      const matched = filterDelegationCategoryGroups(val, customCategories);
+                      const firstMatch = matched[0]?.categories?.[0];
+                      if (firstMatch && !matched.some(g => g.categories.includes(form.category))) {
+                        setForm(prev => ({ ...prev, category: firstMatch }));
+                      }
+                    }}
+                    style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '0.76rem', color: 'var(--text-primary, #0f172a)' }}
+                  />
+                  {canAddCustomCat && (
+                    <button
+                      type="button"
+                      disabled={addingCustomCat}
+                      onClick={async () => {
+                        if (addingCustomCat) return;
+                        setAddingCustomCat(true);
+                        try {
+                          const nextList = mergeCustomCategories([...customCategories, trimmedCategorySearch]);
+                          setCustomCategories(nextList);
+                          setForm(prev => ({ ...prev, category: trimmedCategorySearch }));
+                          setCategorySearch('');
+                          const res = await addTenantCustomDelegationCategory(
+                            { categoryName: trimmedCategorySearch, createdByName: userName, createdByEmail: userEmail },
+                            tenantId || undefined
+                          );
+                          if (res?.success && Array.isArray(res.categories)) {
+                            const synced = mergeCustomCategories(res.categories);
+                            setCustomCategories(synced);
+                            setForm(prev => ({ ...prev, category: res.category || trimmedCategorySearch }));
+                            try { window.localStorage.setItem(`delegation_custom_cats_${tenantId || 'default'}`, JSON.stringify(synced)); } catch (_) {}
+                            window.dispatchEvent(new CustomEvent('delegation_categories_updated', {
+                              detail: { tenantId: tenantId || undefined, categories: synced }
+                            }));
+                          }
+                        } finally {
+                          setAddingCustomCat(false);
+                        }
+                      }}
+                      style={{
+                        border: '1px solid #3b82f6',
+                        background: '#eff6ff',
+                        color: '#1d4ed8',
+                        borderRadius: '5px',
+                        padding: '0.15rem 0.45rem',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        cursor: addingCustomCat ? 'wait' : 'pointer',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0
+                      }}
+                    >
+                      {addingCustomCat ? 'Adding...' : '+ Add'}
+                    </button>
+                  )}
+                </div>
+                <select
+                  value={form.category}
+                  onChange={e => setForm(prev => ({ ...prev, category: e.target.value }))}
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-light, #cbd5e1)',
+                    fontSize: '0.84rem',
+                    color: 'var(--text-primary, #0f172a)',
+                    background: 'var(--bg-surface, #ffffff)'
+                  }}
+                >
+                  {filteredCategoryGroups.length === 0 ? (
+                    <option value={form.category}>Click + Add above to save &quot;{trimmedCategorySearch}&quot;</option>
+                  ) : (
+                    filteredCategoryGroups.map(group => (
+                      <optgroup key={group.id} label={`${group.icon} ${group.domain}`}>
+                        {group.categories.map(c => <option key={c} value={c}>{c}</option>)}
+                      </optgroup>
+                    ))
+                  )}
+                </select>
+              </div>
             </div>
           </div>
 

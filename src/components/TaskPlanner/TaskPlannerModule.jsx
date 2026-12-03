@@ -24,6 +24,7 @@ import {
   getTaskPlannerAnalytics,
   syncTaskPlannerDelta
 } from '@/app/actions/taskPlanner';
+import { isHighDelegationPriority } from '@/config/delegationCategories';
 
 import {
   openTaskPlannerDB,
@@ -714,7 +715,7 @@ export default function TaskPlannerModule({
       source_type: 'DELEGATION',
       source_ref_id: del.id,
       planned_date: currentDate,
-      priority: del.priority === 'URGENT' || del.priority === 'HIGH' ? 'URGENT_IMPORTANT' : 'IMPORTANT_NOT_URGENT',
+      priority: isHighDelegationPriority(del.priority) ? 'URGENT_IMPORTANT' : 'IMPORTANT_NOT_URGENT',
       estimated_minutes: 45,
       employee_name: userName,
       employee_email: userEmail,
