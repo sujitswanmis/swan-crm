@@ -19,16 +19,22 @@ function urlBase64ToUint8Array(base64String) {
 
 export function detectPushEnvironment() {
   if (typeof window === 'undefined') {
-    return { kind: 'ssr', isWindowsDesktop: false, isAndroidApk: false, isIOS: false, isStandalone: false };
+    return { kind: 'ssr', isWindowsDesktop: false, isAndroidApk: false, isIosNative: false, isIOS: false, isStandalone: false };
   }
   const ua = navigator.userAgent || '';
   const isWindowsDesktop = Boolean(window.desktopApp?.isDesktop);
-  const isAndroidApk = Boolean(
+  const capPlat = typeof window.Capacitor?.getPlatform === 'function'
+    ? String(window.Capacitor.getPlatform() || '').toLowerCase()
+    : '';
+  const hasNativeCap = Boolean(
     window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins?.FieldTracker
   );
   const isIOS =
+    capPlat === 'ios' ||
     /iPad|iPhone|iPod/i.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isIosNative = hasNativeCap && isIOS;
+  const isAndroidApk = hasNativeCap && !isIOS;
   const isStandalone =
     window.matchMedia?.('(display-mode: standalone)')?.matches ||
     window.navigator?.standalone === true;
@@ -36,10 +42,11 @@ export function detectPushEnvironment() {
   let kind = 'web';
   if (isWindowsDesktop) kind = 'windows_desktop';
   else if (isAndroidApk) kind = 'android_apk';
+  else if (isIosNative) kind = 'ios_native';
   else if (isIOS && isStandalone) kind = 'ios_pwa';
   else if (isIOS) kind = 'ios_safari';
 
-  return { kind, isWindowsDesktop, isAndroidApk, isIOS, isStandalone };
+  return { kind, isWindowsDesktop, isAndroidApk, isIosNative, isIOS, isStandalone };
 }
 
 function getLastSyncRecord(key) {
@@ -75,10 +82,10 @@ export async function syncUnifiedPushSubscription({
     return { status: 'granted', platform: 'windows_desktop', registered: true, nativeDesktop: true };
   }
 
-  // 2. Android Native Capacitor APK (v12+) uses Firebase Cloud Messaging via FieldTrackerPlugin
-  if (env.isAndroidApk) {
+  // 2. Native Capacitor Apps (Android APK v12+ with FCM OR iOS App with UNUserNotificationCenter)
+  if (env.isAndroidApk || env.isIosNative) {
     const plugin = window.Capacitor?.Plugins?.FieldTracker;
-    if (!plugin) return { status: 'unsupported', platform: 'android_apk', registered: false };
+    if (!plugin) return { status: 'unsupported', platform: env.kind, registered: false };
 
     let notifGranted = true;
     try {
@@ -92,7 +99,7 @@ export async function syncUnifiedPushSubscription({
     } catch {}
 
     let tokenSynced = false;
-    if (typeof plugin.getFcmToken === 'function') {
+    if (env.isAndroidApk && typeof plugin.getFcmToken === 'function') {
       try {
         const fcmRes = await plugin.getFcmToken();
         const fcmToken = fcmRes?.token;
@@ -126,8 +133,8 @@ export async function syncUnifiedPushSubscription({
 
     return {
       status: notifGranted ? 'granted' : 'prompt',
-      platform: 'android',
-      registered: tokenSynced
+      platform: env.isIosNative ? 'ios_app' : 'android',
+      registered: env.isIosNative ? notifGranted : tokenSynced
     };
   }
 
@@ -218,7 +225,7 @@ export async function requestEnableUnifiedNotifications({ userId, company = 'TNT
     return { status: 'granted', platform: 'windows_desktop', registered: true };
   }
 
-  if (env.isAndroidApk) {
+  if (env.isAndroidApk || env.isIosNative) {
     const plugin = window.Capacitor?.Plugins?.FieldTracker;
     if (plugin) {
       try {

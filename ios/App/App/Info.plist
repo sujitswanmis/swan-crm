@@ -76,5 +76,14 @@
 	<string>SPC Workspace requires location access for employee attendance punch-in and GPS geofencing verification.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>SPC Workspace requires location access for employee attendance punch-in and field force verification.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>SPC Workspace requires permission to save downloaded documents and images.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

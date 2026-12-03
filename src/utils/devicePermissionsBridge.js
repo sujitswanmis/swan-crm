@@ -22,8 +22,14 @@ export function getNativeFieldTrackerPlugin() {
 export function isAndroidMobileClient() {
   if (typeof window === 'undefined') return false;
   try {
-    if (getNativeFieldTrackerPlugin()) return true;
+    const capPlat = typeof window.Capacitor?.getPlatform === 'function'
+      ? String(window.Capacitor.getPlatform() || '').toLowerCase()
+      : '';
+    if (capPlat === 'ios') return false;
+    if (capPlat === 'android') return true;
     const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua)) return false;
+    if (getNativeFieldTrackerPlugin()) return true;
     return /Android/i.test(ua);
   } catch {
     return false;

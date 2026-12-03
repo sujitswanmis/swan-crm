@@ -9,10 +9,11 @@ on:
     paths:
       - 'ios/**'
       - 'capacitor.config.json'
+      - '.github/workflows/build-ios.yml'
 
 jobs:
   build-ios:
-    name: Build iOS Archive
+    name: Build iOS IPA & Archive
     runs-on: macos-14
     steps:
       - name: Checkout Repository
@@ -22,28 +23,44 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
 
       - name: Install Dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund --ignore-scripts
 
       - name: Sync Capacitor iOS
         run: npx cap sync ios
 
-      - name: Build iOS Archive
+      - name: Resolve Swift Package Dependencies
+        run: |
+          cd ios/App
+          xcodebuild -resolvePackageDependencies \
+            -project App.xcodeproj \
+            -scheme App
+
+      - name: Build Unsigned iOS Archive
         run: |
           cd ios/App
           xcodebuild clean archive \
-            -workspace App.xcworkspace \
+            -project App.xcodeproj \
             -scheme App \
             -configuration Release \
+            -sdk iphoneos \
             -archivePath build/App.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
 
-      - name: Upload iOS Archive Artifact
+      - name: Package Sideload-Ready Unsigned IPA
+        run: |
+          cd ios/App/build
+          mkdir -p ipa/Payload
+          cp -R App.xcarchive/Products/Applications/App.app ipa/Payload/App.app
+          cd ipa
+          zip -qry ../SPC-Workspace-iOS.ipa Payload
+          ls -lh ../SPC-Workspace-iOS.ipa
+
+      - name: Upload iOS IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SPC-Workspace-iOS-Archive
-          path: ios/App/build/App.xcarchive
+          name: SPC-Workspace-iOS-IPA
+          path: ios/App/build/SPC-Workspace-iOS.ipa

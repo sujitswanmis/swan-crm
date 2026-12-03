@@ -14,12 +14,17 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
   const [popupStyle, setPopupStyle] = useState('corner_toast'); // 'corner_toast' | 'center_modal' | 'both'
 
   const isWindowsApp = typeof window !== 'undefined' && Boolean(window.desktopApp?.isDesktop);
-  const isAndroidApp = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins?.FieldTracker);
+  const capPlat = typeof window !== 'undefined' && typeof window.Capacitor?.getPlatform === 'function'
+    ? String(window.Capacitor.getPlatform() || '').toLowerCase()
+    : '';
+  const isNativeCap = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins?.FieldTracker);
+  const isIosApp = isNativeCap && (capPlat === 'ios' || /iPhone|iPad|iPod/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : ''));
+  const isAndroidApp = isNativeCap && !isIosApp;
 
   useEffect(() => {
     const syncState = async () => {
       try {
-        if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.getStatus) {
+        if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.getStatus) {
           const st = await window.Capacitor.Plugins.FieldTracker.getStatus().catch(() => null);
           setBrowserPermission(st?.notificationsEnabled === false ? 'denied' : 'granted');
         } else if (isWindowsApp) {
@@ -78,10 +83,10 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
         title: '🔔 SPC Workspace Windows Alert',
         body: 'Windows Action Center toast notification is active and working!'
       });
-    } else if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
+    } else if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
       window.Capacitor.Plugins.FieldTracker.showNotification({
-        title: '🔔 SPC Workspace Android Alert',
-        message: 'Android system notification channel is active and working!'
+        title: isIosApp ? '🔔 SPC Workspace iOS Alert' : '🔔 SPC Workspace Android Alert',
+        message: isIosApp ? 'iPhone / iPad native notifications are active!' : 'Android system notification channel is active and working!'
       });
     } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       new Notification('🔔 SPC Workspace Alert', {
@@ -225,14 +230,16 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
                 <MonitorSmartphone size={20} style={{ color: 'var(--accent-color)' }} />
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                    {isWindowsApp ? 'Windows Desktop App Notifications' : (isAndroidApp ? 'Android System Notifications' : 'Desktop Browser Notifications')}
+                    {isWindowsApp ? 'Windows Desktop App Notifications' : (isIosApp ? 'iOS Native App Notifications' : (isAndroidApp ? 'Android System Notifications' : 'Desktop Browser Notifications'))}
                   </div>
                   <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
                     {isWindowsApp 
                       ? 'Direct Windows 10/11 Action Center & Taskbar toast alerts'
-                      : (isAndroidApp
-                        ? 'Status bar & lock screen system alerts even when app is closed'
-                        : 'Receive alerts even when CRM tab is minimized or closed (Web / iOS PWA)')}
+                      : (isIosApp
+                        ? 'iPhone / iPad native banner, badge and sound alerts'
+                        : (isAndroidApp
+                          ? 'Status bar & lock screen system alerts even when app is closed'
+                          : 'Receive alerts even when CRM tab is minimized or closed (Web / iOS PWA)'))}
                     {pushDevices.total > 0 && (
                       <div style={{ color: '#10b981', fontWeight: 600, marginTop: '2px' }}>
                         ✓ {pushDevices.total} active push device(s) linked
@@ -255,12 +262,12 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
                 color: (isWindowsApp || browserPermission === 'granted') ? '#10b981' : (browserPermission === 'denied' ? '#ef4444' : '#d97706'),
                 border: `1px solid ${(isWindowsApp || browserPermission === 'granted') ? '#10b981' : (browserPermission === 'denied' ? '#ef4444' : '#d97706')}40`
               }}>
-                {isWindowsApp ? 'Native Active ✓' : (browserPermission === 'granted' ? 'Enabled ✓' : (browserPermission === 'denied' ? (isAndroidApp ? 'Blocked in App Settings ✕' : 'Blocked in Browser ✕') : 'Not Enabled'))}
+                {isWindowsApp ? 'Native Active ✓' : (browserPermission === 'granted' ? 'Enabled ✓' : (browserPermission === 'denied' ? ((isAndroidApp || isIosApp) ? 'Blocked in App Settings ✕' : 'Blocked in Browser ✕') : 'Not Enabled'))}
               </span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px dashed var(--border-light)' }}>
-              {isWindowsApp || (isAndroidApp && browserPermission === 'granted') ? (
+              {isWindowsApp || ((isAndroidApp || isIosApp) && browserPermission === 'granted') ? (
                 <button
                   type="button"
                   onClick={handleTestNativeNotification}
@@ -278,7 +285,7 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
                     gap: '0.4rem'
                   }}
                 >
-                  <Bell size={14} /> Test {isWindowsApp ? 'Windows Toast' : 'Android Notification'} 👉
+                  <Bell size={14} /> Test {isWindowsApp ? 'Windows Toast' : (isIosApp ? 'iPhone Alert' : 'Android Notification')} 👉
                 </button>
               ) : (
                 browserPermission !== 'granted' ? (

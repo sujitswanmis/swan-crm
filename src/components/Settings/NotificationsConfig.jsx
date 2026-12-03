@@ -10,7 +10,12 @@ export default function NotificationsConfig() {
   const [pushTestStatus, setPushTestStatus] = useState('');
 
   const isWindowsApp = typeof window !== 'undefined' && Boolean(window.desktopApp?.isDesktop);
-  const isAndroidApp = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins?.FieldTracker);
+  const capPlat = typeof window !== 'undefined' && typeof window.Capacitor?.getPlatform === 'function'
+    ? String(window.Capacitor.getPlatform() || '').toLowerCase()
+    : '';
+  const isNativeCap = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins?.FieldTracker);
+  const isIosApp = isNativeCap && (capPlat === 'ios' || /iPhone|iPad|iPod/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : ''));
+  const isAndroidApp = isNativeCap && !isIosApp;
 
   const [prefs, setPrefs] = useState({
     email: true,
@@ -32,7 +37,7 @@ export default function NotificationsConfig() {
   useEffect(() => {
     const refreshPushStatus = async () => {
       try {
-        if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.getStatus) {
+        if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.getStatus) {
           const st = await window.Capacitor.Plugins.FieldTracker.getStatus().catch(() => null);
           setBrowserPermission(st?.notificationsEnabled === false ? 'denied' : 'granted');
         } else if (isWindowsApp) {
@@ -96,10 +101,10 @@ export default function NotificationsConfig() {
           title: '🔔 SPC Workspace Windows Alert',
           body: 'Windows Action Center toast notification is active and working!'
         });
-      } else if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
+      } else if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
         window.Capacitor.Plugins.FieldTracker.showNotification({
-          title: '🔔 SPC Workspace Android Alert',
-          message: 'Android system notification channel is active and working!'
+          title: isIosApp ? '🔔 SPC Workspace iOS Alert' : '🔔 SPC Workspace Android Alert',
+          message: isIosApp ? 'iPhone / iPad native notifications are active!' : 'Android system notification channel is active and working!'
         });
       } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
         new Notification('🔔 Notifications Enabled!', {
@@ -532,22 +537,24 @@ export default function NotificationsConfig() {
                 </div>
                 <div>
                   <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    {isWindowsApp ? 'Windows Desktop App Notifications' : (isAndroidApp ? 'Android System Notifications' : 'Browser Desktop Notifications')}
+                    {isWindowsApp ? 'Windows Desktop App Notifications' : (isIosApp ? 'iOS Native App Notifications' : (isAndroidApp ? 'Android System Notifications' : 'Browser Desktop Notifications'))}
                     <span style={{ 
                       fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '4px',
                       backgroundColor: (isWindowsApp || browserPermission === 'granted') ? '#dcfce7' : (browserPermission === 'denied' ? '#fee2e2' : '#f1f5f9'),
                       color: (isWindowsApp || browserPermission === 'granted') ? '#166534' : (browserPermission === 'denied' ? '#991b1b' : '#475569'),
                       fontWeight: 700
                     }}>
-                      {isWindowsApp ? 'Native Active ✓' : (browserPermission === 'granted' ? (isAndroidApp ? 'Android Granted ✓' : 'Granted ✓') : (browserPermission === 'denied' ? 'Blocked ✕' : 'Not Enabled'))}
+                      {isWindowsApp ? 'Native Active ✓' : (browserPermission === 'granted' ? (isIosApp ? 'iOS Granted ✓' : (isAndroidApp ? 'Android Granted ✓' : 'Granted ✓')) : (browserPermission === 'denied' ? 'Blocked ✕' : 'Not Enabled'))}
                     </span>
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     {isWindowsApp 
                       ? 'Direct Windows 10/11 Action Center & Taskbar toast alerts.'
-                      : (isAndroidApp
-                        ? 'Status bar & lock screen system alerts even when app is closed (FCM v1).'
-                        : 'Get background Web Push & popup alerts on Chrome, Edge, Windows & iOS PWA.')}
+                      : (isIosApp
+                        ? 'iPhone / iPad native notification banner, sound & badge alerts.'
+                        : (isAndroidApp
+                          ? 'Status bar & lock screen system alerts even when app is closed (FCM v1).'
+                          : 'Get background Web Push & popup alerts on Chrome, Edge, Windows & iOS PWA.'))}
                     {pushDevices.total > 0 && (
                       <span style={{ marginLeft: '6px', color: '#10b981', fontWeight: 600 }}>
                         • {pushDevices.total} registered push device(s)

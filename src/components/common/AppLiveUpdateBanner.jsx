@@ -109,6 +109,8 @@ export default function AppLiveUpdateBanner() {
       if (typeof window !== 'undefined' && data.android) {
         const ua = navigator.userAgent || '';
         const cap = window.Capacitor;
+        const capPlatform = typeof cap?.getPlatform === 'function' ? String(cap.getPlatform() || '').toLowerCase() : '';
+        const isIosDevice = capPlatform === 'ios' || /iPhone|iPad|iPod/i.test(ua);
         const isCapacitor = Boolean(
           (typeof cap?.isNativePlatform === 'function' ? cap.isNativePlatform() : cap?.isNative) ||
           ua.includes('Capacitor')
@@ -119,7 +121,7 @@ export default function AppLiveUpdateBanner() {
           /spcworkspace/i.test(ua) ||
           document.referrer.includes('android-app://')
         );
-        const isAndroidApp = isCapacitor || isAndroidWebView;
+        const isAndroidApp = !isIosDevice && (capPlatform === 'android' || isCapacitor || isAndroidWebView);
 
         if (isAndroidApp && data.android.latest_version_code) {
           // Query native FieldTracker plugin if available to get TRUE installed versionCode

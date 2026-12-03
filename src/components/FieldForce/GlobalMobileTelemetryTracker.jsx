@@ -108,6 +108,11 @@ export default function GlobalMobileTelemetryTracker({
           platform_details: plat?.details || ua
         };
 
+        const capPlat = typeof window.Capacitor?.getPlatform === 'function'
+          ? String(window.Capacitor.getPlatform() || '').toLowerCase()
+          : '';
+        const isIosNative = capPlat === 'ios' || (/iPhone|iPad|iPod/i.test(ua) && Boolean(window.Capacitor?.isNativePlatform?.()));
+
         if (plugin && typeof plugin.getStatus === 'function') {
           let timer;
           let st;
@@ -119,9 +124,10 @@ export default function GlobalMobileTelemetryTracker({
           } finally {
             clearTimeout(timer);
           }
+          const resolvedNativeIsIos = isIosNative || String(st?.platform || '').toLowerCase() === 'ios';
           payload = {
             ...payload,
-            platform: PLATFORM_LABELS.ANDROID_APP,
+            platform: resolvedNativeIsIos ? PLATFORM_LABELS.IOS_APP : PLATFORM_LABELS.ANDROID_APP,
             running: Boolean(st?.running),
             pendingCount: Number(st?.pendingCount || 0),
             hasForegroundLocation: st?.hasForegroundLocation,
@@ -131,18 +137,23 @@ export default function GlobalMobileTelemetryTracker({
             appVersionName: st?.appVersionName,
             osVersion: st?.osVersion,
             sdkInt: st?.sdkInt,
-            deviceManufacturer: st?.deviceManufacturer,
+            deviceManufacturer: st?.deviceManufacturer || (resolvedNativeIsIos ? 'Apple' : undefined),
             deviceModel: st?.deviceModel,
             batteryUnrestricted: st?.batteryUnrestricted,
             notificationsEnabled: st?.notificationsEnabled,
             gpsProviderEnabled: st?.gpsProviderEnabled
           };
           if (st?.appVersionCode) {
-            try { window.localStorage?.setItem('spc_android_version_code', String(st.appVersionCode)); } catch {}
+            try {
+              window.localStorage?.setItem(
+                resolvedNativeIsIos ? 'spc_ios_version_code' : 'spc_android_version_code',
+                String(st.appVersionCode)
+              );
+            } catch {}
           }
-          // Universal Queue Rescue & Zombie Service Cleanup for non-LIVE_TRACKING roles:
+          // Universal Queue Rescue & Zombie Service Cleanup for non-LIVE_TRACKING Android roles:
           // Flush any leftover queued offline GPS points before cleanly stopping an obsolete background service.
-          if (!isFieldForce) {
+          if (!resolvedNativeIsIos && !isFieldForce) {
             const pendingCount = Number(st?.pendingCount || 0);
             if (pendingCount > 0 && !rescueInFlightRef.current && typeof plugin.startTracking === 'function') {
               rescueInFlightRef.current = true;
