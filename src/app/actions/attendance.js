@@ -2340,6 +2340,26 @@ export async function applyMissingAttendance({
     });
   } catch (aErr) {}
 
+  try {
+    const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+    const approverIds = await resolveApproverUserIds({
+      assignedHodEmail: newRequest.assigned_hod_email,
+      company: newRequest.company,
+      department: newRequest.department,
+      excludeEmail: cleanEmail
+    });
+    if (approverIds.length > 0) {
+      await triggerPushAlert({
+        userIds: approverIds,
+        title: `🕒 Regularization Request: ${newRequest.emp_name}`,
+        body: `${attendanceDate} (${requestType}) • Reason: ${reasonType}`,
+        url: '/attendance',
+        tag: `reg-req-${newRequest.id}`,
+        data: { type: 'attendance_regularization_applied', requestId: String(newRequest.id) }
+      });
+    }
+  } catch (_) {}
+
   return {
     success: true,
     message: 'Missing attendance regularization application submitted successfully! Waiting for HOD approval.',
@@ -2721,6 +2741,19 @@ export async function approveRegularizationRequest({
     });
   } catch (aErr) {}
 
+  try {
+    const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+    await triggerPushAlert({
+      userIds: request.user_id ? [request.user_id] : [],
+      emails: request.email ? [request.email] : [],
+      title: `✅ Regularization Approved (${request.attendance_date})`,
+      body: `Approved by ${request.action_by_name}${actionRemarks ? ` • ${actionRemarks}` : ''}`,
+      url: '/attendance',
+      tag: `reg-approved-${request.id}`,
+      data: { type: 'attendance_regularization_approved', requestId: String(request.id) }
+    });
+  } catch (_) {}
+
   return {
     success: true,
     message: `Regularization request for ${request.emp_name} (${request.attendance_date}) approved successfully! Attendance record updated.`,
@@ -2809,6 +2842,19 @@ export async function rejectRegularizationRequest({
       userName: actionByName
     });
   } catch (aErr) {}
+
+  try {
+    const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+    await triggerPushAlert({
+      userIds: request.user_id ? [request.user_id] : [],
+      emails: request.email ? [request.email] : [],
+      title: `❌ Regularization Rejected (${request.attendance_date})`,
+      body: `Reason: ${actionRemarks}`,
+      url: '/attendance',
+      tag: `reg-rejected-${request.id}`,
+      data: { type: 'attendance_regularization_rejected', requestId: String(request.id) }
+    });
+  } catch (_) {}
 
   return {
     success: true,
@@ -4672,6 +4718,24 @@ export async function applyEmployeeLeave({
         details: `${request.emp_name} applied for ${totalDays} day(s) ${type} from ${fromDate} to ${endDate}`,
         userEmail: context.email, userName: request.emp_name });
     } catch {}
+    try {
+      const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const approverIds = await resolveApproverUserIds({
+        company: userCompany || context.actor.company,
+        department: request.department,
+        excludeEmail: context.email
+      });
+      if (approverIds.length > 0) {
+        await triggerPushAlert({
+          userIds: approverIds,
+          title: `🏖️ Leave Application: ${request.emp_name}`,
+          body: `${totalDays} day(s) ${type} (${fromDate} to ${endDate}) • ${cleanReason.slice(0, 80)}`,
+          url: '/attendance',
+          tag: `leave-req-${request.id}`,
+          data: { type: 'leave_applied', requestId: String(request.id) }
+        });
+      }
+    } catch {}
     return { success: true, data: normalizeLeaveRequest(data),
       message: `Leave application for ${totalDays} day(s) (${type}) saved. Awaiting HOD approval.` };
   } catch (error) {
@@ -4754,6 +4818,20 @@ async function processLeaveDecision({ requestId, tenantId = null, userCompany = 
         details: `${request.emp_name}: ${request.leave_type} ${request.from_date} to ${request.to_date}; ${status}`,
         userEmail: context.email, userName: context.actor.emp_name });
     } catch {}
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      await triggerPushAlert({
+        userIds: request.user_id ? [request.user_id] : [],
+        emails: request.email ? [request.email] : [],
+        title: status === 'APPROVED'
+          ? `✅ Leave Approved (${request.from_date})`
+          : `❌ Leave Rejected (${request.from_date})`,
+        body: `${request.total_days} day(s) ${request.leave_type}${cleanRemarks ? ` • ${cleanRemarks}` : ''}`,
+        url: '/attendance',
+        tag: `leave-${status.toLowerCase()}-${request.id}`,
+        data: { type: `leave_${status.toLowerCase()}`, requestId: String(request.id) }
+      });
+    } catch (_) {}
     return { success: true, data: request, warning,
       message: warning || `Leave application ${status === 'APPROVED' ? 'approved' : 'rejected'} successfully.` };
   } catch (error) {

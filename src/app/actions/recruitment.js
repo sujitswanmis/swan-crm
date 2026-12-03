@@ -874,6 +874,26 @@ async function writeCandidate(candForm, userName, writer = null) {
           `Updated candidate "${res.data?.name || candForm.id}" (Stage: ${res.data?.current_stage || '—'}, Status: ${res.data?.candidate_status || '—'})`
         );
       } catch (_) {}
+
+      try {
+        const hasInterviewOrJoining = Boolean(candForm.interviewer_name || candForm.joining_date || candForm.joining_details);
+        if (hasInterviewOrJoining && (res.data?.interviewer_name || userName)) {
+          const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+          const posTitle = res.data?.recruitment_positions?.title || 'Candidate';
+          const candName = res.data?.name || 'Applicant';
+          await triggerPushAlert({
+            names: res.data?.interviewer_name ? [res.data.interviewer_name] : [],
+            title: candForm.joining_date
+              ? `🎉 Joining Scheduled: ${candName}`
+              : `👥 Interview Scheduled: ${candName}`,
+            body: `${posTitle} • Status: ${res.data?.candidate_status || res.data?.current_stage || 'Updated'}`,
+            url: '/recruiter',
+            tag: `recruiter-${candForm.id}`,
+            data: { type: 'recruiter_update', candidateId: String(candForm.id) }
+          });
+        }
+      } catch (_) {}
+
       return { success: true, data: res.data };
     } else {
       // Create new candidate

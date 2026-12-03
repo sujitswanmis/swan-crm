@@ -230,6 +230,18 @@ export async function createFieldTask(taskPayload) {
       console.warn('[createFieldTask] Non-blocking push broadcast warning:', broadcastErr?.message || broadcastErr);
     }
 
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      await triggerPushAlert({
+        userIds: assigned_to_user_id ? [assigned_to_user_id] : [],
+        title: `📍 New Field Task: ${party_name}`,
+        body: `${task_type} • Priority: ${priority}`,
+        url: '/field_force',
+        tag: `field-task-${data.id}`,
+        data: { type: 'field_task_assigned', taskId: String(data.id), taskCode: data.task_code }
+      });
+    } catch (_) {}
+
     return { success: true, task: data };
   } catch (err) {
     console.error('Field task creation exception:', err);

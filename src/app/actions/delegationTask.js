@@ -78,6 +78,23 @@ export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_I
       });
     } catch (_) {}
 
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const istDue = payload.deadline
+        ? new Date(payload.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
+        : '';
+      await triggerPushAlert({
+        userIds: payload.assigned_to_id ? [payload.assigned_to_id] : [],
+        emails: payload.assigned_to_email ? [payload.assigned_to_email] : [],
+        excludeEmails: payload.delegated_by_email ? [payload.delegated_by_email] : [],
+        title: `🎯 New Task Assigned: ${payload.title}`,
+        body: `By ${payload.delegated_by_name} • Priority: ${payload.priority}${istDue ? ` • Due: ${istDue}` : ''}`,
+        url: '/delegation',
+        tag: `delegation-new-${id}`,
+        data: { type: 'delegation_assigned', taskId: String(id), taskCode }
+      });
+    } catch (_) {}
+
     return { success: true, data };
   } catch (err) {
     console.error('Error creating delegation task:', err.message);
@@ -234,6 +251,23 @@ export async function updateTaskStatus({
       });
     } catch (_) {}
 
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const upperStatus = status.toUpperCase();
+      if (upperStatus === 'SUBMITTED') {
+        await triggerPushAlert({
+          userIds: data?.delegated_by_id ? [data.delegated_by_id] : [],
+          emails: data?.delegated_by_email ? [data.delegated_by_email] : [],
+          excludeEmails: user?.email ? [user.email] : [],
+          title: `✅ Task Submitted for Review: ${data?.title || 'Task'}`,
+          body: `${user?.name || data?.assigned_to_name || 'Assignee'} ne task submit kiya hai.`,
+          url: '/delegation',
+          tag: `delegation-submit-${taskId}`,
+          data: { type: 'delegation_submitted', taskId: String(taskId) }
+        });
+      }
+    } catch (_) {}
+
     return { success: true, data };
   } catch (err) {
     console.error('Error updating task status:', err.message);
@@ -344,6 +378,20 @@ export async function reopenTask({
       });
     } catch (_) {}
 
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      await triggerPushAlert({
+        userIds: data?.assigned_to_id ? [data.assigned_to_id] : [],
+        emails: data?.assigned_to_email ? [data.assigned_to_email] : [],
+        excludeEmails: user?.email ? [user.email] : [],
+        title: `🔄 Task Reopened: ${data?.title || 'Task'}`,
+        body: remarks ? `Reason: ${remarks}` : 'Delegator ne task reopen kiya hai.',
+        url: '/delegation',
+        tag: `delegation-reopen-${taskId}`,
+        data: { type: 'delegation_reopened', taskId: String(taskId) }
+      });
+    } catch (_) {}
+
     return { success: true, data };
   } catch (err) {
     console.error('Error reopening task:', err.message);
@@ -367,6 +415,29 @@ export async function addTaskComment({
       message: comment,
       tenantId
     });
+
+    try {
+      const resolvedTenantId = await resolveDbTenantUuid(tenantId);
+      const { data: taskRow } = await adminClient
+        .from('delegation_tasks')
+        .select('title, assigned_to_id, assigned_to_email, delegated_by_id, delegated_by_email')
+        .eq('id', taskId)
+        .eq('tenant_id', resolvedTenantId)
+        .maybeSingle();
+      if (taskRow) {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        await triggerPushAlert({
+          userIds: [taskRow.assigned_to_id, taskRow.delegated_by_id].filter(Boolean),
+          emails: [taskRow.assigned_to_email, taskRow.delegated_by_email].filter(Boolean),
+          excludeEmails: user?.email ? [user.email] : [],
+          title: `💬 Task Comment: ${taskRow.title || 'Delegation'}`,
+          body: `${user?.name || 'Team Member'}: ${String(comment || '').slice(0, 140)}`,
+          url: '/delegation',
+          tag: `delegation-comment-${taskId}`,
+          data: { type: 'delegation_comment', taskId: String(taskId) }
+        });
+      }
+    } catch (_) {}
 
     return { success: true, data: result };
   } catch (err) {

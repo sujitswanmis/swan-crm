@@ -1842,6 +1842,22 @@ export async function createComplaintTicket(complaintData, tenantId = DEFAULT_TE
     .single();
 
   if (error) throw new Error(error.message);
+
+  try {
+    if (complaintData?.assigned_employee_id || complaintData?.assigned_employee_name) {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      await triggerPushAlert({
+        userIds: complaintData.assigned_employee_id ? [complaintData.assigned_employee_id] : [],
+        names: complaintData.assigned_employee_name ? [complaintData.assigned_employee_name] : [],
+        title: `🛠️ Complaint Assigned: #${ticketNo}`,
+        body: `${complaintData.category || 'Complaint'} • ${complaintData.issue_description ? String(complaintData.issue_description).slice(0, 120) : 'Action required'}`,
+        url: '/channel_ops',
+        tag: `complaint-pm-${data?.id}`,
+        data: { type: 'complaint_assigned', complaintId: String(data?.id || '') }
+      });
+    }
+  } catch (_) {}
+
   return data;
 }
 

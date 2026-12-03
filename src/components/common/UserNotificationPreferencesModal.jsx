@@ -8,6 +8,8 @@ import {
 export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
   const [browserPermission, setBrowserPermission] = useState('default');
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [pushDevices, setPushDevices] = useState({ total: 0, byPlatform: {} });
+  const [pushResultMsg, setPushResultMsg] = useState('');
 
   const [popupStyle, setPopupStyle] = useState('corner_toast'); // 'corner_toast' | 'center_modal' | 'both'
 
@@ -15,9 +17,24 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
   const isAndroidApp = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins?.FieldTracker);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setBrowserPermission(Notification.permission);
-    }
+    const syncState = async () => {
+      try {
+        if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.getStatus) {
+          const st = await window.Capacitor.Plugins.FieldTracker.getStatus().catch(() => null);
+          setBrowserPermission(st?.notificationsEnabled === false ? 'denied' : 'granted');
+        } else if (isWindowsApp) {
+          setBrowserPermission('granted');
+        } else if (typeof window !== 'undefined' && 'Notification' in window) {
+          setBrowserPermission(Notification.permission);
+        }
+        const regRes = await fetch('/api/push/register', { cache: 'no-store' }).catch(() => null);
+        if (regRes && regRes.ok) {
+          const j = await regRes.json().catch(() => null);
+          if (j?.devices) setPushDevices(j.devices);
+        }
+      } catch {}
+    };
+    if (isOpen) void syncState();
 
     try {
       const saved = localStorage.getItem('crm_config');
@@ -38,40 +55,54 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   const handleRequestPermission = async () => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      try {
-        const result = await Notification.requestPermission();
-        setBrowserPermission(result);
-        if (result === 'granted') {
-          savePreferences(popupStyle, true);
-        }
-      } catch (err) {
-        console.error('Error requesting notification permission:', err);
+    try {
+      const { requestEnableUnifiedNotifications } = await import('@/components/common/PushNotificationBridge');
+      const res = await requestEnableUnifiedNotifications({});
+      if (res?.status === 'granted') {
+        setBrowserPermission('granted');
+        savePreferences(popupStyle, true);
+        window.dispatchEvent(new CustomEvent('spc_push_resync'));
+      } else if (res?.status === 'denied') {
+        setBrowserPermission('denied');
+      } else if (res?.status === 'ios_needs_pwa') {
+        setPushResultMsg('iPhone par Safari Share ➔ "Add to Home Screen" karke app kholein.');
       }
+    } catch (err) {
+      console.error('Error requesting notification permission:', err);
     }
   };
 
-  const handleTestNativeNotification = () => {
+  const handleTestNativeNotification = async () => {
     if (isWindowsApp && window.desktopApp?.showNotification) {
       window.desktopApp.showNotification({
         title: '🔔 SPC Workspace Windows Alert',
         body: 'Windows Action Center toast notification is active and working!'
       });
-      return;
-    }
-    if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
+    } else if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
       window.Capacitor.Plugins.FieldTracker.showNotification({
         title: '🔔 SPC Workspace Android Alert',
         message: 'Android system notification channel is active and working!'
       });
-      return;
-    }
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+    } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       new Notification('🔔 SPC Workspace Alert', {
-        body: 'Browser desktop push notification is working perfectly!',
-        icon: '/favicon.ico'
+        body: 'Browser / PWA desktop push notification is working perfectly!',
+        icon: '/icon-192x192.png'
       });
     }
+    try {
+      const r = await fetch('/api/push/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: '🔔 SPC Workspace Push Test',
+          body: 'Background push check across your registered devices!'
+        })
+      });
+      const j = await r.json().catch(() => null);
+      if (j?.success) {
+        setPushResultMsg(`Delivered to ${j.sent || 0} device(s) (Android: ${j.fcmSent || 0}, Web/iOS: ${j.webPushSent || 0})`);
+      }
+    } catch {}
   };
 
   const savePreferences = (selectedStyle = popupStyle, pushGranted = browserPermission === 'granted') => {
@@ -200,8 +231,18 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
                     {isWindowsApp 
                       ? 'Direct Windows 10/11 Action Center & Taskbar toast alerts'
                       : (isAndroidApp
-                        ? 'Status bar & lock screen system alerts even when app is in background'
-                        : 'Receive popup alerts even when the CRM window is minimized')}
+                        ? 'Status bar & lock screen system alerts even when app is closed'
+                        : 'Receive alerts even when CRM tab is minimized or closed (Web / iOS PWA)')}
+                    {pushDevices.total > 0 && (
+                      <div style={{ color: '#10b981', fontWeight: 600, marginTop: '2px' }}>
+                        ✓ {pushDevices.total} active push device(s) linked
+                      </div>
+                    )}
+                    {pushResultMsg && (
+                      <div style={{ color: '#3b82f6', fontWeight: 600, marginTop: '2px' }}>
+                        {pushResultMsg}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -210,16 +251,16 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
                 fontWeight: 700,
                 padding: '0.2rem 0.6rem',
                 borderRadius: '6px',
-                backgroundColor: (isWindowsApp || isAndroidApp || browserPermission === 'granted') ? 'rgba(16, 185, 129, 0.15)' : (browserPermission === 'denied' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(234, 179, 8, 0.18)'),
-                color: (isWindowsApp || isAndroidApp || browserPermission === 'granted') ? '#10b981' : (browserPermission === 'denied' ? '#ef4444' : '#d97706'),
-                border: `1px solid ${(isWindowsApp || isAndroidApp || browserPermission === 'granted') ? '#10b981' : (browserPermission === 'denied' ? '#ef4444' : '#d97706')}40`
+                backgroundColor: (isWindowsApp || browserPermission === 'granted') ? 'rgba(16, 185, 129, 0.15)' : (browserPermission === 'denied' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(234, 179, 8, 0.18)'),
+                color: (isWindowsApp || browserPermission === 'granted') ? '#10b981' : (browserPermission === 'denied' ? '#ef4444' : '#d97706'),
+                border: `1px solid ${(isWindowsApp || browserPermission === 'granted') ? '#10b981' : (browserPermission === 'denied' ? '#ef4444' : '#d97706')}40`
               }}>
-                {(isWindowsApp || isAndroidApp) ? 'Native Active ✓' : (browserPermission === 'granted' ? 'Enabled ✓' : (browserPermission === 'denied' ? 'Blocked in Browser ✕' : 'Not Enabled'))}
+                {isWindowsApp ? 'Native Active ✓' : (browserPermission === 'granted' ? 'Enabled ✓' : (browserPermission === 'denied' ? (isAndroidApp ? 'Blocked in App Settings ✕' : 'Blocked in Browser ✕') : 'Not Enabled'))}
               </span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px dashed var(--border-light)' }}>
-              {isWindowsApp || isAndroidApp ? (
+              {isWindowsApp || (isAndroidApp && browserPermission === 'granted') ? (
                 <button
                   type="button"
                   onClick={handleTestNativeNotification}

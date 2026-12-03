@@ -60,6 +60,21 @@ export async function claimPrimaryReportingLead(leadId, expectedAssignee) {
     } catch (error) {
       console.warn('Primary lead claim audit could not be saved:', error.message);
     }
+    if (expectedAssignee && expectedAssignee.toLowerCase() !== 'unassigned' && expectedAssignee !== auth.user.id) {
+      try {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        await triggerPushAlert({
+          userIds: [expectedAssignee],
+          names: [expectedAssignee],
+          excludeUserIds: [auth.user.id],
+          title: `📌 Lead Claimed: ${updated.company || updated.name || 'Lead'}`,
+          body: `${actor} claimed reporting team lead ${updated.lead_ref_id || ''}.`,
+          url: '/leads',
+          tag: `lead-claim-${leadId}`,
+          data: { type: 'lead_claimed', leadId: String(leadId) }
+        });
+      } catch (_) {}
+    }
     return { success: true, lead: updated, note };
   } catch (error) {
     console.warn('Primary reporting lead claim failed:', error.message);

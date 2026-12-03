@@ -6,6 +6,8 @@ export default function NotificationsConfig() {
   const [loading, setLoading] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [browserPermission, setBrowserPermission] = useState('default');
+  const [pushDevices, setPushDevices] = useState({ total: 0, byPlatform: {} });
+  const [pushTestStatus, setPushTestStatus] = useState('');
 
   const isWindowsApp = typeof window !== 'undefined' && Boolean(window.desktopApp?.isDesktop);
   const isAndroidApp = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins?.FieldTracker);
@@ -28,10 +30,24 @@ export default function NotificationsConfig() {
   const [alertSound, setAlertSound] = useState(null);
 
   useEffect(() => {
-    // Check browser notification permission status
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setBrowserPermission(Notification.permission);
-    }
+    const refreshPushStatus = async () => {
+      try {
+        if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.getStatus) {
+          const st = await window.Capacitor.Plugins.FieldTracker.getStatus().catch(() => null);
+          setBrowserPermission(st?.notificationsEnabled === false ? 'denied' : 'granted');
+        } else if (isWindowsApp) {
+          setBrowserPermission('granted');
+        } else if (typeof window !== 'undefined' && 'Notification' in window) {
+          setBrowserPermission(Notification.permission);
+        }
+        const regRes = await fetch('/api/push/register', { cache: 'no-store' }).catch(() => null);
+        if (regRes && regRes.ok) {
+          const json = await regRes.json().catch(() => null);
+          if (json?.devices) setPushDevices(json.devices);
+        }
+      } catch {}
+    };
+    void refreshPushStatus();
 
     const saved = localStorage.getItem('crm_config');
     if (saved) {
@@ -61,35 +77,60 @@ export default function NotificationsConfig() {
   }, []);
 
   const requestBrowserPermission = async () => {
-    if (isWindowsApp && window.desktopApp?.showNotification) {
-      window.desktopApp.showNotification({
-        title: '🔔 SPC Workspace Windows Alert',
-        body: 'Windows Action Center toast notification is active and working!'
-      });
-      return;
-    }
-    if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
-      window.Capacitor.Plugins.FieldTracker.showNotification({
-        title: '🔔 SPC Workspace Android Alert',
-        message: 'Android system notification channel is active and working!'
-      });
-      return;
-    }
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      alert('Your browser does not support desktop notifications.');
-      return;
-    }
     try {
-      const perm = await Notification.requestPermission();
-      setBrowserPermission(perm);
-      if (perm === 'granted') {
-        new Notification('🔔 Notifications Enabled!', {
-          body: 'You will now receive desktop alerts for new tasks and checklist slots.',
-          icon: '/favicon.ico'
+      setPushTestStatus('Checking & enabling notifications...');
+      const { requestEnableUnifiedNotifications } = await import('@/components/common/PushNotificationBridge');
+      const res = await requestEnableUnifiedNotifications({});
+      if (res?.status === 'granted') {
+        setBrowserPermission('granted');
+      } else if (res?.status === 'denied') {
+        setBrowserPermission('denied');
+      } else if (res?.status === 'ios_needs_pwa') {
+        alert('iPhone/iPad background push ke liye Safari Share button ➔ "Add to Home Screen" karein.');
+        setPushTestStatus('');
+        return;
+      }
+
+      if (isWindowsApp && window.desktopApp?.showNotification) {
+        window.desktopApp.showNotification({
+          title: '🔔 SPC Workspace Windows Alert',
+          body: 'Windows Action Center toast notification is active and working!'
         });
+      } else if (isAndroidApp && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
+        window.Capacitor.Plugins.FieldTracker.showNotification({
+          title: '🔔 SPC Workspace Android Alert',
+          message: 'Android system notification channel is active and working!'
+        });
+      } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('🔔 Notifications Enabled!', {
+          body: 'You will now receive alerts across Web, Android, Windows & iOS PWA.',
+          icon: '/icon-192x192.png'
+        });
+      }
+
+      window.dispatchEvent(new CustomEvent('spc_push_resync'));
+      const sendRes = await fetch('/api/push/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: '🔔 Multi-Platform Test Push',
+          body: 'SPC Workspace notification test successful!'
+        })
+      }).catch(() => null);
+      const sendJson = sendRes ? await sendRes.json().catch(() => null) : null;
+      const regRes = await fetch('/api/push/register', { cache: 'no-store' }).catch(() => null);
+      if (regRes && regRes.ok) {
+        const regJson = await regRes.json().catch(() => null);
+        if (regJson?.devices) setPushDevices(regJson.devices);
+      }
+      if (sendJson?.success) {
+        setPushTestStatus(`Server push sent: ${sendJson.sent || 0} device(s) (Android: ${sendJson.fcmSent || 0}, Web/iOS: ${sendJson.webPushSent || 0})`);
+      } else {
+        setPushTestStatus('Local notification tested.');
       }
     } catch (e) {
       console.warn('Error requesting notification permission:', e);
+      setPushTestStatus('');
     }
   };
 
@@ -494,19 +535,29 @@ export default function NotificationsConfig() {
                     {isWindowsApp ? 'Windows Desktop App Notifications' : (isAndroidApp ? 'Android System Notifications' : 'Browser Desktop Notifications')}
                     <span style={{ 
                       fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '4px',
-                      backgroundColor: (isWindowsApp || isAndroidApp || browserPermission === 'granted') ? '#dcfce7' : (browserPermission === 'denied' ? '#fee2e2' : '#f1f5f9'),
-                      color: (isWindowsApp || isAndroidApp || browserPermission === 'granted') ? '#166534' : (browserPermission === 'denied' ? '#991b1b' : '#475569'),
+                      backgroundColor: (isWindowsApp || browserPermission === 'granted') ? '#dcfce7' : (browserPermission === 'denied' ? '#fee2e2' : '#f1f5f9'),
+                      color: (isWindowsApp || browserPermission === 'granted') ? '#166534' : (browserPermission === 'denied' ? '#991b1b' : '#475569'),
                       fontWeight: 700
                     }}>
-                      {(isWindowsApp || isAndroidApp) ? 'Native Active ✓' : (browserPermission === 'granted' ? 'Granted ✓' : (browserPermission === 'denied' ? 'Blocked ✕' : 'Not Enabled'))}
+                      {isWindowsApp ? 'Native Active ✓' : (browserPermission === 'granted' ? (isAndroidApp ? 'Android Granted ✓' : 'Granted ✓') : (browserPermission === 'denied' ? 'Blocked ✕' : 'Not Enabled'))}
                     </span>
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     {isWindowsApp 
                       ? 'Direct Windows 10/11 Action Center & Taskbar toast alerts.'
                       : (isAndroidApp
-                        ? 'Status bar & lock screen system alerts even when app is in background.'
-                        : 'Get Windows / Mac popup alerts even when CRM tab is minimized or running in background.')}
+                        ? 'Status bar & lock screen system alerts even when app is closed (FCM v1).'
+                        : 'Get background Web Push & popup alerts on Chrome, Edge, Windows & iOS PWA.')}
+                    {pushDevices.total > 0 && (
+                      <span style={{ marginLeft: '6px', color: '#10b981', fontWeight: 600 }}>
+                        • {pushDevices.total} registered push device(s)
+                      </span>
+                    )}
+                    {pushTestStatus && (
+                      <div style={{ marginTop: '3px', fontSize: '0.74rem', color: '#2563eb', fontWeight: 600 }}>
+                        {pushTestStatus}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -525,7 +576,7 @@ export default function NotificationsConfig() {
                     cursor: 'pointer'
                   }}
                 >
-                  {(isWindowsApp || isAndroidApp) ? 'Test Native Alert' : (browserPermission !== 'granted' ? 'Enable Permission' : 'Test Alert')}
+                  {isWindowsApp ? 'Test Native Alert' : (browserPermission !== 'granted' ? 'Enable Permission' : 'Test Server + Local Push')}
                 </button>
                 <ToggleSwitch checked={prefs.browserPushEnabled} onChange={(v) => setPrefs(p => ({ ...p, browserPushEnabled: v }))} />
               </div>

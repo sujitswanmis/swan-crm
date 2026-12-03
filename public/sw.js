@@ -325,3 +325,80 @@ self.addEventListener('fetch', (event) => {
     }
   })());
 });
+
+// Universal W3C Web Push Handler (Desktop Chrome/Edge/Firefox + Android PWA + iOS 16.4+ Home Screen PWA)
+self.addEventListener('push', (event) => {
+  const showFallback = () => self.registration.showNotification('SPC Workspace', {
+    body: 'Aapke liye ek naya CRM alert / update aaya hai.',
+    icon: '/icon-192x192.png',
+    badge: '/favicon.ico',
+    tag: 'spc-workspace-alert',
+    data: { url: '/home' }
+  });
+
+  const handlePush = async () => {
+    let payload = {};
+    try {
+      if (event.data) {
+        try {
+          payload = event.data.json();
+        } catch {
+          const text = event.data.text();
+          payload = text ? { body: text } : {};
+        }
+      }
+    } catch {
+      payload = {};
+    }
+
+    const title = String(payload?.title || payload?.data?.title || 'SPC Workspace').slice(0, 120);
+    const body = String(payload?.body || payload?.message || payload?.data?.body || 'New CRM notification received.').slice(0, 500);
+    const targetUrl = String(payload?.url || payload?.data?.url || payload?.data?.route || '/home');
+    const tag = String(payload?.tag || payload?.data?.tag || 'spc-workspace-alert').slice(0, 64);
+
+    try {
+      await self.registration.showNotification(title, {
+        body,
+        icon: '/icon-192x192.png',
+        badge: '/favicon.ico',
+        tag,
+        renotify: true,
+        vibrate: [180, 90, 180],
+        requireInteraction: Boolean(payload?.requireInteraction),
+        data: {
+          url: targetUrl,
+          ...(payload?.data && typeof payload.data === 'object' ? payload.data : {})
+        }
+      });
+    } catch {
+      await showFallback();
+    }
+  };
+
+  event.waitUntil(handlePush());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification?.close?.();
+  const rawUrl = event.notification?.data?.url || '/home';
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
+
+  event.waitUntil((async () => {
+    try {
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clientList) {
+        if (client.url && new URL(client.url).origin === self.location.origin) {
+          if (typeof client.navigate === 'function' && client.url !== targetUrl) {
+            try { await client.navigate(targetUrl); } catch {}
+          }
+          if (typeof client.focus === 'function') {
+            return client.focus();
+          }
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    } catch {}
+  })());
+});

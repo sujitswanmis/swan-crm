@@ -91,6 +91,7 @@ const AdminFormStudio = dynamic(() => import('./FieldForce/AdminFormStudio'), { 
 const LiveFieldTrackingMap = dynamic(() => import('./Attendance/LiveFieldTrackingMap'), { loading: () => <WorkspaceSkeleton variant="analytics" /> });
 const FieldDeviceHealthAudit = dynamic(() => import('./FieldForce/FieldDeviceHealthAudit'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const BroadcastNotificationReceiver = dynamic(() => import('./common/BroadcastNotificationReceiver'), { ssr: false });
+const PushNotificationBridge = dynamic(() => import('./common/PushNotificationBridge'), { ssr: false });
 const GlobalMobileTelemetryTracker = dynamic(() => import('./FieldForce/GlobalMobileTelemetryTracker'), { ssr: false });
 const ModulePermissionPromptModal = dynamic(() => import('./common/ModulePermissionPromptModal'), { ssr: false });
 
@@ -3329,30 +3330,49 @@ export default function CRMContainer({
       });
     };
 
+    const handlePushStatusUpdated = (e) => {
+      const st = e?.detail?.status;
+      if (st === 'granted') {
+        setBrowserPermission('granted');
+      } else if (st === 'denied') {
+        setBrowserPermission('denied');
+      } else if (typeof window !== 'undefined' && 'Notification' in window) {
+        setBrowserPermission(Notification.permission);
+      }
+    };
+
     window.addEventListener('test_user_screen_alert', handleTestEvent);
-    return () => window.removeEventListener('test_user_screen_alert', handleTestEvent);
+    window.addEventListener('spc_push_status_updated', handlePushStatusUpdated);
+    return () => {
+      window.removeEventListener('test_user_screen_alert', handleTestEvent);
+      window.removeEventListener('spc_push_status_updated', handlePushStatusUpdated);
+    };
   }, []);
 
   const handleRequestDesktopPermission = async (e) => {
     if (e) e.stopPropagation();
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      try {
-        const result = await Notification.requestPermission();
-        setBrowserPermission(result);
-        if (result === 'granted') {
-          localStorage.setItem('crm_desktop_notif_dismissed', 'true');
-          setIsDesktopPromptDismissed(true);
-          try {
-            const existing = localStorage.getItem('crm_config');
-            const parsed = existing ? JSON.parse(existing) : {};
-            parsed.browserPushEnabled = true;
-            localStorage.setItem('crm_config', JSON.stringify(parsed));
-            window.dispatchEvent(new CustomEvent('crm_config_updated', { detail: parsed }));
-          } catch (err) {}
-        }
-      } catch (err) {
-        console.error('Error requesting desktop permission:', err);
+    try {
+      const { requestEnableUnifiedNotifications } = await import('./common/PushNotificationBridge');
+      const res = await requestEnableUnifiedNotifications({ userId, company: userCompany || 'TNT00001' });
+      const granted = res?.status === 'granted';
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        setBrowserPermission(granted ? 'granted' : Notification.permission);
+      } else if (granted) {
+        setBrowserPermission('granted');
       }
+      if (granted) {
+        localStorage.setItem('crm_desktop_notif_dismissed', 'true');
+        setIsDesktopPromptDismissed(true);
+        try {
+          const existing = localStorage.getItem('crm_config');
+          const parsed = existing ? JSON.parse(existing) : {};
+          parsed.browserPushEnabled = true;
+          localStorage.setItem('crm_config', JSON.stringify(parsed));
+          window.dispatchEvent(new CustomEvent('crm_config_updated', { detail: parsed }));
+        } catch (_err) {}
+      }
+    } catch (err) {
+      console.error('Error requesting notification permission:', err);
     }
   };
 
@@ -4814,6 +4834,24 @@ export default function CRMContainer({
   };
 
   // Fetch & process checklist, delegation, recruiter, complaints, and broadcast alerts for logged-in user
+  const readDailyAlertLedger = () => {
+    try {
+      const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      const storageKey = `spc_daily_alerted_${todayIST}_${(userEmail || '').toLowerCase().trim()}`;
+      const raw = localStorage.getItem(storageKey);
+      return { storageKey, keys: new Set(raw ? JSON.parse(raw) : []) };
+    } catch {
+      return { storageKey: '', keys: new Set() };
+    }
+  };
+
+  const writeDailyAlertLedger = (storageKey, keysSet) => {
+    if (!storageKey) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([...keysSet].slice(-250)));
+    } catch {}
+  };
+
   const fetchAndProcessUserAlerts = async () => {
     if (!userEmail) return;
     try {
@@ -4832,92 +4870,111 @@ export default function CRMContainer({
       setUserComplaintAlerts(complaints);
       setUserBroadcastAlerts(broadcasts);
 
-      // Baseline establishment on first fetch
-      if (!initialAlertSyncFinishedRef.current) {
-        tasks.forEach(t => notifiedTaskIdsRef.current.add(t.id));
-        slots.forEach(s => notifiedChecklistKeysRef.current.add(`${s.templateId}_${s.periodKey}`));
-        recruiter.forEach(r => notifiedTaskIdsRef.current.add(`rec_${r.id}_${r.type}`));
-        complaints.forEach(c => notifiedTaskIdsRef.current.add(`cmp_${c.id}_${c.is_breached ? 'breach' : 'action'}`));
-        initialAlertSyncFinishedRef.current = true;
-        return;
-      }
+      const { storageKey, keys: dailyLedger } = readDailyAlertLedger();
+      const isInitialSync = !initialAlertSyncFinishedRef.current;
+      initialAlertSyncFinishedRef.current = true;
+      let dispatchedInInitialBatch = 0;
+      let ledgerChanged = false;
 
-      // Check genuinely new delegation tasks assigned to user
+      const markOrCheckSeen = (refSet, key) => {
+        if (refSet.has(key)) return true;
+        refSet.add(key);
+        if (isInitialSync && dailyLedger.has(key)) {
+          return true;
+        }
+        dailyLedger.add(key);
+        ledgerChanged = true;
+        return false;
+      };
+
+      // Check genuinely new or missed delegation tasks assigned to user
       for (const t of tasks) {
-        if (!notifiedTaskIdsRef.current.has(t.id)) {
-          notifiedTaskIdsRef.current.add(t.id);
-          triggerUnifiedAlert({
-            id: t.id,
-            type: 'delegation',
-            title: `🎯 New Task Assigned: ${t.title}`,
-            subtitle: `Delegated by ${t.delegated_by_name}`,
-            details: t.description || `Priority: ${t.priority}`,
-            dueTime: t.deadline ? new Date(t.deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
-            targetTab: 'delegation',
-            rawItem: t,
-            isUrgent: t.priority === 'URGENT' || t.priority === 'HIGH'
-          });
+        if (!markOrCheckSeen(notifiedTaskIdsRef.current, `del_${t.id}`)) {
+          if (!isInitialSync || dispatchedInInitialBatch < 2) {
+            dispatchedInInitialBatch += 1;
+            triggerUnifiedAlert({
+              id: t.id,
+              type: 'delegation',
+              title: `🎯 New Task Assigned: ${t.title}`,
+              subtitle: `Delegated by ${t.delegated_by_name}`,
+              details: t.description || `Priority: ${t.priority}`,
+              dueTime: t.deadline ? new Date(t.deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
+              targetTab: 'delegation',
+              rawItem: t,
+              isUrgent: t.priority === 'URGENT' || t.priority === 'HIGH'
+            });
+          }
         }
       }
 
-      // Check genuinely new due checklist slots (strictly active and executable)
+      // Check genuinely new or active executable checklist slots
       for (const s of slots) {
         if (s.isExpired || s.isBeforeStart || s.canExecute === false) continue;
         const slotKey = `${s.templateId}_${s.periodKey}`;
-        if (!notifiedChecklistKeysRef.current.has(slotKey)) {
-          notifiedChecklistKeysRef.current.add(slotKey);
-          triggerUnifiedAlert({
-            id: slotKey,
-            type: 'checklist',
-            title: `📋 Checklist Due: ${s.baseTitle}`,
-            subtitle: `${s.slotLabel} (Due: ${s.dueTime})`,
-            details: 'Your scheduled checklist is open and awaiting submission.',
-            dueTime: s.dueTime,
-            targetTab: 'checklist',
-            rawItem: s,
-            isUrgent: true
-          });
-        }
-      }
-
-      // Check new recruiter alerts (interview scheduled / joining due)
-      for (const r of recruiter) {
-        const rKey = `rec_${r.id}_${r.type}`;
-        if (!notifiedTaskIdsRef.current.has(rKey)) {
-          notifiedTaskIdsRef.current.add(rKey);
-          triggerUnifiedAlert({
-            id: rKey,
-            type: 'recruiter',
-            title: r.title,
-            subtitle: r.subtitle,
-            details: `Candidate: ${r.name} (${r.phone || ''})`,
-            dueTime: r.scheduled_date ? new Date(r.scheduled_date).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
-            targetTab: 'recruiter',
-            rawItem: r,
-            isUrgent: r.type === 'interview'
-          });
-        }
-      }
-
-      // Check new complaint alerts (SLA breach / urgent ticket action)
-      for (const c of complaints) {
-        const cKey = `cmp_${c.id}_${c.is_breached ? 'breach' : 'action'}`;
-        if (!notifiedTaskIdsRef.current.has(cKey)) {
-          notifiedTaskIdsRef.current.add(cKey);
-          if (c.is_breached) {
+        if (!markOrCheckSeen(notifiedChecklistKeysRef.current, `chk_${slotKey}`)) {
+          if (!isInitialSync || dispatchedInInitialBatch < 3) {
+            dispatchedInInitialBatch += 1;
             triggerUnifiedAlert({
-              id: cKey,
-              type: 'complaint',
-              title: c.title,
-              subtitle: c.subtitle,
-              details: `SLA Deadline: ${c.sla_deadline ? new Date(c.sla_deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Immediate action'}`,
-              dueTime: c.sla_deadline ? new Date(c.sla_deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
-              targetTab: 'channel_ops',
-              rawItem: c,
+              id: slotKey,
+              type: 'checklist',
+              title: `📋 Checklist Due: ${s.baseTitle}`,
+              subtitle: `${s.slotLabel} (Due: ${s.dueTime})`,
+              details: 'Your scheduled checklist is open and awaiting submission.',
+              dueTime: s.dueTime,
+              targetTab: 'checklist',
+              rawItem: s,
               isUrgent: true
             });
           }
         }
+      }
+
+      // Check recruiter alerts (interview scheduled / joining due)
+      for (const r of recruiter) {
+        const rKey = `rec_${r.id}_${r.type}`;
+        if (!markOrCheckSeen(notifiedTaskIdsRef.current, rKey)) {
+          if (!isInitialSync || dispatchedInInitialBatch < 3) {
+            dispatchedInInitialBatch += 1;
+            triggerUnifiedAlert({
+              id: rKey,
+              type: 'recruiter',
+              title: r.title,
+              subtitle: r.subtitle,
+              details: `Candidate: ${r.name} (${r.phone || ''})`,
+              dueTime: r.scheduled_date ? new Date(r.scheduled_date).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
+              targetTab: 'recruiter',
+              rawItem: r,
+              isUrgent: r.type === 'interview'
+            });
+          }
+        }
+      }
+
+      // Check complaint alerts (SLA breach & newly logged action required tickets)
+      for (const c of complaints) {
+        const cKey = `cmp_${c.id}_${c.is_breached ? 'breach' : 'action'}`;
+        if (!markOrCheckSeen(notifiedTaskIdsRef.current, cKey)) {
+          if (!isInitialSync || c.is_breached) {
+            if (!isInitialSync || dispatchedInInitialBatch < 4) {
+              dispatchedInInitialBatch += 1;
+              triggerUnifiedAlert({
+                id: cKey,
+                type: 'complaint',
+                title: c.title,
+                subtitle: c.subtitle,
+                details: `SLA Deadline: ${c.sla_deadline ? new Date(c.sla_deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Immediate action'}`,
+                dueTime: c.sla_deadline ? new Date(c.sla_deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
+                targetTab: 'channel_ops',
+                rawItem: c,
+                isUrgent: Boolean(c.is_breached)
+              });
+            }
+          }
+        }
+      }
+
+      if (ledgerChanged) {
+        writeDailyAlertLedger(storageKey, dailyLedger);
       }
     } catch (e) {
       console.warn('Error processing user alerts:', e);
@@ -4941,61 +4998,100 @@ export default function CRMContainer({
       return;
     }
 
+    const { storageKey, keys: dailyLedger } = readDailyAlertLedger();
+    let ledgerChanged = false;
+
     if (!initialSyncFinishedRef.current) {
       initialSyncFinishedRef.current = true;
-      currentDueKeys.forEach(k => notifiedFollowUpKeysRef.current.add(k));
+      let firstLoadDueLead = null;
+      for (const lead of dueFollowUps) {
+        const key = `${lead.id}:${lead.follow_up_date}`;
+        notifiedFollowUpKeysRef.current.add(key);
+        if (lead.followUpCategory === 'today' && !dailyLedger.has(`fu_${key}`)) {
+          dailyLedger.add(`fu_${key}`);
+          ledgerChanged = true;
+          if (!firstLoadDueLead) firstLoadDueLead = lead;
+        }
+      }
+      if (ledgerChanged) writeDailyAlertLedger(storageKey, dailyLedger);
+      if (firstLoadDueLead) {
+        triggerUnifiedAlert({
+          id: `lead_init_${firstLoadDueLead.id}`,
+          type: 'lead',
+          title: `📞 Today Follow-up Due: ${firstLoadDueLead?.company || firstLoadDueLead?.name || 'Lead Follow-up'}`,
+          subtitle: firstLoadDueLead?.phone ? `Contact: ${firstLoadDueLead.phone}` : '',
+          details: 'Aaj ki follow-up schedule due hai.',
+          dueTime: firstLoadDueLead?.follow_up_date ? new Date(firstLoadDueLead.follow_up_date).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
+          targetTab: 'leads',
+          rawItem: firstLoadDueLead
+        });
+      }
       prevDueCount.current = dueFollowUps.length;
       return;
     }
 
-    let hasNewNotification = false;
-    for (const key of currentDueKeys) {
+    let newlyTriggeredLead = null;
+    for (const lead of dueFollowUps) {
+      const key = `${lead.id}:${lead.follow_up_date}`;
       if (!notifiedFollowUpKeysRef.current.has(key)) {
         notifiedFollowUpKeysRef.current.add(key);
-        hasNewNotification = true;
+        dailyLedger.add(`fu_${key}`);
+        ledgerChanged = true;
+        if (!newlyTriggeredLead) newlyTriggeredLead = lead;
       }
     }
+    if (ledgerChanged) writeDailyAlertLedger(storageKey, dailyLedger);
 
-    if (hasNewNotification) {
-      const topLead = dueFollowUps[0];
+    if (newlyTriggeredLead) {
       triggerUnifiedAlert({
         id: `lead_${Date.now()}`,
         type: 'lead',
-        title: `📞 Follow-up Due: ${topLead?.company || topLead?.name || 'Lead Follow-up'}`,
-        subtitle: topLead?.phone ? `Contact: ${topLead.phone}` : '',
+        title: `📞 Follow-up Due: ${newlyTriggeredLead?.company || newlyTriggeredLead?.name || 'Lead Follow-up'}`,
+        subtitle: newlyTriggeredLead?.phone ? `Contact: ${newlyTriggeredLead.phone}` : '',
         details: 'Scheduled lead follow-up reminder is due now.',
-        dueTime: topLead?.follow_up_date ? new Date(topLead.follow_up_date).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
+        dueTime: newlyTriggeredLead?.follow_up_date ? new Date(newlyTriggeredLead.follow_up_date).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
         targetTab: 'leads',
-        rawItem: topLead
+        rawItem: newlyTriggeredLead
       });
     }
     prevDueCount.current = dueFollowUps.length;
   }, [dueFollowUps, isSyncing, loadingLeads]);
 
-  // Realtime & Periodic Alert Synchronization for Checklist & Delegation
+  // Realtime & Periodic Alert Synchronization for Checklist, Delegation, Complaints & Recruiter
   useEffect(() => {
     if (!userEmail) return;
 
     fetchAndProcessUserAlerts();
 
-    // 1. Supabase Realtime channel for instant delegation task assignments
+    let debounceTimer = null;
+    const scheduleAlertSync = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        fetchAndProcessUserAlerts();
+      }, 900);
+    };
+
+    // 1. Supabase Realtime channels for instant updates while app is open/minimized
     const delegationRealtimeChannel = supabase
       .channel(`realtime_delegation_alerts_${userEmail}`)
       .on('postgres_changes', {
-        event: 'INSERT',
+        event: '*',
         schema: 'public',
         table: 'delegation_tasks',
         filter: `assigned_to_email=eq.${userEmail.toLowerCase().trim()}`
       }, (payload) => {
-        if (payload?.new) {
+        if (payload?.new && (payload.eventType === 'INSERT' || payload.new.status === 'REOPENED')) {
           const t = payload.new;
-          if (!notifiedTaskIdsRef.current.has(t.id)) {
-            notifiedTaskIdsRef.current.add(t.id);
-            setUserDelegationTasks(prev => [t, ...prev]);
+          const cacheKey = `${t.id}_${t.status || 'INSERT'}`;
+          if (!notifiedTaskIdsRef.current.has(cacheKey)) {
+            notifiedTaskIdsRef.current.add(cacheKey);
+            if (payload.eventType === 'INSERT') {
+              setUserDelegationTasks(prev => [t, ...prev.filter(x => x.id !== t.id)]);
+            }
             triggerUnifiedAlert({
-              id: t.id,
+              id: cacheKey,
               type: 'delegation',
-              title: `🎯 New Task Assigned: ${t.title}`,
+              title: payload.new.status === 'REOPENED' ? `🔄 Task Reopened: ${t.title}` : `🎯 New Task Assigned: ${t.title}`,
               subtitle: `Delegated by ${t.delegated_by_name || 'Team Member'}`,
               details: t.description || `Priority: ${t.priority || 'MEDIUM'}`,
               dueTime: t.deadline ? new Date(t.deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
@@ -5006,6 +5102,16 @@ export default function CRMContainer({
           }
         }
       })
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'party_complaints'
+      }, scheduleAlertSync)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'recruitment_candidates'
+      }, scheduleAlertSync)
       .subscribe();
 
     // 2. Window event listeners for live test alerts & config updates from Settings
@@ -5027,14 +5133,15 @@ export default function CRMContainer({
       fetchAndProcessUserAlerts();
     };
 
-    // Periodic background sync every 5 minutes (Realtime handles instant delegation alerts)
-    const alertInterval = setInterval(fetchAndProcessUserAlerts, 5 * 60 * 1000);
+    // Periodic background sync every 2 minutes while CRM is open/minimized
+    const alertInterval = setInterval(fetchAndProcessUserAlerts, 2 * 60 * 1000);
 
     window.addEventListener('crm_test_notification', handleTestNotificationEvent);
     window.addEventListener('crm_config_updated', handleConfigUpdatedEvent);
 
     return () => {
       clearInterval(alertInterval);
+      if (debounceTimer) clearTimeout(debounceTimer);
       supabase.removeChannel(delegationRealtimeChannel);
       window.removeEventListener('crm_test_notification', handleTestNotificationEvent);
       window.removeEventListener('crm_config_updated', handleConfigUpdatedEvent);
@@ -10632,6 +10739,7 @@ export default function CRMContainer({
       {isCallingEntitled && <GlobalSoftphoneWidget userId={userId} launcherPlacement="header" tenantId={effectiveTenantId} adminCompanyFilter={adminCompanyFilter} />}
       <GlobalRecordingDownloader />
       {userId && <ErrorBoundary key={`broadcast-${userId}`} fallback={null}><BroadcastNotificationReceiver key={userId} userId={userId} /></ErrorBoundary>}
+      {userId && <ErrorBoundary key={`push-bridge-${userId}`} fallback={null}><PushNotificationBridge key={userId} userId={userId} company={userCompany || 'TNT00001'} /></ErrorBoundary>}
 
       {/* Intelligent Global Spotlight Command Palette */}
       <GlobalSpotlightModal

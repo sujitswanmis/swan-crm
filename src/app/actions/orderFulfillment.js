@@ -2048,6 +2048,20 @@ export async function createComplaintTicketDirect(complaintData, tenantId = DEFA
         `Logged complaint ${data?.ticket_number || data?.id} for ${complaintData.customer_name || complaintData.party_id || 'Customer'}`
       );
     } catch (_) {}
+
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      await triggerPushAlert({
+        userIds: complaintData.assigned_employee_id ? [complaintData.assigned_employee_id] : [],
+        names: complaintData.assigned_employee_name ? [complaintData.assigned_employee_name] : [],
+        title: `🛠️ New Complaint Logged: #${data?.ticket_number || ticketNo}`,
+        body: `${complaintData.customer_name || 'Customer'} • ${complaintData.category || 'Support'} (${complaintData.priority || 'MEDIUM'})`,
+        url: '/channel_ops',
+        tag: `complaint-new-${data?.id}`,
+        data: { type: 'complaint_created', complaintId: String(data?.id || '') }
+      });
+    } catch (_) {}
+
     return { success: true, ticket: data };
   } catch (err) {
     console.error('createComplaintTicketDirect error:', err);
@@ -2194,6 +2208,20 @@ export async function advanceComplaintTicketStage(ticketId, stagePayload, tenant
         `Moved complaint ${currentTicket?.ticket_number || ticketId} to ${targetStage.id} (${targetStage.name}) by ${executedBy}`
       );
     } catch (_) {}
+
+    if (targetStage.id === 'C03' && formState.technician_id) {
+      try {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        await triggerPushAlert({
+          userIds: [formState.technician_id],
+          title: `🔧 Service Visit Assigned: #${currentTicket?.ticket_number || ticketId}`,
+          body: `${currentTicket?.customer_name || 'Customer'} • Date: ${formState.scheduled_visit_date || 'Immediate'}`,
+          url: '/field_force',
+          tag: `complaint-c03-${ticketId}`,
+          data: { type: 'complaint_technician_assigned', complaintId: String(ticketId) }
+        });
+      } catch (_) {}
+    }
 
     return { success: true, ticket: updatedData };
   } catch (err) {

@@ -181,9 +181,14 @@ export default function GlobalMobileTelemetryTracker({
               const fcmRes = await plugin.getFcmToken();
               const fcmToken = fcmRes?.token;
               if (fcmToken) {
-                const syncKey = `${userId}:${fcmToken}`;
-                const lastSynced = window.localStorage?.getItem('spc_fcm_token_synced');
-                if (lastSynced !== syncKey) {
+                const syncKey = `spc_fcm_sync_v2_${userId}`;
+                let prevSync = null;
+                try {
+                  prevSync = JSON.parse(window.localStorage?.getItem(syncKey) || 'null');
+                } catch {}
+                const twelveHoursMs = 12 * 60 * 60 * 1000;
+                const needsSync = !prevSync || prevSync.sig !== fcmToken || (Date.now() - Number(prevSync.at || 0)) > twelveHoursMs;
+                if (needsSync) {
                   const regRes = await fetch('/api/push/register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -196,7 +201,9 @@ export default function GlobalMobileTelemetryTracker({
                     })
                   });
                   if (regRes.ok) {
-                    try { window.localStorage?.setItem('spc_fcm_token_synced', syncKey); } catch {}
+                    try {
+                      window.localStorage?.setItem(syncKey, JSON.stringify({ sig: fcmToken, at: Date.now() }));
+                    } catch {}
                   }
                 }
               }

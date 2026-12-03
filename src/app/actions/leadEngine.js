@@ -131,6 +131,21 @@ export async function executeBulkAssignment({ selectedLeadIds, source, sourceNam
 
   if (updateErr) throw new Error(updateErr.message);
 
+  if (!isNoneMode && (targetEmployeeId || targetEmployeeName)) {
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      await triggerPushAlert({
+        userIds: targetEmployeeId ? [targetEmployeeId] : [],
+        names: targetEmployeeName ? [targetEmployeeName] : [],
+        title: `🎯 ${selectedLeadIds.length} New Lead${selectedLeadIds.length > 1 ? 's' : ''} Assigned`,
+        body: `${selectedLeadIds.length} lead(s) aapko assign ki gayi hain${remarks ? ` • ${remarks}` : ''}.`,
+        url: '/leads',
+        tag: `lead-bulk-${batchRef}`,
+        data: { type: 'leads_assigned', batchRef, count: String(selectedLeadIds.length) }
+      });
+    } catch (_) {}
+  }
+
   return {
     success: true,
     batchRef,
