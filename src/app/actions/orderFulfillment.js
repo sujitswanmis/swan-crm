@@ -663,6 +663,36 @@ export async function updateOrderLifecycleStatus(orderId, updateData, tenantId =
       );
     } catch (_) {}
 
+    // Non-blocking Official Email Stage Automation for Order to Delivery Pipeline
+    try {
+      const stageLabel = updateData?.stage_name || updateData?.stage_id || resultData?.order_status || '';
+      const targetPartyId = resultData?.party_id || resultData?.dealer_party_id || resultData?.distributor_party_id || null;
+      if (stageLabel && targetPartyId) {
+        const { data: orderParty } = await adminClient
+          .from('party_master')
+          .select('firm_name, legal_name, official_email, contact_email_1_1, primary_mobile')
+          .eq('id', targetPartyId)
+          .maybeSingle();
+        const partyEmails = [orderParty?.official_email, orderParty?.contact_email_1_1].filter(Boolean);
+        if (partyEmails.length > 0) {
+          const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+          await triggerEmailAutomationForModule({
+            moduleId: 'orders',
+            stageName: stageLabel,
+            company: effectiveTenantId,
+            entityId: resultData?.id || orderId,
+            recipientEmails: partyEmails,
+            recipientName: orderParty?.firm_name || orderParty?.legal_name || 'Partner',
+            entityData: {
+              order_number: resultData?.order_number || String(orderId),
+              stage: stageLabel,
+              phone: orderParty?.primary_mobile || ''
+            }
+          });
+        }
+      }
+    } catch (_) {}
+
     return { success: true, order: resultData };
   } catch (err) {
     console.error('updateOrderLifecycleStatus error:', err);
@@ -2222,6 +2252,49 @@ export async function advanceComplaintTicketStage(ticketId, stagePayload, tenant
         });
       } catch (_) {}
     }
+
+    // Non-blocking Official Email Stage Automation for Complaint Management
+    try {
+      const recipients = [];
+      const custId = updatedData?.customer_id || currentTicket?.customer_id || null;
+      const partyId = updatedData?.party_id || currentTicket?.party_id || null;
+      if (custId) {
+        const { data: ec } = await adminClient
+          .from('end_customers')
+          .select('full_name, email_1, alternate_email_1')
+          .eq('id', custId)
+          .maybeSingle();
+        if (ec?.email_1) recipients.push(ec.email_1);
+        if (ec?.alternate_email_1) recipients.push(ec.alternate_email_1);
+      }
+      if (partyId) {
+        const { data: pm } = await adminClient
+          .from('party_master')
+          .select('firm_name, official_email, contact_email_1_1')
+          .eq('id', partyId)
+          .maybeSingle();
+        if (pm?.official_email) recipients.push(pm.official_email);
+        if (pm?.contact_email_1_1) recipients.push(pm.contact_email_1_1);
+      }
+      const uniqueEmails = Array.from(new Set(recipients.filter(Boolean)));
+      if (uniqueEmails.length > 0) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        const stageText = `${targetStage.id}${targetStage.label || targetStage.name ? ` - ${targetStage.label || targetStage.name}` : ''}`;
+        await triggerEmailAutomationForModule({
+          moduleId: 'complaints',
+          stageName: stageText,
+          company: effectiveTenantId,
+          entityId: updatedData?.id || ticketId,
+          recipientEmails: uniqueEmails,
+          recipientName: updatedData?.customer_name || currentTicket?.customer_name || 'Customer',
+          entityData: {
+            ticket_number: updatedData?.ticket_number || currentTicket?.ticket_number || String(ticketId),
+            stage: stageText,
+            phone: updatedData?.customer_phone || currentTicket?.customer_phone || ''
+          }
+        });
+      }
+    } catch (_) {}
 
     return { success: true, ticket: updatedData };
   } catch (err) {

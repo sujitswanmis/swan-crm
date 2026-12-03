@@ -4832,6 +4832,30 @@ async function processLeaveDecision({ requestId, tenantId = null, userCompany = 
         data: { type: `leave_${status.toLowerCase()}`, requestId: String(request.id) }
       });
     } catch (_) {}
+    // Non-blocking Official Email Stage Automation for Leave Approval / Rejection
+    try {
+      if (request?.email) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        const leaveStage = status === 'APPROVED' ? 'Leave Approved by HOD' : 'Leave Rejected by HOD';
+        await triggerEmailAutomationForModule({
+          moduleId: 'leaves',
+          stageName: leaveStage,
+          company: userCompany || context.tenantId || 'All',
+          entityId: request.id,
+          recipientEmails: [request.email],
+          recipientName: request.emp_name || request.email,
+          entityData: {
+            leave_type: request.leave_type || 'Leave',
+            from_date: request.from_date || '',
+            to_date: request.to_date || '',
+            total_days: String(request.total_days || ''),
+            stage: leaveStage,
+            approved_by: context.actor?.emp_name || context.email || 'HOD',
+            remarks: cleanRemarks || ''
+          }
+        });
+      }
+    } catch (_) {}
     return { success: true, data: request, warning,
       message: warning || `Leave application ${status === 'APPROVED' ? 'approved' : 'rejected'} successfully.` };
   } catch (error) {

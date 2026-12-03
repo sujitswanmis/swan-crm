@@ -263,6 +263,33 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
     console.warn('Note insert warning:', noteErr.message);
   }
 
+  // Non-blocking Official Email Stage Automation for Party Onboarded / Registered
+  try {
+    const partyEmails = [
+      party?.official_email,
+      party?.contact_email_1_1,
+      lead?.email,
+      lead?.official_email,
+      lead?.cp1_email_1
+    ].filter(Boolean);
+    if (partyEmails.length > 0) {
+      const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+      await triggerEmailAutomationForModule({
+        moduleId: 'party',
+        stageName: 'Party Onboarded / Registered',
+        company: lead?.our_company || effectiveTenantId || 'New Swan Group',
+        entityId: party?.id || lead?.id,
+        recipientEmails: partyEmails,
+        recipientName: party?.firm_name || lead?.cp1_name || 'Valued Partner',
+        entityData: {
+          party_code: party?.party_universal_code || '',
+          stage: 'Party Onboarded / Registered',
+          phone: party?.primary_mobile || ''
+        }
+      });
+    }
+  } catch (_) {}
+
   return {
     success: true,
     partyCode: party.party_universal_code,
