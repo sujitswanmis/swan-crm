@@ -364,6 +364,7 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
   const totalTasks = tasks.length + todayCompletedCount;
   const completionPct = totalTasks > 0 ? Math.round((todayCompletedCount / totalTasks) * 100) : 0;
 
+  const isCheckingStatus = Boolean(!attendanceStatus?.checked && attendanceStatus?.loading);
   const isPunchedIn = Boolean(attendanceStatus?.isPunchedIn && !attendanceStatus?.isPunchedOut);
   const isPunchedOut = Boolean(attendanceStatus?.isPunchedOut);
   const inTimeStr = attendanceStatus?.inTime ? formatVisitTimeIST(attendanceStatus.inTime) : '--:--';
@@ -380,7 +381,11 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
           <div>
             <div className={styles.punchHeroTitle}>Hi! {cleanCompanyName}</div>
             <div className={styles.punchHeroSub}>
-              {isPunchedIn ? 'You are punched In!' : (isPunchedOut ? 'You are punched Out!' : 'Off Duty')}
+              {isCheckingStatus
+                ? 'Checking attendance...'
+                : isPunchedIn
+                  ? 'You are punched In!'
+                  : (isPunchedOut ? 'You are punched Out!' : 'Off Duty')}
             </div>
           </div>
           <div className={styles.companyLogoBadge} title={cleanCompanyName}>
@@ -390,7 +395,12 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
 
         <div className={styles.punchPillBar}>
           <div className={styles.punchTimeSegment}>
-            {isPunchedIn ? (
+            {isCheckingStatus ? (
+              <>
+                <Clock size={15} color="#64748b" aria-hidden="true" />
+                <span>Syncing attendance status...</span>
+              </>
+            ) : isPunchedIn ? (
               <>
                 <LogIn size={15} color="#16a34a" aria-hidden="true" />
                 <span>Punch In Time: <strong>{inTimeStr}</strong></span>
@@ -415,7 +425,18 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
             </div>
           )}
 
-          {isPunchedIn ? (
+          {isCheckingStatus ? (
+            <button
+              type="button"
+              className={styles.punchActionBtn}
+              data-type="in"
+              disabled
+              title="Checking attendance status"
+            >
+              <RefreshCw size={13} className={styles.spinning} aria-hidden="true" />
+              Checking...
+            </button>
+          ) : isPunchedIn ? (
             <button
               type="button"
               className={styles.punchActionBtn}

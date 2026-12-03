@@ -411,91 +411,205 @@ export default function FieldMobileDashboard({
   const [isPunchingAttendance, setIsPunchingAttendance] = useState(false);
   const [punchFeedback, setPunchFeedback] = useState(null);
 
+  const getTodayISTStr = useCallback(() => {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    } catch {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }, []);
+
   const readLocalCachedAttendance = useCallback(() => {
     if (typeof window === 'undefined') return null;
     try {
-      const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      const todayIST = getTodayISTStr();
       const normEmail = String(userEmail || '').trim().toLowerCase();
       const effTenant = tenantId || '00000000-0000-0000-0000-000000000001';
+      const userKey = currentUserId || normEmail || 'anon';
+      const consoleKey = `spc_field_console_att_${effTenant}_${userKey}_${todayIST}`;
+
+      const candidates = [];
+      const pushParsed = (rawStr) => {
+        if (!rawStr) return;
+        try {
+          const parsed = JSON.parse(rawStr);
+          if (parsed && (!parsed.attendance_date || parsed.attendance_date === todayIST) && (parsed.in_time || parsed.out_time)) {
+            candidates.push(parsed);
+          }
+        } catch {}
+      };
+
       if (normEmail) {
-        const direct = window.localStorage.getItem(`att_today_record_${effTenant}_${normEmail}_${todayIST}`);
-        if (direct) return JSON.parse(direct);
+        pushParsed(window.localStorage.getItem(`att_today_record_${effTenant}_${normEmail}_${todayIST}`));
+        pushParsed(window.localStorage.getItem(`att_today_record_${normEmail}_${todayIST}`));
       }
-      for (let i = 0; i < window.localStorage.length; i++) {
-        const k = window.localStorage.key(i);
-        if (k && k.startsWith('att_today_record_') && k.endsWith(`_${todayIST}`)) {
-          const parsed = JSON.parse(window.localStorage.getItem(k) || 'null');
-          if (parsed && ((currentUserId && String(parsed.user_id) === String(currentUserId)) || (normEmail && String(parsed.email || '').toLowerCase() === normEmail))) {
-            return parsed;
+      pushParsed(window.localStorage.getItem(consoleKey));
+      if (candidates.length === 0) {
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const k = window.localStorage.key(i);
+          if (k && k.startsWith('att_today_record_') && k.endsWith(`_${todayIST}`)) {
+            try {
+              const parsed = JSON.parse(window.localStorage.getItem(k) || 'null');
+              if (parsed && ((currentUserId && String(parsed.user_id) === String(currentUserId)) || (normEmail && String(parsed.email || '').toLowerCase() === normEmail))) {
+                candidates.push(parsed);
+                break;
+              }
+            } catch {}
           }
         }
       }
+      if (candidates.length === 0) return null;
+      candidates.sort((a, b) => {
+        const scoreA = (a._offlinePending ? 4 : 0) + (a.out_time ? 2 : 0) + (a.in_time ? 1 : 0);
+        const scoreB = (b._offlinePending ? 4 : 0) + (b.out_time ? 2 : 0) + (b.in_time ? 1 : 0);
+        if (scoreB !== scoreA) return scoreB - scoreA;
+        return Date.parse(b.out_time || b.in_time || 0) - Date.parse(a.out_time || a.in_time || 0);
+      });
+      return candidates[0];
     } catch {}
     return null;
-  }, [userEmail, tenantId, currentUserId]);
+  }, [userEmail, tenantId, currentUserId, getTodayISTStr]);
+
+  const persistLocalAttendanceSnapshot = useCallback((attRes) => {
+    if (typeof window === 'undefined' || !attRes) return;
+    try {
+      const todayIST = attRes.todayIST || getTodayISTStr();
+      const normEmail = String(userEmail || '').trim().toLowerCase();
+      const effTenant = tenantId || '00000000-0000-0000-0000-000000000001';
+      const userKey = currentUserId || normEmail || 'anon';
+      const consoleKey = `spc_field_console_att_${effTenant}_${userKey}_${todayIST}`;
+      const existing = readLocalCachedAttendance();
+
+      const hasPendingIn = existing?._offlinePending === 'IN' && !attRes?.inTime;
+      const hasPendingOut = existing?._offlinePending === 'OUT' && !attRes?.outTime;
+      if (hasPendingIn || hasPendingOut) return;
+
+      if (!attRes.isPunchedIn && !attRes.isPunchedOut && !attRes.inTime) {
+        window.localStorage.removeItem(consoleKey);
+        if (normEmail) {
+          window.localStorage.removeItem(`att_today_record_${effTenant}_${normEmail}_${todayIST}`);
+        }
+        return;
+      }
+
+      const recordPayload = {
+        ...(existing || {}),
+        user_id: currentUserId || existing?.user_id || null,
+        tenant_id: effTenant,
+        email: normEmail || existing?.email || '',
+        attendance_date: todayIST,
+        in_time: attRes.inTime || existing?.in_time || null,
+        out_time: attRes.isPunchedOut ? (attRes.outTime || existing?.out_time || null) : null,
+        status: attRes.status || existing?.status || 'PRESENT',
+        total_working_minutes: attRes.totalWorkingMinutes ?? existing?.total_working_minutes ?? 0,
+        _offlinePending: undefined
+      };
+      delete recordPayload._offlinePending;
+      const serialized = JSON.stringify(recordPayload);
+      window.localStorage.setItem(consoleKey, serialized);
+      if (normEmail) {
+        window.localStorage.setItem(`att_today_record_${effTenant}_${normEmail}_${todayIST}`, serialized);
+      }
+    } catch {}
+  }, [userEmail, tenantId, currentUserId, getTodayISTStr, readLocalCachedAttendance]);
+
+  const applyAttendancePayload = useCallback((res, { persist = true } = {}) => {
+    const localPending = readLocalCachedAttendance();
+    if (!res?.isPunchedIn && !res?.isPunchedOut && localPending?._offlinePending) {
+      setAttendanceStatus({
+        checked: true,
+        loading: false,
+        isPunchedIn: Boolean(localPending.in_time && !localPending.out_time),
+        isPunchedOut: Boolean(localPending.out_time),
+        inTime: localPending.in_time || null,
+        outTime: localPending.out_time || null,
+        totalWorkingMinutes: localPending.total_working_minutes || 0,
+      });
+      return;
+    }
+    if (localPending?._offlinePending === 'OUT' && !res?.isPunchedOut) {
+      setAttendanceStatus({
+        checked: true,
+        loading: false,
+        isPunchedIn: false,
+        isPunchedOut: true,
+        inTime: localPending.in_time || res?.inTime || null,
+        outTime: localPending.out_time || null,
+        totalWorkingMinutes: localPending.total_working_minutes || 0,
+      });
+      return;
+    }
+    if (persist) {
+      persistLocalAttendanceSnapshot(res);
+    }
+    setAttendanceStatus({
+      checked: true,
+      loading: false,
+      isPunchedIn: Boolean(res?.isPunchedIn),
+      isPunchedOut: Boolean(res?.isPunchedOut),
+      inTime: res?.inTime || null,
+      outTime: res?.outTime || null,
+      totalWorkingMinutes: res?.totalWorkingMinutes || 0,
+    });
+  }, [readLocalCachedAttendance, persistLocalAttendanceSnapshot]);
 
   const loadAttendanceStatus = useCallback(async () => {
     if (!currentUserId && !userEmail) {
       setAttendanceStatus(prev => ({ ...prev, checked: true, loading: false }));
       return;
     }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      const cached = readLocalCachedAttendance();
-      if (cached) {
-        setAttendanceStatus({
-          checked: true,
-          loading: false,
-          isPunchedIn: Boolean(cached.in_time && !cached.out_time),
-          isPunchedOut: Boolean(cached.out_time),
-          inTime: cached.in_time || null,
-          outTime: cached.out_time || null,
-          totalWorkingMinutes: cached.total_working_minutes || 0,
-        });
-        return;
-      }
-    }
-    try {
-      const res = await getTodayUserAttendanceStatus(currentUserId, userEmail);
-      const localPending = readLocalCachedAttendance();
-      if (!res?.isPunchedIn && !res?.isPunchedOut && localPending?._offlinePending) {
-        setAttendanceStatus({
-          checked: true,
-          loading: false,
-          isPunchedIn: Boolean(localPending.in_time && !localPending.out_time),
-          isPunchedOut: Boolean(localPending.out_time),
-          inTime: localPending.in_time || null,
-          outTime: localPending.out_time || null,
-          totalWorkingMinutes: localPending.total_working_minutes || 0,
-        });
-        return;
-      }
+    // 0ms instant hydration from local snapshot before hitting network
+    const cached = readLocalCachedAttendance();
+    if (cached && (cached.in_time || cached.out_time)) {
       setAttendanceStatus({
         checked: true,
         loading: false,
-        isPunchedIn: Boolean(res?.isPunchedIn),
-        isPunchedOut: Boolean(res?.isPunchedOut),
-        inTime: res?.inTime || null,
-        outTime: res?.outTime || null,
-        totalWorkingMinutes: res?.totalWorkingMinutes || 0,
+        isPunchedIn: Boolean(cached.in_time && !cached.out_time),
+        isPunchedOut: Boolean(cached.out_time),
+        inTime: cached.in_time || null,
+        outTime: cached.out_time || null,
+        totalWorkingMinutes: cached.total_working_minutes || 0,
       });
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (!cached) {
+        setAttendanceStatus(prev => ({ ...prev, checked: true, loading: false }));
+      }
+      return;
+    }
+    try {
+      let res = null;
+      try {
+        const apiRes = await fetch('/api/field-force/mobile-bootstrap', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: currentUserId,
+            userEmail,
+            company,
+            attendanceOnly: true
+          })
+        });
+        const json = await apiRes.json().catch(() => null);
+        if (apiRes.ok && json?.success && json.attendance) {
+          res = json.attendance;
+        }
+      } catch {
+        // Fallback smoothly to server action below
+      }
+      if (!res) {
+        res = await getTodayUserAttendanceStatus(currentUserId, userEmail);
+      }
+      applyAttendancePayload(res, { persist: true });
     } catch (e) {
       console.warn('Failed to verify attendance status:', e);
-      const cached = readLocalCachedAttendance();
-      if (cached) {
-        setAttendanceStatus({
-          checked: true,
-          loading: false,
-          isPunchedIn: Boolean(cached.in_time && !cached.out_time),
-          isPunchedOut: Boolean(cached.out_time),
-          inTime: cached.in_time || null,
-          outTime: cached.out_time || null,
-          totalWorkingMinutes: cached.total_working_minutes || 0,
-        });
-      } else {
+      if (!cached) {
         setAttendanceStatus(prev => ({ ...prev, checked: true, loading: false }));
       }
     }
-  }, [currentUserId, userEmail, readLocalCachedAttendance]);
+  }, [currentUserId, userEmail, company, readLocalCachedAttendance, applyAttendancePayload]);
 
   // Keep attendance status synced across tabs / Home Quick Punch / Smart Attendance
   useEffect(() => {
@@ -503,9 +617,13 @@ export default function FieldMobileDashboard({
     const onAttSync = () => { void loadAttendanceStatus(); };
     window.addEventListener('crm_attendance_changed', onAttSync);
     window.addEventListener('attendance_updated', onAttSync);
+    window.addEventListener('storage', onAttSync);
+    window.addEventListener('focus', onAttSync);
     return () => {
       window.removeEventListener('crm_attendance_changed', onAttSync);
       window.removeEventListener('attendance_updated', onAttSync);
+      window.removeEventListener('storage', onAttSync);
+      window.removeEventListener('focus', onAttSync);
     };
   }, [loadAttendanceStatus]);
 
@@ -577,15 +695,128 @@ export default function FieldMobileDashboard({
     }
   }, [company]);
 
+  const consoleSnapKey = useMemo(() => {
+    const effTenant = tenantId || '00000000-0000-0000-0000-000000000001';
+    const userKey = currentUserId || String(userEmail || '').trim().toLowerCase() || 'anon';
+    return `spc_field_console_snap_v1_${effTenant}_${userKey}_${getTodayISTStr()}`;
+  }, [tenantId, currentUserId, userEmail, getTodayISTStr]);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      // 1. Instant 0ms local snapshot hydration (attendance + tasks + completed visits + forms)
+      const cachedAtt = readLocalCachedAttendance();
+      if (active && cachedAtt && (cachedAtt.in_time || cachedAtt.out_time)) {
+        setAttendanceStatus({
+          checked: true,
+          loading: false,
+          isPunchedIn: Boolean(cachedAtt.in_time && !cachedAtt.out_time),
+          isPunchedOut: Boolean(cachedAtt.out_time),
+          inTime: cachedAtt.in_time || null,
+          outTime: cachedAtt.out_time || null,
+          totalWorkingMinutes: cachedAtt.total_working_minutes || 0,
+        });
+      }
+      let hadSnap = false;
+      try {
+        const rawSnap = typeof window !== 'undefined' ? window.localStorage.getItem(consoleSnapKey) : null;
+        if (active && rawSnap) {
+          const snap = JSON.parse(rawSnap);
+          if (Array.isArray(snap?.tasks)) {
+            setTasks(snap.tasks);
+            setLoadingTasks(false);
+            hadSnap = true;
+          }
+          if (Array.isArray(snap?.completedVisits)) {
+            setTodayCompletedVisits(snap.completedVisits);
+          }
+          if (Array.isArray(snap?.forms)) {
+            setCustomForms(snap.forms);
+            if (snap.forms.length > 0) {
+              setSelectedFormId(prev => prev || snap.forms[0].id);
+            }
+          }
+        }
+      } catch {}
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (active && !cachedAtt) {
+          setAttendanceStatus(prev => ({ ...prev, checked: true, loading: false }));
+        }
+        if (active && !hadSnap) setLoadingTasks(false);
+        return;
+      }
+
+      // 2. Single parallel API bootstrap bypassing Next.js Server Action FIFO queue
+      try {
+        const apiRes = await fetch('/api/field-force/mobile-bootstrap', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: currentUserId,
+            userEmail,
+            company,
+          }),
+        });
+        const json = await apiRes.json().catch(() => null);
+        if (!active) return;
+        if (apiRes.ok && json?.success) {
+          if (json.attendance) {
+            applyAttendancePayload(json.attendance, { persist: true });
+          } else {
+            await loadAttendanceStatus();
+          }
+          const nextTasks = Array.isArray(json.tasks) ? json.tasks : [];
+          const nextVisits = Array.isArray(json.completedVisits) ? json.completedVisits : [];
+          const nextForms = Array.isArray(json.forms) ? json.forms : [];
+          setTasks(nextTasks);
+          setLoadingTasks(false);
+          setTodayCompletedVisits(nextVisits);
+          setCustomForms(nextForms);
+          if (nextForms.length > 0) {
+            setSelectedFormId(prev => prev || nextForms[0].id);
+          }
+          try {
+            window.localStorage.setItem(
+              consoleSnapKey,
+              JSON.stringify({
+                tasks: nextTasks,
+                completedVisits: nextVisits,
+                forms: nextForms,
+                syncedAt: json.syncedAt || new Date().toISOString(),
+              })
+            );
+          } catch {}
+          return;
+        }
+      } catch {
+        // Fallback smoothly to parallel actions below
+      }
+
+      if (!active) return;
       void loadTodayTasks();
       void loadPublishedForms();
       void loadCompletedVisits();
       void loadAttendanceStatus();
     }, 0);
-    return () => clearTimeout(timer);
-  }, [loadTodayTasks, loadPublishedForms, loadCompletedVisits, loadAttendanceStatus]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    currentUserId,
+    userEmail,
+    company,
+    consoleSnapKey,
+    readLocalCachedAttendance,
+    applyAttendancePayload,
+    loadTodayTasks,
+    loadPublishedForms,
+    loadCompletedVisits,
+    loadAttendanceStatus,
+  ]);
 
   useEffect(() => {
     if (!currentUserId || typeof window === 'undefined') return;
