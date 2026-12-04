@@ -246,6 +246,31 @@ export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_I
       });
     } catch (_) {}
 
+    // Non-blocking Official Email Stage Automation for New Delegation Task Assignment
+    try {
+      if (basePayload.assigned_to_email) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        const istDueStr = basePayload.deadline
+          ? new Date(basePayload.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
+          : '';
+        await triggerEmailAutomationForModule({
+          moduleId: 'delegation',
+          stageName: 'Task Assigned to Assignee',
+          company: tenantId,
+          entityId: id,
+          recipientEmails: [basePayload.assigned_to_email],
+          recipientName: basePayload.assigned_to_name || 'Team Member',
+          entityData: {
+            task_title: basePayload.title || '',
+            task_code: assignedCode || '',
+            stage: 'Task Assigned to Assignee',
+            due_date: istDueStr,
+            delegated_by: basePayload.delegated_by_name || ''
+          }
+        });
+      }
+    } catch (_) {}
+
     return { success: true, data };
   } catch (err) {
     console.error('Error creating delegation task:', err.message);

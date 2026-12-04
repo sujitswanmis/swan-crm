@@ -18,8 +18,11 @@ export async function GET(request) {
     if (trackingId) {
       const userAgent = request.headers.get('user-agent') || '';
       const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '';
-      // Asynchronously record open event without blocking image response
-      recordEmailOpen(trackingId, { userAgent, ip }).catch(err => {
+      // Bounded await so Vercel Serverless persists the open event before returning GIF
+      await Promise.race([
+        recordEmailOpen(trackingId, { userAgent, ip }),
+        new Promise(resolve => setTimeout(resolve, 1500))
+      ]).catch(err => {
         console.error('Error recording email open event:', err);
       });
     }

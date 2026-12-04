@@ -27,8 +27,11 @@ export async function GET(request) {
     if (trackingId) {
       const userAgent = request.headers.get('user-agent') || '';
       const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '';
-      // Asynchronously record click event without delaying redirect
-      recordEmailClick(trackingId, destinationUrl, { userAgent, ip }).catch(err => {
+      // Bounded await so Vercel Serverless persists the click event before 302 redirect
+      await Promise.race([
+        recordEmailClick(trackingId, destinationUrl, { userAgent, ip }),
+        new Promise(resolve => setTimeout(resolve, 1500))
+      ]).catch(err => {
         console.error('Error recording email click event:', err);
       });
     }

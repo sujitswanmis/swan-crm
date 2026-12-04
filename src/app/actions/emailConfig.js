@@ -5,7 +5,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import nodemailer from 'nodemailer';
 import { getTenantSmtpLimitsMap } from '@/app/actions/saasSubscription';
-import { compileEmailTemplateHtml } from '@/utils/emailTemplateCompiler';
+import { compileEmailTemplateHtml, resolvePublicTrackingOrigin } from '@/utils/emailTemplateCompiler';
 import { PREBUILT_EMAIL_TEMPLATES } from '@/config/crmPreBuiltTemplates';
 import { logAuditAction } from '@/app/actions/audit';
 
@@ -1145,11 +1145,13 @@ export async function dispatchEmailTemplateDirect({
     };
 
     let compiledEmail;
+    const trackingOrigin = resolvePublicTrackingOrigin();
     if (targetTemplate) {
       compiledEmail = compileEmailTemplateHtml({
         template: targetTemplate,
         data: mergedData,
         trackingId,
+        baseUrl: trackingOrigin,
         companyName: mergedData.company || companyDisplayName,
         senderName,
         signature: smtp.signature || targetTemplate.signature || ''
@@ -1196,7 +1198,9 @@ export async function dispatchEmailTemplateDirect({
     });
 
     try {
-      const logs = Array.isArray(currentConfig.logs) ? [...currentConfig.logs] : [];
+      const freshRes = await getEmailConfig(companyOrTenantId);
+      const latestConfig = freshRes?.data || currentConfig;
+      const logs = Array.isArray(latestConfig.logs) ? [...latestConfig.logs] : [];
       logs.unshift({
         id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         tracking_id: trackingId,
@@ -1222,8 +1226,8 @@ export async function dispatchEmailTemplateDirect({
         sent_at: nowIso,
         timestamp: nowIST
       });
-      currentConfig.logs = logs.slice(0, 500);
-      await saveEmailConfig(currentConfig, companyOrTenantId);
+      latestConfig.logs = logs.slice(0, 500);
+      await saveEmailConfig(latestConfig, companyOrTenantId);
     } catch (logErr) {
       console.warn('Failed to append log:', logErr);
     }

@@ -492,6 +492,7 @@ export async function getEmailBroadcastCampaignsList({ tenantId = null, companyO
 }
 
 export async function saveEmailCampaignDraft({
+  campaignId = null,
   tenantId = null,
   companyOrTenantId = '',
   campaignName = '',
@@ -515,6 +516,39 @@ export async function saveEmailCampaignDraft({
 
     const key = getEmailCampaignStorageKey(companyOrTenantId);
     const campaigns = await readStoredEmailCampaigns(supabase, key);
+    const existingIdx = campaignId ? campaigns.findIndex(c => c.id === campaignId) : -1;
+    const nowIso = new Date().toISOString();
+
+    if (existingIdx >= 0) {
+      const updatedItem = {
+        ...campaigns[existingIdx],
+        tenantId: tenantId || campaigns[existingIdx].tenantId || DEFAULT_TENANT_ID,
+        companyOrTenantId,
+        campaignName: campaignTitle,
+        audienceType,
+        subFilters: Array.isArray(subFilter) ? subFilter : [subFilter],
+        branchFilter,
+        templateId: templateId || null,
+        templateName: tpl?.template_name || 'Not Selected',
+        smtpAccountId: smtpAccountId || null,
+        recipientPriority,
+        sendMode,
+        scheduledAt,
+        throttleSpeed,
+        status: 'Draft',
+        updatedAt: nowIso,
+        sentAt: nowIso
+      };
+      campaigns[existingIdx] = updatedItem;
+      await writeStoredEmailCampaigns(supabase, key, campaigns);
+      return {
+        success: true,
+        id: updatedItem.id,
+        campaignName: campaignTitle,
+        message: `Email Draft "${campaignTitle}" updated successfully!`
+      };
+    }
+
     const newItem = {
       id: `ecamp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       tenantId: tenantId || DEFAULT_TENANT_ID,
@@ -536,8 +570,8 @@ export async function saveEmailCampaignDraft({
       failedCount: 0,
       skippedCappedCount: 0,
       retries: [],
-      createdAt: new Date().toISOString(),
-      sentAt: new Date().toISOString()
+      createdAt: nowIso,
+      sentAt: nowIso
     };
 
     campaigns.unshift(newItem);
@@ -745,6 +779,7 @@ async function executeEmailBatchDispatch({
 }
 
 export async function launchEmailBroadcastCampaign({
+  campaignId = null,
   tenantId = null,
   companyOrTenantId = '',
   campaignName = '',
@@ -815,11 +850,12 @@ export async function launchEmailBroadcastCampaign({
 
     const key = getEmailCampaignStorageKey(companyOrTenantId);
     const campaigns = await readStoredEmailCampaigns(supabase, key);
+    const existingIdx = campaignId ? campaigns.findIndex(c => c.id === campaignId && ['Draft', 'Scheduled'].includes(c.status)) : -1;
 
     // SCHEDULED MODE
     if (sendMode === 'scheduled' && scheduledAt) {
       const newScheduled = {
-        id: `ecamp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: existingIdx >= 0 ? campaigns[existingIdx].id : `ecamp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         tenantId: effectiveTenantId,
         companyOrTenantId,
         campaignName: campaignTitle,
@@ -839,10 +875,11 @@ export async function launchEmailBroadcastCampaign({
         throttleSpeed,
         status: 'Scheduled',
         retries: [],
-        createdAt: new Date().toISOString(),
+        createdAt: existingIdx >= 0 ? (campaigns[existingIdx].createdAt || new Date().toISOString()) : new Date().toISOString(),
         sentAt: new Date().toISOString()
       };
-      campaigns.unshift(newScheduled);
+      if (existingIdx >= 0) campaigns[existingIdx] = newScheduled;
+      else campaigns.unshift(newScheduled);
       await writeStoredEmailCampaigns(supabase, key, campaigns);
 
       return {
@@ -867,7 +904,7 @@ export async function launchEmailBroadcastCampaign({
     });
 
     const summaryItem = {
-      id: `ecamp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: existingIdx >= 0 ? campaigns[existingIdx].id : `ecamp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       tenantId: effectiveTenantId,
       companyOrTenantId,
       campaignName: campaignTitle,
@@ -886,10 +923,11 @@ export async function launchEmailBroadcastCampaign({
       throttleSpeed,
       status: failedCount > 0 && sentCount === 0 ? 'Failed' : 'Completed',
       retries: retryQueue,
-      createdAt: new Date().toISOString(),
+      createdAt: existingIdx >= 0 ? (campaigns[existingIdx].createdAt || new Date().toISOString()) : new Date().toISOString(),
       sentAt: new Date().toISOString()
     };
-    campaigns.unshift(summaryItem);
+    if (existingIdx >= 0) campaigns[existingIdx] = summaryItem;
+    else campaigns.unshift(summaryItem);
     await writeStoredEmailCampaigns(supabase, key, campaigns);
 
     let msg = `Email Broadcast "${campaignTitle}" finished! Successfully sent ${sentCount} emails.`;
@@ -1135,5 +1173,43 @@ export async function processScheduledEmailQueue({ maxPerRun = 40 } = {}) {
   } catch (err) {
     console.error('processScheduledEmailQueue error:', err);
     return { success: false, error: err.message, stats };
+  }
+}
+
+export async function cancelScheduledEmailCampaign({ campaignId, companyOrTenantId = '' } = {}) {
+  const supabase = getAdminClient();
+  if (!supabase) return { success: false, error: 'Database unavailable' };
+  if (!campaignId) return { success: false, error: 'Campaign ID is required' };
+  try {
+    const key = getEmailCampaignStorageKey(companyOrTenantId);
+    const campaigns = await readStoredEmailCampaigns(supabase, key);
+    const idx = campaigns.findIndex(c => c.id === campaignId);
+    if (idx < 0) return { success: false, error: 'Campaign not found' };
+    campaigns[idx] = {
+      ...campaigns[idx],
+      status: 'Cancelled',
+      cancelledAt: new Date().toISOString()
+    };
+    await writeStoredEmailCampaigns(supabase, key, campaigns);
+    return { success: true, message: `Scheduled campaign "${campaigns[idx].campaignName}" cancelled.` };
+  } catch (err) {
+    console.error('cancelScheduledEmailCampaign error:', err);
+    return { success: false, error: err.message || 'Failed to cancel campaign' };
+  }
+}
+
+export async function deleteEmailCampaignRecord({ campaignId, companyOrTenantId = '' } = {}) {
+  const supabase = getAdminClient();
+  if (!supabase) return { success: false, error: 'Database unavailable' };
+  if (!campaignId) return { success: false, error: 'Campaign ID is required' };
+  try {
+    const key = getEmailCampaignStorageKey(companyOrTenantId);
+    const campaigns = await readStoredEmailCampaigns(supabase, key);
+    const filtered = campaigns.filter(c => c.id !== campaignId);
+    await writeStoredEmailCampaigns(supabase, key, filtered);
+    return { success: true, message: 'Campaign removed.' };
+  } catch (err) {
+    console.error('deleteEmailCampaignRecord error:', err);
+    return { success: false, error: err.message || 'Failed to delete campaign' };
   }
 }

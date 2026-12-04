@@ -2092,6 +2092,49 @@ export async function createComplaintTicketDirect(complaintData, tenantId = DEFA
       });
     } catch (_) {}
 
+    // Non-blocking Official Email Stage Automation for New Complaint Registration (C01)
+    try {
+      const recipients = [];
+      if (complaintData.customer_email) recipients.push(complaintData.customer_email);
+      const custId = data?.customer_id || complaintData.customer_id || null;
+      const partyId = data?.party_id || complaintData.party_id || null;
+      if (custId) {
+        const { data: ec } = await adminClient
+          .from('end_customers')
+          .select('full_name, email_1, alternate_email_1')
+          .eq('id', custId)
+          .maybeSingle();
+        if (ec?.email_1) recipients.push(ec.email_1);
+        if (ec?.alternate_email_1) recipients.push(ec.alternate_email_1);
+      }
+      if (partyId) {
+        const { data: pm } = await adminClient
+          .from('party_master')
+          .select('firm_name, official_email, contact_email_1_1')
+          .eq('id', partyId)
+          .maybeSingle();
+        if (pm?.official_email) recipients.push(pm.official_email);
+        if (pm?.contact_email_1_1) recipients.push(pm.contact_email_1_1);
+      }
+      const uniqueEmails = Array.from(new Set(recipients.filter(Boolean)));
+      if (uniqueEmails.length > 0) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        await triggerEmailAutomationForModule({
+          moduleId: 'complaints',
+          stageName: 'C01 - Complaint Registered',
+          company: effectiveTenantId,
+          entityId: data?.id || ticketNo,
+          recipientEmails: uniqueEmails,
+          recipientName: data?.customer_name || complaintData.customer_name || 'Customer',
+          entityData: {
+            ticket_number: data?.ticket_number || ticketNo,
+            stage: 'C01 - Complaint Registered',
+            phone: data?.customer_phone || complaintData.customer_phone || ''
+          }
+        });
+      }
+    } catch (_) {}
+
     return { success: true, ticket: data };
   } catch (err) {
     console.error('createComplaintTicketDirect error:', err);

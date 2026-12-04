@@ -380,25 +380,43 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification?.close?.();
-  const rawUrl = event.notification?.data?.url || '/home';
-  const targetUrl = new URL(rawUrl, self.location.origin).href;
+  const rawUrl = event.notification?.data?.url || event.notification?.data?.route || '/home';
+  let targetUrl = `${self.location.origin}/home`;
+  try {
+    targetUrl = new URL(rawUrl, self.location.origin).href;
+  } catch {}
 
   event.waitUntil((async () => {
-    try {
-      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      for (const client of clientList) {
-        if (client.url && new URL(client.url).origin === self.location.origin) {
-          if (typeof client.navigate === 'function' && client.url !== targetUrl) {
-            try { await client.navigate(targetUrl); } catch {}
-          }
-          if (typeof client.focus === 'function') {
-            return client.focus();
-          }
+    const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+    for (const client of clientList) {
+      try {
+        if (!client?.url || new URL(client.url).origin !== self.location.origin) continue;
+        // Focus first while notification click gesture activation is still active on Android/iOS
+        let activeClient = client;
+        if (typeof client.focus === 'function') {
+          activeClient = (await client.focus()) || client;
         }
+        if (activeClient && typeof activeClient.postMessage === 'function') {
+          try {
+            activeClient.postMessage({ type: 'SPC_NOTIFICATION_NAVIGATE', url: targetUrl });
+          } catch {}
+        }
+        if (activeClient && typeof activeClient.navigate === 'function' && activeClient.url !== targetUrl) {
+          try {
+            await activeClient.navigate(targetUrl);
+          } catch {}
+        }
+        return activeClient;
+      } catch {
+        // Ignore stale/unfocusable background tab and try next or openWindow below
       }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
-    } catch {}
+    }
+
+    if (self.clients.openWindow) {
+      try {
+        return await self.clients.openWindow(targetUrl);
+      } catch {}
+    }
+    return undefined;
   })());
 });

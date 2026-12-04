@@ -294,6 +294,28 @@ export async function createEndCustomer(customerData, tenantId = 'TNT00002') {
       );
     } catch (_) {}
 
+    // Non-blocking Official Email Stage Automation for End Customer Registration
+    try {
+      const customerEmails = Array.from(new Set([payload.email_1, payload.alternate_email_1].filter(Boolean)));
+      if (customerEmails.length > 0) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        await triggerEmailAutomationForModule({
+          moduleId: 'end_customers',
+          stageName: 'Machine Purchased / Registered',
+          company: payload.our_company || tenantKey,
+          entityId: payload.id,
+          recipientEmails: customerEmails,
+          recipientName: payload.full_name || 'Valued Customer',
+          entityData: {
+            machine_model: payload.product_name || '',
+            serial_number: payload.chassis_serial_number || '',
+            phone: payload.mobile_1 || '',
+            stage: 'Machine Purchased / Registered'
+          }
+        });
+      }
+    } catch (_) {}
+
     return {
       success: true,
       customer: {

@@ -16,7 +16,9 @@ import {
   getEmailBroadcastCampaignsList,
   getEmailSyncedDepartmentsList,
   getEmailSyncedUserFilterOptions,
-  processScheduledEmailQueue
+  processScheduledEmailQueue,
+  cancelScheduledEmailCampaign,
+  deleteEmailCampaignRecord
 } from '@/app/actions/emailCampaigns';
 
 const EMAIL_AUDIENCE_TYPES = [
@@ -124,6 +126,7 @@ export default function EmailCampaignStudio({
   const [pageSize, setPageSize] = useState(15);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingCampaignId, setEditingCampaignId] = useState(null);
   const [wizardStage, setWizardStage] = useState(1);
 
   const [campaignName, setCampaignName] = useState('');
@@ -400,6 +403,7 @@ export default function EmailCampaignStudio({
     setDraftNotice(null);
     try {
       const res = await saveEmailCampaignDraft({
+        campaignId: editingCampaignId,
         tenantId,
         companyOrTenantId,
         campaignName: campaignName.trim() || `Draft Email ${new Date().toLocaleDateString('en-IN')}`,
@@ -415,6 +419,7 @@ export default function EmailCampaignStudio({
       });
       if (res.success) {
         setDraftNotice(`✅ ${res.message}`);
+        if (res.id) setEditingCampaignId(res.id);
         await refreshCampaigns();
         setTimeout(() => {
           setIsCreateModalOpen(false);
@@ -441,6 +446,7 @@ export default function EmailCampaignStudio({
       : `Dispatching throttled emails across ${Number(currentTargetCount || 0).toLocaleString()} contacts with tracking enabled...`);
     try {
       const res = await launchEmailBroadcastCampaign({
+        campaignId: editingCampaignId,
         tenantId,
         companyOrTenantId,
         campaignName: campaignName.trim() || `Email Broadcast ${new Date().toLocaleDateString('en-IN')}`,
@@ -458,6 +464,7 @@ export default function EmailCampaignStudio({
       await refreshCampaigns();
       if (onRefreshLogs) onRefreshLogs();
       if (res.success) {
+        setEditingCampaignId(null);
         setTimeout(() => setIsCreateModalOpen(false), 2200);
       }
     } catch (err) {
@@ -468,13 +475,44 @@ export default function EmailCampaignStudio({
     }
   };
 
+  const handleCancelScheduledCampaign = async (camp) => {
+    if (!confirm(`Cancel scheduled email campaign "${camp.campaignName}"?`)) return;
+    try {
+      const res = await cancelScheduledEmailCampaign({ campaignId: camp.id, companyOrTenantId });
+      if (res?.success) {
+        setQueueNotice(res.message || 'Scheduled campaign cancelled.');
+        await refreshCampaigns();
+      } else {
+        setQueueNotice(`Queue error: ${res?.error || 'Could not cancel campaign'}`);
+      }
+    } catch (err) {
+      setQueueNotice(`Queue error: ${err.message}`);
+    }
+  };
+
+  const handleDeleteCampaignEntry = async (camp) => {
+    if (!confirm(`Delete campaign record "${camp.campaignName}"?`)) return;
+    try {
+      const res = await deleteEmailCampaignRecord({ campaignId: camp.id, companyOrTenantId });
+      if (res?.success) {
+        await refreshCampaigns();
+      } else {
+        setQueueNotice(`Queue error: ${res?.error || 'Could not delete campaign'}`);
+      }
+    } catch (err) {
+      setQueueNotice(`Queue error: ${err.message}`);
+    }
+  };
+
   const handleOpenCreateModal = (draft = null) => {
     if (draft) {
+      setEditingCampaignId(draft.status === 'Draft' ? draft.id : null);
       setCampaignName(draft.campaignName || '');
       setSelectedAudience(draft.audienceType || 'leads');
       setSelectedBranch(draft.branchFilter || 'All');
       setSelectedTemplateId(draft.templateId || '');
       setSelectedSmtpAccountId(draft.smtpAccountId || '');
+      if (draft.recipientPriority) setRecipientPriority(draft.recipientPriority);
       setSendMode(draft.sendMode || 'immediate');
       setScheduledAt(draft.scheduledAt || '');
       setThrottleSpeed(draft.throttleSpeed || 'safe');
@@ -482,6 +520,7 @@ export default function EmailCampaignStudio({
         setFilterRules(draft.subFilters);
       }
     } else {
+      setEditingCampaignId(null);
       setCampaignName('');
       setSelectedAudience('leads');
       setRecipientPriority('lead_business_email');
@@ -677,6 +716,7 @@ export default function EmailCampaignStudio({
             <option value="Completed">Completed</option>
             <option value="Scheduled">Scheduled</option>
             <option value="Draft">Drafts</option>
+            <option value="Cancelled">Cancelled</option>
             <option value="Failed">Failed</option>
           </select>
         </div>
@@ -706,6 +746,7 @@ export default function EmailCampaignStudio({
                   const statusTone = c.status === 'Completed' ? { bg: '#dcfce7', fg: '#166534' }
                     : c.status === 'Scheduled' ? { bg: '#dbeafe', fg: '#1e40af' }
                     : c.status === 'Draft' ? { bg: '#fef3c7', fg: '#92400e' }
+                    : c.status === 'Cancelled' ? { bg: '#f1f5f9', fg: '#475569' }
                     : { bg: '#fee2e2', fg: '#991b1b' };
                   return (
                     <tr key={c.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
@@ -734,13 +775,35 @@ export default function EmailCampaignStudio({
                         )}
                       </td>
                       <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenCreateModal(c)}
-                          style={{ padding: '0.32rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
-                        >
-                          {c.status === 'Draft' ? 'Resume Draft' : 'Clone / Reuse'}
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCreateModal(c)}
+                            style={{ padding: '0.32rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                          >
+                            {c.status === 'Draft' ? 'Resume Draft' : 'Clone / Reuse'}
+                          </button>
+                          {c.status === 'Scheduled' && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelScheduledCampaign(c)}
+                              style={{ padding: '0.32rem 0.6rem', borderRadius: '6px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '0.74rem', fontWeight: 600, cursor: 'pointer' }}
+                              title="Cancel Scheduled Campaign"
+                            >
+                              Cancel
+                            </button>
+                          )}
+                          {['Draft', 'Cancelled', 'Failed'].includes(c.status) && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCampaignEntry(c)}
+                              style={{ padding: '0.32rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: '#dc2626', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                              title="Delete Campaign Record"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

@@ -787,6 +787,18 @@ async function writeCandidate(candForm, userName, writer = null) {
     const adminClient = getAdminClient();
 
     if (candForm.id) {
+      let prevStage = null;
+      if (candForm.current_stage !== undefined) {
+        try {
+          const { data: prevCand } = await adminClient
+            .from('recruitment_candidates')
+            .select('current_stage')
+            .eq('id', candForm.id)
+            .maybeSingle();
+          prevStage = prevCand?.current_stage || null;
+        } catch (_) {}
+      }
+
       // Build safe partial update payload: NEVER overwrite omitted fields to null
       const updatePayload = {};
       if (candForm.name !== undefined) updatePayload.name = candForm.name;
@@ -894,6 +906,38 @@ async function writeCandidate(candForm, userName, writer = null) {
         }
       } catch (_) {}
 
+      // Non-blocking Official Email Stage Automation for Candidate Stage Change
+      try {
+        if (candForm.current_stage && candForm.current_stage !== prevStage && res.data?.email) {
+          let posTitle = res.data?.recruitment_positions?.title || '';
+          if (!posTitle && res.data?.position_id) {
+            const { data: posRow } = await adminClient
+              .from('recruitment_positions')
+              .select('title')
+              .eq('id', res.data.position_id)
+              .maybeSingle();
+            posTitle = posRow?.title || '';
+          }
+          const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+          await triggerEmailAutomationForModule({
+            moduleId: 'recruitment',
+            stageName: res.data.current_stage,
+            company: res.data.company || res.data.tenant_id || 'All',
+            entityId: res.data.id,
+            recipientEmails: [res.data.email],
+            recipientName: res.data.name || 'Candidate',
+            entityData: {
+              candidate_name: res.data.name || '',
+              candidate_email: res.data.email || '',
+              candidate_phone: res.data.phone || '',
+              candidate_id: res.data.candidate_code || '',
+              job_title: posTitle || 'Open Position',
+              stage: res.data.current_stage
+            }
+          });
+        }
+      } catch (_) {}
+
       return { success: true, data: res.data };
     } else {
       // Create new candidate
@@ -990,6 +1034,30 @@ async function writeCandidate(candForm, userName, writer = null) {
           `Added candidate "${res.data?.name || candForm.name || ''}" for position ${res.data?.recruitment_positions?.title || positionId}`
         );
       } catch (_) {}
+
+      // Non-blocking Official Email Stage Automation for New Candidate Added
+      try {
+        if (res.data?.email) {
+          const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+          await triggerEmailAutomationForModule({
+            moduleId: 'recruitment',
+            stageName: res.data.current_stage || 'S02',
+            company: res.data.company || meta?.company || meta?.tenant_id || 'All',
+            entityId: res.data.id,
+            recipientEmails: [res.data.email],
+            recipientName: res.data.name || candForm.name || 'Candidate',
+            entityData: {
+              candidate_name: res.data.name || candForm.name || '',
+              candidate_email: res.data.email || '',
+              candidate_phone: res.data.phone || candForm.phone || '',
+              candidate_id: res.data.candidate_code || '',
+              job_title: res.data?.recruitment_positions?.title || parentPos?.title || 'Open Position',
+              stage: res.data.current_stage || 'S02'
+            }
+          });
+        }
+      } catch (_) {}
+
       return { success: true, data: res.data };
     }
   } catch (err) {
@@ -1139,6 +1207,29 @@ export async function adminOverrideCandidateStage(candidateId, newStage, newStat
         'Override Candidate Stage',
         `Admin override for candidate "${cand?.name || candidateId}": ${oldStage} → ${newStage} by ${actor}`
       );
+    } catch (_) {}
+
+    // Non-blocking Official Email Stage Automation for Admin Candidate Stage Override
+    try {
+      if (data?.email && newStage !== oldStage) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        await triggerEmailAutomationForModule({
+          moduleId: 'recruitment',
+          stageName: newStage,
+          company: data.company || data.tenant_id || 'All',
+          entityId: data.id,
+          recipientEmails: [data.email],
+          recipientName: data.name || cand?.name || 'Candidate',
+          entityData: {
+            candidate_name: data.name || cand?.name || '',
+            candidate_email: data.email || '',
+            candidate_phone: data.phone || '',
+            candidate_id: data.candidate_code || '',
+            job_title: data?.recruitment_positions?.title || 'Open Position',
+            stage: newStage
+          }
+        });
+      }
     } catch (_) {}
 
     return { success: true, data };

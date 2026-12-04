@@ -104,13 +104,29 @@ export default function NotificationsConfig() {
       } else if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
         window.Capacitor.Plugins.FieldTracker.showNotification({
           title: isIosApp ? '🔔 SPC Workspace iOS Alert' : '🔔 SPC Workspace Android Alert',
-          message: isIosApp ? 'iPhone / iPad native notifications are active!' : 'Android system notification channel is active and working!'
+          message: isIosApp ? 'iPhone / iPad native notifications are active!' : 'Android system notification channel is active and working!',
+          url: '/settings'
         });
       } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-        new Notification('🔔 Notifications Enabled!', {
-          body: 'You will now receive alerts across Web, Android, Windows & iOS PWA.',
-          icon: '/icon-192x192.png'
-        });
+        try {
+          const n = new Notification('🔔 Notifications Enabled!', {
+            body: 'You will now receive alerts across Web, Android, Windows & iOS PWA.',
+            icon: '/icon-192x192.png',
+            data: { url: '/settings' }
+          });
+          n.onclick = () => {
+            window.focus();
+            n.close();
+          };
+        } catch {
+          navigator.serviceWorker?.ready?.then((reg) => {
+            reg.showNotification('🔔 Notifications Enabled!', {
+              body: 'You will now receive alerts across Web, Android, Windows & iOS PWA.',
+              icon: '/icon-192x192.png',
+              data: { url: '/settings' }
+            });
+          })?.catch?.(() => {});
+        }
       }
 
       window.dispatchEvent(new CustomEvent('spc_push_resync'));

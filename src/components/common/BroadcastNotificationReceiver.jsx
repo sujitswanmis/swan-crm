@@ -1292,9 +1292,19 @@ export default function BroadcastNotificationReceiver({ userId }) {
                 if (window.desktopApp?.showNotification) {
                   window.desktopApp.showNotification({ title: bTitle, body: bMsg, silent: false }).catch(() => {});
                 } else if (window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
-                  window.Capacitor.Plugins.FieldTracker.showNotification({ title: bTitle, message: bMsg }).catch(() => {});
+                  window.Capacitor.Plugins.FieldTracker.showNotification({ title: bTitle, message: bMsg, url: '/home' }).catch(() => {});
                 } else if ('Notification' in window && Notification.permission === 'granted') {
-                  new Notification(bTitle, { body: bMsg, icon: '/icon-192x192.png', tag: `broadcast-${next.broadcast_id}` });
+                  try {
+                    const n = new Notification(bTitle, { body: bMsg, icon: '/icon-192x192.png', tag: `broadcast-${next.broadcast_id}`, data: { url: '/home' } });
+                    n.onclick = () => {
+                      window.focus();
+                      n.close();
+                    };
+                  } catch {
+                    navigator.serviceWorker?.ready?.then((reg) => {
+                      reg.showNotification(bTitle, { body: bMsg, icon: '/icon-192x192.png', tag: `broadcast-${next.broadcast_id}`, data: { url: '/home' } });
+                    })?.catch?.(() => {});
+                  }
                 }
               } catch {}
               // Record viewed status when notification is displayed on screen

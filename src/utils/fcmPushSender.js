@@ -453,6 +453,7 @@ export async function sendFcmPushToUsers(
     stringData.title = cleanTitle;
     stringData.body = cleanBody;
     stringData.url = targetUrl;
+    stringData.route = targetUrl;
     stringData.tag = notifTag;
 
     const webPushPayload = {

@@ -1,22 +1,22 @@
 {
   "platform": "android",
-  "latest_version_code": 12,
-  "latest_version_name": "v12.0 (2.5.1424)",
-  "min_supported_version_code": 10,
-  "download_url": "https://app.supujacreations.com/apps/spcworkspacev12.apk",
-  "release_notes": "Firebase Cloud Messaging (FCM) instant push notifications even when app is closed, plus Dynamic On-Demand Module Permission System.",
+  "latest_version_code": 13,
+  "latest_version_name": "v13.0 (2.5.1498)",
+  "min_supported_version_code": 12,
+  "download_url": "https://app.supujacreations.com/apps/spcworkspacev13.apk",
+  "release_notes": "Notification click & deep-link navigation fix for Android/Chrome/PWA, plus swipe left-to-right navigation drawer gesture.",
   "updated_by": "SuPuja Creations",
-  "updated_at": "2026-11-27T00:30:00.000+05:30",
+  "updated_at": "2026-12-04T11:43:00.000+05:30",
   "platforms": {
     "android": {
       "platform": "android",
-      "latest_version_code": 12,
-      "latest_version_name": "v12.0 (2.5.1424)",
-      "min_supported_version_code": 10,
-      "download_url": "https://app.supujacreations.com/apps/spcworkspacev12.apk",
-      "release_notes": "Firebase Cloud Messaging (FCM) instant push notifications even when app is closed, plus Dynamic On-Demand Module Permission System.",
+      "latest_version_code": 13,
+      "latest_version_name": "v13.0 (2.5.1498)",
+      "min_supported_version_code": 12,
+      "download_url": "https://app.supujacreations.com/apps/spcworkspacev13.apk",
+      "release_notes": "Notification click & deep-link navigation fix for Android/Chrome/PWA, plus swipe left-to-right navigation drawer gesture.",
       "updated_by": "SuPuja Creations",
-      "updated_at": "2026-11-27T00:30:00.000+05:30"
+      "updated_at": "2026-12-04T11:43:00.000+05:30"
     },
     "windows": {
       "platform": "windows",

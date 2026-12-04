@@ -113,6 +113,24 @@ export const DESIGN_PRESETS = [
   }
 ];
 
+export function resolvePublicTrackingOrigin(baseUrl = '') {
+  const raw = String(
+    baseUrl ||
+    (typeof window !== 'undefined' ? window.location.origin : '') ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.INTEGRATIONS_PUBLIC_ORIGIN ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '') ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '') ||
+    ''
+  ).trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  if (typeof window === 'undefined' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(raw)) {
+    return '';
+  }
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
 export function compileBlocksToHtml(blocks = [], {
   replaceTags = (s) => s,
   trackingId = null,
@@ -126,8 +144,8 @@ export function compileBlocksToHtml(blocks = [], {
 
   const wrapClick = (url) => {
     if (!url || url === '#') return '#';
-    if (trackingId) {
-      const trackingHost = baseUrl || (typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || ''));
+    const trackingHost = resolvePublicTrackingOrigin(baseUrl);
+    if (trackingId && trackingHost) {
       return `${trackingHost}/api/email/track/click?tid=${encodeURIComponent(trackingId)}&url=${encodeURIComponent(url)}`;
     }
     return url;
@@ -448,11 +466,12 @@ export function compileEmailTemplateHtml({
 
   const presetType = template.design_preset || template.template_type || 'marketing';
 
-  // Dynamic tags substitution
+  // Dynamic tags substitution (all 10 CRM modules supported)
   const replaceTags = (str = '') => {
     let result = String(str || '');
     const sampleDefaults = {
       name: data.name || 'Valued Client',
+      email: data.email || 'contact@example.com',
       candidate_name: data.candidate_name || data.name || 'Candidate',
       candidate_email: data.candidate_email || 'candidate@example.com',
       candidate_phone: data.candidate_phone || '+91 98765 43210',
@@ -468,11 +487,39 @@ export function compileEmailTemplateHtml({
       coupon_code: template.coupon_code || 'VIP-SAVE30',
       interview_date: data.interview_date || 'Upcoming Monday',
       interview_time: data.interview_time || '11:30 AM IST',
-      interview_venue: data.interview_venue || 'Google Meet (Online Video Conference)'
+      interview_venue: data.interview_venue || 'Google Meet (Online Video Conference)',
+      order_number: data.order_number || 'ORD-2026-104',
+      ticket_number: data.ticket_number || 'CMP-2026-209',
+      party_code: data.party_code || 'PRT-NSMLR-001',
+      machine_model: data.machine_model || 'Precision Equipment',
+      serial_number: data.serial_number || 'SN-90812',
+      task_title: data.task_title || 'Priority Operational Task',
+      task_code: data.task_code || 'DTSK-0042',
+      due_date: data.due_date || 'Tomorrow, 5:00 PM IST',
+      delegated_by: data.delegated_by || 'Department HOD',
+      employee_code: data.employee_code || 'EMP-102',
+      date: data.date || new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }),
+      punch_time: data.punch_time || '09:30 AM IST',
+      leave_type: data.leave_type || 'Casual Leave (CL)',
+      from_date: data.from_date || '10 Dec 2026',
+      to_date: data.to_date || '11 Dec 2026',
+      total_days: data.total_days || '2',
+      approved_by: data.approved_by || 'Reporting Manager',
+      remarks: data.remarks || ''
     };
 
-    Object.entries(sampleDefaults).forEach(([k, v]) => {
-      const regex = new RegExp(`{{\\s*${k}\\s*}}`, 'gi');
+    const mergedMap = { ...sampleDefaults };
+    if (data && typeof data === 'object') {
+      Object.entries(data).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && typeof v !== 'object') {
+          mergedMap[k] = String(v);
+        }
+      });
+    }
+
+    Object.entries(mergedMap).forEach(([k, v]) => {
+      const escapedKey = String(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`{{\\s*${escapedKey}\\s*}}`, 'gi');
       result = result.replace(regex, v);
     });
     return result;
@@ -488,18 +535,17 @@ export function compileEmailTemplateHtml({
   const buttonColor = template.cta_button_color || '#2563eb';
   const cleanSig = replaceTags(signature || template.signature || `Best regards,\n${companyName} Team`);
   const branchLabel = template.branch && template.branch !== 'All Branches' ? template.branch : `${companyName} HQ`;
+  const trackingHost = resolvePublicTrackingOrigin(baseUrl);
 
-  // Wrap CTA URL with click tracking if trackingId is present
+  // Wrap CTA URL with click tracking only when public HTTPS tracking origin is available
   let destinationCtaUrl = rawCtaUrl || '#';
-  if (trackingId && rawCtaUrl && rawCtaUrl !== '#') {
-    const trackingHost = baseUrl || (typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || ''));
+  if (trackingId && trackingHost && rawCtaUrl && rawCtaUrl !== '#') {
     destinationCtaUrl = `${trackingHost}/api/email/track/click?tid=${encodeURIComponent(trackingId)}&url=${encodeURIComponent(rawCtaUrl)}`;
   }
 
-  // Open tracking pixel tag
+  // Open tracking pixel tag (requires public HTTPS origin for external email clients)
   let trackingPixel = '';
-  if (trackingId) {
-    const trackingHost = baseUrl || (typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_APP_URL || ''));
+  if (trackingId && trackingHost) {
     trackingPixel = `<img src="${trackingHost}/api/email/track/open?tid=${encodeURIComponent(trackingId)}" width="1" height="1" alt="" style="display:none;width:1px;height:1px;border:0;opacity:0;" />`;
   }
 

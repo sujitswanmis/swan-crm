@@ -8,12 +8,12 @@
 
 export const DEFAULT_ANDROID_RELEASE_POLICY = {
   platform: 'android',
-  latest_version_code: 12,
-  latest_version_name: 'v12.0 (2.5.1424)',
-  min_supported_version_code: 10,
-  download_url: 'https://app.supujacreations.com/apps/spcworkspacev12.apk',
+  latest_version_code: 13,
+  latest_version_name: 'v13.0 (2.5.1498)',
+  min_supported_version_code: 12,
+  download_url: 'https://app.supujacreations.com/apps/spcworkspacev13.apk',
   release_notes:
-    'Firebase Cloud Messaging (FCM) instant push notifications even when app is closed, plus Dynamic On-Demand Module Permission System.'
+    'Notification click & deep-link navigation fix for Android/Chrome/PWA, plus swipe left-to-right navigation drawer gesture.'
 };
 
 export const DEFAULT_WINDOWS_RELEASE_POLICY = {

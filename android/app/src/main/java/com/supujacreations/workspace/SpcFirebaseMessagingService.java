@@ -42,7 +42,14 @@ public class SpcFirebaseMessagingService extends FirebaseMessagingService {
             String body = remoteMessage.getNotification() != null && remoteMessage.getNotification().getBody() != null
                 ? remoteMessage.getNotification().getBody()
                 : (data != null && data.containsKey("body") ? data.get("body") : "");
-            String route = data != null && data.containsKey("route") ? data.get("route") : "";
+            String route = "";
+            if (data != null) {
+                if (data.containsKey("url") && data.get("url") != null && !data.get("url").trim().isEmpty()) {
+                    route = data.get("url").trim();
+                } else if (data.containsKey("route") && data.get("route") != null) {
+                    route = data.get("route").trim();
+                }
+            }
 
             showAlertNotification(title, body, route);
         } catch (Exception ignored) {}
@@ -65,9 +72,11 @@ public class SpcFirebaseMessagingService extends FirebaseMessagingService {
         }
 
         Intent intent = new Intent(this, MainActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if (route != null && !route.trim().isEmpty()) {
-            intent.putExtra("spc_route", route.trim());
+            String cleanRoute = route.trim();
+            intent.putExtra("spc_route", cleanRoute);
+            intent.putExtra("url", cleanRoute);
         }
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

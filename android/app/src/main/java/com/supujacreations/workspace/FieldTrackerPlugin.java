@@ -369,6 +369,8 @@ public class FieldTrackerPlugin extends Plugin {
     public void showNotification(PluginCall call) {
         String title = call.getString("title", "SPC Workspace");
         String message = call.getString("message", "");
+        String rawRoute = call.getString("url", call.getString("route", ""));
+        String route = rawRoute != null ? rawRoute.trim() : "";
         Context ctx = getContext();
         if (ctx == null) {
             call.reject("Context is null");
@@ -393,7 +395,11 @@ public class FieldTrackerPlugin extends Plugin {
             }
 
             Intent intent = new Intent(ctx, MainActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            if (!route.isEmpty()) {
+                intent.putExtra("spc_route", route);
+                intent.putExtra("url", route);
+            }
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 flags |= PendingIntent.FLAG_IMMUTABLE;

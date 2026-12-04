@@ -49,6 +49,7 @@ import { getUserBranchAccess, evaluateLeadCompanyScope, matchesCompanyToken } fr
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { getRecruiterPipelineConfig } from '@/app/actions/recruiterConfig';
 import HeaderBranchFilter from '@/components/common/HeaderBranchFilter';
+import { useMobileSidebarSwipe } from '@/hooks/useMobileSidebarSwipe';
 
 const OfflineBlockScreen = dynamic(() => import('./Offline/OfflineBlockScreen'));
 const WorkspaceHome = dynamic(() => import('./Home/WorkspaceHome'), { loading: () => <WorkspaceSkeleton variant="analytics" /> });
@@ -1710,6 +1711,13 @@ export default function CRMContainer({
   const [isSidebarScrolled, setIsSidebarScrolled] = useState(false);
   const sidebarRef = useRef(null);
   const navListRef = useRef(null);
+
+  useMobileSidebarSwipe({
+    sidebarRef,
+    isOpen: isSidebarOpen,
+    onOpen: () => setIsSidebarOpen(true),
+    onClose: () => setIsSidebarOpen(false)
+  });
   const [expandedCategories, setExpandedCategories] = useState(() => {
     if (initialExpandedCategories && typeof initialExpandedCategories === 'object') {
       return initialExpandedCategories;
@@ -4113,6 +4121,57 @@ export default function CRMContainer({
     }
   };
 
+  const handleTabChangeRef = useRef(handleTabChange);
+  handleTabChangeRef.current = handleTabChange;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    const navigateFromRawUrl = (rawUrl) => {
+      try {
+        const clean = String(rawUrl || '').trim();
+        if (!clean) return;
+        const parsed = clean.startsWith('http')
+          ? new URL(clean)
+          : new URL(clean.startsWith('/') ? clean : `/${clean}`, window.location.origin);
+        if (parsed.origin !== window.location.origin) return;
+        const seg = parsed.pathname.replace(/^\/+|\/+$/g, '').split('/')[0]?.toLowerCase() || 'home';
+        const validTabs = new Set([
+          'home', 'dashboard', 'leads', 'checklist', 'delegation', 'attendance',
+          'recruiter', 'channel_ops', 'field_force', 'settings', 'party', 'callcenter'
+        ]);
+        const mapped = seg === 'channel-operations' ? 'channel_ops' : (seg === 'field-force' ? 'field_force' : seg);
+        if (validTabs.has(mapped)) {
+          handleTabChangeRef.current(mapped);
+        }
+      } catch {}
+    };
+
+    try {
+      const pending = window.localStorage?.getItem('spc_pending_notification_route');
+      if (pending) {
+        window.localStorage.removeItem('spc_pending_notification_route');
+        navigateFromRawUrl(pending);
+      }
+    } catch {}
+
+    const onNativeRoute = (e) => {
+      navigateFromRawUrl(e?.detail?.url || e?.detail?.route || '');
+    };
+    const onSwMessage = (e) => {
+      if (e?.data?.type === 'SPC_NOTIFICATION_NAVIGATE') {
+        navigateFromRawUrl(e.data.url || '');
+      }
+    };
+
+    window.addEventListener('spc_native_route', onNativeRoute);
+    navigator.serviceWorker?.addEventListener?.('message', onSwMessage);
+    return () => {
+      window.removeEventListener('spc_native_route', onNativeRoute);
+      navigator.serviceWorker?.removeEventListener?.('message', onSwMessage);
+    };
+  }, []);
+
   const handleSettingSubTabChange = (subTabId) => {
     let cleanSub = subTabId;
     if (INTEGRATION_PAGE_IDS.includes(cleanSub)) cleanSub = INTEGRATION_PAGE.id;
@@ -4717,7 +4776,7 @@ export default function CRMContainer({
   };
 
   // Universal Multi-Platform Notification Dispatcher (Windows Desktop Electron + Android Capacitor + Web Browser)
-  const dispatchDesktopNotification = (title, body, onClick) => {
+  const dispatchDesktopNotification = (title, body, onClick, routeUrl = '/home') => {
     try {
       if (typeof window === 'undefined') return;
 
@@ -4731,27 +4790,37 @@ export default function CRMContainer({
         return;
       }
 
-      // 2. Android Mobile App (Capacitor Native Notification via FieldTracker Plugin)
+      // 2. Android/iOS Mobile App (Capacitor Native Notification via FieldTracker Plugin)
       if (window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
         window.Capacitor.Plugins.FieldTracker.showNotification({
           title: title || 'SPC Workspace',
-          message: body || ''
+          message: body || '',
+          url: routeUrl || '/home'
         }).catch(() => {});
         return;
       }
 
-      // 3. Web Browser Fallback (Standard HTML5 Notification)
+      // 3. Web Browser Fallback (Standard HTML5 Notification + SW fallback on Android Chrome)
       if ('Notification' in window && Notification.permission === 'granted') {
-        const n = new Notification(title, {
-          body: body || '',
-          icon: '/favicon.ico'
-        });
-        if (typeof onClick === 'function') {
+        try {
+          const n = new Notification(title, {
+            body: body || '',
+            icon: '/favicon.ico',
+            data: { url: routeUrl || '/home' }
+          });
           n.onclick = () => {
             window.focus();
-            onClick();
+            if (typeof onClick === 'function') onClick();
             n.close();
           };
+        } catch {
+          navigator.serviceWorker?.ready?.then((reg) => {
+            reg.showNotification(title || 'SPC Workspace', {
+              body: body || '',
+              icon: '/icon-192x192.png',
+              data: { url: routeUrl || '/home' }
+            });
+          })?.catch?.(() => {});
         }
       }
     } catch (e) {
@@ -4804,9 +4873,18 @@ export default function CRMContainer({
 
     // 2. Dispatch native desktop notification if enabled
     if (config.browserPushEnabled !== false) {
+      const routeMap = {
+        delegation: '/delegation',
+        checklist: '/checklist',
+        recruiter: '/recruiter',
+        complaint: '/channel_ops',
+        lead: '/leads',
+        test: '/settings'
+      };
+      const routeUrl = routeMap[type] || (targetTab ? `/${targetTab}` : '/home');
       dispatchDesktopNotification(title, `${subtitle ? subtitle + ' - ' : ''}${details || ''}`, () => {
         if (targetTab) handleTabChange(targetTab);
-      });
+      }, routeUrl);
     }
 
     // 3. Screen popup based on chosen style

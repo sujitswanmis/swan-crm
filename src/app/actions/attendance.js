@@ -4736,6 +4736,49 @@ export async function applyEmployeeLeave({
         });
       }
     } catch {}
+    // Non-blocking Official Email Stage Automation for Leave Application Submitted
+    try {
+      const recEmails = [];
+      if (request.email) recEmails.push(request.email);
+      try {
+        const { resolveApproverUserIds } = await import('@/utils/fcmPushSender');
+        const approverIds = await resolveApproverUserIds({
+          company: userCompany || context.actor?.company,
+          department: request.department,
+          excludeEmail: context.email
+        });
+        if (Array.isArray(approverIds) && approverIds.length > 0) {
+          const { data: appRows } = await context.db
+            .from('user_roles')
+            .select('email, emp_official_mail_id')
+            .in('user_id', approverIds);
+          (appRows || []).forEach(r => {
+            if (r?.emp_official_mail_id) recEmails.push(r.emp_official_mail_id);
+            if (r?.email) recEmails.push(r.email);
+          });
+        }
+      } catch (_) {}
+      const uniqueEmails = Array.from(new Set(recEmails.filter(Boolean)));
+      if (uniqueEmails.length > 0) {
+        const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
+        await triggerEmailAutomationForModule({
+          moduleId: 'leaves',
+          stageName: 'Leave / Regularization Applied',
+          company: userCompany || context.actor?.company || context.tenantId || 'All',
+          entityId: request.id,
+          recipientEmails: uniqueEmails,
+          recipientName: request.emp_name || request.email,
+          entityData: {
+            leave_type: type,
+            from_date: fromDate || '',
+            to_date: endDate || '',
+            total_days: String(totalDays || ''),
+            stage: 'Leave / Regularization Applied',
+            remarks: cleanReason
+          }
+        });
+      }
+    } catch (_) {}
     return { success: true, data: normalizeLeaveRequest(data),
       message: `Leave application for ${totalDays} day(s) (${type}) saved. Awaiting HOD approval.` };
   } catch (error) {
