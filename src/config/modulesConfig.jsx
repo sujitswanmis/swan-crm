@@ -550,6 +550,7 @@ export const MODULES_CONFIG = [
       { id: 'holidays', label: 'Holidays Calendar Config' },
       { id: 'data', label: 'Data Management' },
       { id: 'media', label: 'File & Media Settings' },
+      { id: 'theme-config', label: 'Theme Config', adminOnly: true },
       ...INTEGRATION_PAGES
     ]
   }

@@ -279,11 +279,99 @@
       "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
-      "activeSeconds": 4833,
-      "idleSeconds": 11775,
+      "activeSeconds": 8392,
+      "idleSeconds": 31441,
       "firstSeen": "2026-12-02T04:48:12.833171+00:00",
-      "lastSeen": "2026-12-02T08:27:30.789Z",
+      "lastSeen": "2026-12-02T13:02:57.008Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    },
+    "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72": {
+      "userId": "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72",
+      "email": "tc2-nsmlr@newswangroup.com",
+      "empName": " Gurleen Kaur - 50775",
+      "activeSeconds": 8840,
+      "idleSeconds": 48658,
+      "firstSeen": "2026-12-02T03:40:40.301492+00:00",
+      "lastSeen": "2026-12-02T13:07:14.623Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-03": {
+    "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72": {
+      "userId": "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72",
+      "email": "tc2-nsmlr@newswangroup.com",
+      "empName": " Gurleen Kaur - 50775",
+      "activeSeconds": 10,
+      "idleSeconds": 323,
+      "firstSeen": "2026-12-03T05:19:13.488219+00:00",
+      "lastSeen": "2026-12-03T05:19:38.065Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    },
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 8165,
+      "idleSeconds": 14465,
+      "firstSeen": "2026-12-03T04:37:41.609852+00:00",
+      "lastSeen": "2026-12-03T18:20:10.803Z",
       "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    },
+    "7712ec30-c633-4e21-94ca-b12408a8dafa": {
+      "userId": "7712ec30-c633-4e21-94ca-b12408a8dafa",
+      "email": "sujitswanmis@gmail.com",
+      "empName": "Sujit Gupta",
+      "activeSeconds": 616,
+      "idleSeconds": 1211,
+      "firstSeen": "2026-12-03T05:32:31.39026+00:00",
+      "lastSeen": "2026-12-03T06:05:08.939Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    },
+    "15e6a4bb-ca0c-4743-bf79-494ae64074ee": {
+      "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "email": "supujacreations@gmail.com",
+      "empName": "SuPuja Creations",
+      "activeSeconds": 449,
+      "idleSeconds": 495,
+      "firstSeen": "2026-12-03T05:32:38.898111+00:00",
+      "lastSeen": "2026-12-03T18:29:09.131Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-04": {
+    "15e6a4bb-ca0c-4743-bf79-494ae64074ee": {
+      "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "email": "supujacreations@gmail.com",
+      "empName": "SuPuja Creations",
+      "activeSeconds": 3769,
+      "idleSeconds": 5254,
+      "firstSeen": "2026-12-03T18:30:09.666169+00:00",
+      "lastSeen": "2026-12-04T08:45:06.820Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    },
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 2579,
+      "idleSeconds": 6339,
+      "firstSeen": "2026-12-03T19:29:42.730499+00:00",
+      "lastSeen": "2026-12-04T07:06:16.268Z",
+      "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
       "lastIp": "::1"
     }

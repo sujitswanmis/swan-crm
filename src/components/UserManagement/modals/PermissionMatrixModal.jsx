@@ -55,6 +55,19 @@ const TABLE_COLUMNS = [
 const COLUMN_WIDTHS_KEY = 'crm-permission-matrix-modal-column-widths';
 const COLUMN_COUNT = TABLE_COLUMNS.length;
 
+const isThemeConfig = (moduleId, subId) => moduleId === 'settings' && subId === 'theme-config';
+
+const getAssignableSubItems = (module) =>
+  (module.subItems || []).filter(sub => !isThemeConfig(module.id, sub.id));
+
+function withoutThemeConfigPermission(access) {
+  const subItems = access.settings?.sub_items;
+  if (!subItems || !Object.hasOwn(subItems, 'theme-config')) return access;
+  const assignable = { ...subItems };
+  delete assignable['theme-config'];
+  return { ...access, settings: { ...access.settings, sub_items: assignable } };
+}
+
 function readColumnWidths() {
   try {
     if (typeof window === 'undefined') return {};
@@ -109,6 +122,7 @@ const getModulePermsFrom = (formState, moduleId) => {
 };
 
 const getSubItemPermsFrom = (formState, moduleId, subId) => {
+  if (isThemeConfig(moduleId, subId)) return { view: false, add: false, edit: false, delete: false };
   const parentPerms = getModulePermsFrom(formState, moduleId);
   if (!parentPerms.view) return { view: false, add: false, edit: false, delete: false };
   if (moduleId === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId)) {
@@ -154,7 +168,7 @@ const materializeSubItems = (formState, mod) => {
   const subs = {};
   const rawSubs = (formState?.[mod.id] && typeof formState[mod.id] === 'object' && formState[mod.id].sub_items) || {};
   const parentActive = getModulePermsFrom(formState, mod.id).view;
-  (mod.subItems || []).forEach(s => {
+  getAssignableSubItems(mod).forEach(s => {
     const existingPlat = typeof rawSubs[s.id] === 'object' ? rawSubs[s.id]?.platforms : undefined;
     if (!parentActive) {
       subs[s.id] = {
@@ -218,15 +232,16 @@ export default function PermissionMatrixModal({
 
   useEffect(() => {
     if (user && user.module_access) {
-      const initialAccess = { ...user.module_access };
+      const initialAccess = withoutThemeConfigPermission({ ...user.module_access });
       setAccessForm(initialAccess);
       const initialExpanded = {};
       assignableModules.forEach(mod => {
         if (!mod.subItems?.length) return;
         const modEntry = initialAccess[mod.id];
         if (!modEntry || modEntry === true || modEntry.view === false) return;
-        const activeCount = mod.subItems.filter(s => getSubItemPermsFrom(initialAccess, mod.id, s.id).view).length;
-        if (activeCount > 0 && activeCount < mod.subItems.length) {
+        const assignable = getAssignableSubItems(mod);
+        const activeCount = assignable.filter(s => getSubItemPermsFrom(initialAccess, mod.id, s.id).view).length;
+        if (activeCount > 0 && activeCount < assignable.length) {
           initialExpanded[mod.id] = true;
         }
       });
@@ -390,7 +405,7 @@ export default function PermissionMatrixModal({
           };
           if (module.subItems?.length) {
             const defaultSubs = {};
-            module.subItems.forEach(s => {
+            getAssignableSubItems(module).forEach(s => {
               const prevPlat = current.sub_items?.[s.id]?.platforms;
               const subViewOnly = isSubViewOnlyItem(module, s.id);
               defaultSubs[s.id] = {
@@ -413,7 +428,7 @@ export default function PermissionMatrixModal({
         if (module.subItems?.length) {
           const baseSubs = materializeSubItems(prev, module);
           nextSubs = { ...baseSubs };
-          module.subItems.forEach(s => {
+          getAssignableSubItems(module).forEach(s => {
             if (isSubViewOnlyItem(module, s.id)) return;
             if (!wasParentActive && nextVal) {
               nextSubs[s.id] = { ...baseSubs[s.id], view: true, [perm]: true };
@@ -438,6 +453,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleToggleSubItemPerm = (module, subId, perm) => {
+    if (isThemeConfig(module.id, subId)) return;
     if (module.roleAssignable === false || module.masterAdminOnly === true) return;
     setAccessForm(prev => {
       const parentPerms = getModulePermsFrom(prev, module.id);
@@ -540,7 +556,7 @@ export default function PermissionMatrixModal({
       const baseSubs = materializeSubItems(prev, module);
       const newSubs = { ...baseSubs };
 
-      (module.subItems || []).forEach(sub => {
+      getAssignableSubItems(module).forEach(sub => {
         const cur = baseSubs[sub.id] || {};
         const subViewOnly = isSubViewOnlyItem(module, sub.id);
         if (perm === 'view') {
@@ -585,7 +601,7 @@ export default function PermissionMatrixModal({
     setAccessForm(prev => {
       const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
       const baseSubs = materializeSubItems(prev, module);
-      const groupIds = (group.subItems || []).map(s => s.id);
+      const groupIds = (group.subItems || []).map(s => s.id).filter(id => !isThemeConfig(module.id, id));
       const allGroupOn = groupIds.length > 0 && groupIds.every(id => baseSubs[id]?.view === true);
       const newSubs = { ...baseSubs };
 
@@ -703,6 +719,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleToggleSubItemPlatform = (moduleId, subId, platformKey) => {
+    if (isThemeConfig(moduleId, subId)) return;
     setAccessForm(prev => {
       const parent = prev[moduleId] || { view: true, read: true, write: true, add: true, edit: true };
       const currentSubs = parent.sub_items || {};
@@ -738,7 +755,7 @@ export default function PermissionMatrixModal({
       const parent = prev[module.id] || { view: true, read: true, write: true, add: true, edit: true };
       const currentSubs = parent.sub_items || {};
       const newSubs = { ...currentSubs };
-      (module.subItems || []).forEach(sub => {
+      getAssignableSubItems(module).forEach(sub => {
         const curPerms = getSubItemPerms(module.id, sub.id);
         const existingRaw = typeof newSubs[sub.id] === 'object' ? newSubs[sub.id] : {
           view: curPerms.view,
@@ -794,14 +811,14 @@ export default function PermissionMatrixModal({
         delete next.role_template_name;
         delete next.allowed_platforms;
 
-        const roleData = structuredClone(customRole ? customRole.permissions : preset.presetData);
+        const roleData = withoutThemeConfigPermission(structuredClone(customRole ? customRole.permissions : preset.presetData));
         delete roleData.is_master_admin;
 
         // Ensure all sub-items are auto-populated if module is view:true in preset
         MODULES_CONFIG.forEach(mod => {
           if (roleData[mod.id]?.view && mod.subItems?.length && !roleData[mod.id].sub_items) {
             const subs = {};
-            mod.subItems.forEach(s => {
+            getAssignableSubItems(mod).forEach(s => {
               subs[s.id] = { view: true, add: false, edit: false, delete: false };
             });
             roleData[mod.id].sub_items = subs;
@@ -825,7 +842,7 @@ export default function PermissionMatrixModal({
         if (m.roleAssignable === false || m.masterAdminOnly === true) return;
         const cur = updated[m.id] || {};
         const subItems = {};
-        (m.subItems || []).forEach(s => {
+        getAssignableSubItems(m).forEach(s => {
           const prevPlat = cur.sub_items?.[s.id]?.platforms;
           subItems[s.id] = { view: true, add: false, edit: false, delete: false, ...(prevPlat ? { platforms: prevPlat } : {}) };
         });
@@ -852,7 +869,7 @@ export default function PermissionMatrixModal({
         if (m.roleAssignable === false || m.masterAdminOnly === true) return;
         const cur = updated[m.id] || {};
         const subItems = {};
-        (m.subItems || []).forEach(s => {
+        getAssignableSubItems(m).forEach(s => {
           const prevPlat = cur.sub_items?.[s.id]?.platforms;
           subItems[s.id] = { view: true, add: true, edit: true, delete: false, ...(prevPlat ? { platforms: prevPlat } : {}) };
         });
@@ -915,7 +932,7 @@ export default function PermissionMatrixModal({
   const handleSave = async () => {
     setError('');
     // Auto-sync assigned_steps & sanitize platform restriction maps
-    const updatedForm = { ...accessForm };
+    const updatedForm = withoutThemeConfigPermission({ ...accessForm });
     if (updatedForm.home === undefined || updatedForm.home?.view !== false) {
       updatedForm.home = { view: true, read: true, ...(updatedForm.home || {}) };
     }
@@ -1497,8 +1514,9 @@ export default function PermissionMatrixModal({
                           const expanded = isExpanded(module.id, children);
                           const isSpecialManager = module.id === 'leads' || module.id === 'recruiter';
                           const mAccess = accessForm[module.id] || {};
-                          const activeSubCount = hasSubs ? children.filter(s => getSubItemPerms(module.id, s.id).view).length : 0;
-                          const isPartialSubs = hasSubs && activeSubCount > 0 && activeSubCount < children.length;
+                          const assignableChildren = getAssignableSubItems(module);
+                          const activeSubCount = assignableChildren.filter(s => getSubItemPerms(module.id, s.id).view).length;
+                          const isPartialSubs = activeSubCount > 0 && activeSubCount < assignableChildren.length;
 
                           return (
                             <React.Fragment key={module.id}>
@@ -1740,6 +1758,21 @@ export default function PermissionMatrixModal({
                                   </tr>
 
                                   {children.map(sub => {
+                                    if (isThemeConfig(module.id, sub.id)) {
+                                      return (
+                                        <tr key={sub.id} style={{ background: 'var(--bg-primary)' }}>
+                                          <td style={{ padding: '0.45rem 0.8rem 0.45rem 2.8rem', borderBottom: '1px solid var(--border-light)' }}>
+                                            ↳ {sub.label}
+                                          </td>
+                                          <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                            <input type="checkbox" checked={false} disabled aria-label="Theme Config view access is admin only" />
+                                          </td>
+                                          <td colSpan={COLUMN_COUNT - 2} style={{ padding: '0.45rem 0.8rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
+                                            Admin only
+                                          </td>
+                                        </tr>
+                                      );
+                                    }
                                     const subPerms = getSubItemPerms(module.id, sub.id);
                                     const subRawPlatforms = mAccess?.sub_items?.[sub.id]?.platforms || null;
                                     const isSubViewOnly = isSubViewOnlyItem(module, sub.id);

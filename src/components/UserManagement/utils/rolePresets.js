@@ -8,6 +8,9 @@ import { WHATSAPP_LOG_VIEW_IDS } from '../../../config/whatsappMessageLogsConfig
 const contactAccess = { view: false, add: false, edit: false, delete: false };
 const adminContactAccess = { view: true, add: true, edit: true, delete: true };
 
+// Theme Config access follows verified account roles outside assignable presets.
+export const THEME_CONFIG_ADMIN_ROLES = Object.freeze(['admin', 'masteradmin', 'master_admin']);
+
 export const ROLE_PRESETS = [
   {
     key: 'master_admin',

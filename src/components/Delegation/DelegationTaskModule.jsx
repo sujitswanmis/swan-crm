@@ -1,6 +1,7 @@
 'use client';
 
 import MobileTableView from '@/components/common/MobileTableView';
+import tileStyles from '@/components/common/MobileTableView.module.css';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Clock, Calendar, AlertTriangle, CheckCircle2, AlertCircle, Plus,
@@ -1646,54 +1647,64 @@ export default function DelegationTaskModule({
 
       {/* Header Banner */}
       <div style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)',
-        color: '#ffffff',
-        padding: '1.5rem 2rem',
+        background: 'var(--crm-config-banner-background, linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%))',
+        color: 'var(--crm-config-banner-text, #ffffff)',
+        border: '1px solid var(--crm-config-banner-badge-border, transparent)',
+        padding: 'clamp(1rem, 2.5vw, 1.5rem) clamp(1rem, 3vw, 2rem)',
         borderRadius: '12px',
         display: 'flex',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+        gap: '0.85rem 1rem',
+        boxShadow: 'var(--crm-config-banner-shadow, 0 4px 12px rgba(0,0,0,0.1))'
       }}>
-        <div>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '1.75rem' }}>🤝</span>
-            <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>Employee-to-Employee Task Delegation</h1>
+            <span style={{ fontSize: '1.75rem', flexShrink: 0 }}>🤝</span>
+            <h1 style={{ fontSize: 'clamp(1.15rem, 3vw, 1.5rem)', fontWeight: 700, margin: 0, lineHeight: 1.25 }}>Employee-to-Employee Task Delegation</h1>
             <span style={{
               fontSize: '0.75rem',
               fontWeight: 600,
               padding: '2px 8px',
               borderRadius: '6px',
-              background: 'rgba(59, 130, 246, 0.2)',
-              color: '#93c5fd',
-              border: '1px solid rgba(59, 130, 246, 0.4)',
+              background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
+              color: 'var(--crm-config-banner-badge-text, #93c5fd)',
+              border: '1px solid var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.4))',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px'
+              gap: '4px',
+              whiteSpace: 'nowrap',
+              maxWidth: '100%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
             }}>
               🏢 Workspace: {userCompany || 'Default'}
             </span>
           </div>
-          <p style={{ margin: 0, opacity: 0.85, fontSize: '0.9rem' }}>
+          <p style={{ margin: '0.25rem 0 0', color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.85))', fontSize: '0.86rem', lineHeight: 1.45 }}>
             Assign, track, and complete high-priority tasks with strict deadline governance & quality sign-off
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
           <button
             onClick={handleOpenCreateModal}
             style={{
-              background: '#3b82f6',
-              color: '#fff',
+              background: 'var(--crm-theme-accent, #3b82f6)',
+              color: 'var(--crm-theme-on-accent, #fff)',
               border: 'none',
-              padding: '0.65rem 1.3rem',
+              padding: '0.55rem 1rem',
               borderRadius: '8px',
               display: 'flex',
               alignItems: 'center',
-              gap: '0.5rem',
+              gap: '0.45rem',
               fontWeight: 600,
+              fontSize: '0.85rem',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(59,130,246,0.4)'
+              boxShadow: '0 2px 6px rgba(59,130,246,0.3)'
             }}
           >
             <Plus size={18} /> Assign New Task
@@ -1701,15 +1712,19 @@ export default function DelegationTaskModule({
           <button
             onClick={() => { loadTasks(); loadAnalytics(); }}
             style={{
-              background: 'rgba(255,255,255,0.15)',
-              color: '#fff',
-              border: 'none',
-              padding: '0.6rem 1rem',
+              background: 'var(--crm-theme-raised, rgba(255,255,255,0.15))',
+              color: 'var(--crm-config-banner-text, #fff)',
+              border: '1px solid var(--crm-theme-border, rgba(255,255,255,0.2))',
+              padding: '0.55rem 0.9rem',
               borderRadius: '8px',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '0.4rem'
+              gap: '0.4rem',
+              fontSize: '0.85rem',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
           >
             <RefreshCw size={16} className={loading ? 'spin' : ''} /> Refresh
@@ -2716,7 +2731,7 @@ export default function DelegationTaskModule({
       {/* 🗂️ TILES / CARDS VIEW                               */}
       {/* ==================================================== */}
       {activeTab !== 'dashboard' && !loading && filteredTasks.length > 0 && viewMode === 'tiles' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
+        <div className={tileStyles.customGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
           {filteredTasks.map(task => {
             const prio = getDelegationPriorityMeta(task.priority);
             const catMeta = getDelegationCategoryMeta(task.category, customCategories);
@@ -2727,6 +2742,7 @@ export default function DelegationTaskModule({
             return (
               <div
                 key={task.id}
+                className={tileStyles.customCard}
                 style={{
                   background: 'var(--card-bg, #ffffff)',
                   border: deadlineBadge.isLate ? '1.5px solid #fca5a5' : '1px solid var(--border-color, #e2e8f0)',
@@ -2740,7 +2756,7 @@ export default function DelegationTaskModule({
                 }}
               >
                 {/* Header: Priority & Category & Code */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                   <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
                     <span style={{
                       background: prio.bg,
@@ -2810,7 +2826,7 @@ export default function DelegationTaskModule({
                 )}
 
                 {/* People involved */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', borderTop: '1px solid var(--border-color, #f1f5f9)', paddingTop: '0.6rem' }}>
+                <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', borderTop: '1px solid var(--border-color, #f1f5f9)', paddingTop: '0.6rem' }}>
                   <div>
                     <span style={{ opacity: 0.7, fontSize: '0.7rem', display: 'block' }}>Delegated By:</span>
                     <span style={{ fontWeight: 600 }}>{task.delegated_by_name}</span>
@@ -2822,7 +2838,7 @@ export default function DelegationTaskModule({
                 </div>
 
                 {/* Deadline & Status Badge */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: deadlineBadge.bg, padding: '0.5rem 0.75rem', borderRadius: '8px' }}>
+                <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: deadlineBadge.bg, padding: '0.5rem 0.75rem', borderRadius: '8px' }}>
                   <span style={{ fontSize: '0.8rem', fontWeight: 700, color: deadlineBadge.color }}>
                     {deadlineBadge.text}
                   </span>
@@ -2848,7 +2864,7 @@ export default function DelegationTaskModule({
                 )}
 
                 {/* Action Buttons */}
-                <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', paddingTop: '0.5rem' }}>
+                <div className={tileStyles.customActions} style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', paddingTop: '0.5rem' }}>
                   {/* Assignee Actions */}
                   {isAssignedToMe && task.status === 'PENDING' && (
                     <button

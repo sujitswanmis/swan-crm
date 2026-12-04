@@ -1,0 +1,184 @@
+.mobileCards {
+  --tile-border: var(--spc-view-border, var(--border-light, #cbd5e1));
+  --tile-muted: var(--spc-view-muted, var(--text-secondary, #475569));
+}
+
+.mobileCards[data-table-view-id] > .grid {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: .75rem !important;
+  padding: .5rem !important;
+}
+
+.mobileCards .card {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  padding: .875rem !important;
+  border-radius: .75rem !important;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 7%);
+  line-height: 1.45 !important;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: .5rem .875rem;
+  padding-block-end: .625rem;
+  margin-block-end: .375rem;
+  border-block-end: 1px solid var(--tile-border);
+}
+
+.mobileCards .card [data-tile-field] {
+  grid-template-columns: minmax(0, 35%) minmax(0, 1fr) !important;
+  gap: .5rem !important;
+  padding: .3125rem 0 !important;
+}
+
+.mobileCards .card [data-tile-field] > span {
+  color: var(--tile-muted) !important;
+  font-size: .75rem !important;
+  font-weight: 500 !important;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.mobileCards .card [data-tile-field] > div {
+  white-space: normal;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.mobileCards .card [data-tile-field] > div > :is(div, span, a) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
+.mobileCards .card [data-tile-emphasis] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: .125rem !important;
+  padding: 0 !important;
+}
+
+.mobileCards .card [data-tile-emphasis='title'] {
+  flex: 1 1 10rem;
+}
+
+.mobileCards .card [data-tile-emphasis='title'] > div {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.mobileCards .card [data-tile-emphasis='status'] > div {
+  font-weight: 600;
+}
+
+.mobileCards .card .actions {
+  justify-content: flex-start !important;
+  flex-wrap: wrap;
+  gap: .375rem !important;
+  padding-block: .25rem .5rem !important;
+  margin-block-end: .25rem !important;
+  border-color: var(--tile-border) !important;
+}
+
+.actions > div,
+.actions > div > :is(div, span) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-wrap: wrap !important;
+}
+
+.actions :is(button, a),
+.expand,
+.pagination > button,
+.controls > summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+
+.actions a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.mobileCards .expand {
+  padding-inline: .5rem !important;
+  border-radius: .375rem;
+}
+
+.mobileCards .pagination {
+  flex-wrap: wrap;
+  gap: .375rem !important;
+  padding: .5rem !important;
+}
+
+.pagination > button {
+  padding: .375rem .625rem;
+  border: 1px solid var(--tile-border);
+  border-radius: .375rem;
+  background: var(--bg-surface, #fff);
+  color: inherit;
+}
+
+.pagination > button:disabled {
+  opacity: .55;
+}
+
+.mobileCards .controls {
+  margin: 0 .5rem .25rem !important;
+}
+
+.controls > summary {
+  align-content: center;
+}
+
+@media (max-width: 768px) {
+  .customGrid {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: .75rem !important;
+  }
+
+  .customCard {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .customWrap,
+  .customActions {
+    min-inline-size: 0;
+    flex-wrap: wrap !important;
+  }
+
+  .customWrap > *,
+  .customActions > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .customWrap > * {
+    white-space: normal !important;
+  }
+
+  .customActions > :is(button, a),
+  button.customActions {
+    box-sizing: border-box;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    max-inline-size: 100%;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    touch-action: manipulation;
+  }
+}

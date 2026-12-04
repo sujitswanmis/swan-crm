@@ -54,6 +54,19 @@ const TABLE_COLUMNS = [
 const COLUMN_WIDTHS_KEY = 'crm-role-template-modal-column-widths';
 const COLUMN_COUNT = TABLE_COLUMNS.length;
 
+const isThemeConfig = (moduleId, subId) => moduleId === 'settings' && subId === 'theme-config';
+
+const getAssignableSubItems = (module) =>
+  (module.subItems || []).filter(sub => !isThemeConfig(module.id, sub.id));
+
+function withoutThemeConfigPermission(access) {
+  const subItems = access.settings?.sub_items;
+  if (!subItems || !Object.hasOwn(subItems, 'theme-config')) return access;
+  const assignable = { ...subItems };
+  delete assignable['theme-config'];
+  return { ...access, settings: { ...access.settings, sub_items: assignable } };
+}
+
 function readColumnWidths() {
   try {
     if (typeof window === 'undefined') return {};
@@ -83,8 +96,8 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
   const [description, setDescription] = useState(initialRole?.description || '');
   const [selectedPresetKey, setSelectedPresetKey] = useState('');
   const [permissions, setPermissions] = useState(() => {
-    if (initialRole?.presetData) return structuredClone(initialRole.presetData);
-    if (initialRole?.permissions) return structuredClone(initialRole.permissions);
+    if (initialRole?.presetData) return withoutThemeConfigPermission(structuredClone(initialRole.presetData));
+    if (initialRole?.permissions) return withoutThemeConfigPermission(structuredClone(initialRole.permissions));
     return {};
   });
   const [selectedUserIds, setSelectedUserIds] = useState(() => {
@@ -276,6 +289,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
   };
 
   const getSubItemPermsFrom = (permState, moduleId, subId) => {
+    if (isThemeConfig(moduleId, subId)) return { view: false, add: false, edit: false, delete: false };
     const parentPerms = getModulePermsFrom(permState, moduleId);
     if (!parentPerms.view) return { view: false, add: false, edit: false, delete: false };
     if (moduleId === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId)) {
@@ -312,7 +326,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     const subs = {};
     const rawSubs = (permState?.[mod.id] && typeof permState[mod.id] === 'object' && permState[mod.id].sub_items) || {};
     const parentActive = getModulePermsFrom(permState, mod.id).view;
-    (mod.subItems || []).forEach(s => {
+    getAssignableSubItems(mod).forEach(s => {
       const existingPlat = typeof rawSubs[s.id] === 'object' ? rawSubs[s.id]?.platforms : undefined;
       if (!parentActive) {
         subs[s.id] = {
@@ -369,7 +383,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
           };
           if (module.subItems?.length) {
             const defaultSubs = {};
-            module.subItems.forEach(s => {
+            getAssignableSubItems(module).forEach(s => {
               const prevPlat = current.sub_items?.[s.id]?.platforms;
               const subViewOnly = isSubViewOnlyItem(module, s.id);
               defaultSubs[s.id] = {
@@ -390,7 +404,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         if (module.subItems?.length) {
           const baseSubs = materializeSubItems(prev, module);
           nextSubs = { ...baseSubs };
-          module.subItems.forEach(s => {
+          getAssignableSubItems(module).forEach(s => {
             if (isSubViewOnlyItem(module, s.id)) return;
             if (!wasParentActive && nextVal) {
               nextSubs[s.id] = { ...baseSubs[s.id], view: true, [perm]: true };
@@ -413,6 +427,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
   };
 
   const handleToggleSubItemPerm = (module, subId, perm) => {
+    if (isThemeConfig(module.id, subId)) return;
     if (module.roleAssignable === false || module.masterAdminOnly === true) return;
     setPermissions(prev => {
       const parentPerms = getModulePermsFrom(prev, module.id);
@@ -513,7 +528,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       const baseSubs = materializeSubItems(prev, module);
       const newSubs = { ...baseSubs };
 
-      (module.subItems || []).forEach(sub => {
+      getAssignableSubItems(module).forEach(sub => {
         const cur = baseSubs[sub.id] || {};
         const subViewOnly = isSubViewOnlyItem(module, sub.id);
         if (perm === 'view') {
@@ -558,7 +573,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     setPermissions(prev => {
       const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
       const baseSubs = materializeSubItems(prev, module);
-      const groupIds = (group.subItems || []).map(s => s.id);
+      const groupIds = (group.subItems || []).map(s => s.id).filter(id => !isThemeConfig(module.id, id));
       const allGroupOn = groupIds.length > 0 && groupIds.every(id => baseSubs[id]?.view === true);
       const newSubs = { ...baseSubs };
 
@@ -659,6 +674,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
   };
 
   const handleToggleSubItemPlatform = (moduleId, subId, platformKey) => {
+    if (isThemeConfig(moduleId, subId)) return;
     setPermissions(prev => {
       const parent = prev[moduleId] || { view: true, read: true, write: true, add: true, edit: true };
       const currentSubs = parent.sub_items || {};
@@ -694,7 +710,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       const parent = prev[module.id] || { view: true, read: true, write: true, add: true, edit: true };
       const currentSubs = parent.sub_items || {};
       const newSubs = { ...currentSubs };
-      (module.subItems || []).forEach(sub => {
+      getAssignableSubItems(module).forEach(sub => {
         const curPerms = getSubItemPerms(module.id, sub.id);
         const existingRaw = typeof newSubs[sub.id] === 'object' ? newSubs[sub.id] : {
           view: curPerms.view,
@@ -738,14 +754,14 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     if (!preset) return;
     setSelectedPresetKey(presetKey);
 
-    const presetData = structuredClone(preset.presetData);
+    const presetData = withoutThemeConfigPermission(structuredClone(preset.presetData));
     delete presetData.is_master_admin;
 
     // Ensure all sub-items are auto-populated if module is view:true in preset
     MODULES_CONFIG.forEach(mod => {
       if (presetData[mod.id]?.view && mod.subItems?.length && !presetData[mod.id].sub_items) {
         const subs = {};
-        mod.subItems.forEach(s => {
+        getAssignableSubItems(mod).forEach(s => {
           subs[s.id] = { view: true, add: false, edit: false, delete: false };
         });
         presetData[mod.id].sub_items = subs;
@@ -765,7 +781,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         if (m.roleAssignable === false) return;
         const cur = updated[m.id] || {};
         const subItems = {};
-        (m.subItems || []).forEach(s => {
+        getAssignableSubItems(m).forEach(s => {
           const prevPlat = cur.sub_items?.[s.id]?.platforms;
           subItems[s.id] = { view: true, add: false, edit: false, delete: false, ...(prevPlat ? { platforms: prevPlat } : {}) };
         });
@@ -791,7 +807,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         if (m.roleAssignable === false) return;
         const cur = updated[m.id] || {};
         const subItems = {};
-        (m.subItems || []).forEach(s => {
+        getAssignableSubItems(m).forEach(s => {
           const prevPlat = cur.sub_items?.[s.id]?.platforms;
           subItems[s.id] = { view: true, add: true, edit: true, delete: false, ...(prevPlat ? { platforms: prevPlat } : {}) };
         });
@@ -886,7 +902,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       const def = MODULES_CONFIG.find(m => m.id === modId);
       if (def?.subItems?.length) {
         const subs = permissions[modId]?.sub_items || {};
-        const hasAnySub = Object.values(subs).some(s => s?.view === true);
+        const hasAnySub = Object.entries(subs).some(([subId, sub]) => !isThemeConfig(modId, subId) && sub?.view === true);
         if (!hasAnySub) {
           setError(`Select at least one subpage or tab for ${def.label}.`);
           setExpandedModules(exp => ({ ...exp, [modId]: true }));
@@ -926,7 +942,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
 
       if (def?.subItems?.length) {
         const subItems = {};
-        def.subItems.forEach(s => {
+        getAssignableSubItems(def).forEach(s => {
           const sRaw = raw.sub_items?.[s.id];
           const subViewOnly = isSubViewOnlyItem(def, s.id);
           if (sRaw?.view) {
@@ -1538,8 +1554,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                           const expanded = isExpanded(module.id, children);
                           const isSpecialManager = module.id === 'leads' || module.id === 'recruiter';
                           const mAccess = permissions[module.id] || {};
-                          const activeSubCount = hasSubs ? children.filter(s => getSubItemPerms(module.id, s.id).view).length : 0;
-                          const isPartialSubs = hasSubs && activeSubCount > 0 && activeSubCount < children.length;
+                          const assignableChildren = getAssignableSubItems(module);
+                          const activeSubCount = assignableChildren.filter(s => getSubItemPerms(module.id, s.id).view).length;
+                          const isPartialSubs = activeSubCount > 0 && activeSubCount < assignableChildren.length;
 
                           return (
                             <React.Fragment key={module.id}>
@@ -1760,6 +1777,21 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                   </tr>
 
                                   {children.map(sub => {
+                                    if (isThemeConfig(module.id, sub.id)) {
+                                      return (
+                                        <tr key={sub.id} style={{ background: 'var(--bg-primary)' }}>
+                                          <td style={{ padding: '0.45rem 0.8rem 0.45rem 2.8rem', borderBottom: '1px solid var(--border-light)' }}>
+                                            ↳ {sub.label}
+                                          </td>
+                                          <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                            <input type="checkbox" checked={false} disabled aria-label="Theme Config view access is admin only" />
+                                          </td>
+                                          <td colSpan={COLUMN_COUNT - 2} style={{ padding: '0.45rem 0.8rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
+                                            Admin only
+                                          </td>
+                                        </tr>
+                                      );
+                                    }
                                     const subPerms = getSubItemPerms(module.id, sub.id);
                                     const subRawPlatforms = mAccess?.sub_items?.[sub.id]?.platforms || null;
                                     const isSubViewOnly = isSubViewOnlyItem(module, sub.id);

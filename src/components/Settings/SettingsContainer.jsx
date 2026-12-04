@@ -1,8 +1,9 @@
-import React, { useState, useEffect, startTransition } from 'react';
+import React, { useState, useEffect, useMemo, startTransition } from 'react';
 import dynamic from 'next/dynamic';
+import { THEME_CONFIG_ID } from '@/config/crmTheme';
 import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { Building2, Settings2, Bell, Database, Target, FileType, Monitor, Package, Truck, AlertTriangle, Calendar, UserCheck, Users, CreditCard } from 'lucide-react';
+import { Building2, Settings2, Bell, Database, Target, FileType, Monitor, Package, Truck, AlertTriangle, Calendar, UserCheck, Users, CreditCard, Palette } from 'lucide-react';
 
 // Subcomponents
 import BusinessProfile from './BusinessProfile';
@@ -25,6 +26,12 @@ import { filterVisibleSubTabs } from '@/utils/permissionUtils';
 const IntegrationsContainer = dynamic(() => import('./Integrations/IntegrationsContainer'), {
   loading: () => <div style={{ padding: '2rem' }}>Loading integrations…</div>,
 });
+
+const ThemeConfig = dynamic(() => import('./ThemeConfig'), {
+  loading: () => <div role="status" style={{ padding: '2rem' }}>Loading theme settings…</div>,
+});
+
+const THEME_CONFIG_TAB = { id: THEME_CONFIG_ID, label: 'Theme Config', icon: <Palette size={18} /> };
 
 const SETTINGS_TABS = [
   { id: 'business', label: 'Business Profile & Branches', icon: <Building2 size={18} /> },
@@ -52,9 +59,17 @@ export default function SettingsContainer({
   userCompany = '',
   tenantId = null,
   isMasterAdmin = false,
-  currentSubTab = 'business'
+  currentSubTab = 'business',
+  themePreferences,
+  onSaveTheme,
+  canViewThemeConfig = false,
+  canEditThemeConfig = false,
+  isThemePreview = false,
 }) {
-  const visibleTabs = filterVisibleSubTabs(moduleAccess, userRole, 'settings', SETTINGS_TABS);
+  const visibleTabs = useMemo(() => {
+    const allowed = filterVisibleSubTabs(moduleAccess, userRole, 'settings', SETTINGS_TABS);
+    return canViewThemeConfig === true ? [...allowed, THEME_CONFIG_TAB] : allowed;
+  }, [moduleAccess, userRole, canViewThemeConfig]);
   
   const resolveCurrentTab = () => {
     if (typeof window !== 'undefined') {
@@ -166,6 +181,19 @@ export default function SettingsContainer({
         {activeTab === 'holidays' && <HolidaysConfig userCompany={userCompany} isMasterAdmin={isMasterAdmin} userRole={userRole} />}
         {activeTab === 'data' && <DataManagement />}
         {activeTab === 'media' && <FileMedia />}
+        {activeTab === THEME_CONFIG_ID && visibleTabs.some(tab => tab.id === THEME_CONFIG_ID) && (
+          <ErrorBoundary fallback={<div role="alert" style={{ padding: '2rem' }}>Theme Config could not be displayed.</div>}>
+            <ThemeConfig
+              themePreferences={themePreferences}
+              onSaveTheme={onSaveTheme}
+              canEdit={canEditThemeConfig}
+              moduleAccess={moduleAccess}
+              userRole={userRole}
+              isMasterAdmin={isMasterAdmin}
+              isThemePreview={isThemePreview}
+            />
+          </ErrorBoundary>
+        )}
         {activeTab === INTEGRATION_PAGE.id && visibleTabs.some(tab => tab.id === activeTab) && (
           <ErrorBoundary fallback={<div style={{ padding: '2rem' }}>Integrations could not be displayed. Other CRM pages remain available.</div>}>
             <IntegrationsContainer moduleAccess={moduleAccess} userRole={userRole} />

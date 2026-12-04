@@ -39,6 +39,7 @@ function harness(mobile = true, localStorage = storage()) {
     require: name => name === 'react' ? hooks : name.includes('ErrorBoundary') ? ({ children }) => children
       : name === 'lucide-react' ? require(name)
       : name.includes('leadPerformance') ? { isMobileLeadDevice: () => mobile }
+      : name.endsWith('.module.css') ? { mobileCards: 'mobile-cards', cardHeader: 'card-header' }
       : { readTableView, writeTableView } });
   return { ...exports, render(props) { cursor = 0; return exports.default(props); } };
 }
@@ -159,6 +160,48 @@ test('a toolbar-controlled view hides the duplicate toggle and follows both mode
   const table = view.render({ id: 'report', children, view: 'table', hideToggle: true });
   assert.equal(nodes(table, 'table')[0].props, children.props);
   assert.equal(nodes(table, 'article').length, 0);
+});
+
+test('approved mobile Tiles promote the name and status and preserve other fields and controls', () => {
+  const labelCells = ['Code', 'Date', 'Location', 'Phone', 'Department', 'Manager', 'Name', 'Status', 'Actions'];
+  const values = ['E-107', '04/12/2026', 'Office', '555-0100', 'Operations', 'Manager', 'Sample Employee', 'Active'];
+  let rowClicks = 0;
+  let actionClicks = 0;
+  const onRow = () => { rowClicks += 1; };
+  const onAction = () => { actionClicks += 1; };
+  const table = React.createElement('table', null,
+    React.createElement('thead', null, React.createElement('tr', null,
+      labelCells.map(label => React.createElement('th', { key: label }, label)))),
+    React.createElement('tbody', null, React.createElement('tr', { key: 'employee', onClick: onRow },
+      ...values.map((value, index) => React.createElement('td', { key: labelCells[index] }, value)),
+      React.createElement('td', null, React.createElement('button', { onClick: onAction }, 'Edit')))));
+  const props = { id: 'UserManagement/tabs/UserManageTab-1', children: table, view: 'tiles', hideToggle: true };
+  const mobile = harness();
+  const view = mobile.render(props);
+  const card = nodes(view, 'article')[0];
+  const header = nodes(card, 'header')[0];
+  assert.ok(renderToStaticMarkup(header).includes('Sample Employee'));
+  assert.ok(renderToStaticMarkup(header).includes('Active'));
+  assert.equal(nodes(card, 'div').filter(node => 'data-tile-field' in node.props).length, 6);
+  assert.equal((renderToStaticMarkup(card).match(/Sample Employee/g) || []).length, 1);
+  card.props.onClick();
+  nodes(card, 'button').find(button => button.props.children === 'Edit').props.onClick();
+  let propagationStopped = false;
+  nodes(card, 'button').find(button => button.props['aria-expanded'] === false).props.onClick({
+    stopPropagation() { propagationStopped = true; },
+  });
+  const expanded = nodes(mobile.render(props), 'article')[0];
+  assert.equal(nodes(expanded, 'div').filter(node => 'data-tile-field' in node.props).length, values.length);
+  assert.ok(renderToStaticMarkup(expanded).includes('Operations'));
+  assert.equal(actionClicks, 1);
+  assert.equal(rowClicks, 1);
+  assert.equal(propagationStopped, true);
+
+  assert.equal(nodes(harness(false).render(props), 'header').length, 0);
+  assert.equal(nodes(mobile.render({ ...props, id: 'lead-data' }), 'header').length, 0);
+  const tableView = mobile.render({ ...props, view: 'table' });
+  assert.equal(nodes(tableView, 'table')[0].props, table.props);
+  assert.equal(nodes(tableView, 'article').length, 0);
 });
 
 test('preferences are independent by table/device and blocked storage still permits switching', () => {

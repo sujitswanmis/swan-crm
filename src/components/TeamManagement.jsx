@@ -1180,6 +1180,7 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
       const newSubItems = { ...(moduleData.sub_items || {}) };
 
       (module.subItems || []).forEach(sub => {
+        if (sub.adminOnly === true) return;
         const cur = getSubItemPerms(prev, module.id, sub.id);
         let updated = { ...cur, [permType]: value };
         if (permType === 'view' && !value) {
@@ -3490,6 +3491,20 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
 
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                                     {module.subItems.map(sub => {
+                                      if (sub.adminOnly === true) {
+                                        return (
+                                          <div key={sub.id} style={{ display: 'flex', alignItems: 'center', padding: '0.35rem 0.5rem', borderBottom: '1px solid var(--border-light)' }}>
+                                            <div style={{ flex: 1, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                                              ↳ {sub.label} <small style={{ color: 'var(--text-secondary)' }}>Admin role only</small>
+                                            </div>
+                                            {Object.entries({ View: 55, Add: 55, Edit: 70, Delete: 55 }).map(([permission, width]) => (
+                                              <div key={permission} style={{ width, textAlign: 'center' }}>
+                                                <input type="checkbox" checked={false} disabled aria-label={`${sub.label} ${permission} access`} />
+                                              </div>
+                                            ))}
+                                          </div>
+                                        );
+                                      }
                                       const subAccess = getSubItemPerms(accessForm, module.id, sub.id);
                                       const isSubViewOnly = sub.id === 'lead_dashboard' || sub.id === 'hourly_work' || module.viewOnly;
 

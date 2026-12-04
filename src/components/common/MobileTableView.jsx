@@ -5,6 +5,46 @@ import { Table, LayoutGrid } from 'lucide-react';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { isMobileLeadDevice } from '@/utils/leadPerformance';
 import { readTableView, writeTableView } from '@/utils/tableViewPreferences';
+import styles from './MobileTableView.module.css';
+
+// Existing view IDs opt in only to the phone card presentation.
+const mobileCardViews = new Set([
+  'AiAdmin/AiAdminModule-1', 'AiAssistant/AiAssistantModule-1',
+  'AiCallCenter/AiCallCenterModule-1', 'AiCallCenter/AiCallCenterModule-2',
+  'AnalyticsDashboard-1', 'AnalyticsDashboard-2', 'AnalyticsDashboard-3',
+  'AnalyticsDashboard-4', 'AnalyticsDashboard-5', 'AnalyticsDashboard-6',
+  'AnalyticsDashboard-7', 'AnalyticsDashboard-8', 'AnalyticsDashboard-9',
+  'Attendance/AttendanceModule-1', 'Attendance/AttendanceModule-2', 'Attendance/AttendanceModule-3',
+  'Attendance/AttendanceModule-4', 'Attendance/AttendanceModule-5', 'Attendance/AttendanceModule-6',
+  'Attendance/AttendanceModule-GeofenceMaster', 'Attendance/AttendanceModule-LeavePoliciesMaster',
+  'Attendance/AttendanceModule-ShiftsMaster', 'hod_leave_applications_table', 'my_leave_applications_table',
+  'team_leave_balances_roster', 'team_leave_history_audit',
+  'CallCenter/CallAdminModule-1', 'CallCenter/CallAdminModule-2', 'CallCenter/CallAdminModule-3',
+  'CallCenter/CallCenterModule-1',
+  'Checklist/ChecklistModule-1', 'Checklist/ChecklistModule-2',
+  'Checklist/ChecklistModule-3', 'Checklist/ChecklistModule-4',
+  'ClientReport-1', 'Delegation/DelegationTaskModule-1',
+  'EmailConfig-Automations-1', 'EmailConfig/EmailConfigModule-1',
+  'LeadDashboard-1', 'LeadDashboard-2', 'LeadDashboard-3', 'LeadDashboard-4', 'LeadDashboard-5',
+  'Location/LocationManagementModule-1', 'Location/LocationManagementModule-2',
+  'Location/LocationManagementModule-3', 'Location/LocationManagementModule-4',
+  'Party/PartyMasterDashboard-1', 'Party/PartyMasterDashboard-2', 'Party/PartyMasterModule-1',
+  'Party/PartyMasterModule-2', 'Party/PartyMasterModule-3', 'Party/StageDataTable-1',
+  'PublicUserManagement-1', 'Recruiter/RecruiterDashboard-1', 'Recruiter/RecruiterDashboard-2',
+  'SaaS/pricing', 'SaaS/tenants', 'SaaS/billing', 'SaaS/requests', 'SaaS/trials-radar',
+  'SaaS/trials-audit', 'SaaS/usage-quotas', 'SaaS/module-matrix', 'SaaS/invoice-v2',
+  'SaaS/history', 'SaaS/impersonation',
+  'SalesTargets-dashboard', 'SalesTargets-locations', 'SalesTargets-assignments', 'SalesTargets-targets',
+  'Settings/ActiveSessionsConfig-1', 'Settings/ActiveSessionsConfig-2',
+  'Settings/ActiveSessionsConfig-3', 'Settings/ActiveSessionsConfig-4', 'Settings/AuditLogsConfig-1',
+  'Settings/SystemStatusHealth-1', 'Settings/SystemStatusHealth-PageFormsDoctor',
+  'Settings/SystemStatusHealth-SchemaDoctor', 'Settings/SystemStatusHealth-SubmitLogsTable',
+  'Settings/SystemStatusHealth-ToolsDoctor', 'settings_tenant_billing_view',
+  'TeamManagement-1', 'UserManagement/tabs/PublicUsersTab-1', 'UserManagement/tabs/UserManageTab-1',
+  'active_sessions_tab_view', 'audit_logs_tab_view',
+  'WhatsappOfficial-1', 'WhatsappUnofficial/InstanceManagement-1',
+  'WhatsappUnofficial/UserAuthorization-1', 'Workplace/LocationTerritoryModule-1',
+]);
 
 function subscribeViewport(callback) {
   window.addEventListener('resize', callback);
@@ -170,11 +210,25 @@ export function getTileSections({ cells, labels }, summaryKeys = []) {
   return { actions, summary, remaining: data.filter(field => !summary.includes(field)) };
 }
 
-function TileFields({ fields, prefix = 'sum' }) {
+const cardTitleLabel = /^(?:user\s*\/\s*employee|employee|user|company|customer|party|task|template|agent|candidate|branch|location|tenant|member|contact|project|campaign|rule|plan)?\s*(?:name|title|subject)$/i;
+const cardEntityLabel = /^(?:user\s*\/\s*employee|employee|user|company|customer|party|task|template|agent|candidate|branch|location|tenant|member)$/i;
+const cardStatusLabel = /^(?:(?:current|task|account|call|approval|payment|attendance|leave) )?status$/i;
+
+function getMobileTileSections({ actions, summary, remaining }) {
+  const fields = [...summary, ...remaining];
+  const namedFields = fields.filter(({ cell }) => !(cell.props.colSpan > 1) && cell.props.children != null && cell.props.children !== '');
+  const heading = namedFields.find(({ label }) => cardTitleLabel.test(label)) || namedFields.find(({ label }) => cardEntityLabel.test(label));
+  const status = namedFields.find(({ label }) => cardStatusLabel.test(label));
+  const detailFields = fields.filter(field => field !== heading && field !== status);
+  const summaryCount = summary.length - Number(Boolean(heading)) - Number(Boolean(status));
+  return { actions, heading, status, summary: detailFields.slice(0, summaryCount), remaining: detailFields.slice(summaryCount) };
+}
+
+function TileFields({ fields, prefix = 'sum', emphasis }) {
   return (
     <>
       {fields.map(({ cell, index, label }, fieldIdx) => (
-        <div key={`tile-${prefix}-${index}-${cell.key || fieldIdx}`} data-tile-field
+        <div key={`tile-${prefix}-${index}-${cell.key || fieldIdx}`} data-tile-field data-tile-emphasis={emphasis}
           style={{ display: 'grid', gridTemplateColumns: 'minmax(80px, 36%) minmax(0, 1fr)',
             alignItems: 'start', gap: 8, padding: '4px 0', minWidth: 0 }}>
           {!(cell.props.colSpan > 1) && <span style={{ fontSize: '0.72rem', lineHeight: 1.4,
@@ -206,9 +260,10 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
   if (view === 'tiles') {
     try { tiles = getTileRows(table); } catch (_error) {}
   }
+  const mobileCards = mobile && tiles && mobileCardViews.has(id);
   const pageCount = Math.max(1, Math.ceil((tiles?.length || 0) / 25));
   const pageIndex = Math.min(page.id === id ? page.index : 0, pageCount - 1);
-  return <ErrorBoundary key={`${id}:${view}`} fallback={children}><div data-table-view-id={id} style={{ minWidth: 0, width: '100%' }}>
+  return <ErrorBoundary key={`${id}:${view}`} fallback={children}><div data-table-view-id={id} className={mobileCards ? styles.mobileCards : undefined} style={{ minWidth: 0, width: '100%' }}>
     {!hideToggle && (
       <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', padding: '4px 6px', marginBottom: '6px' }}>
         <TableViewToggle view={view} onChange={setView} />
@@ -216,6 +271,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
     )}
     {tiles ? <>
       {tiles[0].labels.some(label => containsControl(label.props.children)) && <details
+        className={mobileCards ? styles.controls : undefined}
         style={{ margin: '4px 8px', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
         <summary style={{ cursor: 'pointer', padding: '5px 0' }}>Column controls &amp; selection</summary>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, padding: '8px 0' }}>
@@ -226,20 +282,26 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
             </div>)}
         </div>
       </details>}
-      <div style={{ display: 'grid', alignItems: 'start', gap: 10, padding: 8,
+      <div className={mobileCards ? styles.grid : undefined} style={{ display: 'grid', alignItems: 'start', gap: 10, padding: 8,
         gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))' }}>
         {tiles.slice(pageIndex * 25, (pageIndex + 1) * 25).map((tile, index) => {
           const { row } = tile;
-          const { actions, summary, remaining } = getTileSections(tile, summaryKeys);
+          const sections = getTileSections(tile, summaryKeys);
+          const { actions, heading, status, summary, remaining } = mobileCards ? getMobileTileSections(sections) : sections;
           const rowKey = `${id}:${row.key || pageIndex * 25 + index}`;
           const expanded = expandedRows.has(rowKey);
           return <article {...interactionProps(row.props)} key={row.key || `tile-row-${pageIndex * 25 + index}`} aria-label={`Record ${pageIndex * 25 + index + 1}`}
+            className={mobileCards ? styles.card : undefined}
             style={{ border: '1px solid var(--border-light, #cbd5e1)', borderRadius: 8, padding: '8px 10px',
               fontSize: '0.82rem', lineHeight: 1.35,
               background: row.props.style?.backgroundColor || 'var(--bg-surface, white)',
               color: row.props.style?.color || 'var(--text-primary, #111827)',
               opacity: row.props.style?.opacity, pointerEvents: row.props.style?.pointerEvents, minWidth: 0 }}>
-            {actions.length > 0 && <div key="mobile-row-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            {(heading || status) && <header className={styles.cardHeader}>
+              {heading && <TileFields fields={[heading]} prefix="title" emphasis="title" />}
+              {status && <TileFields fields={[status]} prefix="status" emphasis="status" />}
+            </header>}
+            {actions.length > 0 && <div key="mobile-row-actions" className={mobileCards ? styles.actions : undefined} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               gap: 8, paddingBottom: 6, marginBottom: 3, borderBottom: '1px solid var(--border-light)' }}>
               {actions.map(({ cell, index: cellIndex }) => <div {...interactionProps(cell.props)} key={`action-${cell.key || cellIndex}`}>
                 {cell.props.children}
@@ -248,6 +310,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
             <TileFields key="mobile-summary-fields" fields={summary} prefix="sum" />
             {expanded && <TileFields key="mobile-remaining-fields" fields={remaining} prefix="rem" />}
             {remaining.length > 0 && <button key="mobile-expand-btn" type="button" aria-expanded={expanded}
+              className={mobileCards ? styles.expand : undefined}
               onClick={event => {
                 event.stopPropagation();
                 setExpandedRows(current => {
@@ -262,7 +325,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
           </article>;
         })}
       </div>
-      {pageCount > 1 && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 10 }}>
+      {pageCount > 1 && <div className={mobileCards ? styles.pagination : undefined} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 10 }}>
         <button type="button" disabled={pageIndex === 0} onClick={() => setPage({ id, index: pageIndex - 1 })}>Previous tiles</button>
         <span>{pageIndex + 1} / {pageCount}</span>
         <button type="button" disabled={pageIndex + 1 >= pageCount} onClick={() => setPage({ id, index: pageIndex + 1 })}>Next tiles</button>

@@ -1,0 +1,15 @@
+{
+  "07fa35d3-f50a-4e41-ae15-b2692e393ea0": [],
+  "15e6a4bb-ca0c-4743-bf79-494ae64074ee": [
+    {
+      "user_id": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "company": "SuPuja Creations",
+      "platform": "web",
+      "fcm_token": "{\"kind\":\"webpush\",\"subscription\":{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/dkJD5JPl2wA:APA91bGMTgcNI343jIQd4ZODM6DfboIq7LGo3ebOo-24kjoJiOWYKOR0v_vmmBQkqVeaVgLFAXGbr4KrtQxemua_sqjyM9QpZSvzZ5awkWjuO6KSb84SOonLWP7zk09f2B8IxP6zNJ5F\",\"expirationTime\":null,\"keys\":{\"p256dh\":\"BP0c-DFFoHxhX2CI7O-QdYQ_2_FF9aWRyLMcYlXtH1YcQUb9qovN7Y4rutXoLdX7UBEkau_S6HCFVHBDige4LyY\",\"auth\":\"uI0ehPYDKhsFEaU-RYb0Aw\"}}}",
+      "app_version_code": 0,
+      "device_model": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "is_active": true,
+      "updated_at": "2026-12-04T07:06:40.786Z"
+    }
+  ]
+}

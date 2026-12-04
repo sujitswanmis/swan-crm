@@ -2815,3 +2815,162 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   color: var(--spc-view-muted);
   opacity: 1;
 }
+
+/* Settings applies the custom palette only to CRM surfaces that opt in. */
+:root[data-crm-custom-theme="light"] {
+  --crm-theme-color-scheme: light;
+}
+
+:root[data-crm-custom-theme="dark"] {
+  --crm-theme-color-scheme: dark;
+}
+
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content],
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] [data-spc-module-theme],
+:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover, [data-crm-theme-portal="header"]),
+:root[data-crm-custom-theme] .spc-header :is(.spc-header-search, .spc-header-theme, .spc-header-profile, .spc-header-mobile-theme, [data-crm-theme-trigger="header"]),
+:root[data-crm-custom-theme]:has(.page-content[data-crm-theme-content]) [data-crm-theme-portal="inline"] {
+  --bg-primary: var(--crm-theme-canvas);
+  --bg-secondary: var(--crm-theme-raised);
+  --bg-surface: var(--crm-theme-surface);
+  --bg-surface-rgb: var(--crm-theme-surface-rgb);
+  --bg-hover: var(--crm-theme-raised);
+  --card-bg: var(--crm-theme-surface);
+  --text-primary: var(--crm-theme-text);
+  --text-secondary: var(--crm-theme-muted);
+  --text-color: var(--crm-theme-text);
+  --text-muted: var(--crm-theme-muted);
+  --border-light: var(--crm-theme-border);
+  --border-color: var(--crm-theme-border);
+  --border-strong: var(--crm-theme-border);
+  --accent-color: var(--crm-theme-accent);
+  --accent-hover: var(--crm-theme-accent);
+  --spc-accent: var(--crm-theme-accent);
+  --nav-active-bg: var(--crm-theme-raised);
+  --nav-hover-bg: var(--crm-theme-raised);
+  color-scheme: var(--crm-theme-color-scheme);
+}
+
+:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover) {
+  --bg-surface: var(--crm-theme-navigation);
+  --bg-primary: var(--crm-theme-raised);
+}
+
+:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover) :is(.nav-item, .submenu-item)[data-active="true"] {
+  background-color: var(--crm-theme-raised) !important;
+  color: var(--crm-theme-accent-ink, var(--crm-theme-text)) !important;
+}
+
+/* Keep the header palette off the Softphone launcher and its controls. */
+:root[data-crm-custom-theme] .top-header.spc-header {
+  background-color: var(--crm-theme-navigation) !important;
+  border-bottom-color: var(--crm-theme-border) !important;
+}
+
+:root[data-crm-custom-theme] .spc-header :is(.spc-header-title, .mobile-menu-toggle) {
+  --spc-accent: var(--crm-theme-accent);
+  color: var(--crm-theme-text) !important;
+}
+
+:root[data-crm-custom-theme] .spc-header .spc-header-theme :is(.header-icon-btn[data-open="true"], .header-icon-btn:hover, .theme-menu-item[aria-pressed="true"]) {
+  color: var(--crm-theme-accent-ink, var(--crm-theme-text)) !important;
+}
+
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] {
+  background: var(--crm-theme-canvas);
+  color: var(--crm-theme-text);
+  --crm-config-banner-background: linear-gradient(135deg, var(--crm-theme-surface), var(--crm-theme-raised));
+  --crm-config-banner-text: var(--crm-theme-text);
+  --crm-config-banner-muted: var(--crm-theme-muted);
+  --crm-config-banner-icon: var(--crm-theme-accent-ink, var(--crm-theme-text));
+  --crm-config-banner-badge-bg: var(--crm-theme-accent);
+  --crm-config-banner-badge-text: var(--crm-theme-on-accent);
+  --crm-config-banner-badge-border: var(--crm-theme-border);
+  --crm-config-banner-shadow: var(--shadow-sm);
+  --crm-config-tab-accent: var(--crm-theme-accent-ink, var(--crm-theme-text));
+}
+
+/* Rebind locally so a report's own palette cannot mask the saved settings. */
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content],
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] :is(.spc-workspace-home, [data-spc-module-theme]) {
+  --spc-canvas: var(--crm-theme-canvas);
+  --spc-surface: var(--crm-theme-surface);
+  --spc-navigation: var(--crm-theme-navigation);
+  --spc-raised: var(--crm-theme-raised);
+  --spc-text: var(--crm-theme-text);
+  --spc-muted: var(--crm-theme-muted);
+  --spc-line: var(--crm-theme-border);
+  --spc-accent: var(--crm-theme-accent);
+  --spc-accent-surface: var(--crm-theme-raised);
+  --spc-hero: linear-gradient(115deg, var(--crm-theme-surface) 25%, var(--crm-theme-raised));
+  --spc-view-canvas: var(--crm-theme-canvas);
+  --spc-view-surface: var(--crm-theme-surface);
+  --spc-view-raised: var(--crm-theme-raised);
+  --spc-view-text: var(--crm-theme-text);
+  --spc-view-muted: var(--crm-theme-muted);
+  --spc-view-border: var(--crm-theme-border);
+  --spc-view-accent: var(--crm-theme-accent-ink, var(--crm-theme-text));
+  --spc-view-color-scheme: var(--crm-theme-color-scheme);
+  --bg-canvas: var(--crm-theme-canvas);
+  --table-header-bg: var(--crm-theme-table-header);
+  --table-header-text: var(--crm-theme-text);
+  --table-header-border: var(--crm-theme-border);
+  --table-row-odd: var(--crm-theme-surface);
+  --table-row-even: var(--crm-theme-table-alt);
+  --table-row-hover: var(--crm-theme-raised);
+  --table-row-selected: var(--crm-theme-table-header);
+  --table-border: var(--crm-theme-border);
+  --table-alt-row: var(--crm-theme-table-alt);
+  --th-bg: var(--crm-theme-table-header);
+  --th-hover-bg: var(--crm-theme-raised);
+  --th-active-bg: var(--th-hover-bg);
+  --th-filtered-bg: var(--th-hover-bg);
+  --th-filtered-hover-bg: var(--crm-theme-table-header);
+}
+
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] :is(.btn-primary, .sub-tab-btn.active, .mobile-subtab-pill.active),
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] [role="group"][aria-label="Contact source"] > button[aria-pressed="true"],
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] section[aria-label="Contact List"] > header button:has(> svg.lucide-plus),
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] section[aria-label="Contact settings"] form button[type="submit"] {
+  color: var(--crm-theme-on-accent) !important;
+}
+
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] .btn-action-primary {
+  color: var(--crm-theme-accent-ink, var(--crm-theme-text));
+}
+
+:root[data-crm-custom-theme] :is(.page-content[data-crm-theme-content], [data-crm-theme-portal="header"]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea),
+:root[data-crm-custom-theme]:has(.page-content[data-crm-theme-content]) [data-crm-theme-portal="inline"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+  background-color: var(--crm-theme-raised);
+  color: var(--crm-theme-text);
+}
+
+:root[data-crm-custom-theme] :is(.page-content[data-crm-theme-content], [data-crm-theme-portal="header"]) :is(input, textarea)::placeholder,
+:root[data-crm-custom-theme]:has(.page-content[data-crm-theme-content]) [data-crm-theme-portal="inline"] :is(input, textarea)::placeholder {
+  color: var(--crm-theme-muted);
+  opacity: 1;
+}
+
+:root[data-crm-custom-theme] :is(.page-content[data-crm-theme-content], [data-crm-theme-portal="header"]) :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible,
+:root[data-crm-custom-theme]:has(.page-content[data-crm-theme-content]) [data-crm-theme-portal="inline"] :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible {
+  outline: 2px solid var(--crm-theme-accent-ink, var(--crm-theme-text));
+  outline-offset: 2px;
+}
+
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] :is(.spc-home-role, .spc-home-quick > div:first-child > button) {
+  color: var(--crm-theme-accent-ink, var(--crm-theme-text)) !important;
+}
+
+:root[data-crm-custom-theme] :is([data-crm-theme-portal="header"], [data-crm-theme-trigger="header"]),
+:root[data-crm-custom-theme] .page-content[data-crm-theme-content] [data-crm-theme-trigger="inline"],
+:root[data-crm-custom-theme]:has(.page-content[data-crm-theme-content]) [data-crm-theme-portal="inline"] {
+  --crm-menu-accent: var(--crm-theme-accent-ink, var(--crm-theme-text));
+  --crm-menu-on-accent: var(--crm-theme-on-accent);
+  --crm-menu-muted: var(--crm-theme-muted);
+  --crm-menu-raised: var(--crm-theme-raised);
+  --crm-menu-tint: var(--crm-theme-raised);
+  --crm-menu-selected: var(--crm-menu-tint);
+  --crm-menu-active: var(--crm-theme-table-header);
+  --crm-menu-outline: color-mix(in srgb, var(--crm-theme-accent) 45%, var(--crm-theme-border));
+  --crm-menu-focus: color-mix(in srgb, var(--crm-theme-accent) 25%, transparent);
+}

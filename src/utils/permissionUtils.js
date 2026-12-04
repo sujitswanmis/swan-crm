@@ -6,6 +6,8 @@
 import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS, INTEGRATION_TABS } from '../config/integrationsConfig.js';
 import { WHATSAPP_LOG_PAGE_ID, WHATSAPP_LOG_VIEW_IDS } from '../config/whatsappMessageLogsConfig.js';
 import { detectClientPlatform, PLATFORM_LABELS } from './platformDetection.js';
+import { THEME_CONFIG_ID } from '../config/crmTheme.js';
+import { THEME_CONFIG_ADMIN_ROLES } from '../components/UserManagement/utils/rolePresets.js';
 
 export const PLATFORM_ACCESS_OPTIONS = [
   { key: 'web', label: 'Web App', shortLabel: 'Web', emoji: '🌐', color: '#2563eb' },
@@ -214,7 +216,19 @@ export function getModulePermissions(moduleAccess, userRole, moduleId, platformK
   return { view: false, add: false, edit: false, delete: false, is_manager: false };
 }
 
+export function getThemeConfigPermissions(moduleAccess, userRole, platformKey = null, userEmail = '') {
+  const role = String(userRole ?? '').trim().toLowerCase();
+  const isMaster = checkIsMasterAdmin(moduleAccess, userRole, userEmail);
+  const allowed = isMaster || (THEME_CONFIG_ADMIN_ROLES.includes(role) &&
+    getModulePermissions(moduleAccess, userRole, 'settings', platformKey).view === true);
+
+  return { view: allowed, add: false, edit: allowed, delete: false };
+}
+
 export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemId, platformKey = null) {
+  if (moduleId === 'settings' && subItemId === THEME_CONFIG_ID) {
+    return getThemeConfigPermissions(moduleAccess, userRole, platformKey);
+  }
   const isMaster = checkIsMasterAdmin(moduleAccess, userRole);
   if (moduleId === 'saas_master' || moduleId === 'saas_studio') {
     return { view:isMaster, add:isMaster, edit:isMaster, delete:isMaster, is_manager:isMaster };

@@ -392,6 +392,7 @@ export default function UserManagementContainer({
             if (roleData[mod.id]?.view && mod.subItems?.length && !roleData[mod.id].sub_items) {
               const subs = {};
               mod.subItems.forEach(s => {
+                if (s.adminOnly === true) return;
                 subs[s.id] = { view: true, add: false, edit: false, delete: false };
               });
               roleData[mod.id].sub_items = subs;
@@ -598,6 +599,7 @@ export default function UserManagementContainer({
                   if (roleData[mod.id]?.view && mod.subItems?.length && !roleData[mod.id].sub_items) {
                     const subs = {};
                     mod.subItems.forEach(s => {
+                      if (s.adminOnly === true) return;
                       subs[s.id] = { view: true, add: false, edit: false, delete: false };
                     });
                     roleData[mod.id].sub_items = subs;
@@ -657,6 +659,7 @@ export default function UserManagementContainer({
                     if (roleData[mod.id]?.view && mod.subItems?.length && !roleData[mod.id].sub_items) {
                       const subs = {};
                       mod.subItems.forEach(s => {
+                        if (s.adminOnly === true) return;
                         subs[s.id] = { view: true, add: false, edit: false, delete: false };
                       });
                       roleData[mod.id].sub_items = subs;

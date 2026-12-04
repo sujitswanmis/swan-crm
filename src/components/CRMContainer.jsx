@@ -3,6 +3,22 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
+import {
+  LEGACY_THEME_KEY,
+  THEME_CONFIG_ID,
+  THEME_PREFERENCES_KEY,
+  THEME_PREVIEW_MSG_APPLY,
+  THEME_PREVIEW_MSG_NAVIGATE,
+  THEME_PREVIEW_MSG_READY,
+  THEME_PREVIEW_MSG_ROUTE,
+  THEME_PREVIEW_QUERY_PARAM,
+  THEME_PRESETS as THEMES,
+  applyThemeToRoot,
+  clearThemeCustomization,
+  normalizeThemePreferences,
+  persistThemePreferences,
+  readThemePreferences,
+} from '@/config/crmTheme';
 import { WHATSAPP_LOG_VIEW_IDS } from '@/config/whatsappMessageLogsConfig';
 import pkg from '../../package.json';
 import LeadTable, { MinimizedLeadProfiles, useMinimizedLeadProfiles } from '@/components/LeadTable';
@@ -33,6 +49,7 @@ import { getTransferredLeads } from '@/app/actions/partyHandoff';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import {
   getSubItemPermissions,
+  getThemeConfigPermissions,
   getModulePermissions,
   canViewIntegrations,
   isUserPlatformAllowed,
@@ -98,31 +115,6 @@ const ModulePermissionPromptModal = dynamic(() => import('./common/ModulePermiss
 
 markLeadStartupTiming('crm-module-ready');
 
-const THEMES = [
-  { id: 'default', name: 'Default', icon: '🔵' },
-  { id: 'theme-spc-pearl', name: 'Pearl Light', icon: '◈' },
-  { id: 'theme-spc-midnight', name: 'Midnight Dark', icon: '◆' },
-  { id: 'theme-light', name: 'Light', icon: '⚪' },
-  { id: 'theme-dark', name: 'Dark', icon: '⚫' },
-  { id: 'theme-m3-light', name: 'Material 3 Light', icon: '🎨' },
-  { id: 'theme-m3-dark', name: 'Material 3 Dark', icon: '🌌' },
-  { id: 'theme-stylish-1', name: 'Ocean Blue', icon: '🌊' },
-  { id: 'theme-stylish-2', name: 'Cyberpunk', icon: '🚀' },
-  { id: 'theme-stylish-3', name: 'Emerald', icon: '🌲' },
-  { id: 'theme-stylish-4', name: 'Royal Velvet', icon: '👑' },
-  { id: 'theme-stylish-5', name: 'Rose Gold', icon: '🌸' },
-  { id: 'theme-premium-1', name: 'Obsidian Gold', icon: '👑' },
-  { id: 'theme-premium-2', name: 'Nordic Frost', icon: '❄️' },
-  { id: 'theme-premium-3', name: 'Crimson Executive', icon: '🍷' },
-  { id: 'theme-premium-4', name: 'Warm Amber', icon: '🔥' },
-  { id: 'theme-premium-5', name: 'Monochrome Sleek', icon: '🔳' },
-  { id: 'theme-aurora', name: 'Midnight Aurora', icon: '🌌' },
-  { id: 'theme-forest', name: 'Forest Moss', icon: '🍃' },
-  { id: 'theme-carbon', name: 'Carbon Gold', icon: '🖤' },
-  { id: 'theme-sunset', name: 'Sunset Crimson', icon: '🌅' },
-  { id: 'theme-platina', name: 'Platina Clean', icon: '🥈' },
-];
-
 const SETTINGS_MODULE_ITEMS = [
   { id: 'business', label: 'Business Profile & Branches', icon: Building2 },
   { id: 'subscription_billing', label: 'Plan & Billing History', icon: CreditCard },
@@ -140,6 +132,7 @@ const SETTINGS_MODULE_ITEMS = [
   { id: 'holidays', label: 'Holidays Calendar Config', icon: Calendar },
   { id: 'data', label: 'Data Management', icon: Database },
   { id: 'media', label: 'File & Media Settings', icon: FileType },
+  { id: THEME_CONFIG_ID, label: 'Theme Config', icon: Palette },
   { ...INTEGRATION_PAGE, icon: Network }
 ];
 
@@ -562,6 +555,16 @@ export default function CRMContainer({
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const supabase = createClient();
+
+  const [isThemePreview] = useState(() => {
+    if (initialSearchParams?.[THEME_PREVIEW_QUERY_PARAM] === '1') return true;
+    if (typeof window !== 'undefined') {
+      try {
+        return new URLSearchParams(window.location.search).get(THEME_PREVIEW_QUERY_PARAM) === '1';
+      } catch (_e) {}
+    }
+    return false;
+  });
   
   const [moduleAccess, setModuleAccess] = useState(initialModuleAccess);
   const [userEmail, setUserEmail] = useState(initialUserEmail);
@@ -1167,6 +1170,7 @@ export default function CRMContainer({
     let queryTab = (searchParams?.get('setting') || searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.setting || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
     if (cleanPath && cleanPath.startsWith('settings/')) {
       const sub = cleanPath.split('/')[1];
+      if (sub === THEME_CONFIG_ID) return THEME_CONFIG_ID;
       if (INTEGRATION_PAGE_IDS.includes(sub)) return INTEGRATION_PAGE.id;
       if (['products', 'product-list', 'products-list'].includes(sub)) return 'products';
       if (['crm-config', 'crm_config'].includes(sub)) return 'crm';
@@ -1182,6 +1186,7 @@ export default function CRMContainer({
       }
     }
     if (queryTab) {
+      if (queryTab === THEME_CONFIG_ID) return THEME_CONFIG_ID;
       if (INTEGRATION_PAGE_IDS.includes(queryTab)) return INTEGRATION_PAGE.id;
       if (['products', 'product-list', 'products-list'].includes(queryTab)) return 'products';
       if (['crm-config', 'crm_config'].includes(queryTab)) return 'crm';
@@ -1674,6 +1679,7 @@ export default function CRMContainer({
   };
 
   const saveSidebarCollapsed = (collapsed) => {
+    if (isThemePreview) return;
     try {
       const val = collapsed ? 'true' : 'false';
       localStorage.setItem('crm-sidebar-collapsed', val);
@@ -1684,6 +1690,7 @@ export default function CRMContainer({
   };
 
   const saveExpandedCategories = (categories) => {
+    if (isThemePreview) return;
     try {
       const jsonStr = JSON.stringify(categories);
       localStorage.setItem('crm-expanded-categories', jsonStr);
@@ -1917,22 +1924,27 @@ export default function CRMContainer({
     });
   };
   
-  const [currentTheme, setCurrentTheme] = useState(initialTheme || 'default');
+  const themeConfigAccess = getThemeConfigPermissions(moduleAccess, userRole, isMounted ? null : 'all', userEmail);
+  const canViewThemeConfig = !isImpersonating && themeConfigAccess.view === true;
+  const canEditThemeConfig = canViewThemeConfig && themeConfigAccess.edit === true;
+  const themeStorageKey = canEditThemeConfig && userId ? `${THEME_PREFERENCES_KEY}:${userId}` : null;
+  const [themePreferences, setThemePreferences] = useState(() => normalizeThemePreferences(null, initialTheme));
+  const currentTheme = themePreferences.preset;
 
-  const applyTheme = (themeId) => {
-    setCurrentTheme(themeId);
-    if (typeof window !== 'undefined') {
-      try {
-        const classList = document.documentElement.classList;
-        const themeClasses = Array.from(classList).filter(c => c.startsWith('theme-'));
-        themeClasses.forEach(c => classList.remove(c));
-        if (themeId && themeId !== 'default') {
-          classList.add(themeId);
-        }
-        localStorage.setItem('crm-theme', themeId);
-        document.cookie = `crm-theme=${themeId}; path=/; max-age=31536000; SameSite=Lax`;
-      } catch (e) {}
-    }
+  const commitTheme = (preferences) => {
+    const next = normalizeThemePreferences(preferences, initialTheme);
+    applyThemeToRoot(document.documentElement, next);
+    setThemePreferences(next);
+    if (isThemePreview) return false;
+    return persistThemePreferences(next, themeStorageKey);
+  };
+
+  const applyTheme = (preset) => {
+    if (preset === currentTheme) return;
+    commitTheme({
+      preset,
+      applyAcrossCrm: canEditThemeConfig && themePreferences.applyAcrossCrm,
+    });
   };
 
   const [showThemeMenu, setShowThemeMenu] = useState(false);
@@ -1993,30 +2005,52 @@ export default function CRMContainer({
     return () => window.clearTimeout(timer);
   }, [showProfileMenu, refreshProfilePhoto]);
 
-  // Theme behaviour is independent of profile-photo loading.
   useEffect(() => {
-    try {
-      const savedTheme = localStorage.getItem('crm-theme') || initialTheme || 'default';
-      if (savedTheme !== currentTheme) {
-        setCurrentTheme(savedTheme);
-      }
-    } catch (e) {}
-    
-  }, [initialAvatar, userId]);
+    const root = document.documentElement;
+    if (isThemePreview) {
+      root.setAttribute('data-crm-theme-preview', 'true');
+      const onPreviewMessage = (event) => {
+        if (typeof window === 'undefined' || event.origin !== window.location.origin) return;
+        if (event.data?.type === THEME_PREVIEW_MSG_APPLY) {
+          const next = normalizeThemePreferences(event.data.preferences, initialTheme);
+          applyThemeToRoot(root, next);
+          setThemePreferences(previous =>
+            JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+        }
+      };
+      window.addEventListener('message', onPreviewMessage);
+      try {
+        window.parent?.postMessage(
+          { type: THEME_PREVIEW_MSG_READY, path: `${window.location.pathname}${window.location.search}` },
+          window.location.origin
+        );
+      } catch (_e) {}
+      return () => {
+        window.removeEventListener('message', onPreviewMessage);
+        root.removeAttribute('data-crm-theme-preview');
+        clearThemeCustomization(root);
+      };
+    }
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const classList = document.documentElement.classList;
-      const themeClasses = Array.from(classList).filter(c => c.startsWith('theme-'));
-      themeClasses.forEach(c => classList.remove(c));
-      if (currentTheme && currentTheme !== 'default') {
-        classList.add(currentTheme);
+    const syncTheme = (event) => {
+      if (event?.key != null && event.key !== LEGACY_THEME_KEY && event.key !== themeStorageKey) return;
+      let next;
+      try {
+        next = readThemePreferences(window.localStorage, initialTheme, themeStorageKey);
+      } catch {
+        next = normalizeThemePreferences(null, initialTheme);
       }
-      localStorage.setItem('crm-theme', currentTheme);
-      document.cookie = `crm-theme=${currentTheme}; path=/; max-age=31536000; SameSite=Lax`;
-    } catch (e) {}
-  }, [currentTheme]);
+      applyThemeToRoot(root, next);
+      setThemePreferences(previous =>
+        JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+    };
+    syncTheme();
+    window.addEventListener('storage', syncTheme);
+    return () => {
+      window.removeEventListener('storage', syncTheme);
+      clearThemeCustomization(root);
+    };
+  }, [initialTheme, themeStorageKey, isThemePreview]);
 
   // Click outside for all top header dropdowns (desktop + mobile touch)
   useEffect(() => {
@@ -2156,6 +2190,7 @@ export default function CRMContainer({
 
   // Auto-track session with periodic heartbeat & force logout enforcement
   useEffect(() => {
+    if (isThemePreview) return undefined;
     let isMounted = true;
     async function trackSession() {
       // 0. If device is offline, skip online session verification to prevent false logouts
@@ -4433,6 +4468,180 @@ export default function CRMContainer({
     }
   };
 
+  const previewNavHandlersRef = useRef({});
+  useEffect(() => {
+    previewNavHandlersRef.current = {
+      handleTabChange,
+      handleAnalyticsSubTabChange,
+      handleStageChange,
+      handleAttendanceSubTabChange,
+      handleFieldForceSubTabChange,
+      handleChecklistSubTabChange,
+      handleDelegationSubTabChange,
+      handleTaskPlannerSubTabChange,
+      handlePartySubTabChange,
+      handleChannelOpsSubTabChange,
+      handleUserManagementSubTabChange,
+      handleCallAdminSubTabChange,
+      handleWaOfficialSubTabChange,
+      handleEmailSubTabChange,
+      handleWorkflowSubTabChange,
+      handleSettingSubTabChange,
+      handleSaasSubTabChange,
+      handleConfigMasterSubTabChange,
+      setRecruiterFilterStage,
+    };
+  });
+
+  useEffect(() => {
+    if (!isThemePreview || typeof window === 'undefined') return undefined;
+    const onPreviewNavigate = (event) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type !== THEME_PREVIEW_MSG_NAVIGATE) return;
+      const tab = event.data?.tab;
+      const subTab = event.data?.subTab || null;
+      if (!tab) return;
+      if (tab === 'settings' && subTab === THEME_CONFIG_ID) return;
+
+      const handlers = previewNavHandlersRef.current;
+      switch (tab) {
+        case 'dashboard':
+          if (subTab) handlers.handleAnalyticsSubTabChange(subTab);
+          else handlers.handleTabChange('dashboard');
+          break;
+        case 'leads':
+          handlers.handleTabChange('leads');
+          handlers.handleStageChange(!subTab || subTab === 'all_leads' ? null : subTab);
+          break;
+        case 'recruiter':
+          handlers.handleTabChange('recruiter');
+          handlers.setRecruiterFilterStage(subTab || 'dashboard');
+          break;
+        case 'attendance':
+          if (subTab) handlers.handleAttendanceSubTabChange(subTab);
+          else handlers.handleTabChange('attendance');
+          break;
+        case 'field_force':
+          if (subTab) handlers.handleFieldForceSubTabChange(subTab);
+          else handlers.handleTabChange('field_force');
+          break;
+        case 'checklist':
+          if (subTab) handlers.handleChecklistSubTabChange(subTab);
+          else handlers.handleTabChange('checklist');
+          break;
+        case 'delegation':
+          if (subTab) handlers.handleDelegationSubTabChange(subTab);
+          else handlers.handleTabChange('delegation');
+          break;
+        case 'task_planner':
+          if (subTab) handlers.handleTaskPlannerSubTabChange(subTab);
+          else handlers.handleTabChange('task_planner');
+          break;
+        case 'party':
+          if (subTab) handlers.handlePartySubTabChange(subTab);
+          else handlers.handleTabChange('party');
+          break;
+        case 'channel_ops':
+          if (subTab) handlers.handleChannelOpsSubTabChange(subTab);
+          else handlers.handleTabChange('channel_ops');
+          break;
+        case 'user_management_new':
+          if (subTab) handlers.handleUserManagementSubTabChange(subTab);
+          else handlers.handleTabChange('user_management_new');
+          break;
+        case 'calladmin':
+          if (subTab) handlers.handleCallAdminSubTabChange(subTab);
+          else handlers.handleTabChange('calladmin');
+          break;
+        case 'whatsapp_official':
+          if (subTab) handlers.handleWaOfficialSubTabChange(subTab);
+          else handlers.handleTabChange('whatsapp_official');
+          break;
+        case 'email_config':
+          if (subTab) handlers.handleEmailSubTabChange(subTab);
+          else handlers.handleTabChange('email_config');
+          break;
+        case 'workplace':
+          if (subTab) handlers.handleWorkflowSubTabChange(subTab);
+          else handlers.handleTabChange('workplace');
+          break;
+        case 'settings':
+          if (subTab) handlers.handleSettingSubTabChange(subTab);
+          else handlers.handleTabChange('settings');
+          break;
+        case 'saas_master':
+          if (subTab) handlers.handleSaasSubTabChange(subTab);
+          else handlers.handleTabChange('saas_master');
+          break;
+        case 'config_master':
+          if (subTab) handlers.handleConfigMasterSubTabChange(subTab);
+          else handlers.handleTabChange('config_master');
+          break;
+        default:
+          handlers.handleTabChange(tab);
+          break;
+      }
+    };
+    window.addEventListener('message', onPreviewNavigate);
+    return () => window.removeEventListener('message', onPreviewNavigate);
+  }, [isThemePreview]);
+
+  useEffect(() => {
+    if (!isThemePreview || typeof window === 'undefined') return;
+    const subTabByActiveTab = {
+      dashboard: dashboardSubTab,
+      leads: leadsFilterStage || 'all_leads',
+      recruiter: recruiterFilterStage,
+      attendance: attendanceSubTab,
+      field_force: fieldForceSubTab,
+      checklist: checklistSubTab,
+      delegation: delegationSubTab,
+      task_planner: taskPlannerSubTab,
+      party: partySubTab,
+      channel_ops: channelOpsSubTab,
+      user_management_new: userManagementSubTab,
+      calladmin: callAdminSubTab,
+      whatsapp_official: waOfficialSubTab,
+      email_config: emailSubTab,
+      workplace: workflowSubTab,
+      settings: currentSettingSubTab,
+      saas_master: saasSubTab,
+      config_master: configMasterSubTab,
+    };
+    try {
+      window.parent?.postMessage(
+        {
+          type: THEME_PREVIEW_MSG_ROUTE,
+          activeTab,
+          subTab: subTabByActiveTab[activeTab] || null,
+          path: `${window.location.pathname}${window.location.search}`,
+        },
+        window.location.origin
+      );
+    } catch (_e) {}
+  }, [
+    isThemePreview,
+    activeTab,
+    dashboardSubTab,
+    leadsFilterStage,
+    recruiterFilterStage,
+    attendanceSubTab,
+    fieldForceSubTab,
+    checklistSubTab,
+    delegationSubTab,
+    taskPlannerSubTab,
+    partySubTab,
+    channelOpsSubTab,
+    userManagementSubTab,
+    callAdminSubTab,
+    waOfficialSubTab,
+    emailSubTab,
+    workflowSubTab,
+    currentSettingSubTab,
+    saasSubTab,
+    configMasterSubTab,
+  ]);
+
   // Seamless cross-module navigation directly to Lead profile & table
   const handleNavigateToLead = (lead) => {
     if (!lead) return;
@@ -5429,6 +5638,7 @@ export default function CRMContainer({
     }
     return Boolean(legacyAllowed);
   };
+  const canShowExistingSettings = canShowSidebarModule('settings', userRole === 'admin' || userRole === 'Admin' || moduleAccess['settings']?.view || globalRolePermissions?.editSettings);
   const canOpenCallingDesk = canShowSidebarModule('callcenter', isTabPermitted('callcenter', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['callcenter']?.view);
 
   const allowedAnalyticsChannelPages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)
@@ -7921,7 +8131,7 @@ export default function CRMContainer({
           )}
 
           {/* Settings Category (Exact same structure & styling as System category) */}
-          {canShowSidebarModule('settings', userRole === 'admin' || userRole === 'Admin' || moduleAccess['settings']?.view || globalRolePermissions?.editSettings) && (
+          {(canShowExistingSettings || canViewThemeConfig) && (
             <div>
               <button
                 onClick={() => toggleCategory('Settings')}
@@ -7938,6 +8148,8 @@ export default function CRMContainer({
               >
                 <div className="category-modules-inner">
                   {SETTINGS_MODULE_ITEMS.filter(item => {
+                    if (item.id === THEME_CONFIG_ID) return canViewThemeConfig;
+                    if (!canShowExistingSettings) return false;
                     if (isMounted && !isPlatformEntryAllowed(moduleAccess?.settings?.sub_items?.[item.id]?.platforms, moduleAccess?.settings?.platforms)) return false;
                     if (userRole === 'admin' || userRole === 'Admin') return true;
                     if (item.id === INTEGRATION_PAGE.id) return canViewIntegrations(moduleAccess, userRole);
@@ -8274,7 +8486,7 @@ export default function CRMContainer({
             )}
 
             {/* Softphone Launcher Button (Square Button Box) */}
-            {isCallingEntitled && (
+            {isCallingEntitled && !isThemePreview && (
               <SoftphoneHeaderLauncher userId={userId} />
             )}
 
@@ -8303,20 +8515,20 @@ export default function CRMContainer({
                       boxShadow: 'var(--shadow-xs)',
                       position: 'relative'
                     }}
-                    title="Notifications & Alerts"
+                    title={`Notifications & Alerts${totalAlertCount > 0 ? ` (${totalAlertCount})` : ''}`}
                   >
                     <Bell size={17} />
                     {totalAlertCount > 0 && (
                       <div style={{
                         position: 'absolute',
-                        top: '-4px',
-                        right: '-4px',
+                        top: '-5px',
+                        right: '-5px',
                         backgroundColor: '#ef4444',
                         color: '#ffffff',
-                        fontSize: '0.62rem',
+                        fontSize: '0.58rem',
                         fontWeight: 800,
-                        minWidth: '17px',
-                        height: '17px',
+                        minWidth: '16px',
+                        height: '16px',
                         padding: '0 4px',
                         borderRadius: '9999px',
                         display: 'flex',
@@ -8328,7 +8540,7 @@ export default function CRMContainer({
                         lineHeight: 1,
                         whiteSpace: 'nowrap'
                       }}>
-                        {totalAlertCount}
+                        {totalAlertCount > 99 ? '99+' : totalAlertCount}
                       </div>
                     )}
                   </button>
@@ -9446,13 +9658,15 @@ export default function CRMContainer({
             <OfflineSyncCenter onSyncComplete={handleOfflineSyncComplete} />
 
             {/* Live Session Inactivity Expiry Countdown & Mouse Tracker (Desktop) */}
-            <div className="desktop-only">
-              <SessionExpiryTracker 
-                userEmail={userEmail} 
-                userName={userName} 
-                userRole={userRole} 
-              />
-            </div>
+            {!isThemePreview && (
+              <div className="desktop-only">
+                <SessionExpiryTracker 
+                  userEmail={userEmail} 
+                  userName={userName} 
+                  userRole={userRole} 
+                />
+              </div>
+            )}
 
             {/* Theme Switcher Button (Desktop) */}
             <div className="spc-header-theme desktop-only" style={{ position: 'relative' }} ref={themeMenuRef}>
@@ -9883,6 +10097,7 @@ export default function CRMContainer({
         {/* Page Content */}
         <div 
           className="page-content" 
+          data-crm-theme-content={activeTab === 'field_force' && fieldForceSubTab === 'live_radar' ? undefined : true}
           data-spc-home={activeTab === 'home' ? 'true' : undefined}
           data-task-planner-active={activeTab === 'task_planner' ? true : undefined}
           style={{ 
@@ -10774,6 +10989,11 @@ export default function CRMContainer({
                     isMasterAdmin={isMasterAdmin}
                     currentSubTab={currentSettingSubTab}
                     onSubTabChange={handleSettingSubTabChange}
+                    themePreferences={themePreferences}
+                    canViewThemeConfig={canViewThemeConfig}
+                    canEditThemeConfig={canEditThemeConfig}
+                    onSaveTheme={canEditThemeConfig ? commitTheme : undefined}
+                    isThemePreview={isThemePreview}
                   />
                 </ErrorBoundary>
               </KeepAliveTab>
@@ -10827,10 +11047,10 @@ export default function CRMContainer({
           />
         )}
       </main>
-      {isCallingEntitled && <GlobalSoftphoneWidget userId={userId} launcherPlacement="header" tenantId={effectiveTenantId} adminCompanyFilter={adminCompanyFilter} />}
-      <GlobalRecordingDownloader />
-      {userId && <ErrorBoundary key={`broadcast-${userId}`} fallback={null}><BroadcastNotificationReceiver key={userId} userId={userId} /></ErrorBoundary>}
-      {userId && <ErrorBoundary key={`push-bridge-${userId}`} fallback={null}><PushNotificationBridge key={userId} userId={userId} company={userCompany || 'TNT00001'} /></ErrorBoundary>}
+      {isCallingEntitled && !isThemePreview && <GlobalSoftphoneWidget userId={userId} launcherPlacement="header" tenantId={effectiveTenantId} adminCompanyFilter={adminCompanyFilter} />}
+      {!isThemePreview && <GlobalRecordingDownloader />}
+      {!isThemePreview && userId && <ErrorBoundary key={`broadcast-${userId}`} fallback={null}><BroadcastNotificationReceiver key={userId} userId={userId} /></ErrorBoundary>}
+      {!isThemePreview && userId && <ErrorBoundary key={`push-bridge-${userId}`} fallback={null}><PushNotificationBridge key={userId} userId={userId} company={userCompany || 'TNT00001'} /></ErrorBoundary>}
 
       {/* Intelligent Global Spotlight Command Palette */}
       <GlobalSpotlightModal

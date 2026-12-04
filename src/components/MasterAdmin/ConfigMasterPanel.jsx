@@ -86,38 +86,38 @@ export default function ConfigMasterPanel({
     <div style={{ width: '100%', boxSizing: 'border-box' }}>
       {/* Top Header Banner */}
       <div style={{
-        background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
+        background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e1b4b 0%, #312e81 100%))',
         borderRadius: '12px',
         padding: '1.25rem 1.75rem',
         marginBottom: '1.5rem',
-        color: '#ffffff',
+        color: 'var(--crm-config-banner-text, #ffffff)',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '1rem',
-        boxShadow: '0 4px 15px rgba(30, 27, 75, 0.25)'
+        boxShadow: 'var(--crm-config-banner-shadow, 0 4px 15px rgba(30, 27, 75, 0.25))'
       }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <Sliders size={24} style={{ color: '#a5b4fc' }} />
+            <Sliders size={24} style={{ color: 'var(--crm-config-banner-icon, #a5b4fc)' }} />
             <h1 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
               Config Master Studio
             </h1>
             <span style={{
               fontSize: '0.65rem',
               fontWeight: 800,
-              background: '#4f46e5',
-              color: '#e0e7ff',
+              background: 'var(--crm-config-banner-badge-bg, #4f46e5)',
+              color: 'var(--crm-config-banner-badge-text, #e0e7ff)',
               padding: '2px 8px',
               borderRadius: '999px',
-              border: '1px solid #818cf8',
+              border: '1px solid var(--crm-config-banner-badge-border, #818cf8)',
               letterSpacing: '0.05em'
             }}>
               MASTER ADMIN ONLY
             </span>
           </div>
-          <p style={{ color: '#c7d2fe', fontSize: '0.85rem', margin: '0.35rem 0 0 0' }}>
+          <p style={{ color: 'var(--crm-config-banner-muted, #c7d2fe)', fontSize: '0.85rem', margin: '0.35rem 0 0 0' }}>
             {currentTabObj.description}
           </p>
         </div>
@@ -148,15 +148,15 @@ export default function ConfigMasterPanel({
                 cursor: 'pointer',
                 fontSize: '0.92rem',
                 fontWeight: isActive ? 700 : 500,
-                borderBottom: isActive ? '3px solid #4f46e5' : '3px solid transparent',
-                color: isActive ? '#4f46e5' : 'var(--text-secondary, #64748b)',
+                borderBottom: isActive ? '3px solid var(--crm-config-tab-accent, #4f46e5)' : '3px solid transparent',
+                color: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'var(--text-secondary, #64748b)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.5rem',
                 transition: 'all 0.15s ease'
               }}
             >
-              <Icon size={17} style={{ color: isActive ? '#4f46e5' : 'inherit' }} />
+              <Icon size={17} style={{ color: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'inherit' }} />
               <span>{tab.label}</span>
             </button>
           );

@@ -11,6 +11,7 @@ import { getTenantBranches, saveTenantBranch, deleteTenantBranch } from '@/app/a
 import ProfilePhotoPolicy from './ProfilePhotoPolicy';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import tileStyles from '@/components/common/MobileTableView.module.css';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 
@@ -808,12 +809,13 @@ export default function BusinessProfile({ userCompany = '' }) {
             </div>
           ) : (
             <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem' }}>
+              <div className={tileStyles.customGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem' }}>
                 {paginatedBranches.map((br) => {
                   const IconComp = LOCATION_TYPES.find(t => t.id === br.location_type)?.icon || Building;
                   return (
                     <div
                       key={br.id || br.branch_code}
+                      className={tileStyles.customCard}
                       style={{
                         background: 'var(--bg-surface)',
                         border: '1px solid var(--border-light)',
@@ -828,7 +830,7 @@ export default function BusinessProfile({ userCompany = '' }) {
                     >
                       <div>
                         {/* Top Header */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.65rem' }}>
+                        <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.65rem' }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <IconComp size={16} color="var(--accent-color)" />
@@ -921,7 +923,7 @@ export default function BusinessProfile({ userCompany = '' }) {
                       </div>
 
                       {/* Bottom Actions */}
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem', marginTop: '0.5rem' }}>
+                      <div className={tileStyles.customActions} style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem', marginTop: '0.5rem' }}>
                         <button
                           type="button"
                           onClick={() => handleOpenEditBranch(br)}

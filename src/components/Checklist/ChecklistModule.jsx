@@ -1,6 +1,7 @@
 'use client';
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import tileStyles from '@/components/common/MobileTableView.module.css';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
@@ -1649,46 +1650,53 @@ export default function ChecklistModule({
 
       {/* Header Banner */}
       <div style={{
-        background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-        color: '#ffffff',
-        padding: '0.75rem 1.25rem',
+        background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e293b 0%, #0f172a 100%))',
+        color: 'var(--crm-config-banner-text, #ffffff)',
+        border: '1px solid var(--crm-config-banner-badge-border, transparent)',
+        padding: 'clamp(0.85rem, 2.5vw, 1.1rem) clamp(1rem, 2.5vw, 1.35rem)',
         borderRadius: '12px',
         display: 'flex',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+        gap: '0.75rem 1rem',
+        boxShadow: 'var(--crm-config-banner-shadow, 0 4px 12px rgba(0,0,0,0.1))'
       }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.15rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '1.4rem' }}>📋</span>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0 }}>Smart Checklist Management</h1>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.2rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '1.4rem', flexShrink: 0 }}>📋</span>
+            <h1 style={{ fontSize: 'clamp(1.1rem, 3vw, 1.25rem)', fontWeight: 700, margin: 0, lineHeight: 1.25 }}>Smart Checklist Management</h1>
             <span style={{
               fontSize: '0.72rem',
               fontWeight: 600,
               padding: '2px 8px',
               borderRadius: '6px',
-              background: 'rgba(59, 130, 246, 0.2)',
-              color: '#93c5fd',
-              border: '1px solid rgba(59, 130, 246, 0.4)',
+              background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
+              color: 'var(--crm-config-banner-badge-text, #93c5fd)',
+              border: '1px solid var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.4))',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px'
+              gap: '4px',
+              whiteSpace: 'nowrap',
+              maxWidth: '100%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
             }}>
               🏢 Workspace: {userCompany || 'Default'}
             </span>
           </div>
-          <p style={{ margin: 0, opacity: 0.85, fontSize: '0.82rem' }}>
+          <p style={{ margin: '0.2rem 0 0', color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.85))', fontSize: '0.82rem', lineHeight: 1.45 }}>
             Daily, Weekly, 15-Day, Monthly, Quarterly, 6-Month, & 1-Year Recurring Operations Engine
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
           {isManager && (
             <button
               onClick={handleOpenNewTemplate}
               style={{
-                background: '#3b82f6',
-                color: '#fff',
+                background: 'var(--crm-theme-accent, #3b82f6)',
+                color: 'var(--crm-theme-on-accent, #fff)',
                 border: 'none',
                 padding: '0.45rem 0.95rem',
                 borderRadius: '8px',
@@ -1697,6 +1705,8 @@ export default function ChecklistModule({
                 gap: '0.4rem',
                 fontWeight: 600,
                 fontSize: '0.82rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 cursor: 'pointer'
               }}
             >
@@ -1718,9 +1728,9 @@ export default function ChecklistModule({
               }
             }}
             style={{
-              background: 'rgba(255,255,255,0.15)',
-              color: '#fff',
-              border: 'none',
+              background: 'var(--crm-theme-raised, rgba(255,255,255,0.15))',
+              color: 'var(--crm-config-banner-text, #fff)',
+              border: '1px solid var(--crm-theme-border, rgba(255,255,255,0.2))',
               padding: '0.45rem 0.85rem',
               borderRadius: '8px',
               cursor: 'pointer',
@@ -1728,7 +1738,9 @@ export default function ChecklistModule({
               alignItems: 'center',
               gap: '0.4rem',
               fontSize: '0.82rem',
-              fontWeight: 600
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
           >
             <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh
@@ -2069,9 +2081,20 @@ export default function ChecklistModule({
                 gap: '0.5rem',
                 boxShadow: '0 2px 5px rgba(59,130,246,0.08)'
               }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#1e40af', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#1e40af', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', flexWrap: 'wrap' }}>
                   <span>🏢 OVERALL COMPLIANCE</span>
-                  <span style={{ fontSize: '0.75rem', background: '#3b82f6', color: '#fff', padding: '0.15rem 0.5rem', borderRadius: '12px' }}>
+                  <span style={{
+                    fontSize: '0.75rem',
+                    background: analyticsData.companyScore >= 90 ? '#16a34a' : analyticsData.companyScore >= 75 ? '#d97706' : '#dc2626',
+                    color: '#fff',
+                    padding: '0.18rem 0.55rem',
+                    borderRadius: '999px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.25rem',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0
+                  }}>
                     {analyticsData.companyScore >= 90 ? '🌟 Healthy' : analyticsData.companyScore >= 75 ? '⚠️ Moderate' : '🚨 Critical'}
                   </span>
                 </div>
@@ -3180,7 +3203,7 @@ export default function ChecklistModule({
                 <>
                   {/* 1. TILES VIEW */}
                   {myChecklistsViewMode === 'tiles' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
+                    <div className={tileStyles.customGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
                       {filteredDashboardChecklists.map((item, idx) => {
                     const tmpl = item.template;
                     const isCompleted = item.status === 'COMPLETED';
@@ -3196,6 +3219,7 @@ export default function ChecklistModule({
                     return (
                       <div
                         key={`${tmpl.id}_${item.currentPeriodKey || item.slotInfo?.slot_id || item.slotIndex || idx}`}
+                        className={tileStyles.customCard}
                         style={{
                           background: isLocked
                             ? '#f8fafc'
@@ -3231,7 +3255,7 @@ export default function ChecklistModule({
                       >
                         {/* Top status bar */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.4rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <div className={tileStyles.customWrap} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <span style={{
                               background: `${freqMeta.badgeColor}15`,
                               color: freqMeta.badgeColor,
@@ -3333,7 +3357,7 @@ export default function ChecklistModule({
                         </div>
 
                         {/* Meta info & Cutoff tracking */}
-                        <div style={{
+                        <div className={tileStyles.customWrap} style={{
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -3364,7 +3388,7 @@ export default function ChecklistModule({
 
                         {/* Progress Bar */}
                         <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                          <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.35rem' }}>
                             <span>Progress</span>
                             <span>{item.stats.completedCount} of {item.stats.totalCount} items ({percent}%)</span>
                           </div>
@@ -3380,6 +3404,7 @@ export default function ChecklistModule({
 
                         {/* Action Button */}
                         <button
+                          className={tileStyles.customActions}
                           onClick={() => {
                             if (isLocked) return;
                             handleOpenExecution(item);

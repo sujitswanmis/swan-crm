@@ -249,6 +249,7 @@ export default function UniversalBranchSelect({
       {/* Trigger Button */}
       <button
         ref={triggerRef}
+        data-crm-theme-trigger="inline"
         type="button"
         disabled={disabled}
         onClick={() => (isOpen ? closeMenu() : openMenu())}
@@ -267,7 +268,7 @@ export default function UniversalBranchSelect({
           color: 'var(--text-primary, #0f172a)',
           cursor: disabled ? 'not-allowed' : 'pointer',
           outline: 'none',
-          boxShadow: isOpen ? '0 0 0 3px rgba(37, 99, 235, 0.15)' : 'none',
+          boxShadow: isOpen ? '0 0 0 3px var(--crm-menu-focus, rgba(37, 99, 235, 0.15))' : 'none',
           transition: 'all 0.15s ease',
           textAlign: 'left',
           ...triggerStyle
@@ -281,8 +282,8 @@ export default function UniversalBranchSelect({
             width: '24px',
             height: '24px',
             borderRadius: '6px',
-            background: 'rgba(37, 99, 235, 0.08)',
-            color: 'var(--accent-color, #2563eb)',
+            background: 'var(--crm-menu-tint, rgba(37, 99, 235, 0.08))',
+            color: 'var(--crm-menu-accent, var(--accent-color, #2563eb))',
             flexShrink: 0
           }}
         >
@@ -329,6 +330,7 @@ export default function UniversalBranchSelect({
       {isOpen && typeof document !== 'undefined' && menuPosition && createPortal(
         <div
           ref={panelRef}
+          data-crm-theme-portal="inline"
           role="dialog"
           aria-modal="true"
           style={{
@@ -369,8 +371,8 @@ export default function UniversalBranchSelect({
                 fontWeight: 600,
                 padding: '2px 7px',
                 borderRadius: '999px',
-                background: 'rgba(37, 99, 235, 0.08)',
-                color: 'var(--accent-color, #2563eb)'
+                background: 'var(--crm-menu-tint, rgba(37, 99, 235, 0.08))',
+                color: 'var(--crm-menu-accent, var(--accent-color, #2563eb))'
               }}
             >
               {filteredOptions.length} {filteredOptions.length === 1 ? 'option' : 'options'}
@@ -390,7 +392,7 @@ export default function UniversalBranchSelect({
                 border: '1px solid var(--border-light, #e2e8f0)'
               }}
             >
-              <Search size={14} color="#94a3b8" />
+              <Search size={14} style={{ color: 'var(--crm-menu-muted, #94a3b8)' }} />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -447,8 +449,8 @@ export default function UniversalBranchSelect({
                     borderRadius: '9px',
                     cursor: 'pointer',
                     transition: 'all 0.12s ease',
-                    border: isActive ? '1px solid #bfdbfe' : '1px solid transparent',
-                    background: isActive ? '#eff6ff' : isSelected ? '#f8fafc' : 'transparent',
+                    border: isActive ? '1px solid var(--crm-menu-outline, #bfdbfe)' : '1px solid transparent',
+                    background: isActive ? 'var(--crm-menu-active, #eff6ff)' : isSelected ? 'var(--crm-menu-selected, #f8fafc)' : 'transparent',
                     marginBottom: '2px'
                   }}
                 >
@@ -461,8 +463,8 @@ export default function UniversalBranchSelect({
                       width: '26px',
                       height: '26px',
                       borderRadius: '7px',
-                      background: isSelected ? 'var(--accent-color, #2563eb)' : '#f1f5f9',
-                      color: isSelected ? '#ffffff' : '#64748b',
+                      background: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--crm-menu-raised, #f1f5f9)',
+                      color: isSelected ? 'var(--crm-menu-on-accent, #ffffff)' : 'var(--crm-menu-muted, #64748b)',
                       flexShrink: 0
                     }}
                   >
@@ -472,12 +474,12 @@ export default function UniversalBranchSelect({
                   {/* Option Content: Bold Code on Top, Name Below */}
                   <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
                     {opt.isAll ? (
-                      <span style={{ display: 'block', fontWeight: 700, fontSize: '0.82rem', color: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--text-primary, #0f172a)' }}>
+                      <span style={{ display: 'block', fontWeight: 700, fontSize: '0.82rem', color: isSelected ? 'var(--crm-menu-accent, var(--accent-color, #2563eb))' : 'var(--text-primary, #0f172a)' }}>
                         {opt.code}
                       </span>
                     ) : (
                       <>
-                        <span style={{ display: 'block', fontWeight: 700, fontFamily: 'monospace', fontSize: '0.78rem', color: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--text-primary, #0f172a)' }}>
+                        <span style={{ display: 'block', fontWeight: 700, fontFamily: 'monospace', fontSize: '0.78rem', color: isSelected ? 'var(--crm-menu-accent, var(--accent-color, #2563eb))' : 'var(--text-primary, #0f172a)' }}>
                           {opt.code}
                         </span>
                         {opt.name && (
@@ -491,7 +493,7 @@ export default function UniversalBranchSelect({
 
                   {/* Checkmark when selected */}
                   {isSelected && (
-                    <span style={{ color: 'var(--accent-color, #2563eb)', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+                    <span style={{ color: 'var(--crm-menu-accent, var(--accent-color, #2563eb))', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
                       <Check size={14} strokeWidth={2.5} />
                     </span>
                   )}
@@ -500,7 +502,7 @@ export default function UniversalBranchSelect({
             })}
 
             {filteredOptions.length === 0 && (
-              <div style={{ padding: '1.25rem', textAlign: 'center', color: '#94a3b8', fontSize: '0.78rem' }}>
+              <div style={{ padding: '1.25rem', textAlign: 'center', color: 'var(--crm-menu-muted, #94a3b8)', fontSize: '0.78rem' }}>
                 No branches found matching "{searchQuery}"
               </div>
             )}

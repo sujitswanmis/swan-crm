@@ -36,6 +36,7 @@ import {
   mergeFieldTasksDelta,
 } from '@/utils/fieldTasksLocalCache';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import tileStyles from '@/components/common/MobileTableView.module.css';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import ColumnSelectorModal from '@/components/TableControls/ColumnSelectorModal';
 import MultiColumnFilterModal from '@/components/TableControls/MultiColumnFilterModal';
@@ -2070,7 +2071,7 @@ export default function FieldTaskManager({
                     <div style={{ fontSize: '0.78rem' }}>Try switching tabs/filters or click &quot;+ Create Task&quot; to assign a new field visit.</div>
                   </div>
                 ) : (
-                  <div style={{
+                  <div className={tileStyles.customGrid} style={{
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
                     gap: '1rem',
@@ -2088,6 +2089,7 @@ export default function FieldTaskManager({
                       return (
                         <div
                           key={t.id}
+                          className={tileStyles.customCard}
                           style={{
                             background: 'var(--spc-view-surface)',
                             border: '1px solid var(--spc-view-border)',
@@ -2102,7 +2104,7 @@ export default function FieldTaskManager({
                         >
                           {/* Tile Header: Code, Priority, Status */}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <div className={tileStyles.customWrap} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <span style={{
                                 fontFamily: 'monospace',
                                 fontWeight: 800,
@@ -2119,7 +2121,7 @@ export default function FieldTaskManager({
                                 {isSelfCheckIn ? '🏃 Self Check-In' : '📋 Assigned Task'}
                               </span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <div className={tileStyles.customWrap} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                               <span style={{
                                 fontSize: '0.68rem',
                                 fontWeight: 700,
@@ -2240,7 +2242,7 @@ export default function FieldTaskManager({
                           )}
 
                           {/* Action Buttons */}
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, borderTop: '1px solid var(--spc-view-border)', paddingTop: '0.5rem', marginTop: 'auto' }}>
+                          <div className={tileStyles.customActions} style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, borderTop: '1px solid var(--spc-view-border)', paddingTop: '0.5rem', marginTop: 'auto' }}>
                             <button
                               type="button"
                               onClick={() => setViewingTask(t)}

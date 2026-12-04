@@ -194,6 +194,7 @@ export default function HeaderBranchFilter({
       {/* Trigger Button (Matches Navbar Style: 36px height) */}
       <button
         ref={triggerRef}
+        data-crm-theme-trigger="header"
         type="button"
         disabled={disabled}
         onClick={() => (isOpen ? closeMenu() : openMenu())}
@@ -211,7 +212,7 @@ export default function HeaderBranchFilter({
           color: 'var(--text-primary, #0f172a)',
           cursor: disabled ? 'not-allowed' : 'pointer',
           outline: 'none',
-          boxShadow: isOpen ? '0 0 0 3px rgba(37, 99, 235, 0.15)' : 'var(--shadow-xs, 0 1px 2px rgba(0,0,0,0.05))',
+          boxShadow: isOpen ? '0 0 0 3px var(--crm-menu-focus, rgba(37, 99, 235, 0.15))' : 'var(--shadow-xs, 0 1px 2px rgba(0,0,0,0.05))',
           transition: 'all 0.18s ease',
           textAlign: 'left',
           maxWidth: '260px'
@@ -225,8 +226,8 @@ export default function HeaderBranchFilter({
             width: '24px',
             height: '24px',
             borderRadius: '6px',
-            background: 'rgba(37, 99, 235, 0.08)',
-            color: 'var(--accent-color, #2563eb)',
+            background: 'var(--crm-menu-tint, rgba(37, 99, 235, 0.08))',
+            color: 'var(--crm-menu-accent, var(--accent-color, #2563eb))',
             flexShrink: 0
           }}
         >
@@ -267,6 +268,7 @@ export default function HeaderBranchFilter({
       {isOpen && typeof document !== 'undefined' && createPortal(
         <div
           ref={panelRef}
+          data-crm-theme-portal="header"
           style={{
             position: 'fixed',
             zIndex: 100020,
@@ -297,18 +299,18 @@ export default function HeaderBranchFilter({
               background: 'var(--bg-secondary, #f8fafc)'
             }}
           >
-            <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#94a3b8' }}>
+            <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--crm-menu-muted, #94a3b8)' }}>
               BRANCH / PLANT
             </span>
             <span
               style={{
                 borderRadius: '9999px',
-                background: '#eff6ff',
+                background: 'var(--crm-menu-tint, #eff6ff)',
                 padding: '2px 8px',
                 fontFamily: 'monospace',
                 fontSize: '9px',
                 fontWeight: 600,
-                color: '#2563eb'
+                color: 'var(--crm-menu-accent, #2563eb)'
               }}
             >
               {filteredOptions.length} {filteredOptions.length === 1 ? 'option' : 'options'}
@@ -323,7 +325,7 @@ export default function HeaderBranchFilter({
                 style={{
                   position: 'absolute',
                   left: '10px',
-                  color: '#94a3b8',
+                  color: 'var(--crm-menu-muted, #94a3b8)',
                   pointerEvents: 'none'
                 }}
               />
@@ -386,8 +388,8 @@ export default function HeaderBranchFilter({
                     borderRadius: '10px',
                     cursor: 'pointer',
                     transition: 'all 0.12s ease',
-                    border: isActive ? '1px solid #bfdbfe' : '1px solid transparent',
-                    background: isActive ? '#eff6ff' : isSelected ? '#f8fafc' : 'transparent',
+                    border: isActive ? '1px solid var(--crm-menu-outline, #bfdbfe)' : '1px solid transparent',
+                    background: isActive ? 'var(--crm-menu-active, #eff6ff)' : isSelected ? 'var(--crm-menu-selected, #f8fafc)' : 'transparent',
                     marginBottom: '2px'
                   }}
                 >
@@ -400,8 +402,8 @@ export default function HeaderBranchFilter({
                       width: '26px',
                       height: '26px',
                       borderRadius: '7px',
-                      background: isSelected ? 'var(--accent-color, #2563eb)' : '#f1f5f9',
-                      color: isSelected ? '#ffffff' : '#64748b',
+                      background: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--crm-menu-raised, #f1f5f9)',
+                      color: isSelected ? 'var(--crm-menu-on-accent, #ffffff)' : 'var(--crm-menu-muted, #64748b)',
                       flexShrink: 0
                     }}
                   >
@@ -411,16 +413,16 @@ export default function HeaderBranchFilter({
                   {/* Option Content: Bold Code on Top, Name Below */}
                   <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
                     {opt.isAll ? (
-                      <span style={{ display: 'block', fontWeight: 700, fontSize: '0.82rem', color: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--text-primary, #0f172a)' }}>
+                      <span style={{ display: 'block', fontWeight: 700, fontSize: '0.82rem', color: isSelected ? 'var(--crm-menu-accent, var(--accent-color, #2563eb))' : 'var(--text-primary, #0f172a)' }}>
                         All Branches
                       </span>
                     ) : (
                       <>
-                        <span style={{ display: 'block', fontWeight: 700, fontFamily: 'monospace', fontSize: '0.80rem', color: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--text-primary, #0f172a)' }}>
+                        <span style={{ display: 'block', fontWeight: 700, fontFamily: 'monospace', fontSize: '0.80rem', color: isSelected ? 'var(--crm-menu-accent, var(--accent-color, #2563eb))' : 'var(--text-primary, #0f172a)' }}>
                           {opt.code}
                         </span>
                         {opt.name && (
-                          <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', marginTop: '1px' }}>
+                          <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--crm-menu-muted, #64748b)', marginTop: '1px' }}>
                             {opt.name}
                           </span>
                         )}
@@ -438,8 +440,8 @@ export default function HeaderBranchFilter({
                         width: '18px',
                         height: '18px',
                         borderRadius: '9999px',
-                        background: '#dbeafe',
-                        color: 'var(--accent-color, #2563eb)',
+                        background: 'var(--crm-menu-tint, #dbeafe)',
+                        color: 'var(--crm-menu-accent, var(--accent-color, #2563eb))',
                         flexShrink: 0
                       }}
                     >
@@ -451,7 +453,7 @@ export default function HeaderBranchFilter({
             })}
 
             {!filteredOptions.length && (
-              <p style={{ margin: 0, padding: '1.25rem', textAlign: 'center', fontSize: '0.78rem', color: '#94a3b8' }}>
+              <p style={{ margin: 0, padding: '1.25rem', textAlign: 'center', fontSize: '0.78rem', color: 'var(--crm-menu-muted, #94a3b8)' }}>
                 No branches match your search.
               </p>
             )}
@@ -467,7 +469,7 @@ export default function HeaderBranchFilter({
               borderTop: '1px solid var(--border-light, #f1f5f9)',
               background: 'var(--bg-secondary, #f8fafc)',
               fontSize: '9px',
-              color: '#94a3b8'
+              color: 'var(--crm-menu-muted, #94a3b8)'
             }}
           >
             <span>↑↓ Navigate · Enter Select</span>
