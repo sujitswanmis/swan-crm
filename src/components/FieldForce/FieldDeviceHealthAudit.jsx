@@ -32,7 +32,8 @@ import {
   DEFAULT_ANDROID_RELEASE_POLICY,
   DEFAULT_WINDOWS_RELEASE_POLICY,
   DEFAULT_IOS_RELEASE_POLICY,
-  PLATFORM_RELEASE_DEFAULTS
+  PLATFORM_RELEASE_DEFAULTS,
+  formatAppVersionTag
 } from '@/config/appReleaseConfig';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
@@ -453,7 +454,7 @@ export default function FieldDeviceHealthAudit({
             <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--spc-view-text)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               Universal App Version &amp; Field Device Health Audit
               <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', border: '1px solid var(--spc-view-success-border)' }}>
-                🤖 APK: v{policy.latest_version_code} ({policy.latest_version_name})
+                🤖 APK: v{formatAppVersionTag(policy.latest_version_code)} ({policy.latest_version_name})
               </span>
               <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', border: '1px solid var(--spc-view-info-border)' }}>
                 🪟 Windows: {allPolicies?.windows?.latest_version_name ? (allPolicies.windows.latest_version_name.startsWith('v') ? allPolicies.windows.latest_version_name : `v${allPolicies.windows.latest_version_name}`) : 'v3.0'}
@@ -486,7 +487,7 @@ export default function FieldDeviceHealthAudit({
               textDecoration: 'none'
             }}
           >
-            <Download size={14} /> Download APK v{policy.latest_version_code}
+            <Download size={14} /> Download APK v{formatAppVersionTag(policy.latest_version_code)}
           </a>
 
           <a
@@ -526,7 +527,7 @@ export default function FieldDeviceHealthAudit({
               textDecoration: 'none'
             }}
           >
-            <Download size={14} /> Download iOS v{allPolicies?.ios?.latest_version_code || 1} (.ipa)
+            <Download size={14} /> Download iOS v{formatAppVersionTag(allPolicies?.ios?.latest_version_code || 1)} (.ipa)
           </a>
 
           {isPrivilegedRole && (
@@ -1028,7 +1029,7 @@ export default function FieldDeviceHealthAudit({
                           const prefix = isWin ? 'Desktop' : isIos ? 'iOS' : 'APK';
                           return (
                             <div style={{ fontSize: 11, color: row.appVersionCode >= targetVer ? 'var(--spc-view-success)' : 'var(--spc-view-warning)', fontWeight: 700 }}>
-                              {prefix} v{row.appVersionCode} ({row.appVersionName || 'build'})
+                              {prefix} v{formatAppVersionTag(row.appVersionCode)} ({row.appVersionName || 'build'})
                             </div>
                           );
                         })()

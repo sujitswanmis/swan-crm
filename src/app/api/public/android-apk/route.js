@@ -3,7 +3,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import fs from 'fs';
 import fsp from 'fs/promises';
 import path from 'path';
-import { DEFAULT_ANDROID_RELEASE_POLICY, sanitizeReleasePolicy } from '@/config/appReleaseConfig';
+import { DEFAULT_ANDROID_RELEASE_POLICY, formatAppVersionTag, sanitizeReleasePolicy } from '@/config/appReleaseConfig';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,8 @@ const POLICY_FALLBACK_PATH = path.join(process.cwd(), 'src', 'config', 'app_rele
 
 function getDirectStorageUrl(versionCode = 10) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qosmckbxvzpdccbrttkd.supabase.co';
-  return `${supabaseUrl}/storage/v1/object/public/app_releases/SPC-Workspace-Android-v${versionCode}.apk`;
+  const versionTag = formatAppVersionTag(versionCode);
+  return `${supabaseUrl}/storage/v1/object/public/app_releases/SPC-Workspace-Android-v${versionTag}.apk`;
 }
 
 function getAdminClient() {
@@ -88,7 +89,8 @@ async function resolvePolicyVersionCode() {
 export async function GET(request) {
   try {
     const versionCode = await resolvePolicyVersionCode();
-    const versionedApkPath = path.join(process.cwd(), 'SPC-APPS', `SPC Workspace (Android) v${versionCode}.apk`);
+    const versionTag = formatAppVersionTag(versionCode);
+    const versionedApkPath = path.join(process.cwd(), 'SPC-APPS', `SPC Workspace (Android) v${versionTag}.apk`);
     let finalPath = APK_LOCAL_PATH;
     let stat = await fsp.stat(versionedApkPath).catch(() => null);
     if (stat && stat.isFile() && stat.size > 0) {
@@ -114,7 +116,7 @@ export async function GET(request) {
         status: 200,
         headers: {
           'Content-Type': 'application/vnd.android.package-archive',
-          'Content-Disposition': `attachment; filename="SPC-Workspace-Android-v${versionCode}.apk"`,
+          'Content-Disposition': `attachment; filename="SPC-Workspace-Android-v${versionTag}.apk"`,
           'Content-Length': String(stat.size),
           'Cache-Control': 'no-store, no-cache, must-revalidate'
         }

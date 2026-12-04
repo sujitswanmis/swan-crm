@@ -3,7 +3,7 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import path from 'path';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
-import { DEFAULT_WINDOWS_RELEASE_POLICY } from '@/config/appReleaseConfig';
+import { DEFAULT_WINDOWS_RELEASE_POLICY, formatAppVersionTag } from '@/config/appReleaseConfig';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,7 +50,8 @@ async function resolveDesktopVersionCode() {
 export async function GET() {
   try {
     const versionCode = await resolveDesktopVersionCode();
-    const versionedExePath = path.join(process.cwd(), 'SPC-APPS', `SPC Workspace Setup v${versionCode}.exe`);
+    const versionTag = formatAppVersionTag(versionCode);
+    const versionedExePath = path.join(process.cwd(), 'SPC-APPS', `SPC Workspace Setup v${versionTag}.exe`);
     let finalPath = EXE_LOCAL_PATH;
     let stat = await fsp.stat(versionedExePath).catch(() => null);
     if (stat && stat.isFile() && stat.size > 0) {
@@ -76,7 +77,7 @@ export async function GET() {
         status: 200,
         headers: {
           'Content-Type': 'application/vnd.microsoft.portable-executable',
-          'Content-Disposition': `attachment; filename="SPC-Workspace-Setup-v${versionCode}.exe"`,
+          'Content-Disposition': `attachment; filename="SPC-Workspace-Setup-v${versionTag}.exe"`,
           'Content-Length': String(stat.size),
           'Cache-Control': 'no-store, no-cache, must-revalidate'
         }

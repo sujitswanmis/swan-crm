@@ -96,6 +96,74 @@ export const HEALTH_STATUS_META = {
   }
 };
 
+/**
+ * Formats an integer build code into the `.1`–`.99` display tag:
+ * - Legacy 1..99 -> "1", "3", "13"
+ * - Semantic >= 100 (major * 100 + minor) -> "13.1".."13.99", "14.1", "3.1", "1.1"
+ */
+export function formatAppVersionTag(rawCode) {
+  if (rawCode === null || rawCode === undefined || rawCode === '') return '1';
+  if (typeof rawCode === 'string') {
+    const trimmed = rawCode.trim().replace(/^v/i, '');
+    if (/^\d+\.\d+$/.test(trimmed)) return trimmed;
+  }
+  const n = parseInt(rawCode, 10);
+  if (!Number.isFinite(n) || n <= 0) return '1';
+  if (n < 100) return String(n);
+  const major = Math.floor(n / 100);
+  const minor = n % 100;
+  return minor === 0 ? String(major) : `${major}.${minor}`;
+}
+
+/**
+ * Parses a version tag or code ("v13.1", "13.1", "v13", 1301) into its integer build code.
+ */
+export function parseAppVersionTag(rawTag, fallbackCode = 1) {
+  if (typeof rawTag === 'number' && Number.isFinite(rawTag) && rawTag > 0) {
+    return Math.floor(rawTag);
+  }
+  const clean = String(rawTag || '').trim();
+  const match = clean.match(/(\d+)(?:\.(\d+))?/);
+  if (!match) return Math.max(1, Number(fallbackCode) || 1);
+  const major = parseInt(match[1], 10);
+  if (!Number.isFinite(major) || major <= 0) return Math.max(1, Number(fallbackCode) || 1);
+  if (match[2] !== undefined) {
+    const minor = Math.min(99, Math.max(0, parseInt(match[2], 10) || 0));
+    if (minor === 0 && major < 100) return major;
+    return major * 100 + minor;
+  }
+  return major;
+}
+
+/**
+ * Computes the next version (`13 -> 13.1 (1301) .. 13.99 (1399) -> 14 (1400) -> 14.1 (1401)`).
+ */
+export function getNextAppVersion(currentRaw) {
+  const code = parseAppVersionTag(currentRaw, 1);
+  let major;
+  let minor;
+  if (code < 100) {
+    major = code;
+    minor = 1;
+  } else {
+    major = Math.floor(code / 100);
+    const curMinor = code % 100;
+    if (curMinor >= 99) {
+      major += 1;
+      minor = 0;
+    } else {
+      minor = curMinor + 1;
+    }
+  }
+  const nextCode = major * 100 + minor;
+  const versionTag = minor === 0 ? String(major) : `${major}.${minor}`;
+  return {
+    versionCode: nextCode,
+    versionTag,
+    label: `v${versionTag}`
+  };
+}
+
 export function sanitizeReleasePolicy(raw = {}, defaultPlatform = 'android') {
   const platform = String(raw?.platform || defaultPlatform || 'android').trim().toLowerCase();
   const fallback = PLATFORM_RELEASE_DEFAULTS[platform] || DEFAULT_ANDROID_RELEASE_POLICY;
@@ -205,14 +273,17 @@ export function classifyDeviceHealth(record = null, policyInput = DEFAULT_ANDROI
 
   if (isWindowsApp) {
     const issues = [];
+    const latestWinTag = formatAppVersionTag(windowsPolicy.latest_version_code);
+    const minWinTag = formatAppVersionTag(windowsPolicy.min_supported_version_code);
+    const curWinTag = versionCode != null ? formatAppVersionTag(versionCode) : null;
     const needsForce = versionCode == null || versionCode < windowsPolicy.min_supported_version_code;
     const needsOptional = !needsForce && versionCode < windowsPolicy.latest_version_code;
     if (versionCode == null) {
-      issues.push(`Legacy Desktop build — update to v${windowsPolicy.latest_version_code}`);
+      issues.push(`Legacy Desktop build — update to v${latestWinTag}`);
     } else if (needsForce) {
-      issues.push(`Unsupported Desktop v${versionCode} — minimum v${windowsPolicy.min_supported_version_code} required`);
+      issues.push(`Unsupported Desktop v${curWinTag} — minimum v${minWinTag} required`);
     } else if (needsOptional) {
-      issues.push(`Desktop v${versionCode} behind latest v${windowsPolicy.latest_version_code}`);
+      issues.push(`Desktop v${curWinTag} behind latest v${latestWinTag}`);
     }
     return {
       status: needsForce
@@ -221,7 +292,7 @@ export function classifyDeviceHealth(record = null, policyInput = DEFAULT_ANDROI
           ? DEVICE_HEALTH_STATUS.OUTDATED_APK
           : DEVICE_HEALTH_STATUS.HEALTHY,
       issues,
-      issueSummary: issues.length > 0 ? issues.join(' • ') : `Windows Desktop v${versionCode} up-to-date`,
+      issueSummary: issues.length > 0 ? issues.join(' • ') : `Windows Desktop v${curWinTag} up-to-date`,
       isNativeAndroid: false,
       needsApkInstall: false,
       needsApkUpgrade: needsForce || needsOptional,
@@ -233,12 +304,15 @@ export function classifyDeviceHealth(record = null, policyInput = DEFAULT_ANDROI
 
   if (isIosApp) {
     const issues = [];
+    const latestIosTag = formatAppVersionTag(iosPolicy.latest_version_code);
+    const minIosTag = formatAppVersionTag(iosPolicy.min_supported_version_code);
+    const curIosTag = versionCode != null ? formatAppVersionTag(versionCode) : '?';
     const needsForce = versionCode == null || versionCode < iosPolicy.min_supported_version_code;
     const needsOptional = !needsForce && versionCode < iosPolicy.latest_version_code;
     if (needsForce) {
-      issues.push(`Unsupported iOS v${versionCode ?? '?'} — minimum v${iosPolicy.min_supported_version_code} required`);
+      issues.push(`Unsupported iOS v${curIosTag} — minimum v${minIosTag} required`);
     } else if (needsOptional) {
-      issues.push(`iOS v${versionCode} behind latest v${iosPolicy.latest_version_code}`);
+      issues.push(`iOS v${curIosTag} behind latest v${latestIosTag}`);
     }
     return {
       status: needsForce
@@ -247,7 +321,7 @@ export function classifyDeviceHealth(record = null, policyInput = DEFAULT_ANDROI
           ? DEVICE_HEALTH_STATUS.OUTDATED_APK
           : DEVICE_HEALTH_STATUS.HEALTHY,
       issues,
-      issueSummary: issues.length > 0 ? issues.join(' • ') : `iOS App v${versionCode} up-to-date`,
+      issueSummary: issues.length > 0 ? issues.join(' • ') : `iOS App v${curIosTag} up-to-date`,
       isNativeAndroid: false,
       needsApkInstall: false,
       needsApkUpgrade: needsForce || needsOptional,
@@ -300,12 +374,15 @@ export function classifyDeviceHealth(record = null, policyInput = DEFAULT_ANDROI
   const gpsProviderEnabled = record.gps_provider_enabled ?? record.gpsProviderEnabled;
 
   const issues = [];
+  const latestAndroidTag = formatAppVersionTag(androidPolicy.latest_version_code);
+  const minAndroidTag = formatAppVersionTag(androidPolicy.min_supported_version_code);
+  const curAndroidTag = versionCode != null ? formatAppVersionTag(versionCode) : null;
   if (versionCode == null) {
-    issues.push(`Old APK (<= v3 legacy build) — update to v${androidPolicy.latest_version_code}`);
+    issues.push(`Old APK (<= v3 legacy build) — update to v${latestAndroidTag}`);
   } else if (versionCode < androidPolicy.min_supported_version_code) {
-    issues.push(`Unsupported APK v${versionCode} — minimum v${androidPolicy.min_supported_version_code} required`);
+    issues.push(`Unsupported APK v${curAndroidTag} — minimum v${minAndroidTag} required`);
   } else if (versionCode < androidPolicy.latest_version_code) {
-    issues.push(`APK v${versionCode} behind latest v${androidPolicy.latest_version_code}`);
+    issues.push(`APK v${curAndroidTag} behind latest v${latestAndroidTag}`);
   }
 
   let hasPermissionBlocker = false;

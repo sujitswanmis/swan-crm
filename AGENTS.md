@@ -45,61 +45,72 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Deliverable App Upgrades Inside SPC-APPS/**: Whenever building or upgrading the Android APK or Desktop installers (`SPC Workspace`), ALWAYS archive any existing binary inside `SPC-APPS/archive/` (respecting Zero Deletion Policy) and place the upgraded build at `SPC-APPS/SPC Workspace (Android).apk` (or corresponding Desktop `.exe` inside `SPC-APPS/`). Keep `SPC-APPS/` `.gitignore`d.
 
 # Mandatory Complete Mobile App Release Policy & APK Synchronization Rule (Zero Omission)
-- **Universal Synchronization on Every Android & Desktop Build/Upgrade**: Whenever a new app version (Android APK or Windows Desktop) is built or upgraded, the AI assistant MUST ALWAYS follow this **STRICT 6-PHASE EXECUTION PROTOCOL** in exact chronological order without skipping any single step:
+- **Universal Synchronization on Every Android, Windows Desktop & iOS Build/Upgrade**: Whenever a new app version (Android APK, Windows Desktop, or Apple iOS `.ipa`) is built or upgraded, the AI assistant MUST ALWAYS follow the **`.1`–`.99` Semantic Multi-Platform App Versioning Rule** AND this **STRICT 6-PHASE EXECUTION PROTOCOL** in exact chronological order without skipping any single step:
+
+  ### Mandatory `.1`–`.99` Multi-Platform App Versioning Sequence (Android, Windows, iOS)
+  - **Rule Scope**: Applies uniformly to **Android APK**, **Windows Desktop (.exe)**, and **Apple iOS (.ipa)**. NEVER jump linearly (`13 -> 14 -> 15` or `3 -> 4 -> 5` or `1 -> 2 -> 3`) on normal feature/fix builds. Always progress through **`.1` to `.99`**, then roll to **`{major + 1}` (`v14`, `v15`, ...)** before starting **`{major + 1}.1`**, skipping `.100`:
+    - **Progression Sequence**: `X` ➔ `X.1` ➔ `X.2` ➔ ... ➔ `X.99` ➔ **`X+1`** ➔ `(X+1).1` ➔ `(X+1).2` ➔ ... ➔ `(X+1).99` ➔ **`X+2`** ➔ `(X+2).1`
+    - **Android APK** (current baseline `v13` / `versionCode = 13`): Next build **`v13.1`** (`versionCode = 1301`) ➔ `v13.2` (`1302`) .. **`v13.99`** (`1399`) ➔ **`v14`** (`1400`) ➔ **`v14.1`** (`1401`) .. **`v14.99`** (`1499`) ➔ **`v15`** (`1500`) ➔ **`v15.1`** (`1501`).
+    - **Windows Desktop** (current baseline `v3.0` / `appVersionCode = 3`): Next build **`v3.1`** (`appVersionCode = 301`, `"3.1.0"`) ➔ `v3.2` (`302`) .. **`v3.99`** (`399`) ➔ **`v4`** (`400`, `"4.0.0"`) ➔ **`v4.1`** (`401`, `"4.1.0"`) .. **`v4.99`** (`499`) ➔ **`v5`** (`500`).
+    - **Apple iOS IPA** (current baseline `v1.0` / `CURRENT_PROJECT_VERSION = 1`): Next build **`v1.1`** (`CURRENT_PROJECT_VERSION = 101`, `MARKETING_VERSION = 1.1`) ➔ `v1.2` (`102`) .. **`v1.99`** (`199`) ➔ **`v2`** (`200`, `MARKETING_VERSION = 2.0`) ➔ **`v2.1`** (`201`, `MARKETING_VERSION = 2.1`) .. **`v2.99`** (`299`) ➔ **`v3`** (`300`).
+  - **Integer Build Code Mapping (`major * 100 + minor`)**: Because Android `versionCode`, iOS `CFBundleVersion`, Windows `appVersionCode`, and Supabase `app_release_policies.latest_version_code` require strictly increasing integers, encode every `major` / `major.minor` build (`minor` `0..99`) as `buildCode = major * 100 + minor`, and format it everywhere in UI/routes/filenames using `formatAppVersionTag(buildCode)` & `getNextAppVersion(currentCode)` in `src/config/appReleaseConfig.js` (e.g., `1301` ➔ `"13.1"`, `1399` ➔ `"13.99"`, `1400` ➔ `"14"`, `1401` ➔ `"14.1"`).
 
   ### Phase 1: Build & Version Increment
-  1. **Gradle / Package Configuration**:
-     - Android: Increment `versionCode` strictly by +1 (e.g. `9` -> `10`) in `android/app/build.gradle` and update `versionName` to match current CRM version (e.g. `"v10.0 (2.5.1333)"`).
-     - Windows Desktop: Update version in `desktop/package.json` and bridge `appVersionCode` in `desktop/preload.js`.
+  1. **Gradle / Package / Xcode Configuration**:
+     - Android: Compute next `versionTag` + integer `versionCode` (`major * 100 + minor`, e.g., `13` -> `1301` / `v13.1`, `1399` -> `1400` / `v14`, `1400` -> `1401` / `v14.1`) in `android/app/build.gradle` and set `versionName` to match current CRM version (e.g. `"v13.1 (2.5.1500)"`).
+     - Windows Desktop: Update `version` (`"3.1.0"`), `appVersion` (`"v3.1"`), and `appVersionCode` (`301`) in `desktop/package.json` and `desktop/preload.js`.
+     - Apple iOS: Update `MARKETING_VERSION` (`"1.1"`) and `CURRENT_PROJECT_VERSION` (`101`) in `ios/App/App.xcodeproj/project.pbxproj`.
   2. **Active Deliverables in `SPC-APPS/`**:
      - Archive previous binary into `SPC-APPS/archive/` (Absolute Zero Deletion Policy).
-     - Save new binary with explicit version: `SPC-APPS/SPC Workspace (Android) v{versionCode}.apk` or `SPC-APPS/SPC Workspace Setup v{versionCode}.exe`.
-     - Maintain backward-compatible unversioned copy (`SPC Workspace (Android).apk`, `SPC Workspace Setup (Installer).exe`).
+     - Save new binary with explicit dotted tag `v{versionTag}`: `SPC-APPS/SPC Workspace (Android) v{versionTag}.apk` (e.g. `v13.1.apk`), `SPC-APPS/SPC Workspace Setup v{versionTag}.exe` (e.g. `v3.1.exe`), or `SPC-APPS/SPC Workspace (iOS) v{versionTag}.ipa` (e.g. `v1.1.ipa`).
+     - Maintain backward-compatible unversioned copy (`SPC Workspace (Android).apk`, `SPC Workspace Setup (Installer).exe`, `SPC Workspace (iOS).ipa`).
 
   ### Phase 2: Mandatory Cloud Storage Upload & Live CDN Verification (CRITICAL — BEFORE DB UPDATE)
   3. **Immediate Supabase Storage Upload (`app_releases` Bucket)**:
      - **Vercel Serverless Reality**: Cloud serverless hosting DOES NOT hold local `SPC-APPS/` binaries on serverless disk!
-     - The AI assistant MUST ALWAYS immediately upload the new APK/installer to the Supabase Storage public bucket `app_releases`:
-       - Versioned key: `SPC-Workspace-Android-v{versionCode}.apk` (e.g. `SPC-Workspace-Android-v10.apk`).
-       - Generic key: `SPC-Workspace-Android.apk`.
-     - **Strict Pre-Condition**: The AI MUST verify the file is reachable and returns HTTP 200 OK via `HEAD / GET` request to `https://qosmckbxvzpdccbrttkd.supabase.co/storage/v1/object/public/app_releases/SPC-Workspace-Android-v{versionCode}.apk`.
+     - The AI assistant MUST ALWAYS immediately upload the new APK/installer/IPA to the Supabase Storage public bucket `app_releases`:
+       - Versioned key: `SPC-Workspace-Android-v{versionTag}.apk` (e.g. `SPC-Workspace-Android-v13.1.apk`), `SPC-Workspace-Setup-v{versionTag}.exe`, or `SPC-Workspace-iOS-v{versionTag}.ipa`.
+       - Generic key: `SPC-Workspace-Android.apk` / `SPC-Workspace-iOS.ipa`.
+     - **Strict Pre-Condition**: The AI MUST verify the file is reachable and returns HTTP 200 OK via `HEAD / GET` request to `https://qosmckbxvzpdccbrttkd.supabase.co/storage/v1/object/public/app_releases/SPC-Workspace-Android-v{versionTag}.apk` (or corresponding platform asset).
      - **STRICT PROHIBITION**: NEVER update database version codes before verifying the file is successfully uploaded and publicly downloadable from Supabase Storage! (If the database is updated first, all live employee phones instantly pop up the mandatory upgrade modal and download 404 or outdated files!).
 
   ### Phase 3: Route Code Sync & Zero Hardcoded Version Strings
-  4. **Dynamic Download Routes (`/api/public/android-apk`, `/api/public/desktop-installer`)**:
-     - Must dynamically determine `versionCode` from the active policy.
-     - Content-Disposition attachment header MUST dynamically specify version: `filename="SPC-Workspace-Android-v{versionCode}.apk"`.
+  4. **Dynamic Download Routes (`/api/public/android-apk`, `/apps/[filename]`, `/api/public/desktop-installer`, `/api/public/ios-ipa`)**:
+     - Must dynamically determine `versionCode` from the active policy and derive `versionTag = formatAppVersionTag(versionCode)`.
+     - Content-Disposition attachment header MUST dynamically specify version: `filename="SPC-Workspace-Android-v{versionTag}.apk"` / `filename="SPC-Workspace-Setup-v{versionTag}.exe"` / `filename="SPC-Workspace-iOS-v{versionTag}.ipa"`.
      - **Zero Hardcoded Version Fallbacks**: Under NO circumstances should any route file ever hardcode fallback strings like `v8.apk`, `v9.apk`, or older versions. Fallbacks must dynamically construct the target URL from the active policy version code.
 
   ### Phase 4: Database Policy Update (Trigger Realtime Popups Only After Storage Is Ready)
   5. **Supabase Database Table (`app_release_policies`)**:
-     - Update live record with `latest_version_code`, `latest_version_name`, `min_supported_version_code`, `download_url` (pointing to the verified public CDN URL or `/api/public/android-apk`), `release_notes`, and `updated_at`.
+     - Update live record with integer `latest_version_code` (e.g. `1301`), `latest_version_name` (`"v13.1 (2.5.1500)"`), `min_supported_version_code`, `download_url` (pointing to `/apps/spcworkspacev13.1.apk` or verified public CDN / `/api/public/*` route), `release_notes`, and `updated_at`.
      - This immediately triggers the upgrade modal on active employee phones with 100% guarantee that the new binary is ready for instant download.
 
   ### Phase 5: Local Config Store & Fallbacks
   6. **JSON Policy Store & Code Defaults**:
-     - Update `src/config/app_release_policy.json` (`platforms.android`, `platforms.windows`) to match.
-     - Update `src/config/appReleaseConfig.js` (`DEFAULT_ANDROID_RELEASE_POLICY`, `DEFAULT_WINDOWS_RELEASE_POLICY`).
+     - Update `src/config/app_release_policy.json` (`platforms.android`, `platforms.windows`, `platforms.ios`) to match.
+     - Update `src/config/appReleaseConfig.js` (`DEFAULT_ANDROID_RELEASE_POLICY`, `DEFAULT_WINDOWS_RELEASE_POLICY`, `DEFAULT_IOS_RELEASE_POLICY`).
 
   ### Phase 6: End-to-End Verification
   7. **Audit & UI Verification**:
-     - Verify **Field Force System ➔ App & Permission Health** (`FieldDeviceHealthAudit.jsx`) displays target badges correctly.
+     - Verify **Field Force System ➔ App & Permission Health** (`FieldDeviceHealthAudit.jsx`) displays target badges cleanly as `v13.1` (using `formatAppVersionTag`).
      - Test direct download link with a programmatic HTTP request to confirm the downloaded file matches the new version and expected byte size.
 
 - **Strict Prohibition on Partial or Out-of-Order Releases**: Never perform database updates before cloud storage uploads. All 6 phases MUST be completed and verified as a single cohesive atomic release operation.
 
 # Mandatory Explicit Version in Build File Names & Download Headers Rule (Zero Generic File Names)
 - **Always Include Version in Deliverable File Names**: Whenever building, upgrading, or copying deliverable application binaries into `SPC-APPS/`:
-  1. The primary file name MUST ALWAYS include the explicit version number:
-     - **Android APK**: `SPC Workspace (Android) v{versionCode}.apk` (e.g. `SPC Workspace (Android) v10.apk`).
-     - **Windows Desktop Installer**: `SPC Workspace Setup v{versionCode}.exe` (e.g. `SPC Workspace Setup v3.exe`).
-     - **Windows Portable**: `SPC Workspace Portable v{versionCode}.exe` (e.g. `SPC Workspace Portable v3.exe`).
-  2. Companion unversioned copies (`SPC Workspace (Android).apk`, `SPC Workspace Setup (Installer).exe`, `SPC Workspace (Portable).exe`) must also be maintained in `SPC-APPS/` as backward-compatible aliases so zero legacy references break.
+  1. The primary file name MUST ALWAYS include the explicit version tag (`v{formatAppVersionTag(code)}`):
+     - **Android APK**: `SPC Workspace (Android) v{versionTag}.apk` (e.g. `SPC Workspace (Android) v13.1.apk`).
+     - **Windows Desktop Installer**: `SPC Workspace Setup v{versionTag}.exe` (e.g. `SPC Workspace Setup v3.1.exe`).
+     - **Windows Portable**: `SPC Workspace Portable v{versionTag}.exe` (e.g. `SPC Workspace Portable v3.1.exe`).
+     - **Apple iOS IPA**: `SPC Workspace (iOS) v{versionTag}.ipa` (e.g. `SPC Workspace (iOS) v1.1.ipa`).
+  2. Companion unversioned copies (`SPC Workspace (Android).apk`, `SPC Workspace Setup (Installer).exe`, `SPC Workspace (Portable).exe`, `SPC Workspace (iOS).ipa`) must also be maintained in `SPC-APPS/` as backward-compatible aliases so zero legacy references break.
   3. **Mandatory Dynamic Version in `Content-Disposition` Attachment Headers**:
-     - In all streaming download routes (`/api/public/android-apk`, `/api/public/desktop-installer`), the `Content-Disposition` header MUST dynamically specify the downloaded filename with the exact version:
-       - Android: `filename="SPC-Workspace-Android-v{versionCode}.apk"` (e.g. `SPC-Workspace-Android-v10.apk`).
-       - Windows: `filename="SPC-Workspace-Setup-v{versionCode}.exe"` (e.g. `SPC-Workspace-Setup-v3.exe`).
-     - Under NO circumstances should users ever download a generic unversioned file (`SPC-Workspace.apk` or `SPC-Workspace-Setup.exe`). The downloaded file in their phone/PC Downloads folder must always show the exact version.
+     - In all download routes (`/api/public/android-apk`, `/apps/[filename]`, `/api/public/desktop-installer`, `/api/public/ios-ipa`), the `Content-Disposition` header MUST dynamically specify the downloaded filename with the exact version tag:
+       - Android: `filename="SPC-Workspace-Android-v{versionTag}.apk"` (e.g. `SPC-Workspace-Android-v13.1.apk`).
+       - Windows: `filename="SPC-Workspace-Setup-v{versionTag}.exe"` (e.g. `SPC-Workspace-Setup-v3.1.exe`).
+       - Apple iOS: `filename="SPC-Workspace-iOS-v{versionTag}.ipa"` (e.g. `SPC-Workspace-iOS-v1.1.ipa`).
+     - Under NO circumstances should users ever download a generic unversioned file (`SPC-Workspace.apk`, `SPC-Workspace-Setup.exe`, or `SPC-Workspace.ipa`). The downloaded file in their phone/PC Downloads folder must always show the exact version.
 
 # Mandatory Independent Softphone & CRM Version Increment Rules
 - **CRM Softphone Version**: For every completed CRM Softphone update (UI, calling behavior, or related calling fixes), increment the final numeric component of `SOFTPHONE_VERSION` in `src/components/CallCenter/GlobalSoftphoneWidget.jsx` by exactly **+1**, once for that completed update. Example: `v2.1` -> `v2.2` -> `v2.3`.

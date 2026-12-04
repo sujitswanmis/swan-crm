@@ -3,7 +3,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import fs from 'fs';
 import fsp from 'fs/promises';
 import path from 'path';
-import { DEFAULT_IOS_RELEASE_POLICY, sanitizeReleasePolicy } from '@/config/appReleaseConfig';
+import { DEFAULT_IOS_RELEASE_POLICY, formatAppVersionTag, sanitizeReleasePolicy } from '@/config/appReleaseConfig';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,8 +12,9 @@ const POLICY_FALLBACK_PATH = path.join(/*turbopackIgnore: true*/ process.cwd(), 
 
 function getDirectStorageUrl(versionCode) {
   const safeCode = Math.max(1, Number(versionCode) || Number(DEFAULT_IOS_RELEASE_POLICY.latest_version_code) || 1);
+  const versionTag = formatAppVersionTag(safeCode);
   const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qosmckbxvzpdccbrttkd.supabase.co').replace(/\/+$/, '');
-  const filename = `SPC-Workspace-iOS-v${safeCode}.ipa`;
+  const filename = `SPC-Workspace-iOS-v${versionTag}.ipa`;
   return `${supabaseUrl}/storage/v1/object/public/app_releases/${filename}?download=${encodeURIComponent(filename)}`;
 }
 
@@ -62,10 +63,11 @@ async function handleIpaRequest(request, isHead = false) {
   try {
     const iosPolicy = await resolveIosPolicy();
     const versionCode = Math.max(1, Number(iosPolicy.latest_version_code) || 1);
-    const downloadFilename = `SPC-Workspace-iOS-v${versionCode}.ipa`;
+    const versionTag = formatAppVersionTag(versionCode);
+    const downloadFilename = `SPC-Workspace-iOS-v${versionTag}.ipa`;
 
     const localCandidates = [
-      path.join(/*turbopackIgnore: true*/ process.cwd(), 'SPC-APPS', `SPC Workspace (iOS) v${versionCode}.ipa`),
+      path.join(/*turbopackIgnore: true*/ process.cwd(), 'SPC-APPS', `SPC Workspace (iOS) v${versionTag}.ipa`),
       path.join(/*turbopackIgnore: true*/ process.cwd(), 'SPC-APPS', 'SPC Workspace (iOS).ipa'),
       path.join(/*turbopackIgnore: true*/ process.cwd(), 'SPC-APPS', 'SPC-Workspace-iOS.ipa')
     ];

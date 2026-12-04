@@ -3,7 +3,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { DEFAULT_ANDROID_RELEASE_POLICY } from '@/config/appReleaseConfig';
+import { DEFAULT_ANDROID_RELEASE_POLICY, formatAppVersionTag, parseAppVersionTag } from '@/config/appReleaseConfig';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -57,16 +57,18 @@ function parseVersionFromFilename(rawFilename, fallbackVersion) {
   if (!/^[a-zA-Z0-9._-]+\.apk$/i.test(clean)) {
     return null;
   }
-  const match = clean.match(/v(\d+)/i);
-  if (match && Number(match[1]) > 0) {
-    return Number(match[1]);
+  const match = clean.match(/v(\d+(?:\.\d+)?)/i);
+  if (match) {
+    const parsed = parseAppVersionTag(match[1], 0);
+    if (parsed > 0) return parsed;
   }
   return fallbackVersion;
 }
 
 function getStorageApkUrl(versionCode) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qosmckbxvzpdccbrttkd.supabase.co';
-  return `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/app_releases/SPC-Workspace-Android-v${versionCode}.apk`;
+  const versionTag = formatAppVersionTag(versionCode);
+  return `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/app_releases/SPC-Workspace-Android-v${versionTag}.apk`;
 }
 
 async function handleApkRequest(request, context, isHead = false) {
@@ -80,11 +82,12 @@ async function handleApkRequest(request, context, isHead = false) {
       return NextResponse.json({ success: false, error: 'Invalid APK filename' }, { status: 404 });
     }
 
-    const downloadFilename = `SPC-Workspace-Android-v${versionCode}.apk`;
+    const versionTag = formatAppVersionTag(versionCode);
+    const downloadFilename = `SPC-Workspace-Android-v${versionTag}.apk`;
 
     // 1. Serve from local SPC-APPS if available (local dev / self-hosted)
     const localCandidates = [
-      path.join(process.cwd(), 'SPC-APPS', `SPC Workspace (Android) v${versionCode}.apk`),
+      path.join(process.cwd(), 'SPC-APPS', `SPC Workspace (Android) v${versionTag}.apk`),
       ...(versionCode === latestCode ? [path.join(process.cwd(), 'SPC-APPS', 'SPC Workspace (Android).apk')] : [])
     ];
 
