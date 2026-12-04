@@ -227,6 +227,41 @@ export async function saveChecklistTemplate(templateData, tenantId = DEFAULT_TEN
         `Checklist "${payload.title}" (${payload.frequency}) assigned to ${payload.assigned_employee_name}`
       );
     } catch (_) {}
+
+    if (isActive && (!templateData.id || templateData._notifyAssignees)) {
+      try {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        let targetUserIds = [];
+        let targetEmails = [];
+        if (payload.assigned_type === 'ALL') {
+          const { data: tenantUsers } = await adminClient
+            .from('user_roles')
+            .select('user_id')
+            .eq('tenant_id', tenantId);
+          targetUserIds = (tenantUsers || []).map((u) => u.user_id).filter(Boolean);
+        } else {
+          if (payload.assigned_employee_id) targetUserIds = [payload.assigned_employee_id];
+          if (payload.assigned_employee_email) {
+            targetEmails = payload.assigned_employee_email
+              .split(',')
+              .map((e) => e.trim().toLowerCase())
+              .filter(Boolean);
+          }
+        }
+        if (targetUserIds.length > 0 || targetEmails.length > 0) {
+          await triggerPushAlert({
+            userIds: targetUserIds,
+            emails: targetEmails,
+            title: `📋 New Checklist Assigned: ${payload.title}`,
+            body: `Frequency: ${payload.frequency} • Due: ${payload.due_time} IST`,
+            url: '/checklist',
+            tag: `checklist-assign-${id}`,
+            data: { type: 'checklist_assigned', templateId: String(id) }
+          });
+        }
+      } catch (_) {}
+    }
+
     return {
       success: true,
       data: {

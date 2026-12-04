@@ -1,0 +1,169 @@
+@layer lead-data-theme, lead-data-utilities;
+@import 'tailwindcss/theme.css' layer(lead-data-theme) prefix(lead);
+@import 'tailwindcss/utilities.css' layer(lead-data-utilities) prefix(lead) source(none);
+@source './LeadTable.jsx';
+
+.lead-data {
+  @apply lead:flex lead:h-full lead:min-h-0 lead:min-w-0 lead:flex-1 lead:flex-col lead:overflow-hidden;
+}
+
+.lead-data-toolbar,
+.lead-data-pagination {
+  @apply lead:flex lead:shrink-0 lead:flex-wrap lead:items-center lead:justify-between lead:gap-3 lead:px-3 lead:py-3 lead:sm:px-5;
+  background: var(--bg-surface);
+}
+
+.lead-data-toolbar {
+  @apply lead:relative lead:z-20;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.lead-data-search {
+  @apply lead:relative lead:min-w-full lead:flex-1 lead:sm:min-w-44 lead:sm:basis-48;
+}
+
+.lead-data-control {
+  @apply lead:inline-flex lead:min-h-9 lead:items-center lead:justify-center lead:gap-1.5 lead:rounded-lg lead:px-3 lead:py-1.5 lead:text-sm lead:leading-tight;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+}
+
+.lead-data-search input {
+  @apply lead:box-border lead:w-full lead:pr-9;
+}
+
+.lead-data-control:focus-visible,
+.lead-data-clear-search:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+.lead-data-clear-search {
+  @apply lead:absolute lead:inset-y-0 lead:right-1 lead:my-auto lead:grid lead:size-7 lead:cursor-pointer lead:place-items-center lead:rounded-md;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+}
+
+button.lead-data-control {
+  @apply lead:shrink-0 lead:cursor-pointer lead:whitespace-nowrap lead:font-medium;
+}
+
+button.lead-data-control:disabled {
+  @apply lead:cursor-not-allowed lead:opacity-50;
+}
+
+.lead-data-control:hover:not(:disabled) {
+  border-color: var(--accent-color);
+}
+
+.lead-data-clear-search:hover {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.lead-data-control[aria-pressed='true'],
+.lead-data-control[data-filtered='true'] {
+  border-color: var(--accent-color);
+  background: var(--th-filtered-bg);
+  color: var(--text-primary);
+}
+
+.lead-data-filter-count {
+  @apply lead:absolute lead:-top-1.5 lead:-right-1.5 lead:grid lead:h-5 lead:min-w-5 lead:place-items-center lead:rounded-full lead:px-0.5 lead:text-[0.625rem] lead:font-semibold;
+  background: var(--accent-color);
+  color: var(--crm-theme-on-accent, #fff);
+}
+
+.lead-data-control.lead-data-primary,
+.lead-data-control[aria-current='page'] {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  color: var(--crm-theme-on-accent, #fff);
+}
+
+.lead-data-control.lead-data-primary:hover,
+.lead-data-control[aria-current='page']:hover {
+  background: var(--accent-hover, var(--accent-color));
+}
+
+.lead-data-scroll,
+.lead-data-tiles {
+  @apply lead:min-h-0 lead:min-w-0 lead:flex-1 lead:overscroll-contain;
+  overflow-anchor: none;
+}
+
+.lead-data-scroll {
+  @apply lead:overflow-auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lead-data-scroll thead {
+  @apply lead:sticky lead:top-0 lead:z-10;
+}
+
+.lead-data-scroll .table-header-cell {
+  box-shadow: inset 0 -1px 0 var(--border-light);
+}
+
+.lead-data-tiles {
+  @apply lead:grid lead:content-start lead:gap-3 lead:overflow-y-auto lead:p-3 lead:sm:gap-4 lead:sm:p-5;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  background: var(--bg-primary);
+}
+
+.lead-data-tile {
+  @apply lead:relative lead:flex lead:min-w-0 lead:cursor-pointer lead:flex-col lead:gap-3 lead:rounded-xl lead:p-4;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+}
+
+.lead-data-tile:hover,
+.lead-data-tile:focus-within {
+  border-color: var(--accent-color);
+}
+
+.lead-data-tile[data-selected='true'] {
+  border-color: var(--accent-color);
+  background: var(--th-filtered-bg);
+}
+
+.lead-data-empty {
+  @apply lead:col-span-full lead:p-8 lead:text-center lead:text-sm;
+  color: var(--text-secondary);
+}
+
+.lead-data-transfer-note {
+  @apply lead:mx-3 lead:mt-3 lead:flex lead:shrink-0 lead:flex-wrap lead:items-center lead:justify-between lead:gap-3 lead:rounded-lg lead:px-3 lead:py-2.5 lead:sm:mx-5;
+  border: 1px solid color-mix(in srgb, #14b8a6 45%, var(--border-light));
+  background: color-mix(in srgb, #14b8a6 10%, var(--bg-surface));
+  color: var(--text-primary);
+}
+
+.lead-data-pagination {
+  @apply lead:text-sm lead:tabular-nums;
+  border-top: 1px solid var(--border-light);
+  color: var(--text-secondary);
+}
+
+.lead-data-pagination strong {
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lead-data-control,
+  .lead-data-tile,
+  .lead-data .resizer-bar {
+    transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lead-data .table-header-cell,
+  .lead-data .lead-table-row,
+  .lead-data .lead-table-row td {
+    transition: none !important;
+  }
+}

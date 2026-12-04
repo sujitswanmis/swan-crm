@@ -290,6 +290,25 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
     }
   } catch (_) {}
 
+  try {
+    const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+    const handoffTenantId = party?.tenant_id || lead?.tenant_id || effectiveTenantId || '';
+    const handoffCompany = lead?.our_company || '';
+    const approverIds = await resolveApproverUserIds({ tenantId: handoffTenantId, company: handoffCompany });
+    if (approverIds.length > 0) {
+      await triggerPushAlert({
+        userIds: approverIds,
+        tenantId: handoffTenantId,
+        company: handoffCompany,
+        title: `🏢 New S00 Partner Handoff: ${party?.firm_name || lead?.company || 'Partner'}`,
+        body: `Code: ${party?.party_universal_code || party?.id || 'Pending'} • Ready for Party Master Onboarding`,
+        url: '/party/dashboard',
+        tag: `party-s00-${party?.id || lead?.id}`,
+        data: { type: 'party_s00_handoff', partyId: String(party?.id || ''), leadId: String(lead?.id || '') }
+      });
+    }
+  } catch (_) {}
+
   return {
     success: true,
     partyCode: party.party_universal_code,

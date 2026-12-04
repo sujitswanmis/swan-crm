@@ -4,9 +4,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desktopApp', {
   isDesktop: true,
   platform: process.platform,
-  version: '3.0.0',
-  appVersion: 'v3.0',
-  appVersionCode: 3,
+  version: '3.1.0',
+  appVersion: 'v3.1',
+  appVersionCode: 301,
   electronVersion: process.versions.electron,
   minimize: () => ipcRenderer.send('window-minimize'),
   maximize: () => ipcRenderer.send('window-maximize'),

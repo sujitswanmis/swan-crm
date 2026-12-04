@@ -461,6 +461,21 @@ export async function submitClientRegistrationAndSync(formData, userCompany = ''
       );
     } catch {}
 
+    // STEP 4: Non-blocking push if registration created lead directly without client insert
+    if (!formData.id && savedLead?.assigned_to) {
+      try {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        await triggerPushAlert({
+          userIds: [savedLead.assigned_to],
+          title: `🎯 New Lead Assigned: ${companyName || savedLead?.name || leadRefId || 'Lead'}`,
+          body: `Registered by ${currentUser || 'Team'}${savedLead?.phone ? ` • 📞 ${savedLead.phone}` : ''}`,
+          url: '/leads',
+          tag: `lead-reg-${savedLeadId}`,
+          data: { type: 'lead_assigned', leadId: String(savedLeadId || ''), leadRefId: String(leadRefId || '') }
+        });
+      } catch {}
+    }
+
     return {
       success: true,
       lead: { ...savedLead, lead_ref_id: leadRefId || savedLead?.lead_ref_id },

@@ -172,8 +172,19 @@ function resolveBillingRouteAndHub(party) {
     primaryHub = parentDealer || parentDist;
   }
 
-  return { ...route, primaryHub, secondaryHub };
+  return { routeKey, ...route, primaryHub, secondaryHub };
 }
+
+const normalizeFilterVal = (val) => String(val || '').trim().toLowerCase();
+
+const FILTER_SELECT_STYLE = {
+  padding: '0.5rem 0.75rem',
+  background: 'var(--bg-primary)',
+  border: '1px solid var(--border-light)',
+  borderRadius: '8px',
+  color: 'var(--text-primary)',
+  fontSize: '0.82rem',
+};
 
 function uniqueNonEmpty(values) {
   const seen = new Set();
@@ -475,6 +486,11 @@ export default function MonthlyHealthCheckModule({
   const loading = refreshing || queueState?.scopeKey !== scopeKey;
   const [searchTerm, setSearchTerm] = useState('');
   const [riskFilter, setRiskFilter] = useState('ALL');
+  const [tierFilter, setTierFilter] = useState('ALL');
+  const [stateFilter, setStateFilter] = useState('ALL');
+  const [districtFilter, setDistrictFilter] = useState('ALL');
+  const [billingRouteFilter, setBillingRouteFilter] = useState('ALL');
+  const [hubFilter, setHubFilter] = useState('ALL');
   const [selectedPartyForAudit, setSelectedPartyForAudit] = useState(null);
   const [selectedSaveForReview, setSelectedSaveForReview] = useState(null);
   const [reviewError, setReviewError] = useState('');
@@ -1043,8 +1059,82 @@ export default function MonthlyHealthCheckModule({
     }
   };
 
+  // Dynamic filter options for Channel Tier, State -> District, Billing Route & Hub
+  const availableTiers = useMemo(() => {
+    const base = ['Distributor', 'Dealer', 'Sub-Dealer'];
+    const extras = uniqueNonEmpty(queue.map(item => item.party?.party_type || item.party?.tier))
+      .filter(t => !base.some(b => b.toLowerCase() === t.toLowerCase()))
+      .sort((a, b) => a.localeCompare(b));
+    return [...base, ...extras];
+  }, [queue]);
+
+  const availableStates = useMemo(() => {
+    return uniqueNonEmpty(queue.map(item => item.party?.state_name))
+      .sort((a, b) => a.localeCompare(b));
+  }, [queue]);
+
+  const availableDistricts = useMemo(() => {
+    if (stateFilter === 'ALL') return [];
+    const targetState = normalizeFilterVal(stateFilter);
+    return uniqueNonEmpty(
+      queue
+        .filter(item => normalizeFilterVal(item.party?.state_name) === targetState)
+        .map(item => item.party?.district_name)
+    ).sort((a, b) => a.localeCompare(b));
+  }, [queue, stateFilter]);
+
+  const availableHubs = useMemo(() => {
+    return uniqueNonEmpty(
+      queue.flatMap(item => {
+        const info = resolveBillingRouteAndHub(item.party || {});
+        if (billingRouteFilter !== 'ALL' && info.routeKey !== billingRouteFilter) return [];
+        return [info.primaryHub, info.secondaryHub];
+      })
+    ).sort((a, b) => a.localeCompare(b));
+  }, [queue, billingRouteFilter]);
+
+  const handleStateFilterChange = (nextState) => {
+    setStateFilter(nextState);
+    setDistrictFilter('ALL');
+  };
+
+  const handleBillingRouteFilterChange = (nextRoute) => {
+    setBillingRouteFilter(nextRoute);
+    if (nextRoute !== 'ALL' && hubFilter !== 'ALL') {
+      const stillValid = queue.some(item => {
+        const info = resolveBillingRouteAndHub(item.party || {});
+        return info.routeKey === nextRoute && (info.primaryHub === hubFilter || info.secondaryHub === hubFilter);
+      });
+      if (!stillValid) setHubFilter('ALL');
+    }
+  };
+
+  const hasActiveFilters = Boolean(
+    searchTerm ||
+    riskFilter !== 'ALL' ||
+    tierFilter !== 'ALL' ||
+    stateFilter !== 'ALL' ||
+    districtFilter !== 'ALL' ||
+    billingRouteFilter !== 'ALL' ||
+    hubFilter !== 'ALL'
+  );
+
+  const clearAllFilters = () => {
+    setSearchTerm('');
+    setRiskFilter('ALL');
+    setTierFilter('ALL');
+    setStateFilter('ALL');
+    setDistrictFilter('ALL');
+    setBillingRouteFilter('ALL');
+    setHubFilter('ALL');
+  };
+
   // Filtered queue
   const filteredQueue = useMemo(() => {
+    const targetTier = normalizeFilterVal(tierFilter);
+    const targetState = normalizeFilterVal(stateFilter);
+    const targetDistrict = normalizeFilterVal(districtFilter);
+
     return queue.filter(item => {
       const callStatus = resolveHealthCallStatus(item);
       if (riskFilter === 'AUDITED_ONLY' && !item.isAudited) return false;
@@ -1054,10 +1144,17 @@ export default function MonthlyHealthCheckModule({
       if (riskFilter === 'NOT_FEEDBACKED' && callStatus.code !== 'NOT_FEEDBACKED') return false;
       if (riskFilter === 'NOT_CALLED' && callStatus.code !== 'NOT_CALLED') return false;
 
+      const p = item.party || {};
+      if (tierFilter !== 'ALL' && normalizeFilterVal(p.party_type || p.tier) !== targetTier) return false;
+      if (stateFilter !== 'ALL' && normalizeFilterVal(p.state_name) !== targetState) return false;
+      if (stateFilter !== 'ALL' && districtFilter !== 'ALL' && normalizeFilterVal(p.district_name) !== targetDistrict) return false;
+
+      const routeInfo = resolveBillingRouteAndHub(p);
+      if (billingRouteFilter !== 'ALL' && routeInfo.routeKey !== billingRouteFilter) return false;
+      if (hubFilter !== 'ALL' && routeInfo.primaryHub !== hubFilter && routeInfo.secondaryHub !== hubFilter) return false;
+
       if (!searchTerm) return true;
       const term = searchTerm.toLowerCase().trim();
-      const p = item.party || {};
-      const routeInfo = resolveBillingRouteAndHub(p);
       const contacts = buildPartyContactEntries(p);
       const haystack = [
         p.distributor_code, p.dealer_code, p.sub_dealer_code, p.party_universal_code,
@@ -1070,12 +1167,12 @@ export default function MonthlyHealthCheckModule({
 
       return haystack.includes(term);
     });
-  }, [queue, riskFilter, searchTerm]);
+  }, [queue, riskFilter, tierFilter, stateFilter, districtFilter, billingRouteFilter, hubFilter, searchTerm]);
 
   // Reset page to 1 when search, filter, period or pageSize changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, riskFilter, period, pageSize, adminCompanyFilter]);
+  }, [searchTerm, riskFilter, tierFilter, stateFilter, districtFilter, billingRouteFilter, hubFilter, period, pageSize, adminCompanyFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredQueue.length / pageSize));
 
@@ -1446,14 +1543,7 @@ export default function MonthlyHealthCheckModule({
           <select
             value={riskFilter}
             onChange={e => setRiskFilter(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
+            style={FILTER_SELECT_STYLE}
           >
             <option value="ALL">All Network Partners</option>
             <option value="AUDITED_ONLY">✓ Feedbacked / Audited</option>
@@ -1463,6 +1553,98 @@ export default function MonthlyHealthCheckModule({
             <option value="NOT_FEEDBACKED">🚫 Not Feedbacked</option>
             <option value="NOT_CALLED">⏳ Not Called Yet</option>
           </select>
+
+          <select
+            value={tierFilter}
+            onChange={e => setTierFilter(e.target.value)}
+            style={FILTER_SELECT_STYLE}
+            title="Filter by Channel Tier"
+          >
+            <option value="ALL">All Channel Tiers</option>
+            {availableTiers.map(tier => (
+              <option key={tier} value={tier}>{tier}</option>
+            ))}
+          </select>
+
+          <select
+            value={stateFilter}
+            onChange={e => handleStateFilterChange(e.target.value)}
+            style={FILTER_SELECT_STYLE}
+            title="Filter by State"
+          >
+            <option value="ALL">All States ({availableStates.length})</option>
+            {availableStates.map(st => (
+              <option key={st} value={st}>{st}</option>
+            ))}
+          </select>
+
+          <select
+            value={stateFilter === 'ALL' ? 'ALL' : districtFilter}
+            onChange={e => setDistrictFilter(e.target.value)}
+            disabled={stateFilter === 'ALL'}
+            style={{
+              ...FILTER_SELECT_STYLE,
+              color: stateFilter === 'ALL' ? 'var(--text-secondary)' : 'var(--text-primary)',
+              opacity: stateFilter === 'ALL' ? 0.65 : 1,
+              cursor: stateFilter === 'ALL' ? 'not-allowed' : 'pointer',
+            }}
+            title={stateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${stateFilter}`}
+          >
+            <option value="ALL">
+              {stateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableDistricts.length})`}
+            </option>
+            {availableDistricts.map(dist => (
+              <option key={dist} value={dist}>{dist}</option>
+            ))}
+          </select>
+
+          <select
+            value={billingRouteFilter}
+            onChange={e => handleBillingRouteFilterChange(e.target.value)}
+            style={FILTER_SELECT_STYLE}
+            title="Filter by Billing Route"
+          >
+            <option value="ALL">All Billing Routes</option>
+            <option value="DIRECT_COMPANY_BILLING">Direct Company</option>
+            <option value="DISTRIBUTOR_BILLED">Distributor Billed</option>
+            <option value="DEALER_BILLED">Dealer Billed</option>
+          </select>
+
+          <select
+            value={hubFilter}
+            onChange={e => setHubFilter(e.target.value)}
+            style={{ ...FILTER_SELECT_STYLE, maxWidth: '210px' }}
+            title="Filter by Billing Hub"
+          >
+            <option value="ALL">All Hubs ({availableHubs.length})</option>
+            {availableHubs.map(hub => (
+              <option key={hub} value={hub}>{hub}</option>
+            ))}
+          </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              style={{
+                padding: '0.45rem 0.7rem',
+                background: 'rgba(239, 68, 68, 0.08)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                borderRadius: '8px',
+                color: '#ef4444',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                cursor: 'pointer',
+                fontSize: '0.8rem',
+                fontWeight: 600
+              }}
+              title="Clear all active filters"
+            >
+              <RotateCcw size={12} />
+              Clear
+            </button>
+          )}
 
           {/* Export Dropdown Menu */}
           <div style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>

@@ -8,22 +8,22 @@
 
 export const DEFAULT_ANDROID_RELEASE_POLICY = {
   platform: 'android',
-  latest_version_code: 13,
-  latest_version_name: 'v13.0 (2.5.1498)',
+  latest_version_code: 1301,
+  latest_version_name: 'v13.1 (2.5.1506)',
   min_supported_version_code: 12,
-  download_url: 'https://app.supujacreations.com/apps/spcworkspacev13.apk',
+  download_url: 'https://app.supujacreations.com/apps/spcworkspacev13.1.apk',
   release_notes:
-    'Notification click & deep-link navigation fix for Android/Chrome/PWA, plus swipe left-to-right navigation drawer gesture.'
+    'v13.1: Startup/boot notification channel pre-creation, monochrome status-bar icon, non-collapsing alert tags, and full Delegation/Checklist/Complaint/Recruiter/Lead push delivery fixes.'
 };
 
 export const DEFAULT_WINDOWS_RELEASE_POLICY = {
   platform: 'windows',
-  latest_version_code: 3,
-  latest_version_name: 'v3.0 (2.5.1339)',
+  latest_version_code: 301,
+  latest_version_name: 'v3.1 (2.5.1506)',
   min_supported_version_code: 3,
   download_url: 'https://app.supujacreations.com/api/public/desktop-installer',
   release_notes:
-    'Official SPC Workspace Desktop v3.0 with native Action Center toast notifications, persistent background sync, and dynamic Next.js runtime.'
+    'Official SPC Workspace Desktop v3.1 with background close-to-tray persistence, server push inbox sync to Windows Action Center, and toast click deep-link navigation.'
 };
 
 export const DEFAULT_IOS_RELEASE_POLICY = {

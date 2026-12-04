@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, X, CheckCircle2, Smartphone, Share } from 'lucide-react';
 
 const SYNC_TTL_MS = 12 * 60 * 60 * 1000; // Re-verify push token in DB every 12 hours
@@ -71,7 +71,11 @@ export async function syncUnifiedPushSubscription({
   company = 'TNT00001',
   force = false
 } = {}) {
-  if (typeof window === 'undefined' || !userId) {
+  if (typeof window === 'undefined') {
+    return { status: 'unsupported', registered: false };
+  }
+  const effectiveUserId = userId || window.localStorage?.getItem('spc_last_push_uid') || '';
+  if (!effectiveUserId) {
     return { status: 'unsupported', registered: false };
   }
 
@@ -101,14 +105,18 @@ export async function syncUnifiedPushSubscription({
     let tokenSynced = false;
     if (env.isAndroidApk && typeof plugin.getFcmToken === 'function') {
       try {
-        const fcmRes = await plugin.getFcmToken();
+        const [fcmRes, st] = await Promise.all([
+          plugin.getFcmToken(),
+          typeof plugin.getStatus === 'function' ? plugin.getStatus().catch(() => null) : Promise.resolve(null)
+        ]);
         const fcmToken = fcmRes?.token;
         if (fcmToken) {
-          const syncKey = `spc_fcm_sync_v2_${userId}`;
+          const syncKey = `spc_fcm_sync_v2_${effectiveUserId}`;
+          const appVer = st?.appVersionCode ?? '';
+          const sig = `${fcmToken}::${appVer}`;
           const prev = getLastSyncRecord(syncKey);
-          const needsPost = force || !prev || prev.sig !== fcmToken || (Date.now() - Number(prev.at || 0)) > SYNC_TTL_MS;
+          const needsPost = force || !prev || prev.sig !== sig || (Date.now() - Number(prev.at || 0)) > SYNC_TTL_MS;
           if (needsPost) {
-            const st = typeof plugin.getStatus === 'function' ? await plugin.getStatus().catch(() => null) : null;
             const regRes = await fetch('/api/push/register', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -121,7 +129,7 @@ export async function syncUnifiedPushSubscription({
               })
             });
             if (regRes.ok) {
-              setLastSyncRecord(syncKey, fcmToken);
+              setLastSyncRecord(syncKey, sig);
               tokenSynced = true;
             }
           } else {
@@ -186,7 +194,7 @@ export async function syncUnifiedPushSubscription({
     }
 
     const subJson = typeof sub.toJSON === 'function' ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
-    const syncKey = `spc_webpush_sync_${userId}`;
+    const syncKey = `spc_webpush_sync_${effectiveUserId}`;
     const sig = `${subJson?.endpoint || ''}::${subJson?.keys?.p256dh || ''}`;
     const prev = getLastSyncRecord(syncKey);
 
@@ -265,8 +273,94 @@ export async function requestEnableUnifiedNotifications({ userId, company = 'TNT
 export default function PushNotificationBridge({ userId, company = 'TNT00001' }) {
   const [bannerState, setBannerState] = useState(null); // null | 'prompt' | 'ios_needs_pwa' | 'just_enabled'
   const [busy, setBusy] = useState(false);
+  const desktopSinceRef = useRef(Date.now() - 60 * 1000);
+  const desktopSeenIdsRef = useRef(new Set());
 
   const dismissKey = userId ? `spc_push_banner_dismissed_${userId}` : 'spc_push_banner_dismissed';
+
+  useEffect(() => {
+    if (userId && typeof window !== 'undefined') {
+      try {
+        window.localStorage?.setItem('spc_last_push_uid', String(userId));
+      } catch {}
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || typeof window === 'undefined') return;
+    const env = detectPushEnvironment();
+    const canWindowsNotify = env.isWindowsDesktop && Boolean(window.desktopApp?.showNotification);
+    const canIosNativeNotify = env.isIosNative && Boolean(window.Capacitor?.Plugins?.FieldTracker?.showNotification);
+    if (!canWindowsNotify && !canIosNativeNotify) return;
+
+    const seenKey = `spc_desktop_seen_${userId}`;
+    try {
+      const savedSeen = JSON.parse(window.sessionStorage?.getItem(seenKey) || '[]');
+      if (Array.isArray(savedSeen)) {
+        savedSeen.forEach((id) => desktopSeenIdsRef.current.add(id));
+      }
+    } catch {}
+
+    let active = true;
+    const pollDesktopInbox = async () => {
+      if (!active) return;
+      try {
+        const res = await fetch(`/api/push/register?desktopInbox=1&since=${desktopSinceRef.current}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        const items = Array.isArray(json?.desktopInbox?.items) ? json.desktopInbox.items : [];
+        let maxTs = desktopSinceRef.current;
+        for (const item of items) {
+          if (item?.createdAt && Number(item.createdAt) > maxTs) {
+            maxTs = Number(item.createdAt);
+          }
+          if (!item?.id || desktopSeenIdsRef.current.has(item.id)) continue;
+          desktopSeenIdsRef.current.add(item.id);
+          try {
+            if (canWindowsNotify) {
+              window.desktopApp.showNotification({
+                title: item.title || 'SPC Workspace',
+                body: item.body || '',
+                url: item.url || '/home',
+                silent: false
+              })?.catch?.(() => {});
+            } else if (canIosNativeNotify) {
+              window.Capacitor.Plugins.FieldTracker.showNotification({
+                title: item.title || 'SPC Workspace',
+                message: item.body || '',
+                url: item.url || '/home'
+              })?.catch?.(() => {});
+            }
+          } catch {}
+        }
+        desktopSinceRef.current = maxTs;
+        try {
+          window.sessionStorage?.setItem(seenKey, JSON.stringify([...desktopSeenIdsRef.current].slice(-60)));
+        } catch {}
+      } catch {}
+    };
+
+    let bgFlushTimer = null;
+    const onVisPoll = () => {
+      if (document.visibilityState === 'hidden') {
+        if (bgFlushTimer) clearTimeout(bgFlushTimer);
+        bgFlushTimer = setTimeout(() => { void pollDesktopInbox(); }, 1200);
+      } else {
+        void pollDesktopInbox();
+      }
+    };
+
+    const bootTimer = setTimeout(() => { void pollDesktopInbox(); }, 3000);
+    const interval = setInterval(() => { void pollDesktopInbox(); }, 20000);
+    document.addEventListener('visibilitychange', onVisPoll);
+    return () => {
+      active = false;
+      clearTimeout(bootTimer);
+      if (bgFlushTimer) clearTimeout(bgFlushTimer);
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisPoll);
+    };
+  }, [userId]);
 
   const isRecentlyDismissed = useCallback(() => {
     try {

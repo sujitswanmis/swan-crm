@@ -154,6 +154,23 @@ export async function createTaskPlannerItem(itemData, tenantId) {
         userName: payload.employee_name || undefined
       });
     } catch (_) {}
+
+    if (payload.status !== 'COMPLETED' && (payload.employee_id || payload.employee_email || payload.employee_name)) {
+      try {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        await triggerPushAlert({
+          userIds: payload.employee_id ? [payload.employee_id] : [],
+          emails: payload.employee_email ? [payload.employee_email] : [],
+          names: payload.employee_name ? [payload.employee_name] : [],
+          title: `🗓️ Task Planned: ${payload.title}`,
+          body: `Date: ${payload.planned_date}${payload.time_slot_start ? ` • ${payload.time_slot_start}` : ''}`,
+          url: '/task_planner',
+          tag: `planner-new-${id}`,
+          data: { type: 'task_planner_created', itemId: String(id) }
+        });
+      } catch (_) {}
+    }
+
     return { success: true, data };
   } catch (err) {
     console.error('Error creating task planner item:', err.message);
@@ -312,6 +329,28 @@ export async function updateTaskPlannerItem(id, updates, tenantId) {
         `Updated task planner "${data?.title || id}" (Status: ${data?.status || updates?.status || 'updated'})`
       );
     } catch (_) {}
+
+    if (
+      data?.status &&
+      !['COMPLETED', 'CANCELLED'].includes(String(data.status).toUpperCase()) &&
+      (updates?.employee_id || updates?.employee_email || updates?.planned_date || updates?.time_slot_start) &&
+      (data?.employee_id || data?.employee_email || data?.employee_name)
+    ) {
+      try {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        await triggerPushAlert({
+          userIds: data.employee_id ? [data.employee_id] : [],
+          emails: data.employee_email ? [data.employee_email] : [],
+          names: data.employee_name ? [data.employee_name] : [],
+          title: `🗓️ Task Updated: ${data.title}`,
+          body: `Date: ${data.planned_date}${data.time_slot_start ? ` • ${data.time_slot_start}` : ''}`,
+          url: '/task_planner',
+          tag: `planner-upd-${id}`,
+          data: { type: 'task_planner_updated', itemId: String(id) }
+        });
+      } catch (_) {}
+    }
+
     return { success: true, data };
   } catch (err) {
     console.error('Error updating task planner item:', err.message);
@@ -362,6 +401,23 @@ export async function carryForwardTask(id, targetDate, tenantId) {
     try {
       await logAuditAction('Carry Forward Task Planner', `Carried forward task "${data?.title || id}" to ${targetDate} (Count: ${nextCount})`);
     } catch (_) {}
+
+    if (data?.employee_id || data?.employee_email || data?.employee_name) {
+      try {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        await triggerPushAlert({
+          userIds: data.employee_id ? [data.employee_id] : [],
+          emails: data.employee_email ? [data.employee_email] : [],
+          names: data.employee_name ? [data.employee_name] : [],
+          title: `⏩ Task Carried Forward: ${data?.title || 'Planner Task'}`,
+          body: `Moved to ${targetDate} (Carry #${nextCount})`,
+          url: '/task_planner',
+          tag: `planner-cf-${id}`,
+          data: { type: 'task_planner_carried_forward', itemId: String(id), targetDate: String(targetDate || '') }
+        });
+      } catch (_) {}
+    }
+
     return { success: true, data };
   } catch (err) {
     console.error('Error carrying forward task:', err.message);

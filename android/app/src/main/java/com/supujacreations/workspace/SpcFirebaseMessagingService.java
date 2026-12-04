@@ -1,5 +1,6 @@
 package com.supujacreations.workspace;
 
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -55,21 +56,30 @@ public class SpcFirebaseMessagingService extends FirebaseMessagingService {
         } catch (Exception ignored) {}
     }
 
-    private void showAlertNotification(String title, String message, String route) {
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    public static void ensureAlertChannel(Context ctx) {
+        if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
             NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
                 "SPC Operational Alerts",
                 NotificationManager.IMPORTANCE_HIGH
             );
             channel.setDescription("SPC Workspace Tasks, Broadcasts, Interviews & Complaints Alerts");
+            channel.enableLights(true);
             channel.enableVibration(true);
             channel.setShowBadge(true);
+            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(channel);
-        }
+        } catch (Exception ignored) {}
+    }
+
+    private void showAlertNotification(String title, String message, String route) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+
+        ensureAlertChannel(this);
 
         Intent intent = new Intent(this, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -85,11 +95,7 @@ public class SpcFirebaseMessagingService extends FirebaseMessagingService {
         int notifId = (int) ((System.currentTimeMillis() % 900000L) + 100000L);
         PendingIntent pi = PendingIntent.getActivity(this, notifId, intent, flags);
 
-        int smallIconRes = getApplicationInfo().icon;
-        if (smallIconRes == 0) {
-            smallIconRes = android.R.drawable.ic_dialog_info;
-        }
-
+        int smallIconRes = R.drawable.ic_stat_notification;
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIconRes)
             .setContentTitle(title != null && !title.isEmpty() ? title : "SPC Workspace")

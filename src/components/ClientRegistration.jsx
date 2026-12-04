@@ -12,6 +12,7 @@ import { createClient } from '@/utils/supabase/client';
 import { ChevronDown, ChevronUp, Save, Briefcase, MapPin, User, FileText, CheckCircle2, Upload, Download, X, AlertTriangle, AlertCircle, Search, ChevronLeft, ChevronRight, Filter, UserPlus, Edit3, Trash2, Clock, History } from 'lucide-react';
 import Papa from 'papaparse';
 import { getTeamMembers } from '@/app/actions/team';
+import { notifyAssignedLead } from '@/app/actions/userAlerts';
 import { logAuditAction } from '@/app/actions/audit';
 import { recordImportBatch, getImportBatches } from '@/app/actions/dataImport';
 import BulkUploadHistoryView, { getBulkUploadSnapshot, mergeAndSaveBulkUploadCache } from '@/components/Registration/BulkUploadHistoryView';
@@ -1715,6 +1716,18 @@ export default function ClientRegistration({
               try {
                 await logAuditAction('Create Lead', `Created New Lead: ${cleanPayload.company || cleanPayload.name || 'Unknown'}`);
               } catch(e) { console.error('Audit Log failed', e); }
+
+              if (newLead?.assigned_to) {
+                notifyAssignedLead({
+                  leadId: newLead.id,
+                  leadRefId: newFormattedId,
+                  company: newLead.company || cleanPayload.company,
+                  name: newLead.name || cleanPayload.name,
+                  phone: newLead.phone || cleanPayload.phone,
+                  assignedTo: newLead.assigned_to,
+                  assignedBy: actor
+                }).catch(() => {});
+              }
 
               finalNewLeadObj = {
                 ...newLead,

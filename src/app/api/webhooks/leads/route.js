@@ -162,6 +162,28 @@ export async function POST(request) {
       }
     }
 
+    // 7. Non-blocking Mobile / Desktop Push Alert for New Inbound Lead
+    try {
+      const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const leadTenantId = newLead.tenant_id || '00000000-0000-0000-0000-000000000001';
+      const leadCompany = newLead.our_company || '';
+      const targetUserIds = newLead.assigned_to
+        ? [newLead.assigned_to]
+        : await resolveApproverUserIds({ tenantId: leadTenantId, company: leadCompany });
+      if (targetUserIds.length > 0) {
+        await triggerPushAlert({
+          userIds: targetUserIds,
+          tenantId: leadTenantId,
+          company: leadCompany,
+          title: `📥 New Inbound Lead: ${company || name || 'Website Visitor'}`,
+          body: `Source: ${source || 'Webhook'}${normalizedPhone || rawPhone ? ` • 📞 ${normalizedPhone || rawPhone}` : ''}`,
+          url: '/leads',
+          tag: `lead-webhook-${newLead.id}`,
+          data: { type: 'lead_webhook_created', leadId: String(newLead.id), leadRefId: String(leadRefId) }
+        });
+      }
+    } catch {}
+
     return NextResponse.json({
       success: true,
       status: 'created',

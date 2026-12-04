@@ -277,10 +277,17 @@ export function filterRouteNoiseAndCoarseJumps(waypoints, { rejectUnsupportedDet
     const cur = spikeFree[i];
     const curAcc = getAccuracyValue(cur);
     const curSpeed = Number(cur.speed || 0);
+    const anchorSpeed = Number(anchor.speed || 0);
+    const clusterOrigin = cluster[0];
     const distFromAnchor = haversineMeters(anchor.lat, anchor.lng, cur.lat, cur.lng);
+    const distFromOrigin = haversineMeters(clusterOrigin.lat, clusterOrigin.lng, cur.lat, cur.lng);
+    const anchorIsMoving = anchorSpeed >= 8;
+    const curIsMovingAway = curSpeed >= 8 && distFromAnchor > 10;
 
     let isStationaryCompoundOscillation = false;
     if (
+      !anchorIsMoving &&
+      !curIsMovingAway &&
       distFromAnchor > 32 &&
       distFromAnchor <= 65 &&
       (curSpeed <= 3 || (curAcc != null && curAcc >= 20 && curSpeed <= 12))
@@ -304,14 +311,17 @@ export function filterRouteNoiseAndCoarseJumps(waypoints, { rejectUnsupportedDet
     }
 
     const staysStationary =
-      (distFromAnchor <= 32 && (curSpeed <= 5 || distFromAnchor <= 25)) ||
-      isStationaryCompoundOscillation;
+      !anchorIsMoving &&
+      !curIsMovingAway &&
+      ((distFromAnchor <= 32 && distFromOrigin <= 45 && (curSpeed <= 5 || distFromAnchor <= 25)) ||
+        isStationaryCompoundOscillation);
 
     if (staysStationary) {
       cluster.push(cur);
       const anchorAcc = getAccuracyValue(anchor);
       if (
         distFromAnchor <= 32 &&
+        distFromOrigin <= 15 &&
         curAcc != null &&
         (anchorAcc == null || curAcc < anchorAcc)
       ) {
@@ -450,7 +460,7 @@ async function fetchOsrmMatchChunk(chunk, { wideFallback = false, rejectUnsuppor
     })
     .join(';');
 
-  const cacheKey = `${rejectUnsupportedDetours ? 'guarded-v3:' : ''}${wideFallback ? 'W' : 'T'}:${coordStr}|${radiusStr}`;
+  const cacheKey = `${rejectUnsupportedDetours ? 'guarded-v4:' : ''}${wideFallback ? 'W' : 'T'}:${coordStr}|${radiusStr}`;
   if (osrmChunkCache.has(cacheKey)) {
     return osrmChunkCache.get(cacheKey);
   }
@@ -509,20 +519,24 @@ async function fetchOsrmMatchChunk(chunk, { wideFallback = false, rejectUnsuppor
         // service-lane riders laterally across a divider (>=12-18m) onto the opposite lane.
         // When crisp moving GPS points prove the actual side ridden, preserve raw GPS geometry.
         const crispMovingPts = chunk.filter(
-          (p) => p?.accuracy_meters != null && Number(p.accuracy_meters) <= 18 && Number(p.speed || 0) >= 5
+          (p) => p?.accuracy_meters != null && Number(p.accuracy_meters) <= 18 && Number(p.speed || 0) >= 10
         );
-        if (crispMovingPts.length >= 1) {
+        if (crispMovingPts.length >= 2) {
           let sumShift = 0;
-          let maxShift = 0;
-          let shifted12Count = 0;
+          let minShift = Infinity;
+          let shifted13Count = 0;
           for (const pt of crispMovingPts) {
             const perpMeters = pointToPolylineDistanceMeters(pt.lat, pt.lng, coords);
             sumShift += perpMeters;
-            if (perpMeters > maxShift) maxShift = perpMeters;
-            if (perpMeters >= 12) shifted12Count++;
+            if (perpMeters < minShift) minShift = perpMeters;
+            if (perpMeters >= 13) shifted13Count++;
           }
           const avgShift = sumShift / crispMovingPts.length;
-          if (avgShift >= 12 || (maxShift >= 18 && shifted12Count >= Math.min(2, crispMovingPts.length))) {
+          const sustainedWrongSide =
+            crispMovingPts.length >= 3
+              ? avgShift >= 14 && shifted13Count >= Math.ceil(crispMovingPts.length * 0.6)
+              : minShift >= 15 && avgShift >= 16;
+          if (sustainedWrongSide) {
             return null;
           }
         }

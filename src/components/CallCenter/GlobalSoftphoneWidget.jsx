@@ -149,7 +149,7 @@ if (typeof window !== 'undefined') {
   window.__crm_stop_all_ringing = (room) => globalRingController.stop(room);
 }
 
-const SOFTPHONE_VERSION = 'v2.23';
+const SOFTPHONE_VERSION = 'v2.24';
 
 const LAUNCHER_STATE_EVENT = 'crm:softphone-launcher-state';
 const LAUNCHER_REQUEST_EVENT = 'crm:softphone-launcher-request';
@@ -1883,7 +1883,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
 
   // Global direct dial listener for table click-to-call actions
   useEffect(() => {
-    const handleMakeCallEvent = (e) => {
+    const handleMakeCallEvent = (e, startDesktopLeadCall = false) => {
       const selection = e?.detail?.contactRef ? e.detail : null;
       if (selection && (selection.viewer !== userId || (selection.tenantId || null) !== (tenantId || null) ||
           selection.branch !== adminCompanyFilter || typeof selection.contactRef !== 'string' ||
@@ -1912,11 +1912,11 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
         contactRef: selection.contactRef, roomName: selection.roomName, display: selection.display,
         name: typeof selection.name === 'string' ? selection.name.slice(0, 120) : '', branch: selection.branch,
       } : { number: number.slice(-10) };
-      if (selection?.startImmediately === true) {
+      if (selection?.startImmediately === true || startDesktopLeadCall) {
         directChoiceRef.current = null;
         directCallOriginRef.current = null;
         setDirectCallChoice(null);
-        void handleStartCallRef.current(null, null, {
+        void handleStartCallRef.current(null, target.number ?? null, {
           ...target, method: callingMode === 'mobile' ? 'mobile' : 'browser_webrtc',
           scope: directChoiceScope,
         });
@@ -1933,8 +1933,15 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     };
 
     window.addEventListener('crm:make-call', handleMakeCallEvent);
-    window.__crm_direct_call = (num) => {
-      handleMakeCallEvent({ detail: { number: num } });
+    window.__crm_direct_call = (num, options) => {
+      const device = window.navigator;
+      const startDesktopLeadCall = options?.source === 'lead-data' && !(
+        device.userAgentData?.mobile === true ||
+        device.userAgentData?.platform === 'Android' ||
+        /Android|iPhone|iPad|iPod|Mobi/i.test(device.userAgent) ||
+        (device.platform === 'MacIntel' && device.maxTouchPoints > 1)
+      );
+      handleMakeCallEvent({ detail: { number: num } }, startDesktopLeadCall);
     };
 
     return () => {

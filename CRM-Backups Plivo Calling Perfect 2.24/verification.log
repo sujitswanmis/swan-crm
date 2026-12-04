@@ -1,0 +1,18 @@
+CRM Softphone v2.24 backup verification
+Captured 2026-12-04T22:53:16+05:30 (Asia/Kolkata)
+Git HEAD b01aad7071a4c91d479b2549c2e179ce8f695a86
+Workspace CRM package 2.5.1513
+Git HEAD CRM package 2.5.1500
+Source files 122
+ZIP entries 123
+ZIP SHA-256 8eff5314bd5b9908f329a0fc162fd9ad0fbac91a471a977f41b7d808551709ad
+
+PASS Captured v2.24 widget version, AGENTS.md lock, and Lead Data direct-call wiring.
+PASS ZIP inventory, embedded manifest, entry sizes, and all source SHA-256 hashes.
+PASS Each captured source matched the working tree before artifact creation.
+
+Calling and Plivo regression tests: 213 run, 212 passed, 1 failed.
+The existing CRM header-launcher source assertion fails. The committed test reproduces this result against the workspace CRMContainer.
+The wider set of tests listed in the v2.23 manifest: 280 run, 246 passed, 34 failed.
+The wider run includes Call Admin and follow-on fixture failures. One representative failure is the missing @/lib/saasSeatLimits mock. The same header-launcher assertion also fails in this run.
+Automated checks used local fixtures. Carrier calls were outside the backup verification.

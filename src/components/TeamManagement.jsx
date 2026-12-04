@@ -1038,7 +1038,8 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
       can_manage_settings: user.can_manage_settings === true || existingAccess.can_manage_settings === true,
       can_manage_column_data: user.can_manage_column_data === true || existingAccess.can_manage_column_data === true,
       can_claim_unassigned: user.can_claim_unassigned === true || existingAccess.can_claim_unassigned === true,
-      can_bulk_actions: user.can_bulk_actions === true || existingAccess.can_bulk_actions === true
+      can_bulk_actions: user.can_bulk_actions === true || existingAccess.can_bulk_actions === true,
+      require_lead_work_checkin: existingAccess.require_lead_work_checkin !== false
     });
     setAccessSearchQuery('');
     setExpandedModules({});
@@ -3250,10 +3251,13 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
                         { key: 'can_manage_settings', label: '⚙️ Edit CRM Pipeline Config', desc: 'Allows modifying stages, sources, and system preferences' },
                         { key: 'can_manage_column_data', label: '🛠️ Column Data Manager & Bulk Edit Power', desc: 'Allows bulk updating column values and find-and-replace across lead reports' },
                         { key: 'allow_multi_punch', label: '🔄 Multiple Punch In/Out Power (Multi-Punch Duty)', desc: 'Allows employee to punch in and out multiple times a day (for field/split shifts). Default is strict 1-time punch.' },
-                        { key: 'can_decrease_recruiter_stage', label: '📉 Demote / Decrease Recruiter Stage Power', desc: 'Allows demoting, reverting, or decreasing candidate stages backwards (e.g. S08 to S07/S06). Normal recruiters can only advance forward.' }
+                        { key: 'can_decrease_recruiter_stage', label: '📉 Demote / Decrease Recruiter Stage Power', desc: 'Allows demoting, reverting, or decreasing candidate stages backwards (e.g. S08 to S07/S06). Normal recruiters can only advance forward.' },
+                        { key: 'require_lead_work_checkin', label: '⏱️ Lead Check-In / Check-Out Required (Default ON)', desc: 'Requires employee to Check-In inside Lead Update History before updating status, remarks, follow-ups or details. Turn OFF to allow direct updates without Check-In.', defaultOn: true }
                       ];
 
-                      return powersList.map(p => (
+                      return powersList.map(p => {
+                        const isPowerChecked = isUserAdmin || (p.defaultOn ? accessForm[p.key] !== false : accessForm[p.key] === true);
+                        return (
                         <label 
                           key={p.key} 
                           style={{ 
@@ -3263,14 +3267,14 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
                             padding: '0.65rem 0.75rem',
                             borderRadius: '6px',
                             border: '1px solid var(--border-light)',
-                            backgroundColor: accessForm[p.key] === true ? 'var(--nav-active-bg)' : 'var(--bg-primary)',
+                            backgroundColor: isPowerChecked ? 'var(--nav-active-bg)' : 'var(--bg-primary)',
                             cursor: isUserAdmin ? 'default' : 'pointer',
                             transition: 'all 0.15s ease'
                           }}
                         >
                           <input 
                             type="checkbox" 
-                            checked={isUserAdmin || accessForm[p.key] === true} 
+                            checked={isPowerChecked} 
                             onChange={(e) => setAccessForm(prev => ({ ...prev, [p.key]: e.target.checked }))}
                             disabled={isUserAdmin}
                             style={{ width: '1.1rem', height: '1.1rem', accentColor: 'var(--accent-color)', marginTop: '0.15rem', flexShrink: 0 }}
@@ -3280,7 +3284,8 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
                             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.1rem', lineHeight: '1.25' }}>{p.desc}</div>
                           </div>
                         </label>
-                      ));
+                      );
+                      });
                     })()}
                   </div>
                 </div>

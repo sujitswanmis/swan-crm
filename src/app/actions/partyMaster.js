@@ -2826,7 +2826,7 @@ export async function bulkUpdatePartyS07Teams(payload = {}) {
     const [{ data: partyRows, error: partyErr }, { data: existingTeamRows }] = await Promise.all([
       adminClient
         .from('party_master')
-        .select('id, tenant_id, firm_name, party_universal_code, our_company, business_nature, onboarding_stage, party_status')
+        .select('id, tenant_id, firm_name, party_universal_code, source_lead_id, business_nature, onboarding_stage, party_status')
         .eq('tenant_id', targetTenantUuid)
         .in('id', uniquePartyIds),
       adminClient
@@ -2838,6 +2838,37 @@ export async function bulkUpdatePartyS07Teams(payload = {}) {
 
     if (partyErr) {
       throw new Error(partyErr.message || 'Could not load target parties.');
+    }
+
+    const extractCodeBranch = (code) => {
+      const parts = String(code || '').trim().split('-');
+      if (parts.length >= 3 && /^[A-Za-z][A-Za-z0-9_]*$/.test(parts[1])) {
+        return parts[1].toUpperCase();
+      }
+      return '';
+    };
+
+    const parsedMetaById = new Map();
+    const missingCompanyLeadIds = [];
+    for (const p of partyRows || []) {
+      const meta = parsePartyMeta(p.business_nature);
+      parsedMetaById.set(p.id, meta);
+      if (!meta.our_company && !extractCodeBranch(p.party_universal_code) && p.source_lead_id) {
+        missingCompanyLeadIds.push(p.source_lead_id);
+      }
+    }
+
+    const leadCompanyById = new Map();
+    if (missingCompanyLeadIds.length > 0) {
+      try {
+        const { data: leadRows } = await adminClient
+          .from('leads')
+          .select('id, our_company')
+          .in('id', Array.from(new Set(missingCompanyLeadIds)));
+        for (const l of leadRows || []) {
+          if (l.our_company) leadCompanyById.set(l.id, l.our_company);
+        }
+      } catch (_) {}
     }
 
     const partyById = new Map((partyRows || []).map(p => [p.id, p]));
@@ -2858,8 +2889,12 @@ export async function bulkUpdatePartyS07Teams(payload = {}) {
         continue;
       }
 
-      const existingMeta = parsePartyMeta(party.business_nature);
-      const rawCompany = party.our_company || existingMeta.our_company || (isSwanWorkspace ? 'NSMLR' : '');
+      const existingMeta = parsedMetaById.get(pid) || {};
+      const rawCompany =
+        existingMeta.our_company ||
+        extractCodeBranch(party.party_universal_code) ||
+        (party.source_lead_id ? leadCompanyById.get(party.source_lead_id) : '') ||
+        (isSwanWorkspace ? 'NSMLR' : '');
       if (rawCompany && !matchesEntityBranchScope(rawCompany, branchAccess, 'All')) {
         errors.push(`"${party.firm_name}": Outside your assigned branch scope.`);
         continue;

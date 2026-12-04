@@ -785,28 +785,13 @@ export default function CRMContainer({
     return null;
   });
   const stagePreviewStateRef = useRef(null);
-  const [leads, setLeads] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const fast = getFastLeadsSnapshot(userId, { userCompany, userRole, stageKey: initialLeadStage });
-      if (Array.isArray(fast) && fast.length > 0) return fast;
-    }
-    return [];
-  });
-  const [rawLeads, setRawLeads] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const fast = getFastLeadsSnapshot(userId, { userCompany, userRole, stageKey: initialLeadStage });
-      if (Array.isArray(fast) && fast.length > 0) return fast;
-    }
-    return [];
-  });
+  const [initialLeadSnapshot] = useState(() => getFastLeadsSnapshot(userId, {
+    userCompany, userRole, stageKey: initialLeadStage, displayFields: true
+  }));
+  const [leads, setLeads] = useState(initialLeadSnapshot);
+  const [rawLeads, setRawLeads] = useState(initialLeadSnapshot);
   const rawLeadsRef = useRef([]);
-  const [loadingLeads, setLoadingLeads] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const fast = getFastLeadsSnapshot(userId, { userCompany, userRole, stageKey: initialLeadStage });
-      if (Array.isArray(fast) && fast.length > 0) return false;
-    }
-    return true;
-  });
+  const [loadingLeads, setLoadingLeads] = useState(initialLeadSnapshot.length === 0);
 
   // Ensure browser address bar displays /home when landing on root or home tab
   useEffect(() => {
@@ -836,7 +821,7 @@ export default function CRMContainer({
         }
       } catch (_e) {}
     }
-    const fast = getFastLeadsSnapshot(userId, { userCompany, userRole, stageKey: effectiveStage });
+    const fast = getFastLeadsSnapshot(userId, { userCompany, userRole, stageKey: effectiveStage, displayFields: true });
     if (Array.isArray(fast) && fast.length > 0) {
       setRawLeads(fast);
       setLeads(fast);
@@ -844,19 +829,30 @@ export default function CRMContainer({
       setLoadingLeads(false);
       markLeadStartupTiming('preview-restored', { source: 'web-storage', count: fast.length });
     } else {
-      getLocalLeadsPreview(userCompany, userRole, effectiveStage).then(preview => {
-        if (!active || rawLeadsRef.current?.length > 0 || preview.length === 0) return;
-        setRawLeads(preview);
-        setLeads(preview);
-        rawLeadsRef.current = preview;
+      getLocalLeadsPreview(userCompany, userRole, effectiveStage, { displayFields: true }).then(preview => {
+        if (!active || rawLeadsRef.current?.length > 0) return;
+        let rows = preview;
+        if (rows.length === 0 && window.navigator?.onLine === false) {
+          // Keep old cached rows accessible offline while the canonical cache is read.
+          rows = getFastLeadsSnapshot(userId, { userCompany, userRole, stageKey: effectiveStage })
+            .map(lead => ({ ...lead, __legacyLeadPreview: true }));
+        }
+        if (rows.length === 0) return;
+        setRawLeads(rows);
+        setLeads(rows);
+        rawLeadsRef.current = rows;
         setLoadingLeads(false);
-        saveFastLeadsSnapshot(preview, userId, { userCompany, userRole, stageKey: effectiveStage });
-        markLeadStartupTiming('preview-restored', { source: 'indexeddb', count: preview.length });
+        if (preview.length > 0) {
+          saveFastLeadsSnapshot(preview, userId, { userCompany, userRole, stageKey: effectiveStage, displayFields: true });
+        }
+        markLeadStartupTiming('preview-restored', { source: preview.length ? 'indexeddb' : 'legacy-web-storage', count: rows.length });
       }).catch(() => {});
     }
     return () => { active = false; };
   }, [userId, userCompany, userRole, initialLeadStage]);
   const [teamMembers, setTeamMembers] = useState([]);
+  const leadPreviewRoster = useRef(null);
+  const leadPreviewRosterScope = JSON.stringify([userId, effectiveTenantId, userCompany]);
   const reportingLeadTeam = useMemo(() => getReportingTeam(teamMembers, {
     user_id: userId, email: userEmail, emp_name: userName
   }), [teamMembers, userId, userEmail, userName]);
@@ -2276,6 +2272,18 @@ export default function CRMContainer({
         } else if (response?.data) {
           setTeamMembers(response.data);
         }
+        const members = Array.isArray(response) ? response : response?.data;
+        if (Array.isArray(members)) {
+          const employeeNames = new Map();
+          for (const member of members) {
+            const name = typeof member?.emp_name === 'string' ? member.emp_name.trim() : '';
+            if (!name) continue;
+            for (const key of [member.user_id, member.id, member.emp_name, member.email]) {
+              if (key) employeeNames.set(key, name);
+            }
+          }
+          leadPreviewRoster.current = { scope: leadPreviewRosterScope, employeeNames };
+        }
       } catch (error) {
         console.error("Failed to load team members:", error);
       }
@@ -2296,7 +2304,7 @@ export default function CRMContainer({
       client.removeChannel(channel);
       window.removeEventListener('focus', scheduleRefresh);
     };
-  }, [userId, userCompany, effectiveTenantId]);
+  }, [userId, userCompany, effectiveTenantId, leadPreviewRosterScope]);
   
   const loadLeadsRef = useRef(null);
   const leadSyncInFlightRef = useRef(false);
@@ -2345,8 +2353,8 @@ export default function CRMContainer({
       const preview = stagePreviewStateRef.current;
       if (!preview?.stageKey || !preview.leads.length || preview.userId !== userId ||
         preview.userCompany !== userCompany || preview.userRole !== userRole) return;
-      saveFastLeadsSnapshot(preview.leads, userId, { userCompany, userRole, stageKey: preview.stageKey });
-      saveLocalLeadsPreview(preview.leads, generation, userCompany, userRole, preview.stageKey).catch(() => {});
+      saveFastLeadsSnapshot(preview.leads, userId, { userCompany, userRole, stageKey: preview.stageKey, displayFields: true });
+      saveLocalLeadsPreview(preview.leads, generation, userCompany, userRole, preview.stageKey, { displayFields: true }).catch(() => {});
     };
 
     async function loadLeads(forceFull = false) {
@@ -2383,6 +2391,7 @@ export default function CRMContainer({
             const cacheContext = { userId, userCompany, userRole };
             const canRestoreCache = matchesLeadCacheContext(cacheMeta, cacheContext);
             localCachedLeads = await getLocalLeads({
+              displayFields: true, userCompany, userRole,
               onPreview: preview => {
                 if (!effectActive || !canRestoreCache || networkPublished || rawLeadsRef.current?.length > 0 || preview.length === 0) return;
                 const firstLeads = preview.sort(sortLeadsByDateDesc);
@@ -2390,7 +2399,7 @@ export default function CRMContainer({
                 setRawLeads(firstLeads);
                 setSyncLoadedCount(firstLeads.length);
                 setLoadingLeads(false);
-                saveFastLeadsSnapshot(firstLeads, userId, { userCompany, userRole });
+                saveFastLeadsSnapshot(firstLeads, userId, { userCompany, userRole, displayFields: true });
               }
             });
             if (!effectActive) return;
@@ -2404,8 +2413,8 @@ export default function CRMContainer({
               setSyncLoadedCount(restored.length);
               setLoadingLeads(false);
               markLeadStartupTiming('full-cache-restored', { count: restored.length });
-              saveFastLeadsSnapshot(restored, userId, { userCompany, userRole });
-              saveLocalLeadsPreview(restored, cacheMeta?.generation, userCompany, userRole).catch(() => {});
+              saveFastLeadsSnapshot(restored, userId, { userCompany, userRole, displayFields: true });
+              saveLocalLeadsPreview(restored, cacheMeta?.generation, userCompany, userRole, undefined, { displayFields: true }).catch(() => {});
             } else {
               // Keep current view if fast cache already populated in memory
               setLoadingLeads(rawLeadsRef.current && rawLeadsRef.current.length > 0 ? false : true);
@@ -2791,7 +2800,7 @@ export default function CRMContainer({
           rawLeadsRef.current = finalMerged;
           setSyncLoadedCount(finalMerged.length);
 
-          saveFastLeadsSnapshot(finalMerged, userId, { userCompany, userRole });
+          saveFastLeadsSnapshot(finalMerged, userId, { userCompany, userRole, displayFields: true });
 
           // Fast selective persistence: Only upsert changed leads (takes ~50ms instead of 10s for 45k leads)
           try {
@@ -2812,7 +2821,7 @@ export default function CRMContainer({
             }));
             localStorage.setItem('crm_last_lead_sync_timestamp', syncStartedAt);
             refreshStagePreview(cacheMeta.generation);
-            saveLocalLeadsPreview(finalMerged, cacheMeta.generation, userCompany, userRole).catch(() => {});
+            saveLocalLeadsPreview(finalMerged, cacheMeta.generation, userCompany, userRole, undefined, { displayFields: true }).catch(() => {});
           } catch (e) {
             console.warn("Failed to upsert delta leads locally:", e);
           }
@@ -2840,7 +2849,7 @@ export default function CRMContainer({
           }
           setSyncLoadedCount(rawLeadsRef.current.length);
           setLoadingLeads(false);
-          saveFastLeadsSnapshot(rawLeadsRef.current, userId, { userCompany, userRole });
+          saveFastLeadsSnapshot(rawLeadsRef.current, userId, { userCompany, userRole, displayFields: true });
           // Publish the new cache generation only after the complete write.
 
           // 2. Fetch remaining pages of leads in parallel batches of 5 (High Concurrency Background Sync)
@@ -2904,8 +2913,8 @@ export default function CRMContainer({
                 }));
                 localStorage.setItem('crm_last_lead_sync_timestamp', syncStartedAt);
                 refreshStagePreview(syncStartedAt);
-                saveFastLeadsSnapshot(finalLeads, userId, { userCompany, userRole });
-                saveLocalLeadsPreview(finalLeads, syncStartedAt, userCompany, userRole).catch(() => {});
+                saveFastLeadsSnapshot(finalLeads, userId, { userCompany, userRole, displayFields: true });
+                saveLocalLeadsPreview(finalLeads, syncStartedAt, userCompany, userRole, undefined, { displayFields: true }).catch(() => {});
               } catch (e) {}
             } else {
               console.warn('Full lead cache write did not complete; next load will retry full sync');
@@ -3309,6 +3318,8 @@ export default function CRMContainer({
   const [userRecruiterAlerts, setUserRecruiterAlerts] = useState([]);
   const [userComplaintAlerts, setUserComplaintAlerts] = useState([]);
   const [userBroadcastAlerts, setUserBroadcastAlerts] = useState([]);
+  const [userTaskPlannerAlerts, setUserTaskPlannerAlerts] = useState([]);
+  const [userOrderDeskAlerts, setUserOrderDeskAlerts] = useState([]);
   const userChecklistSlotsRef = useRef(userChecklistSlots);
   useEffect(() => {
     userChecklistSlotsRef.current = userChecklistSlots;
@@ -3332,9 +3343,26 @@ export default function CRMContainer({
     const preview = getLeadStagePreview(leads, leadsFilterStage);
     stagePreviewStateRef.current = { stageKey: leadsFilterStage, leads: preview, userId, userCompany, userRole };
     if (preview.length === 0) return;
-    saveFastLeadsSnapshot(preview, userId, { userCompany, userRole, stageKey: leadsFilterStage });
-    saveLocalLeadsPreview(preview, undefined, userCompany, userRole, leadsFilterStage).catch(() => {});
-  }, [leads, leadsFilterStage, activeTab, userId, userCompany, userRole]);
+    const roster = leadPreviewRoster.current;
+    const options = { displayFields: true,
+      employeeNames: roster?.scope === leadPreviewRosterScope ? roster.employeeNames : undefined };
+    saveFastLeadsSnapshot(preview, userId, { userCompany, userRole, stageKey: leadsFilterStage, ...options });
+    saveLocalLeadsPreview(preview, undefined, userCompany, userRole, leadsFilterStage, options).catch(() => {});
+  }, [leads, leadsFilterStage, activeTab, userId, userCompany, userRole, leadPreviewRosterScope]);
+
+  useEffect(() => {
+    const roster = leadPreviewRoster.current;
+    if (activeTab !== 'leads' || !hasLeadsAccess || !userId || roster?.scope !== leadPreviewRosterScope) return;
+    // The roster and lead sync finish independently. Enrich only the already scoped, bounded snapshots.
+    const stageKeys = leadsFilterStage ? [undefined, leadsFilterStage] : [undefined];
+    for (const stageKey of stageKeys) {
+      const context = { userCompany, userRole, stageKey, displayFields: true };
+      const preview = getFastLeadsSnapshot(userId, context);
+      if (preview.length > 0) {
+        saveFastLeadsSnapshot(preview, userId, { ...context, employeeNames: roster.employeeNames });
+      }
+    }
+  }, [activeTab, hasLeadsAccess, userId, userCompany, userRole, leadPreviewRosterScope, teamMembers, isSyncing, leadsFilterStage]);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
 
   // Global Keyboard shortcut for Intelligent Spotlight Search (Cmd+K / Ctrl+K)
@@ -3885,7 +3913,7 @@ export default function CRMContainer({
     }
   }, [moduleAccess, userRole, activeTab, isMasterAdmin, effectiveTenantEntitlements, effectiveTenantId, userEmail]);
 
-  const handleTabChange = (tabId) => {
+  const handleTabChange = (tabId, explicitSubTab = null) => {
     if (tabId === 'ai' && activeTab !== 'ai') {
       const requestId = ++screenCaptureRequestRef.current;
       setLastScreenCapture(null);
@@ -4006,7 +4034,11 @@ export default function CRMContainer({
 
     if (tabId === 'calladmin') {
       setActiveTab('calladmin');
-      const targetSub = callAdminSubTab || 'agents';
+      const targetSub = explicitSubTab || callAdminSubTab || 'agents';
+      if (explicitSubTab) {
+        setCallAdminSubTab(targetSub);
+        setCallAdminMenuExpanded(true);
+      }
       window.history.pushState(null, '', `/calladmin?tab=${targetSub}`);
       if (window.innerWidth <= 768) {
         setIsSidebarOpen(false);
@@ -4016,8 +4048,12 @@ export default function CRMContainer({
 
     if (tabId === 'party') {
       setActiveTab('party');
-      const targetSub = partySubTab || 's00';
-      const cleanTarget = (targetSub === 'r03' || targetSub === 'party-master-report') ? 'report' : targetSub;
+      const rawSub = explicitSubTab || partySubTab || 's00';
+      const cleanTarget = (rawSub === 'r03' || rawSub === 'party-master-report') ? 'report' : rawSub;
+      if (explicitSubTab) {
+        setPartySubTab(cleanTarget);
+        setPartyMenuExpanded(true);
+      }
       window.history.pushState(null, '', `/party/${cleanTarget}`);
       if (window.innerWidth <= 768) {
         setIsSidebarOpen(false);
@@ -4027,7 +4063,11 @@ export default function CRMContainer({
 
     if (tabId === 'channel_ops' || tabId === 'channel-operations') {
       setActiveTab('channel_ops');
-      const targetSub = channelOpsSubTab || 'frequency_rules';
+      const targetSub = explicitSubTab || channelOpsSubTab || 'frequency_rules';
+      if (explicitSubTab) {
+        setChannelOpsSubTab(targetSub);
+        setChannelOpsMenuExpanded(true);
+      }
       window.history.pushState(null, '', `/channel-operations/${targetSub}`);
       if (window.innerWidth <= 768) {
         setIsSidebarOpen(false);
@@ -4105,6 +4145,10 @@ export default function CRMContainer({
     }
 
     if (tabId === 'settings') {
+      if (explicitSubTab) {
+        handleSettingSubTabChange(explicitSubTab);
+        return;
+      }
       setActiveTab('settings');
       const targetSub = currentSettingSubTab || 'business';
       window.history.pushState(null, '', `/settings/${targetSub}`);
@@ -4116,7 +4160,11 @@ export default function CRMContainer({
 
     if (tabId === 'field_force' || tabId === 'field-force') {
       setActiveTab('field_force');
-      const targetSub = fieldForceSubTab || 'mobile_dashboard';
+      const targetSub = explicitSubTab ? resolveFieldForceSubTab(explicitSubTab) : (fieldForceSubTab || 'mobile_dashboard');
+      if (explicitSubTab) {
+        setFieldForceSubTab(targetSub);
+        setFieldForceMenuExpanded(true);
+      }
       window.history.pushState(null, '', `/field_force?tab=${targetSub}`);
       if (window.innerWidth <= 768) {
         setIsSidebarOpen(false);
@@ -4126,7 +4174,11 @@ export default function CRMContainer({
 
     if (tabId === 'attendance') {
       setActiveTab('attendance');
-      const targetSub = attendanceSubTab || 'my_attendance';
+      const targetSub = explicitSubTab ? resolveAttendanceSubTab(explicitSubTab) : (attendanceSubTab || 'my_attendance');
+      if (explicitSubTab) {
+        setAttendanceSubTab(targetSub);
+        setAttendanceMenuExpanded(true);
+      }
       window.history.pushState(null, '', `/attendance?tab=${targetSub}`);
       if (window.innerWidth <= 768) {
         setIsSidebarOpen(false);
@@ -4136,12 +4188,24 @@ export default function CRMContainer({
 
     if (tabId === 'task_planner') {
       setActiveTab('task_planner');
-      const targetSub = taskPlannerSubTab || 'day';
+      const targetSub = explicitSubTab || taskPlannerSubTab || 'day';
+      if (explicitSubTab) {
+        setTaskPlannerSubTab(targetSub);
+        setTaskPlannerMenuExpanded(true);
+      }
       window.history.pushState(null, '', `/task_planner?tab=${targetSub}`);
       if (window.innerWidth <= 768) {
         setIsSidebarOpen(false);
       }
       return;
+    }
+
+    if (tabId === 'checklist' && explicitSubTab) {
+      setChecklistSubTab(explicitSubTab);
+      setChecklistMenuExpanded(true);
+    } else if (tabId === 'delegation' && explicitSubTab) {
+      setDelegationSubTab(explicitSubTab);
+      setDelegationMenuExpanded(true);
     }
 
     setActiveTab(tabId);
@@ -4170,25 +4234,57 @@ export default function CRMContainer({
           ? new URL(clean)
           : new URL(clean.startsWith('/') ? clean : `/${clean}`, window.location.origin);
         if (parsed.origin !== window.location.origin) return;
-        const seg = parsed.pathname.replace(/^\/+|\/+$/g, '').split('/')[0]?.toLowerCase() || 'home';
+        const parts = parsed.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+        const seg0 = (parts[0] || 'home').toLowerCase();
+        const seg1 = (parts[1] || '').toLowerCase();
+        const subParam = (
+          parsed.searchParams.get('tab')
+          || parsed.searchParams.get('subtab')
+          || parsed.searchParams.get('step')
+          || seg1
+          || ''
+        ).trim().toLowerCase();
+
+        const aliasMap = {
+          'channel-operations': 'channel_ops',
+          'field-force': 'field_force',
+          'task-planner': 'task_planner',
+          'call-admin': 'calladmin',
+          'user-management': 'user_management_new',
+          'location-master': 'location_master',
+          'workflow': 'workplace'
+        };
+        const mapped = aliasMap[seg0] || seg0;
         const validTabs = new Set([
-          'home', 'dashboard', 'leads', 'checklist', 'delegation', 'attendance',
-          'recruiter', 'channel_ops', 'field_force', 'settings', 'party', 'callcenter'
+          'home', 'dashboard', 'analytics', 'scorecard', 'overview', 'pipeline', 'lead-data',
+          'leads', 'registration', 'report', 'checklist', 'delegation', 'task_planner',
+          'attendance', 'recruiter', 'joining', 'channel_ops', 'party', 'field_force',
+          'workplace', 'callcenter', 'calladmin', 'aicallcenter', 'ai', 'new_swan_ai',
+          'aiadmin', 'aiknowledgebase', 'mrp', 'mrp_against', 'team', 'user_management_new',
+          'location_master', 'settings'
         ]);
-        const mapped = seg === 'channel-operations' ? 'channel_ops' : (seg === 'field-force' ? 'field_force' : seg);
         if (validTabs.has(mapped)) {
-          handleTabChangeRef.current(mapped);
+          setShowNotifications(false);
+          handleTabChangeRef.current(mapped, subParam || null);
         }
       } catch {}
     };
 
-    try {
-      const pending = window.localStorage?.getItem('spc_pending_notification_route');
-      if (pending) {
-        window.localStorage.removeItem('spc_pending_notification_route');
-        navigateFromRawUrl(pending);
-      }
-    } catch {}
+    const consumePendingNotificationRoute = () => {
+      try {
+        const pending = window.localStorage?.getItem('spc_pending_notification_route');
+        if (pending) {
+          window.localStorage.removeItem('spc_pending_notification_route');
+          navigateFromRawUrl(pending);
+        }
+      } catch {}
+    };
+
+    consumePendingNotificationRoute();
+    const retryTimers = [
+      window.setTimeout(consumePendingNotificationRoute, 700),
+      window.setTimeout(consumePendingNotificationRoute, 2000)
+    ];
 
     const onNativeRoute = (e) => {
       navigateFromRawUrl(e?.detail?.url || e?.detail?.route || '');
@@ -4198,11 +4294,21 @@ export default function CRMContainer({
         navigateFromRawUrl(e.data.url || '');
       }
     };
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState !== 'hidden') {
+        consumePendingNotificationRoute();
+      }
+    };
 
     window.addEventListener('spc_native_route', onNativeRoute);
+    window.addEventListener('focus', onVisibilityOrFocus);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
     navigator.serviceWorker?.addEventListener?.('message', onSwMessage);
     return () => {
+      retryTimers.forEach((id) => window.clearTimeout(id));
       window.removeEventListener('spc_native_route', onNativeRoute);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
       navigator.serviceWorker?.removeEventListener?.('message', onSwMessage);
     };
   }, []);
@@ -5046,6 +5152,7 @@ export default function CRMContainer({
     details = '',
     dueTime = '',
     targetTab = 'leads',
+    targetSubTab = null,
     rawItem = null,
     isUrgent = false,
     forcePopupStyle = null
@@ -5086,13 +5193,15 @@ export default function CRMContainer({
         delegation: '/delegation',
         checklist: '/checklist',
         recruiter: '/recruiter',
-        complaint: '/channel_ops',
+        complaint: '/channel_ops?tab=complaints',
         lead: '/leads',
+        task_planner: '/task_planner',
+        order_desk: '/channel_ops?tab=order_followup',
         test: '/settings'
       };
       const routeUrl = routeMap[type] || (targetTab ? `/${targetTab}` : '/home');
       dispatchDesktopNotification(title, `${subtitle ? subtitle + ' - ' : ''}${details || ''}`, () => {
-        if (targetTab) handleTabChange(targetTab);
+        if (targetTab) handleTabChange(targetTab, targetSubTab);
       }, routeUrl);
     }
 
@@ -5104,16 +5213,16 @@ export default function CRMContainer({
 
     if (style === 'corner_toast') {
       if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-      setActiveCornerToast({ id, type, title, subtitle, details, dueTime, targetTab, rawItem });
+      setActiveCornerToast({ id, type, title, subtitle, details, dueTime, targetTab, targetSubTab, rawItem });
       toastTimeoutRef.current = setTimeout(() => setActiveCornerToast(null), 9000);
     } else if (style === 'center_modal') {
-      setActiveCenterModal({ id, type, title, subtitle, details, dueTime, targetTab, rawItem });
+      setActiveCenterModal({ id, type, title, subtitle, details, dueTime, targetTab, targetSubTab, rawItem });
     } else if (style === 'both') {
       if (type === 'checklist' || isUrgent) {
-        setActiveCenterModal({ id, type, title, subtitle, details, dueTime, targetTab, rawItem });
+        setActiveCenterModal({ id, type, title, subtitle, details, dueTime, targetTab, targetSubTab, rawItem });
       } else {
         if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-        setActiveCornerToast({ id, type, title, subtitle, details, dueTime, targetTab, rawItem });
+        setActiveCornerToast({ id, type, title, subtitle, details, dueTime, targetTab, targetSubTab, rawItem });
         toastTimeoutRef.current = setTimeout(() => setActiveCornerToast(null), 9000);
       }
     }
@@ -5142,7 +5251,11 @@ export default function CRMContainer({
   const fetchAndProcessUserAlerts = async () => {
     if (!userEmail) return;
     try {
-      const res = await getUserPendingAlerts({ userEmail });
+      const res = await getUserPendingAlerts({
+        userEmail,
+        tenantId: effectiveTenantId || '',
+        userRole: userRole || ''
+      });
       if (!res.success) return;
 
       const tasks = Array.isArray(res.delegationTasks) ? res.delegationTasks : [];
@@ -5150,12 +5263,16 @@ export default function CRMContainer({
       const recruiter = Array.isArray(res.recruiterAlerts) ? res.recruiterAlerts : [];
       const complaints = Array.isArray(res.complaintAlerts) ? res.complaintAlerts : [];
       const broadcasts = Array.isArray(res.broadcastAlerts) ? res.broadcastAlerts : [];
+      const plannerItems = Array.isArray(res.taskPlannerAlerts) ? res.taskPlannerAlerts : [];
+      const orderCalls = Array.isArray(res.orderDeskAlerts) ? res.orderDeskAlerts : [];
 
       setUserDelegationTasks(current => sameAlertItems(current, tasks) ? current : tasks);
       setUserChecklistSlots(current => sameAlertItems(current, slots) ? current : slots);
       setUserRecruiterAlerts(recruiter);
       setUserComplaintAlerts(complaints);
       setUserBroadcastAlerts(broadcasts);
+      setUserTaskPlannerAlerts(current => sameAlertItems(current, plannerItems) ? current : plannerItems);
+      setUserOrderDeskAlerts(current => sameAlertItems(current, orderCalls) ? current : orderCalls);
 
       const { storageKey, keys: dailyLedger } = readDailyAlertLedger();
       const isInitialSync = !initialAlertSyncFinishedRef.current;
@@ -5252,10 +5369,55 @@ export default function CRMContainer({
                 details: `SLA Deadline: ${c.sla_deadline ? new Date(c.sla_deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Immediate action'}`,
                 dueTime: c.sla_deadline ? new Date(c.sla_deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '',
                 targetTab: 'channel_ops',
+                targetSubTab: 'complaints',
                 rawItem: c,
                 isUrgent: Boolean(c.is_breached)
               });
             }
+          }
+        }
+      }
+
+      // Check Task Planner due / overdue items
+      for (const tp of plannerItems) {
+        const tpKey = `tp_${tp.id}_${tp.planned_date}`;
+        if (!markOrCheckSeen(notifiedTaskIdsRef.current, tpKey)) {
+          if (!isInitialSync || dispatchedInInitialBatch < 4) {
+            dispatchedInInitialBatch += 1;
+            triggerUnifiedAlert({
+              id: tpKey,
+              type: 'task_planner',
+              title: tp.is_overdue ? `⏰ Planner Task Overdue: ${tp.title}` : `🗓️ Planner Task Due: ${tp.title}`,
+              subtitle: `Planned: ${tp.planned_date}${tp.time_slot_start ? ` (${tp.time_slot_start})` : ''}`,
+              details: tp.description || `Status: ${tp.status}`,
+              dueTime: tp.time_slot_start || tp.planned_date,
+              targetTab: 'task_planner',
+              rawItem: tp,
+              isUrgent: Boolean(tp.is_overdue)
+            });
+          }
+        }
+      }
+
+      // Summary alert for Order Desk due calling queue
+      if (orderCalls.length > 0) {
+        const todayOrdKey = `order_desk_q_${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())}`;
+        if (!markOrCheckSeen(notifiedTaskIdsRef.current, todayOrdKey)) {
+          if (!isInitialSync || dispatchedInInitialBatch < 4) {
+            dispatchedInInitialBatch += 1;
+            const firstParty = orderCalls[0]?.party_name || 'Partner';
+            triggerUnifiedAlert({
+              id: todayOrdKey,
+              type: 'order_desk',
+              title: `📦 ${orderCalls.length} Order Desk Call(s) Due`,
+              subtitle: `${firstParty}${orderCalls.length > 1 ? ` +${orderCalls.length - 1} more` : ''}`,
+              details: 'Daily Order Follow-up queue has pending calling schedules.',
+              dueTime: orderCalls[0]?.next_due_date || '',
+              targetTab: 'channel_ops',
+              targetSubTab: 'order_followup',
+              rawItem: orderCalls[0],
+              isUrgent: false
+            });
           }
         }
       }
@@ -5344,17 +5506,20 @@ export default function CRMContainer({
     prevDueCount.current = dueFollowUps.length;
   }, [dueFollowUps, isSyncing, loadingLeads]);
 
+  const fetchAndProcessUserAlertsRef = useRef(fetchAndProcessUserAlerts);
+  fetchAndProcessUserAlertsRef.current = fetchAndProcessUserAlerts;
+
   // Realtime & Periodic Alert Synchronization for Checklist, Delegation, Complaints & Recruiter
   useEffect(() => {
     if (!userEmail) return;
 
-    fetchAndProcessUserAlerts();
+    fetchAndProcessUserAlertsRef.current();
 
     let debounceTimer = null;
     const scheduleAlertSync = () => {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        fetchAndProcessUserAlerts();
+        fetchAndProcessUserAlertsRef.current();
       }, 900);
     };
 
@@ -5369,6 +5534,9 @@ export default function CRMContainer({
       }, (payload) => {
         if (payload?.new && (payload.eventType === 'INSERT' || payload.new.status === 'REOPENED')) {
           const t = payload.new;
+          if (effectiveTenantId && t.tenant_id && String(t.tenant_id) !== String(effectiveTenantId)) {
+            return;
+          }
           const cacheKey = `${t.id}_${t.status || 'INSERT'}`;
           if (!notifiedTaskIdsRef.current.has(cacheKey)) {
             notifiedTaskIdsRef.current.add(cacheKey);
@@ -5417,11 +5585,11 @@ export default function CRMContainer({
     };
 
     const handleConfigUpdatedEvent = () => {
-      fetchAndProcessUserAlerts();
+      fetchAndProcessUserAlertsRef.current();
     };
 
     // Periodic background sync every 2 minutes while CRM is open/minimized
-    const alertInterval = setInterval(fetchAndProcessUserAlerts, 2 * 60 * 1000);
+    const alertInterval = setInterval(() => fetchAndProcessUserAlertsRef.current(), 2 * 60 * 1000);
 
     window.addEventListener('crm_test_notification', handleTestNotificationEvent);
     window.addEventListener('crm_config_updated', handleConfigUpdatedEvent);
@@ -5433,7 +5601,7 @@ export default function CRMContainer({
       window.removeEventListener('crm_test_notification', handleTestNotificationEvent);
       window.removeEventListener('crm_config_updated', handleConfigUpdatedEvent);
     };
-  }, [userEmail]);
+  }, [userEmail, effectiveTenantId]);
 
   // Periodic check for checklist slot times (runs purely in-memory against local state, ZERO network calls & ZERO rerenders)
   useEffect(() => {
@@ -8493,7 +8661,7 @@ export default function CRMContainer({
             {/* Notifications Button (Square Button Box) */}
             <div style={{ position: 'relative', flexShrink: 0 }} ref={notificationMenuRef}>
               {(() => {
-                const totalAlertCount = (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0);
+                const totalAlertCount = (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0);
                 return (
                   <button
                     type="button"
@@ -8588,7 +8756,7 @@ export default function CRMContainer({
                         padding: '0.2rem 0.6rem',
                         borderRadius: '9999px'
                       }}>
-                        {(dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0)} Total
+                        {(dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0)} Total
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -8668,9 +8836,11 @@ export default function CRMContainer({
                     overflowX: 'auto'
                   }}>
                     {[
-                      { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) },
+                      { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) },
                       { id: 'checklist', label: 'Checklist', Icon: CheckSquare, count: userChecklistSlots.length },
                       { id: 'delegation', label: 'Delegation', Icon: Target, count: userDelegationTasks.length },
+                      { id: 'task_planner', label: 'Planner', Icon: CalendarCheck, count: userTaskPlannerAlerts.length },
+                      { id: 'order_desk', label: 'Order Desk', Icon: Package, count: userOrderDeskAlerts.length },
                       { id: 'leads', label: 'Leads', Icon: PhoneCall, count: dueFollowUps.length },
                       { id: 'recruiter', label: 'Recruiter', Icon: Users, count: userRecruiterAlerts.length },
                       { id: 'complaints', label: 'Complaints', Icon: AlertTriangle, count: userComplaintAlerts.length },
@@ -9361,6 +9531,121 @@ export default function CRMContainer({
                     </div>
                   )}
 
+                  {/* TAB CONTENT: TASK PLANNER */}
+                  {notifMainTab === 'task_planner' && (
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                      {userTaskPlannerAlerts.length === 0 ? (
+                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                          <CheckCircle2 size={28} style={{ opacity: 0.4, color: '#10b981' }} />
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>No Pending Planner Tasks!</span>
+                          <span style={{ fontSize: '0.78rem' }}>All scheduled Task Planner items up to today are complete.</span>
+                        </div>
+                      ) : (
+                        userTaskPlannerAlerts.map(tp => (
+                          <div
+                            key={`tp_tab_${tp.id}`}
+                            onClick={() => {
+                              setActiveTab('task_planner');
+                              setShowNotifications(false);
+                            }}
+                            style={{
+                              padding: '0.75rem 0.85rem',
+                              borderRadius: '10px',
+                              border: tp.is_overdue ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--border-light)',
+                              backgroundColor: tp.is_overdue ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-primary)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.35rem',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                              <span style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                                padding: '0.12rem 0.45rem',
+                                borderRadius: '6px',
+                                backgroundColor: tp.is_overdue ? 'rgba(239, 68, 68, 0.15)' : 'rgba(99, 102, 241, 0.15)',
+                                color: tp.is_overdue ? '#ef4444' : '#6366f1'
+                              }}>
+                                {tp.is_overdue ? '⏰ OVERDUE PLANNER' : '🗓️ PLANNED TODAY'}
+                              </span>
+                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                {tp.planned_date}{tp.time_slot_start ? ` • ${tp.time_slot_start}` : ''}
+                              </span>
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                              {tp.title}
+                            </div>
+                            {tp.description && (
+                              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                                {tp.description}
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB CONTENT: ORDER DESK CALLING */}
+                  {notifMainTab === 'order_desk' && (
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                      {userOrderDeskAlerts.length === 0 ? (
+                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                          <CheckCircle2 size={28} style={{ opacity: 0.4, color: '#10b981' }} />
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Order Desk Queue Clear!</span>
+                          <span style={{ fontSize: '0.78rem' }}>All due daily order follow-up calls have been completed.</span>
+                        </div>
+                      ) : (
+                        userOrderDeskAlerts.map(ord => (
+                          <div
+                            key={`ord_tab_${ord.id}`}
+                            onClick={() => {
+                              setActiveTab('channel_ops');
+                              setChannelOpsSubTab('order_followup');
+                              setShowNotifications(false);
+                            }}
+                            style={{
+                              padding: '0.75rem 0.85rem',
+                              borderRadius: '10px',
+                              border: ord.is_overdue ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid var(--border-light)',
+                              backgroundColor: 'var(--bg-primary)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.35rem',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                              <span style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                                padding: '0.12rem 0.45rem',
+                                borderRadius: '6px',
+                                backgroundColor: ord.is_overdue ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                                color: ord.is_overdue ? '#d97706' : '#10b981'
+                              }}>
+                                📦 {ord.frequency_type || 'ORDER CALL'}
+                              </span>
+                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                Due: {ord.next_due_date}
+                              </span>
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                              {ord.party_name}
+                            </div>
+                            {ord.party_mobile && (
+                              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                                📞 {ord.party_mobile}
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
                   {/* TAB CONTENT: NOTICES */}
                   {notifMainTab === 'notices' && (
                     <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
@@ -9641,6 +9926,106 @@ export default function CRMContainer({
                                 </div>
                                 <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ticket.is_breached ? '#ef4444' : '#3b82f6' }}>
                                   {ticket.is_breached ? 'SLA Breached' : 'Open'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Section 6: Task Planner Due */}
+                      {userTaskPlannerAlerts.length > 0 && (
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                              🗓️ Task Planner Due ({userTaskPlannerAlerts.length})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => { setActiveTab('task_planner'); setShowNotifications(false); }}
+                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                            >
+                              <span>Go to Planner</span>
+                              <ChevronRight size={13} />
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            {userTaskPlannerAlerts.slice(0, 3).map(tp => (
+                              <div
+                                key={`all_tp_${tp.id}`}
+                                onClick={() => { setActiveTab('task_planner'); setShowNotifications(false); }}
+                                style={{
+                                  padding: '0.5rem 0.75rem',
+                                  borderRadius: '8px',
+                                  backgroundColor: 'var(--bg-primary)',
+                                  border: tp.is_overdue ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between'
+                                }}
+                              >
+                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    {tp.title}
+                                  </span>
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                    {tp.planned_date}{tp.time_slot_start ? ` • ${tp.time_slot_start}` : ''}
+                                  </span>
+                                </div>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: tp.is_overdue ? '#ef4444' : '#6366f1' }}>
+                                  {tp.is_overdue ? 'Overdue' : tp.status}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Section 7: Order Desk Calling */}
+                      {userOrderDeskAlerts.length > 0 && (
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                              📦 Order Desk Calling ({userOrderDeskAlerts.length})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => { setActiveTab('channel_ops'); setChannelOpsSubTab('order_followup'); setShowNotifications(false); }}
+                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                            >
+                              <span>Go to Order Desk</span>
+                              <ChevronRight size={13} />
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            {userOrderDeskAlerts.slice(0, 3).map(ord => (
+                              <div
+                                key={`all_ord_${ord.id}`}
+                                onClick={() => { setActiveTab('channel_ops'); setChannelOpsSubTab('order_followup'); setShowNotifications(false); }}
+                                style={{
+                                  padding: '0.5rem 0.75rem',
+                                  borderRadius: '8px',
+                                  backgroundColor: 'var(--bg-primary)',
+                                  border: ord.is_overdue ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid var(--border-light)',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between'
+                                }}
+                              >
+                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    {ord.party_name}
+                                  </span>
+                                  {ord.party_mobile && (
+                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                      {ord.party_mobile}
+                                    </span>
+                                  )}
+                                </div>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ord.is_overdue ? '#d97706' : '#059669' }}>
+                                  {ord.frequency_type}
                                 </span>
                               </div>
                             ))}
@@ -10299,6 +10684,7 @@ export default function CRMContainer({
                         globalRolePermissions={globalRolePermissions}
                         pendingLeadToOpen={pendingLeadToOpen}
                         onLeadOpened={() => setPendingLeadToOpen(null)}
+                        leadPreviewScope={leadProfileDockScope}
                         minimizedLeadDock={minimizedLeadDock}
                         pendingMinimizedLeadId={pendingMinimizedLead?.scope === leadProfileDockScope ? pendingMinimizedLead?.id : null}
                         onMinimizedLeadOpened={setPendingMinimizedLead}
@@ -11175,7 +11561,7 @@ export default function CRMContainer({
                   } else if (activeCornerToast.type === 'lead' && activeCornerToast.rawItem) {
                     handleNavigateToLead(activeCornerToast.rawItem);
                   } else if (activeCornerToast.targetTab) {
-                    handleTabChange(activeCornerToast.targetTab);
+                    handleTabChange(activeCornerToast.targetTab, activeCornerToast.targetSubTab || null);
                   }
                   setActiveCornerToast(null);
                 }}
@@ -11309,7 +11695,7 @@ export default function CRMContainer({
                   } else if (activeCenterModal.type === 'lead' && activeCenterModal.rawItem) {
                     handleNavigateToLead(activeCenterModal.rawItem);
                   } else if (activeCenterModal.targetTab) {
-                    handleTabChange(activeCenterModal.targetTab);
+                    handleTabChange(activeCenterModal.targetTab, activeCenterModal.targetSubTab || null);
                   }
                   setActiveCenterModal(null);
                 }}

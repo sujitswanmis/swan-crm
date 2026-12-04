@@ -56,15 +56,18 @@ jobs:
 
       - name: Package Sideload-Ready Unsigned IPA
         run: |
+          IOS_VER=$(grep -m1 'MARKETING_VERSION' ios/App/App.xcodeproj/project.pbxproj | sed -E 's/.*= ([^;]+);/\1/' | tr -d '[:space:]')
+          IOS_VER="${IOS_VER:-1.1}"
           cd ios/App/build
           mkdir -p ipa/Payload
           cp -R App.xcarchive/Products/Applications/App.app ipa/Payload/App.app
           cd ipa
-          zip -qry ../SPC-Workspace-iOS.ipa Payload
-          ls -lh ../SPC-Workspace-iOS.ipa
+          zip -qry "../SPC-Workspace-iOS-v${IOS_VER}.ipa" Payload
+          cp "../SPC-Workspace-iOS-v${IOS_VER}.ipa" "../SPC-Workspace-iOS.ipa"
+          ls -lh "../SPC-Workspace-iOS-v${IOS_VER}.ipa" ../SPC-Workspace-iOS.ipa
 
       - name: Upload iOS IPA Artifact
         uses: actions/upload-artifact@v7
         with:
           name: SPC-Workspace-iOS-IPA
-          path: ios/App/build/SPC-Workspace-iOS.ipa
+          path: ios/App/build/*.ipa

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
+import { checkPartyAndLeadDuplicates } from '@/app/actions/partyMaster';
 import { formatBranchStandard } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import {
@@ -810,6 +811,211 @@ export default function StageConfigModal({
 }) {
   const [productSearch, setProductSearch] = useState('');
   const [tenantBranches, setTenantBranches] = useState([]);
+  const [serverDupResult, setServerDupResult] = useState({
+    partyDuplicates: {},
+    leadDuplicates: {},
+    gstinDuplicates: {}
+  });
+  const [isCheckingDuplicates, setIsCheckingDuplicates] = useState(false);
+
+  const S01_PHONE_FIELDS = useMemo(() => ([
+    { key: 'biz_contact_no_1', label: 'Business Contact 1' },
+    { key: 'biz_contact_no_2', label: 'Business Contact 2' },
+    { key: 'biz_alt_no_1', label: 'Business Alt 1' },
+    { key: 'biz_alt_no_2', label: 'Business Alt 2' },
+    { key: 'contact_mobile_1_1', label: 'Contact 1 Mobile 1' },
+    { key: 'contact_mobile_1_2', label: 'Contact 1 Mobile 2' },
+    { key: 'contact_alt_mobile_1_1', label: 'Contact 1 Alt 1' },
+    { key: 'contact_alt_mobile_1_2', label: 'Contact 1 Alt 2' },
+    { key: 'contact_mobile_2_1', label: 'Contact 2 Mobile 1' },
+    { key: 'contact_mobile_2_2', label: 'Contact 2 Mobile 2' },
+    { key: 'contact_alt_mobile_2_1', label: 'Contact 2 Alt 1' },
+    { key: 'contact_alt_mobile_2_2', label: 'Contact 2 Alt 2' },
+    { key: 'contact_mobile_3_1', label: 'Contact 3 Mobile 1' },
+    { key: 'contact_mobile_3_2', label: 'Contact 3 Mobile 2' },
+    { key: 'contact_alt_mobile_3_1', label: 'Contact 3 Alt 1' },
+    { key: 'contact_alt_mobile_3_2', label: 'Contact 3 Alt 2' }
+  ]), []);
+
+  const normalizePhone10 = (raw) => {
+    const digits = String(raw || '').replace(/\D/g, '');
+    return digits.length >= 10 ? digits.slice(-10) : '';
+  };
+
+  const enteredS01Phones = useMemo(() => {
+    if (!isOpen || activeTab !== 's01' || !s00Form) return [];
+    const list = [];
+    for (const f of S01_PHONE_FIELDS) {
+      const ph = normalizePhone10(s00Form[f.key]);
+      if (ph && ph !== '0000000000') {
+        list.push({ key: f.key, label: f.label, phone: ph });
+      }
+    }
+    return list;
+  }, [isOpen, activeTab, s00Form, S01_PHONE_FIELDS]);
+
+  const enteredS01Gstin = useMemo(() => {
+    if (!isOpen || activeTab !== 's01' || !s00Form) return '';
+    const g = String(s00Form.gstin || '').trim().toUpperCase();
+    return g.length >= 10 ? g : '';
+  }, [isOpen, activeTab, s00Form]);
+
+  const enteredS01PhonesKey = useMemo(
+    () => Array.from(new Set(enteredS01Phones.map(x => x.phone))).sort().join(','),
+    [enteredS01Phones]
+  );
+
+  // Instant local lookup against loaded parties (catches all phone fields + GSTIN even with +91/formatting)
+  const localPartyDuplicates = useMemo(() => {
+    const byPhone = {};
+    const byGstin = {};
+    if (!isOpen || activeTab !== 's01' || (!enteredS01PhonesKey && !enteredS01Gstin)) {
+      return { byPhone, byGstin };
+    }
+    const targetPhoneSet = new Set(enteredS01PhonesKey ? enteredS01PhonesKey.split(',') : []);
+    const selfId = modalParty?.id || null;
+
+    for (const p of (parties || [])) {
+      if (!p || (selfId && p.id === selfId)) continue;
+      if (enteredS01Gstin && !byGstin[enteredS01Gstin]) {
+        const pg = String(p.gstin || '').trim().toUpperCase();
+        if (pg && pg === enteredS01Gstin) {
+          byGstin[enteredS01Gstin] = {
+            partyId: p.id,
+            partyCode: p.party_universal_code || 'PARTY',
+            firmName: p.firm_name || p.legal_name || 'Existing Party'
+          };
+        }
+      }
+      if (targetPhoneSet.size > 0) {
+        const meta = p.meta || {};
+        const candidatePhones = [
+          p.primary_mobile,
+          p.biz_contact_no_1, p.biz_contact_no_2, p.biz_alt_no_1, p.biz_alt_no_2,
+          p.contact_mobile_1_1, p.contact_mobile_1_2, p.contact_alt_mobile_1_1, p.contact_alt_mobile_1_2,
+          p.contact_mobile_2_1, p.contact_mobile_2_2, p.contact_alt_mobile_2_1, p.contact_alt_mobile_2_2,
+          p.contact_mobile_3_1, p.contact_mobile_3_2, p.contact_alt_mobile_3_1, p.contact_alt_mobile_3_2,
+          meta.biz_contact_no_1, meta.biz_contact_no_2, meta.biz_alt_no_1, meta.biz_alt_no_2,
+          meta.contact_mobile_1_1, meta.contact_mobile_2_1, meta.contact_mobile_3_1
+        ];
+        for (const rawPh of candidatePhones) {
+          const ph = normalizePhone10(rawPh);
+          if (ph && targetPhoneSet.has(ph) && !byPhone[ph]) {
+            byPhone[ph] = {
+              partyId: p.id,
+              partyCode: p.party_universal_code || 'PARTY',
+              firmName: p.firm_name || p.legal_name || 'Existing Party'
+            };
+          }
+        }
+      }
+    }
+    return { byPhone, byGstin };
+  }, [isOpen, activeTab, parties, modalParty?.id, enteredS01PhonesKey, enteredS01Gstin]);
+
+  // Debounced server lookup against DB Party Master, Party Contacts, Lead Data & GSTIN
+  useEffect(() => {
+    if (!isOpen || activeTab !== 's01') {
+      setServerDupResult({ partyDuplicates: {}, leadDuplicates: {}, gstinDuplicates: {} });
+      setIsCheckingDuplicates(false);
+      return;
+    }
+    const uniquePhones = enteredS01PhonesKey ? enteredS01PhonesKey.split(',') : [];
+    const gstins = enteredS01Gstin ? [enteredS01Gstin] : [];
+    if (uniquePhones.length === 0 && gstins.length === 0) {
+      setServerDupResult({ partyDuplicates: {}, leadDuplicates: {}, gstinDuplicates: {} });
+      setIsCheckingDuplicates(false);
+      return;
+    }
+
+    let isCancelled = false;
+    setIsCheckingDuplicates(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await checkPartyAndLeadDuplicates(uniquePhones, tenantId || undefined, gstins);
+        if (!isCancelled && res) {
+          setServerDupResult({
+            partyDuplicates: res.partyDuplicates || {},
+            leadDuplicates: res.leadDuplicates || {},
+            gstinDuplicates: res.gstinDuplicates || {}
+          });
+        }
+      } catch {
+        // Non-blocking fallback: localPartyDuplicates still protects Party Master
+      } finally {
+        if (!isCancelled) setIsCheckingDuplicates(false);
+      }
+    }, 400);
+
+    return () => {
+      isCancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, activeTab, enteredS01PhonesKey, enteredS01Gstin, tenantId]);
+
+  // Combined live duplicate summary for S01 form
+  const s01DuplicateSummary = useMemo(() => {
+    const selfId = modalParty?.id || null;
+    const partyMatches = [];
+    const leadMatches = [];
+    const byField = {};
+    const seenPartyKeys = new Set();
+    const seenLeadKeys = new Set();
+
+    for (const item of enteredS01Phones) {
+      const serverParty = serverDupResult.partyDuplicates?.[item.phone];
+      const validServerParty = serverParty && (!selfId || serverParty.partyId !== selfId) ? serverParty : null;
+      const partyMatch = localPartyDuplicates.byPhone[item.phone] || validServerParty || null;
+      const leadMatch = serverDupResult.leadDuplicates?.[item.phone] || null;
+
+      if (partyMatch || leadMatch) {
+        byField[item.key] = { partyMatch, leadMatch };
+      }
+      if (partyMatch && !seenPartyKeys.has(`PHONE:${item.phone}`)) {
+        seenPartyKeys.add(`PHONE:${item.phone}`);
+        partyMatches.push({
+          field: item.key,
+          label: item.label,
+          value: item.phone,
+          matchType: 'PHONE',
+          ...partyMatch
+        });
+      }
+      if (leadMatch && !seenLeadKeys.has(item.phone)) {
+        seenLeadKeys.add(item.phone);
+        leadMatches.push({
+          field: item.key,
+          label: item.label,
+          value: item.phone,
+          ...leadMatch
+        });
+      }
+    }
+
+    if (enteredS01Gstin) {
+      const serverGstin = serverDupResult.gstinDuplicates?.[enteredS01Gstin];
+      const validServerGstin = serverGstin && (!selfId || serverGstin.partyId !== selfId) ? serverGstin : null;
+      const gstinMatch = localPartyDuplicates.byGstin[enteredS01Gstin] || validServerGstin || null;
+      if (gstinMatch) {
+        byField.gstin = { partyMatch: gstinMatch, leadMatch: null };
+        partyMatches.push({
+          field: 'gstin',
+          label: 'GSTIN',
+          value: enteredS01Gstin,
+          matchType: 'GSTIN',
+          ...gstinMatch
+        });
+      }
+    }
+
+    return {
+      partyMatches,
+      leadMatches,
+      byField,
+      hasPartyDuplicate: partyMatches.length > 0,
+      hasLeadDuplicate: leadMatches.length > 0
+    };
+  }, [enteredS01Phones, enteredS01Gstin, localPartyDuplicates, serverDupResult, modalParty?.id]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1200,7 +1406,70 @@ export default function StageConfigModal({
               {/* STAGE S01 FORM */}
               {/* ========================================================= */}
               {activeTab === 's01' && (
-                <form onSubmit={handleS00Submit}>
+                <form
+                  onSubmit={(e) => {
+                    if (s01DuplicateSummary.hasPartyDuplicate) {
+                      e.preventDefault();
+                      return;
+                    }
+                    handleS00Submit(e);
+                  }}
+                >
+                  {/* Live Duplicate Detection Banner (Party Master + Lead Data + GSTIN) */}
+                  {(s01DuplicateSummary.hasPartyDuplicate || s01DuplicateSummary.hasLeadDuplicate || isCheckingDuplicates) && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '0.9rem' }}>
+                      {s01DuplicateSummary.hasPartyDuplicate && (
+                        <div style={{
+                          padding: '0.75rem 0.95rem',
+                          borderRadius: '10px',
+                          background: 'rgba(239, 68, 68, 0.12)',
+                          border: '1.5px solid rgba(239, 68, 68, 0.55)',
+                          color: '#dc2626',
+                          fontSize: '0.82rem'
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, marginBottom: '0.3rem' }}>
+                            <AlertTriangle size={15} />
+                            Duplicate Already Exists in Party Master — Save Blocked
+                          </div>
+                          {s01DuplicateSummary.partyMatches.map((m, idx) => (
+                            <div key={`${m.matchType}-${m.value}-${idx}`} style={{ fontSize: '0.79rem', lineHeight: 1.45 }}>
+                              • <strong>{m.label}</strong> (<code>{m.value}</code>) matches existing Party{' '}
+                              <strong>{m.partyCode}</strong> — <strong>{m.firmName}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {s01DuplicateSummary.hasLeadDuplicate && (
+                        <div style={{
+                          padding: '0.7rem 0.95rem',
+                          borderRadius: '10px',
+                          background: 'rgba(245, 158, 11, 0.14)',
+                          border: '1.5px solid rgba(245, 158, 11, 0.5)',
+                          color: '#b45309',
+                          fontSize: '0.82rem'
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, marginBottom: '0.25rem' }}>
+                            <AlertTriangle size={15} />
+                            Matching Record Found in Lead Data
+                          </div>
+                          {s01DuplicateSummary.leadMatches.map((m, idx) => (
+                            <div key={`lead-${m.value}-${idx}`} style={{ fontSize: '0.79rem', lineHeight: 1.45 }}>
+                              • <strong>{m.label}</strong> (<code>{m.value}</code>) exists in Lead{' '}
+                              <strong>{m.leadRefId}</strong> ({m.company || m.name || 'Lead'}) — Stage: <strong>{m.status}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {isCheckingDuplicates && !s01DuplicateSummary.hasPartyDuplicate && !s01DuplicateSummary.hasLeadDuplicate && (
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                          🔍 Checking Party Master &amp; Lead Data for duplicates...
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Basic Firm Details */}
                   <div style={cardStyle}>
                     <div style={sectionHeaderStyle}>Basic Firm Details</div>
@@ -1293,8 +1562,16 @@ export default function StageConfigModal({
                           value={s00Form.gstin}
                           onChange={e => setS00Form({ ...s00Form, gstin: e.target.value })}
                           placeholder="15-digit GSTIN"
-                          style={inputStyle}
+                          style={{
+                            ...inputStyle,
+                            border: s01DuplicateSummary.byField.gstin?.partyMatch ? '1.5px solid #ef4444' : inputStyle.border
+                          }}
                         />
+                        {s01DuplicateSummary.byField.gstin?.partyMatch && (
+                          <div style={{ marginTop: '0.25rem', fontSize: '0.72rem', fontWeight: 700, color: '#dc2626' }}>
+                            ⚠ Duplicate GSTIN: {s01DuplicateSummary.byField.gstin.partyMatch.partyCode} ({s01DuplicateSummary.byField.gstin.partyMatch.firmName})
+                          </div>
+                        )}
                       </div>
                       <div>
                         <label style={labelStyle}>PAN</label>
@@ -1488,19 +1765,97 @@ export default function StageConfigModal({
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem', fontSize: '0.84rem' }}>
                         <div>
                           <label style={labelStyle}>Business Contact Number 1 *</label>
-                          <input type="text" required value={s00Form.biz_contact_no_1} onChange={e => setS00Form({ ...s00Form, biz_contact_no_1: e.target.value })} placeholder="Main business phone" style={inputStyle} />
+                          <input
+                            type="text"
+                            required
+                            value={s00Form.biz_contact_no_1}
+                            onChange={e => setS00Form({ ...s00Form, biz_contact_no_1: e.target.value })}
+                            placeholder="Main business phone"
+                            style={{
+                              ...inputStyle,
+                              border: s01DuplicateSummary.byField.biz_contact_no_1?.partyMatch
+                                ? '1.5px solid #ef4444'
+                                : s01DuplicateSummary.byField.biz_contact_no_1?.leadMatch
+                                  ? '1.5px solid #f59e0b'
+                                  : inputStyle.border
+                            }}
+                          />
+                          {s01DuplicateSummary.byField.biz_contact_no_1?.partyMatch && (
+                            <div style={{ marginTop: '0.25rem', fontSize: '0.72rem', fontWeight: 700, color: '#dc2626' }}>
+                              ⚠ Duplicate Party: {s01DuplicateSummary.byField.biz_contact_no_1.partyMatch.partyCode} ({s01DuplicateSummary.byField.biz_contact_no_1.partyMatch.firmName})
+                            </div>
+                          )}
+                          {!s01DuplicateSummary.byField.biz_contact_no_1?.partyMatch && s01DuplicateSummary.byField.biz_contact_no_1?.leadMatch && (
+                            <div style={{ marginTop: '0.25rem', fontSize: '0.72rem', fontWeight: 700, color: '#b45309' }}>
+                              ⚠ In Lead Data: {s01DuplicateSummary.byField.biz_contact_no_1.leadMatch.leadRefId} ({s01DuplicateSummary.byField.biz_contact_no_1.leadMatch.status})
+                            </div>
+                          )}
                         </div>
                         <div>
                           <label style={labelStyle}>Business Contact Number 2</label>
-                          <input type="text" value={s00Form.biz_contact_no_2} onChange={e => setS00Form({ ...s00Form, biz_contact_no_2: e.target.value })} placeholder="Second office phone" style={inputStyle} />
+                          <input
+                            type="text"
+                            value={s00Form.biz_contact_no_2}
+                            onChange={e => setS00Form({ ...s00Form, biz_contact_no_2: e.target.value })}
+                            placeholder="Second office phone"
+                            style={{
+                              ...inputStyle,
+                              border: s01DuplicateSummary.byField.biz_contact_no_2?.partyMatch
+                                ? '1.5px solid #ef4444'
+                                : s01DuplicateSummary.byField.biz_contact_no_2?.leadMatch
+                                  ? '1.5px solid #f59e0b'
+                                  : inputStyle.border
+                            }}
+                          />
+                          {s01DuplicateSummary.byField.biz_contact_no_2?.partyMatch && (
+                            <div style={{ marginTop: '0.25rem', fontSize: '0.72rem', fontWeight: 700, color: '#dc2626' }}>
+                              ⚠ Duplicate Party: {s01DuplicateSummary.byField.biz_contact_no_2.partyMatch.partyCode} ({s01DuplicateSummary.byField.biz_contact_no_2.partyMatch.firmName})
+                            </div>
+                          )}
                         </div>
                         <div>
                           <label style={labelStyle}>Business Alternate Number 1</label>
-                          <input type="text" value={s00Form.biz_alt_no_1} onChange={e => setS00Form({ ...s00Form, biz_alt_no_1: e.target.value })} placeholder="Alternate landline / mobile" style={inputStyle} />
+                          <input
+                            type="text"
+                            value={s00Form.biz_alt_no_1}
+                            onChange={e => setS00Form({ ...s00Form, biz_alt_no_1: e.target.value })}
+                            placeholder="Alternate landline / mobile"
+                            style={{
+                              ...inputStyle,
+                              border: s01DuplicateSummary.byField.biz_alt_no_1?.partyMatch
+                                ? '1.5px solid #ef4444'
+                                : s01DuplicateSummary.byField.biz_alt_no_1?.leadMatch
+                                  ? '1.5px solid #f59e0b'
+                                  : inputStyle.border
+                            }}
+                          />
+                          {s01DuplicateSummary.byField.biz_alt_no_1?.partyMatch && (
+                            <div style={{ marginTop: '0.25rem', fontSize: '0.72rem', fontWeight: 700, color: '#dc2626' }}>
+                              ⚠ Duplicate Party: {s01DuplicateSummary.byField.biz_alt_no_1.partyMatch.partyCode} ({s01DuplicateSummary.byField.biz_alt_no_1.partyMatch.firmName})
+                            </div>
+                          )}
                         </div>
                         <div>
                           <label style={labelStyle}>Business Alternate Number 2</label>
-                          <input type="text" value={s00Form.biz_alt_no_2} onChange={e => setS00Form({ ...s00Form, biz_alt_no_2: e.target.value })} placeholder="Secondary alternate" style={inputStyle} />
+                          <input
+                            type="text"
+                            value={s00Form.biz_alt_no_2}
+                            onChange={e => setS00Form({ ...s00Form, biz_alt_no_2: e.target.value })}
+                            placeholder="Secondary alternate"
+                            style={{
+                              ...inputStyle,
+                              border: s01DuplicateSummary.byField.biz_alt_no_2?.partyMatch
+                                ? '1.5px solid #ef4444'
+                                : s01DuplicateSummary.byField.biz_alt_no_2?.leadMatch
+                                  ? '1.5px solid #f59e0b'
+                                  : inputStyle.border
+                            }}
+                          />
+                          {s01DuplicateSummary.byField.biz_alt_no_2?.partyMatch && (
+                            <div style={{ marginTop: '0.25rem', fontSize: '0.72rem', fontWeight: 700, color: '#dc2626' }}>
+                              ⚠ Duplicate Party: {s01DuplicateSummary.byField.biz_alt_no_2.partyMatch.partyCode} ({s01DuplicateSummary.byField.biz_alt_no_2.partyMatch.firmName})
+                            </div>
+                          )}
                         </div>
                         <div>
                           <label style={labelStyle}>Business Contact Mail ID 1</label>
@@ -1727,8 +2082,12 @@ export default function StageConfigModal({
                       </button>
                       <button
                         type="button"
-                        onClick={(e) => handleS00Submit(e, 'DRAFT')}
-                        title="Save entered firm details as Draft without strict validation"
+                        disabled={s01DuplicateSummary.hasPartyDuplicate}
+                        onClick={(e) => {
+                          if (s01DuplicateSummary.hasPartyDuplicate) return;
+                          handleS00Submit(e, 'DRAFT');
+                        }}
+                        title={s01DuplicateSummary.hasPartyDuplicate ? 'Blocked: Duplicate Party already exists' : 'Save entered firm details as Draft without strict validation'}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -1737,7 +2096,8 @@ export default function StageConfigModal({
                           borderRadius: '8px',
                           fontSize: '0.84rem',
                           fontWeight: 700,
-                          cursor: 'pointer',
+                          cursor: s01DuplicateSummary.hasPartyDuplicate ? 'not-allowed' : 'pointer',
+                          opacity: s01DuplicateSummary.hasPartyDuplicate ? 0.45 : 1,
                           background: 'rgba(100, 116, 139, 0.12)',
                           border: '1.5px solid #64748b',
                           color: 'var(--text-primary, #334155)',
@@ -1748,8 +2108,12 @@ export default function StageConfigModal({
                       </button>
                       <button
                         type="button"
-                        onClick={(e) => handleS00Submit(e, 'PARTIAL')}
-                        title="Provisional confirmation: save S01 and mark as Partial"
+                        disabled={s01DuplicateSummary.hasPartyDuplicate}
+                        onClick={(e) => {
+                          if (s01DuplicateSummary.hasPartyDuplicate) return;
+                          handleS00Submit(e, 'PARTIAL');
+                        }}
+                        title={s01DuplicateSummary.hasPartyDuplicate ? 'Blocked: Duplicate Party already exists' : 'Provisional confirmation: save S01 and mark as Partial'}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -1758,7 +2122,8 @@ export default function StageConfigModal({
                           borderRadius: '8px',
                           fontSize: '0.84rem',
                           fontWeight: 700,
-                          cursor: 'pointer',
+                          cursor: s01DuplicateSummary.hasPartyDuplicate ? 'not-allowed' : 'pointer',
+                          opacity: s01DuplicateSummary.hasPartyDuplicate ? 0.45 : 1,
                           background: 'rgba(245, 158, 11, 0.16)',
                           border: '1.5px solid #f59e0b',
                           color: '#d97706',
@@ -1769,8 +2134,20 @@ export default function StageConfigModal({
                       </button>
                       <button
                         type="submit"
-                        onClick={(e) => handleS00Submit(e, 'CONFIRM')}
-                        style={submitBtnStyle}
+                        disabled={s01DuplicateSummary.hasPartyDuplicate}
+                        onClick={(e) => {
+                          if (s01DuplicateSummary.hasPartyDuplicate) {
+                            e.preventDefault();
+                            return;
+                          }
+                          handleS00Submit(e, 'CONFIRM');
+                        }}
+                        title={s01DuplicateSummary.hasPartyDuplicate ? 'Blocked: Duplicate Party already exists' : 'Save & Confirm S01 Details'}
+                        style={{
+                          ...submitBtnStyle,
+                          cursor: s01DuplicateSummary.hasPartyDuplicate ? 'not-allowed' : submitBtnStyle.cursor,
+                          opacity: s01DuplicateSummary.hasPartyDuplicate ? 0.45 : 1
+                        }}
                       >
                         <CheckCircle2 size={16} /> Save &amp; Confirm S01 Details
                       </button>

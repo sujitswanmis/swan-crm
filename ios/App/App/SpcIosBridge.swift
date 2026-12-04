@@ -13,6 +13,43 @@ public class SpcBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(SpcFieldTrackerPlugin())
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handlePendingNotificationRoute),
+            name: AppDelegate.notificationRouteEvent,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handlePendingNotificationRoute),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func handlePendingNotificationRoute() {
+        dispatchPendingNotificationRoute()
+    }
+
+    private func dispatchPendingNotificationRoute() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self,
+                  let route = AppDelegate.pendingNotificationRoute,
+                  !route.isEmpty,
+                  let wv = self.webView else { return }
+            AppDelegate.pendingNotificationRoute = nil
+            if let data = try? JSONSerialization.data(withJSONObject: [route]),
+               let arrStr = String(data: data, encoding: .utf8),
+               arrStr.count >= 2 {
+                let quoted = String(arrStr.dropFirst().dropLast())
+                let js = "try { window.localStorage.setItem('spc_pending_notification_route', \(quoted)); window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url: \(quoted) } })); } catch(e){}"
+                wv.evaluateJavaScript(js, completionHandler: nil)
+            }
+        }
     }
 
     override open func viewDidAppear(_ animated: Bool) {
@@ -20,6 +57,7 @@ public class SpcBridgeViewController: CAPBridgeViewController {
         let versionStr = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "1"
         let js = "try { window.localStorage.setItem('spc_ios_version_code', '\(versionStr)'); window.localStorage.setItem('spc_ios_dynamic_perms', '1'); } catch(e){}"
         webView?.evaluateJavaScript(js, completionHandler: nil)
+        dispatchPendingNotificationRoute()
     }
 }
 
@@ -195,6 +233,8 @@ public class SpcFieldTrackerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManag
     @objc public func showNotification(_ call: CAPPluginCall) {
         let title = call.getString("title") ?? "SPC Workspace"
         let message = call.getString("message") ?? ""
+        let rawRoute = call.getString("url") ?? call.getString("route") ?? ""
+        let cleanRoute = rawRoute.trimmingCharacters(in: .whitespacesAndNewlines)
         let center = UNUserNotificationCenter.current()
 
         center.getNotificationSettings { settings in
@@ -203,6 +243,9 @@ public class SpcFieldTrackerPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManag
                 content.title = title
                 content.body = message
                 content.sound = .default
+                if !cleanRoute.isEmpty {
+                    content.userInfo = ["url": cleanRoute, "route": cleanRoute]
+                }
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.1, repeats: false)
                 let notifId = "spc-\(Int(Date().timeIntervalSince1970 * 1000))"
                 let request = UNNotificationRequest(identifier: notifId, content: content, trigger: trigger)

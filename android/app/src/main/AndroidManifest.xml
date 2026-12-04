@@ -63,6 +63,9 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="spc_workspace_alerts" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_notification" />
     </application>
 
     <!-- Permissions (Pre-declared so future web CRM modules can request on-demand via modal prompt without APK upgrades) -->

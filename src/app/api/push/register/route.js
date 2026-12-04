@@ -4,7 +4,8 @@ import {
   saveUserPushToken,
   deactivateUserPushToken,
   getUserRegisteredDevicesSummary,
-  parseServiceAccount
+  parseServiceAccount,
+  pullDesktopPushInbox
 } from '@/utils/fcmPushSender';
 import { isWebPushConfigured } from '@/utils/webPushSender';
 
@@ -15,7 +16,7 @@ function getPublicVapidKey() {
   return String(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '').trim().replace(/^['"]|['"]$/g, '');
 }
 
-export async function GET() {
+export async function GET(request) {
   const vapidPublicKey = getPublicVapidKey();
   const webPushConfigured = isWebPushConfigured();
   const fcmConfigured = Boolean(parseServiceAccount());
@@ -32,14 +33,21 @@ export async function GET() {
         fcmConfigured
       });
     }
-    const devices = await getUserRegisteredDevicesSummary(user.id);
+    const { searchParams } = new URL(request.url);
+    const wantsDesktopInbox = searchParams.get('desktopInbox') === '1';
+    const sinceTs = Number(searchParams.get('since') || 0);
+    const [devices, desktopInbox] = await Promise.all([
+      getUserRegisteredDevicesSummary(user.id),
+      wantsDesktopInbox ? pullDesktopPushInbox(user.id, sinceTs) : Promise.resolve(null)
+    ]);
     return NextResponse.json({
       success: true,
       authenticated: true,
       vapidPublicKey,
       webPushConfigured,
       fcmConfigured,
-      devices
+      devices,
+      ...(desktopInbox ? { desktopInbox } : {})
     });
   } catch {
     return NextResponse.json({

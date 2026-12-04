@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { getAdminClient } from '@/utils/supabase/adminClient';
 import { sendSingleWebPush, isWebPushConfigured } from '@/utils/webPushSender';
@@ -7,9 +8,13 @@ import { sendSingleWebPush, isWebPushConfigured } from '@/utils/webPushSender';
 const TOKEN_STORE_PRIMARY = path.join(process.cwd(), 'src', 'config', 'push_tokens_store.json');
 const TOKEN_STORE_TMP = '/tmp/spc_push_tokens_store.json';
 const DISPATCH_LOG_TMP = '/tmp/spc_notification_dispatch_logs.json';
+const DESKTOP_INBOX_TMP = path.join(os.tmpdir(), 'spc_desktop_push_inbox.json');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INACTIVE_STATUSES = new Set(['resigned', 'inactive', 'trash', 'draft', 'deleted', 'terminated', 'hold', 'suspended']);
+const desktopPushInboxMemory = new Map();
+const DESKTOP_INBOX_MAX_PER_USER = 25;
+const DESKTOP_INBOX_TTL_MS = 24 * 60 * 60 * 1000;
 
 let cachedAccessToken = null;
 let cachedTokenExpiresAt = 0;
@@ -279,6 +284,82 @@ async function fetchTokensForUsers(userIds = []) {
   return [...tokenMap.values()];
 }
 
+async function readDesktopInboxFile() {
+  try {
+    const txt = await fs.readFile(/*turbopackIgnore: true*/ DESKTOP_INBOX_TMP, 'utf8');
+    const parsed = JSON.parse(txt || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function appendDesktopPushInbox(userIds = [], entry = {}) {
+  const cleanIds = [...new Set((userIds || []).map((id) => String(id || '').trim()).filter((id) => UUID_REGEX.test(id)))];
+  if (!cleanIds.length) return;
+  const nowTs = Date.now();
+  const cutoff = nowTs - DESKTOP_INBOX_TTL_MS;
+  const item = {
+    id: `${nowTs}_${Math.random().toString(36).slice(2, 8)}`,
+    title: String(entry.title || 'SPC Workspace').slice(0, 120),
+    body: String(entry.body || '').slice(0, 500),
+    url: String(entry.url || '/home'),
+    tag: String(entry.tag || 'spc-alert').slice(0, 64),
+    createdAt: nowTs
+  };
+
+  for (const uid of cleanIds) {
+    const existing = Array.isArray(desktopPushInboxMemory.get(uid)) ? desktopPushInboxMemory.get(uid) : [];
+    const pruned = existing.filter((x) => Number(x?.createdAt || 0) >= cutoff);
+    pruned.push(item);
+    desktopPushInboxMemory.set(uid, pruned.slice(-DESKTOP_INBOX_MAX_PER_USER));
+  }
+
+  try {
+    const store = await readDesktopInboxFile();
+    for (const uid of cleanIds) {
+      const existing = Array.isArray(store[uid]) ? store[uid] : [];
+      const pruned = existing.filter((x) => Number(x?.createdAt || 0) >= cutoff);
+      pruned.push(item);
+      store[uid] = pruned.slice(-DESKTOP_INBOX_MAX_PER_USER);
+    }
+    await fs.writeFile(/*turbopackIgnore: true*/ DESKTOP_INBOX_TMP, JSON.stringify(store), 'utf8');
+  } catch {}
+}
+
+export async function pullDesktopPushInbox(userId, sinceTs = 0) {
+  const cleanUid = String(userId || '').trim();
+  const serverTime = Date.now();
+  if (!cleanUid || !UUID_REGEX.test(cleanUid)) {
+    return { items: [], serverTime };
+  }
+  const cutoff = serverTime - DESKTOP_INBOX_TTL_MS;
+  const minTs = Number.isFinite(Number(sinceTs)) ? Number(sinceTs) : 0;
+  const merged = new Map();
+
+  const memItems = Array.isArray(desktopPushInboxMemory.get(cleanUid)) ? desktopPushInboxMemory.get(cleanUid) : [];
+  for (const it of memItems) {
+    if (it?.id && Number(it.createdAt || 0) >= cutoff && Number(it.createdAt || 0) > minTs) {
+      merged.set(it.id, it);
+    }
+  }
+
+  try {
+    const store = await readDesktopInboxFile();
+    const diskItems = Array.isArray(store[cleanUid]) ? store[cleanUid] : [];
+    for (const it of diskItems) {
+      if (it?.id && Number(it.createdAt || 0) >= cutoff && Number(it.createdAt || 0) > minTs) {
+        merged.set(it.id, it);
+      }
+    }
+  } catch {}
+
+  const items = [...merged.values()]
+    .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))
+    .slice(-15);
+  return { items, serverTime };
+}
+
 export async function getUserRegisteredDevicesSummary(userId) {
   if (!userId || !UUID_REGEX.test(String(userId).trim())) {
     return { total: 0, byPlatform: {} };
@@ -290,6 +371,63 @@ export async function getUserRegisteredDevicesSummary(userId) {
     byPlatform[p] = (byPlatform[p] || 0) + 1;
   }
   return { total: tokens.length, byPlatform };
+}
+
+function getUserTenantId(u) {
+  return String(u?.tenant_id || u?.module_access?._tenantId || '').trim();
+}
+
+async function resolveCanonicalTenantUuid(admin, { tenantId = '', company = '' } = {}, users = []) {
+  const cleanTenant = String(tenantId || '').trim();
+  if (UUID_REGEX.test(cleanTenant)) {
+    return cleanTenant;
+  }
+
+  const cleanCompany = String(company || '').trim().toLowerCase();
+  const cleanTenantLower = cleanTenant.toLowerCase();
+  if (!cleanTenantLower && !cleanCompany) return null;
+
+  if (admin) {
+    try {
+      const { data: tenantsList } = await admin.from('tenants').select('id, tenant_code, name');
+      for (const t of tenantsList || []) {
+        const tId = String(t?.id || '').trim();
+        const tCode = String(t?.tenant_code || '').trim().toLowerCase();
+        const tName = String(t?.name || '').trim().toLowerCase();
+        if (!UUID_REGEX.test(tId)) continue;
+        if (cleanTenantLower && (tCode === cleanTenantLower || tName === cleanTenantLower)) {
+          return tId;
+        }
+        if (cleanCompany && (tCode === cleanCompany || tName === cleanCompany)) {
+          return tId;
+        }
+      }
+    } catch {}
+  }
+
+  if (cleanCompany && Array.isArray(users) && users.length > 0) {
+    const counts = new Map();
+    for (const u of users) {
+      const uComp = String(u?.company || '').trim().toLowerCase();
+      const uTid = getUserTenantId(u);
+      if (uComp && uComp === cleanCompany && UUID_REGEX.test(uTid)) {
+        counts.set(uTid, (counts.get(uTid) || 0) + 1);
+      }
+    }
+    if (counts.size > 0) {
+      let bestTid = null;
+      let bestCount = -1;
+      for (const [tid, cnt] of counts.entries()) {
+        if (cnt > bestCount) {
+          bestTid = tid;
+          bestCount = cnt;
+        }
+      }
+      if (bestTid) return bestTid;
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -306,6 +444,8 @@ export async function resolveTargetUserIds({
   company = null
 } = {}) {
   const resolved = new Set();
+  const extraEmails = [...(emails || [])];
+  const extraNames = [...(names || [])];
   const excludedIds = new Set((excludeUserIds || []).map((v) => String(v || '').trim()).filter(Boolean));
   const excludedEmailSet = new Set((excludeEmails || []).map((v) => String(v || '').trim().toLowerCase()).filter(Boolean));
 
@@ -314,41 +454,104 @@ export async function resolveTargetUserIds({
     if (UUID_REGEX.test(s) && !excludedIds.has(s)) {
       resolved.add(s);
     } else if (s.includes('@')) {
-      emails.push(s);
+      extraEmails.push(s);
     } else if (s) {
-      names.push(s);
+      extraNames.push(s);
     }
   }
 
-  const cleanEmails = [...new Set((emails || []).map((e) => String(e || '').trim().toLowerCase()).filter((e) => e && !excludedEmailSet.has(e)))];
-  const cleanNames = [...new Set((names || []).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean))];
+  const cleanEmails = [...new Set(extraEmails.map((e) => String(e || '').trim().toLowerCase()).filter((e) => e && !excludedEmailSet.has(e)))];
+  const cleanNames = [...new Set(extraNames.map((n) => String(n || '').trim().toLowerCase()).filter(Boolean))];
+  const hasWorkspaceFilter = Boolean(String(tenantId || '').trim() || String(company || '').trim());
 
-  if (cleanEmails.length || cleanNames.length) {
+  if (cleanEmails.length || cleanNames.length || (hasWorkspaceFilter && resolved.size > 0)) {
     try {
       const admin = getAdminClient();
       if (admin) {
-        let q = admin.from('user_roles').select('user_id, email, emp_name, emp_status, company, tenant_id, module_access');
-        const { data: users } = await q;
-        for (const u of users || []) {
-          if (!u?.user_id || !UUID_REGEX.test(u.user_id)) continue;
-          if (excludedIds.has(u.user_id)) continue;
+        const { data: users } = await admin
+          .from('user_roles')
+          .select('user_id, email, emp_name, role, emp_department, department, emp_status, company, tenant_id, module_access');
+        const activeList = (users || []).filter((u) => {
+          if (!u?.user_id || !UUID_REGEX.test(u.user_id)) return false;
+          if (excludedIds.has(u.user_id)) return false;
           const uStatus = String(u.emp_status || u.module_access?.emp_status || 'active').trim().toLowerCase();
-          if (INACTIVE_STATUSES.has(uStatus)) continue;
+          if (INACTIVE_STATUSES.has(uStatus)) return false;
           const uEmail = String(u.email || '').trim().toLowerCase();
-          if (excludedEmailSet.has(uEmail)) continue;
-          const uName = String(u.emp_name || '').trim().toLowerCase();
+          if (excludedEmailSet.has(uEmail)) return false;
+          return true;
+        });
 
-          const emailHit = uEmail && cleanEmails.includes(uEmail);
-          const nameHit = uName && cleanNames.includes(uName);
-          if (emailHit || nameHit) {
-            if (tenantId && u.tenant_id && String(u.tenant_id) !== String(tenantId) && String(u.module_access?._tenantId || '') !== String(tenantId)) {
-              // Still accept exact email match across workspaces; skip ambiguous name match across tenants
-              if (!emailHit) continue;
+        const byId = new Map(activeList.map((u) => [u.user_id, u]));
+        const effectiveTenantId = await resolveCanonicalTenantUuid(admin, { tenantId, company }, activeList);
+        const cleanCompany = String(company || '').trim().toLowerCase();
+
+        const matchesWorkspace = (u) => {
+          if (effectiveTenantId) {
+            return getUserTenantId(u) === effectiveTenantId;
+          }
+          if (cleanCompany) {
+            const uComp = String(u.company || '').trim().toLowerCase();
+            return Boolean(uComp) && uComp === cleanCompany;
+          }
+          return true;
+        };
+
+        if (hasWorkspaceFilter) {
+          for (const uid of [...resolved]) {
+            const u = byId.get(uid);
+            if (!u || !matchesWorkspace(u)) {
+              resolved.delete(uid);
             }
-            if (company && !emailHit && u.company && String(u.company).trim().toLowerCase() !== String(company).trim().toLowerCase()) {
-              continue;
-            }
+          }
+        }
+
+        for (const u of activeList) {
+          if (!matchesWorkspace(u)) continue;
+          const uEmail = String(u.email || '').trim().toLowerCase();
+          if (uEmail && cleanEmails.includes(uEmail)) {
             resolved.add(u.user_id);
+            continue;
+          }
+          const uName = String(u.emp_name || '').trim().toLowerCase();
+          if (uName && cleanNames.includes(uName)) {
+            resolved.add(u.user_id);
+          }
+        }
+
+        // Smart unambiguous code-stripped / prefix fallback for partial names (e.g. "sujit" -> "sujit kumar gupta - 50479")
+        for (const reqName of cleanNames) {
+          const cleanReq = reqName.replace(/\s*-\s*\d+$/, '').trim();
+          if (cleanReq.length < 3) continue;
+          const exactExactMatch = activeList.some((u) => matchesWorkspace(u) && String(u.emp_name || '').trim().toLowerCase() === reqName);
+          if (exactExactMatch) continue;
+
+          const codeStrippedMatches = activeList.filter((u) => {
+            if (!matchesWorkspace(u)) return false;
+            const rawName = String(u.emp_name || '').trim().toLowerCase();
+            const stripped = rawName.replace(/\s*-\s*\d+$/, '').trim();
+            return stripped === cleanReq;
+          });
+          if (codeStrippedMatches.length > 0) {
+            codeStrippedMatches.forEach((u) => resolved.add(u.user_id));
+            continue;
+          }
+
+          const prefixMatches = activeList.filter((u) => {
+            if (!matchesWorkspace(u)) return false;
+            const rawName = String(u.emp_name || '').trim().toLowerCase();
+            const stripped = rawName.replace(/\s*-\s*\d+$/, '').trim();
+            return stripped.startsWith(`${cleanReq} `) || rawName.startsWith(`${cleanReq} `);
+          });
+          if (prefixMatches.length === 1) {
+            resolved.add(prefixMatches[0].user_id);
+          } else if (prefixMatches.length > 1) {
+            const hrOrInterviewMatches = prefixMatches.filter((u) => {
+              const r = String(u.role || '').toLowerCase();
+              const d = String(u.emp_department || u.department || '').toLowerCase();
+              return r.includes('hr') || r.includes('recruiter') || r.includes('admin') || d.includes('hr');
+            });
+            const pick = hrOrInterviewMatches.length > 0 ? hrOrInterviewMatches : prefixMatches;
+            pick.forEach((u) => resolved.add(u.user_id));
           }
         }
       }
@@ -419,8 +622,11 @@ export async function sendFcmPushToUsers(
     names = [],
     excludeUserIds = [],
     excludeEmails = [],
+    tenantId = null,
+    company = null,
     tag = '',
-    url = '/home'
+    url = '/home',
+    collapse = false
   } = {}
 ) {
   try {
@@ -429,22 +635,34 @@ export async function sendFcmPushToUsers(
       emails,
       names,
       excludeUserIds,
-      excludeEmails
+      excludeEmails,
+      tenantId,
+      company
     });
 
     if (!resolvedIds.length) {
       return { success: true, sent: 0, failed: 0, fcmSent: 0, webPushSent: 0, totalTargets: 0, reason: 'No target users resolved' };
     }
 
-    const targets = await fetchTokensForUsers(resolvedIds);
-    if (!targets.length) {
-      return { success: true, sent: 0, failed: 0, fcmSent: 0, webPushSent: 0, totalTargets: 0, reason: 'No registered push tokens' };
-    }
-
     const cleanTitle = String(title || 'SPC Workspace').slice(0, 120);
     const cleanBody = String(body || '').slice(0, 500);
-    const notifTag = String(tag || data?.tag || data?.type || 'spc-alert').slice(0, 64);
+    const baseTag = String(tag || data?.tag || data?.type || 'spc-alert').slice(0, 48);
+    const notifTag = collapse
+      ? baseTag
+      : `${baseTag}-${Date.now().toString(36).slice(-6)}`.slice(0, 64);
     const targetUrl = String(url || data?.url || data?.route || '/home');
+
+    await appendDesktopPushInbox(resolvedIds, {
+      title: cleanTitle,
+      body: cleanBody,
+      url: targetUrl,
+      tag: notifTag
+    });
+
+    const targets = await fetchTokensForUsers(resolvedIds);
+    if (!targets.length) {
+      return { success: true, sent: 0, failed: 0, fcmSent: 0, webPushSent: 0, desktopQueued: resolvedIds.length, totalTargets: 0, reason: 'No registered push tokens (queued for desktop inbox)' };
+    }
 
     const stringData = {};
     for (const [k, v] of Object.entries(data || {})) {
@@ -601,11 +819,14 @@ export async function triggerPushAlert({
   names = [],
   excludeUserIds = [],
   excludeEmails = [],
+  tenantId = null,
+  company = null,
   title = 'SPC Workspace',
   body = '',
   url = '/home',
   tag = 'spc-alert',
-  data = {}
+  data = {},
+  collapse = false
 } = {}) {
   try {
     return await sendFcmPushToUsers(userIds, {
@@ -613,11 +834,14 @@ export async function triggerPushAlert({
       names,
       excludeUserIds,
       excludeEmails,
+      tenantId,
+      company,
       title,
       body,
       url,
       tag,
-      data
+      data,
+      collapse
     });
   } catch (err) {
     console.warn('[fcmPushSender] triggerPushAlert warning:', err?.message || err);
@@ -626,10 +850,11 @@ export async function triggerPushAlert({
 }
 
 /**
- * Resolves HOD / Manager / Admin recipients for attendance leave/regularization alerts.
+ * Resolves HOD / Manager / Admin recipients for tenant-isolated alerts & escalations.
  */
 export async function resolveApproverUserIds({
   assignedHodEmail = '',
+  tenantId = '',
   company = '',
   department = '',
   excludeEmail = ''
@@ -644,7 +869,12 @@ export async function resolveApproverUserIds({
 
     const { data: users } = await admin
       .from('user_roles')
-      .select('user_id, email, role, company, emp_department, department, emp_status, module_access');
+      .select('user_id, email, role, company, tenant_id, emp_department, department, emp_status, module_access');
+
+    const effectiveTenantId = await resolveCanonicalTenantUuid(admin, { tenantId, company }, users || []);
+    if (!effectiveTenantId && !cleanCompany && !cleanAssigned) {
+      return [];
+    }
 
     const picked = new Set();
     for (const u of users || []) {
@@ -654,21 +884,27 @@ export async function resolveApproverUserIds({
       const uEmail = String(u.email || '').trim().toLowerCase();
       if (!uEmail || uEmail === cleanExclude) continue;
 
+      const uTenantId = getUserTenantId(u);
+      const uComp = String(u.company || '').trim().toLowerCase();
+      const sameTenant = effectiveTenantId
+        ? (uTenantId === effectiveTenantId)
+        : (cleanCompany ? (Boolean(uComp) && uComp === cleanCompany) : true);
+
+      if (!sameTenant) continue;
+
       if (cleanAssigned && uEmail === cleanAssigned) {
         picked.add(u.user_id);
         continue;
       }
 
       const uRole = String(u.role || u.module_access?.role || '').trim().toLowerCase();
-      const uComp = String(u.company || '').trim().toLowerCase();
       const uDept = String(u.emp_department || u.department || '').trim().toLowerCase();
-      const sameCompany = !cleanCompany || !uComp || uComp === cleanCompany;
-      const isHodOrAdmin = ['admin', 'masteradmin', 'hod', 'manager', 'hr', 'director', 'supervisor'].some((r) => uRole.includes(r))
+      const isHodOrAdmin = ['admin', 'masteradmin', 'hod', 'manager', 'hr', 'director', 'supervisor', 'owner'].some((r) => uRole.includes(r))
         || u.module_access?.is_master_admin === true
         || Boolean(u.module_access?.attendance?.approve || u.module_access?.attendance?.full);
 
-      if (isHodOrAdmin && sameCompany) {
-        if (!cleanDept || !uDept || uDept === cleanDept || uRole.includes('admin') || uRole.includes('hr')) {
+      if (isHodOrAdmin) {
+        if (!cleanDept || !uDept || uDept === cleanDept || uRole.includes('admin') || uRole.includes('masteradmin') || uRole === 'owner' || uRole.includes('hr')) {
           picked.add(u.user_id);
         }
       }
@@ -690,6 +926,7 @@ export async function claimNotificationEventKey(eventKey, { module = 'system', u
   try {
     const admin = getAdminClient();
     if (admin) {
+      const nowIso = new Date().toISOString();
       const { error } = await admin
         .from('notification_dispatch_logs')
         .insert({
@@ -697,10 +934,30 @@ export async function claimNotificationEventKey(eventKey, { module = 'system', u
           module,
           user_id: UUID_REGEX.test(String(userId || '')) ? String(userId) : null,
           title: String(title || '').slice(0, 200),
-          dispatched_at: new Date().toISOString()
+          dispatched_at: nowIso
         });
       if (!error) return true;
-      if (error.code === '23505') return false; // Already claimed/dispatched
+      if (error.code === '23505') {
+        const { data: existing } = await admin
+          .from('notification_dispatch_logs')
+          .select('sent_count, failed_count, dispatched_at')
+          .eq('event_key', cleanKey)
+          .maybeSingle();
+        if (
+          existing &&
+          Number(existing.sent_count || 0) === 0 &&
+          Number(existing.failed_count || 0) > 0 &&
+          existing.dispatched_at &&
+          (Date.now() - new Date(existing.dispatched_at).getTime()) > 10 * 60 * 1000
+        ) {
+          await admin
+            .from('notification_dispatch_logs')
+            .update({ dispatched_at: nowIso })
+            .eq('event_key', cleanKey);
+          return true;
+        }
+        return false; // Already claimed/dispatched
+      }
     }
   } catch {}
 
@@ -723,4 +980,32 @@ export async function claimNotificationEventKey(eventKey, { module = 'system', u
   } catch {
     return true;
   }
+}
+
+/**
+ * Updates `notification_dispatch_logs` with actual sent_count, failed_count, and platforms
+ * right after dispatch so every notification attempt has real delivery telemetry.
+ */
+export async function finalizeNotificationEventLog(eventKey, dispatchResult = {}) {
+  const cleanKey = String(eventKey || '').trim().slice(0, 240);
+  if (!cleanKey) return;
+  try {
+    const admin = getAdminClient();
+    if (!admin) return;
+    const sentCount = Number(dispatchResult?.sent || 0);
+    const failedCount = Number(dispatchResult?.failed || 0);
+    const platforms = [
+      Number(dispatchResult?.fcmSent || 0) > 0 ? 'android' : null,
+      Number(dispatchResult?.webPushSent || 0) > 0 ? 'web' : null,
+      Number(dispatchResult?.desktopQueued || 0) > 0 ? 'windows' : null
+    ].filter(Boolean);
+    await admin
+      .from('notification_dispatch_logs')
+      .update({
+        sent_count: sentCount,
+        failed_count: failedCount,
+        platforms
+      })
+      .eq('event_key', cleanKey);
+  } catch {}
 }

@@ -378,21 +378,9 @@ public class FieldTrackerPlugin extends Plugin {
         }
 
         try {
+            SpcFirebaseMessagingService.ensureAlertChannel(ctx);
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            String channelId = "spc_workspace_alerts";
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                NotificationChannel channel = new NotificationChannel(
-                    channelId,
-                    "SPC Operational Alerts",
-                    NotificationManager.IMPORTANCE_HIGH
-                );
-                channel.setDescription("SPC Workspace Tasks, Interviews & Complaints Alerts");
-                channel.enableVibration(true);
-                channel.setShowBadge(true);
-                if (nm != null) {
-                    nm.createNotificationChannel(channel);
-                }
-            }
+            String channelId = SpcFirebaseMessagingService.CHANNEL_ID;
 
             Intent intent = new Intent(ctx, MainActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -407,11 +395,7 @@ public class FieldTrackerPlugin extends Plugin {
             int notifId = (int) (System.currentTimeMillis() % 100000);
             PendingIntent pi = PendingIntent.getActivity(ctx, notifId, intent, flags);
 
-            int smallIconRes = ctx.getApplicationInfo().icon;
-            if (smallIconRes == 0) {
-                smallIconRes = android.R.drawable.ic_dialog_info;
-            }
-
+            int smallIconRes = R.drawable.ic_stat_notification;
             NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, channelId)
                 .setSmallIcon(smallIconRes)
                 .setContentTitle(title)

@@ -32,6 +32,24 @@ export async function submitPortfolioInquiry(formData) {
       const { data, error } = await adminClient.from('leads').insert([payload]).select();
       if (error) {
         console.warn('Could not insert directly to leads table, logging locally:', error.message);
+      } else {
+        try {
+          const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+          const inquiryTenantId = data?.[0]?.tenant_id || 'TNT00001';
+          const adminIds = await resolveApproverUserIds({ tenantId: inquiryTenantId, company: 'SuPuja Creations' });
+          if (adminIds.length > 0) {
+            await triggerPushAlert({
+              userIds: adminIds,
+              tenantId: inquiryTenantId,
+              company: 'SuPuja Creations',
+              title: `🌐 New Portfolio Inquiry: ${payload.company || payload.name}`,
+              body: `${payload.name} (${payload.phone}) • ${payload.service_required}`,
+              url: '/leads',
+              tag: `portfolio-inquiry-${data?.[0]?.id || Date.now()}`,
+              data: { type: 'portfolio_inquiry', leadId: String(data?.[0]?.id || '') }
+            });
+          }
+        } catch {}
       }
     } catch (dbErr) {
       console.warn('Database lead insert skipped:', dbErr.message);

@@ -890,11 +890,17 @@ async function writeCandidate(candForm, userName, writer = null) {
       try {
         const hasInterviewOrJoining = Boolean(candForm.interviewer_name || candForm.joining_date || candForm.joining_details);
         if (hasInterviewOrJoining && (res.data?.interviewer_name || userName)) {
-          const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+          const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
           const posTitle = res.data?.recruitment_positions?.title || 'Candidate';
           const candName = res.data?.name || 'Applicant';
+          const candTenantId = res.data?.tenant_id || res.data?.tenant_code || res.data?.company || '';
+          const candCompany = res.data?.company || '';
+          const hrFallbackIds = await resolveApproverUserIds({ tenantId: candTenantId, company: candCompany, department: 'HR' });
           await triggerPushAlert({
+            userIds: hrFallbackIds,
             names: res.data?.interviewer_name ? [res.data.interviewer_name] : [],
+            tenantId: candTenantId,
+            company: candCompany,
             title: candForm.joining_date
               ? `🎉 Joining Scheduled: ${candName}`
               : `👥 Interview Scheduled: ${candName}`,

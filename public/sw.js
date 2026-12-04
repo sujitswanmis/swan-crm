@@ -391,22 +391,30 @@ self.addEventListener('notificationclick', (event) => {
     for (const client of clientList) {
       try {
         if (!client?.url || new URL(client.url).origin !== self.location.origin) continue;
-        // Focus first while notification click gesture activation is still active on Android/iOS
         let activeClient = client;
+        let focused = false;
+        let navigated = false;
+        // Focus first while notification click gesture activation is still active on Android/iOS
         if (typeof client.focus === 'function') {
-          activeClient = (await client.focus()) || client;
+          try {
+            activeClient = (await client.focus()) || client;
+            focused = true;
+          } catch {}
+        }
+        if (activeClient && typeof activeClient.navigate === 'function' && activeClient.url !== targetUrl) {
+          try {
+            await activeClient.navigate(targetUrl);
+            navigated = true;
+          } catch {}
         }
         if (activeClient && typeof activeClient.postMessage === 'function') {
           try {
             activeClient.postMessage({ type: 'SPC_NOTIFICATION_NAVIGATE', url: targetUrl });
           } catch {}
         }
-        if (activeClient && typeof activeClient.navigate === 'function' && activeClient.url !== targetUrl) {
-          try {
-            await activeClient.navigate(targetUrl);
-          } catch {}
+        if (focused || navigated) {
+          return activeClient;
         }
-        return activeClient;
       } catch {
         // Ignore stale/unfocusable background tab and try next or openWindow below
       }

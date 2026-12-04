@@ -38,7 +38,9 @@ import { INDIAN_STATE_DISTRICTS, ALL_INDIAN_STATES } from '@/config/indianStateD
 import StageDataTable from './StageDataTable';
 import StageConfigModal, { B2B_OPERATIONAL_STATUSES } from './StageConfigModal';
 import PartyMasterDashboard from './PartyMasterDashboard';
-import { getUserBranchAccess, matchesEntityBranchScope, getScopedBranchFilterOptions } from '@/utils/branchAccess';
+import { getUserBranchAccess, matchesEntityBranchScope, getScopedBranchFilterOptions, matchesCompanyToken, expandCompanyAliases } from '@/utils/branchAccess';
+import { getTenantBranches } from '@/app/actions/tenantBranches';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import EndCustomerMasterModule from '../Orders/EndCustomerMasterModule';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
@@ -520,8 +522,29 @@ export default function PartyMasterModule({
   const [deleteConfirmParty, setDeleteConfirmParty] = useState(null);
   const [isDeletingParty, setIsDeletingParty] = useState(false);
 
-  // S00 Search, Filters and Pagination states
-  const [s00SearchTerm, setS00SearchTerm] = useState('');
+  // Shared Persistent Search, Branch, Channel Tier, State & State-Dependent District filters across All Party Stage, S00, and S01-S08
+  const [sharedStageSearch, setSharedStageSearch] = useState('');
+  const [sharedStageCompanyFilter, setSharedStageCompanyFilter] = useState('ALL');
+  const [sharedStageTierFilter, setSharedStageTierFilter] = useState('ALL');
+  const [sharedStageStateFilter, setSharedStageStateFilter] = useState('ALL');
+  const [sharedStageDistrictFilter, setSharedStageDistrictFilter] = useState('ALL');
+  const [dynamicBranches, setDynamicBranches] = useState([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    getTenantBranches('New Swan Group')
+      .then(res => {
+        if (isMounted && res?.success && Array.isArray(res.branches)) {
+          setDynamicBranches(res.branches.filter(b => b.is_active !== false));
+        }
+      })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, []);
+
+  // S00 Search, Filters and Pagination states (bound to shared stage filters)
+  const s00SearchTerm = sharedStageSearch;
+  const setS00SearchTerm = setSharedStageSearch;
   const [s00StatusFilter, setS00StatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'CONFIRMED'
   const [s00PageSize, setS00PageSize] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -534,13 +557,26 @@ export default function PartyMasterModule({
   });
   const [s00CurrentPage, setS00CurrentPage] = useState(1);
 
-  // All Party Stage States
+  // All Party Stage States (search, branch, tier, state & district bound to shared stage filters)
   const [allStageFilter, setAllStageFilter] = useState('ALL'); // 'ALL' | 'S00' | 'S01' | 'S02' | 'S03' | 'S04' | 'S05' | 'S06' | 'S07' | 'S08'
-  const [allStageSearch, setAllStageSearch] = useState('');
-  const [allStageTierFilter, setAllStageTierFilter] = useState('ALL');
-  const [allStageCompanyFilter, setAllStageCompanyFilter] = useState('ALL');
-  const [allStageStateFilter, setAllStageStateFilter] = useState('ALL');
+  const allStageSearch = sharedStageSearch;
+  const setAllStageSearch = setSharedStageSearch;
+  const allStageTierFilter = sharedStageTierFilter;
+  const setAllStageTierFilter = setSharedStageTierFilter;
+  const allStageCompanyFilter = sharedStageCompanyFilter;
+  const setAllStageCompanyFilter = setSharedStageCompanyFilter;
+  const allStageStateFilter = sharedStageStateFilter;
+  const setAllStageStateFilter = setSharedStageStateFilter;
+  const allStageDistrictFilter = sharedStageDistrictFilter;
+  const setAllStageDistrictFilter = setSharedStageDistrictFilter;
   const [allStageStatusFilter, setAllStageStatusFilter] = useState('ALL');
+
+  const handleSharedStageStateChange = useCallback((newState) => {
+    setSharedStageStateFilter(newState);
+    setSharedStageDistrictFilter('ALL');
+    setS00CurrentPage(1);
+    setAllStageCurrentPage(1);
+  }, []);
   const [allStagePageSize, setAllStagePageSize] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -910,6 +946,30 @@ export default function PartyMasterModule({
       if (s00StatusFilter === 'PENDING' && isConfirmed) return false;
       if (s00StatusFilter === 'CONFIRMED' && !isConfirmed) return false;
 
+      // Shared Branch / Company Filter
+      if (sharedStageCompanyFilter !== 'ALL') {
+        const rawCodeBranch = (lead.party_universal_code || '').split('-')[1];
+        const leadComp = lead.our_company || rawCodeBranch || 'NSMLR';
+        if (!matchesCompanyToken(leadComp, expandCompanyAliases(sharedStageCompanyFilter))) return false;
+      }
+
+      // Shared Channel Tier Filter
+      if (sharedStageTierFilter !== 'ALL' && (lead.party_type || '').trim().toLowerCase() !== sharedStageTierFilter.trim().toLowerCase()) {
+        return false;
+      }
+
+      // Shared State Filter
+      const leadState = (lead.state_name || lead.state || '').trim().toLowerCase();
+      if (sharedStageStateFilter !== 'ALL' && leadState !== sharedStageStateFilter.trim().toLowerCase()) {
+        return false;
+      }
+
+      // Shared State-Dependent District Filter
+      if (sharedStageStateFilter !== 'ALL' && sharedStageDistrictFilter !== 'ALL') {
+        const leadDist = (lead.district_name || lead.city || '').trim().toLowerCase();
+        if (leadDist !== sharedStageDistrictFilter.trim().toLowerCase()) return false;
+      }
+
       if (!s00SearchTerm) return true;
       const term = s00SearchTerm.trim().toLowerCase();
       const code = (lead.lead_universal_id || '').toLowerCase();
@@ -924,7 +984,7 @@ export default function PartyMasterModule({
       return code.includes(term) || firm.includes(term) || contact.includes(term) ||
         phone.includes(term) || state.includes(term) || dist.includes(term) || comp.includes(term) || cat.includes(term);
     });
-  }, [transferredLeads, s00StatusFilter, s00SearchTerm]);
+  }, [transferredLeads, s00StatusFilter, s00SearchTerm, sharedStageCompanyFilter, sharedStageTierFilter, sharedStageStateFilter, sharedStageDistrictFilter]);
 
   const totalS00Records = filteredS00Leads.length;
   const effectiveS00PageSize = s00PageSize === 'All' ? totalS00Records : Number(s00PageSize);
@@ -1100,9 +1160,37 @@ export default function PartyMasterModule({
   // Unique States list for filter dropdown (Combines DB records + Standard Indian States)
   const availableReportStates = useMemo(() => {
     const fromParties = parties.map(p => p.state_name).filter(Boolean);
-    const combined = Array.from(new Set([...fromParties, ...ALL_INDIAN_STATES])).sort();
+    const fromS00 = transferredLeads.map(l => l.state_name || l.state).filter(Boolean);
+    const combined = Array.from(new Set([...fromParties, ...fromS00, ...ALL_INDIAN_STATES])).sort();
     return combined;
-  }, [parties]);
+  }, [parties, transferredLeads]);
+
+  // State-Dependent Districts list for shared stage filters (All Party Stage, S00, S01-S08)
+  const availableStageDistricts = useMemo(() => {
+    if (sharedStageStateFilter === 'ALL') return [];
+    const targetLower = sharedStageStateFilter.trim().toLowerCase();
+    const matchedKey = Object.keys(INDIAN_STATE_DISTRICTS).find(k => k.toLowerCase() === targetLower);
+    const staticDists = matchedKey ? (INDIAN_STATE_DISTRICTS[matchedKey] || []) : [];
+    const fromParties = parties
+      .filter(p => (p.state_name || '').trim().toLowerCase() === targetLower)
+      .map(p => (p.district_name || '').trim())
+      .filter(Boolean);
+    const fromS00 = transferredLeads
+      .filter(l => (l.state_name || l.state || '').trim().toLowerCase() === targetLower)
+      .map(l => (l.district_name || '').trim())
+      .filter(Boolean);
+    return Array.from(new Set([...staticDists, ...fromParties, ...fromS00])).sort();
+  }, [sharedStageStateFilter, parties, transferredLeads]);
+
+  // Channel Tiers list for shared stage filters
+  const availableStageTiers = useMemo(() => {
+    const base = ['Distributor', 'Dealer', 'Sub-Dealer'];
+    const extras = Array.from(new Set([
+      ...parties.map(p => (p.party_type || '').trim()),
+      ...transferredLeads.map(l => (l.party_type || '').trim())
+    ].filter(t => t && !base.includes(t)))).sort();
+    return [...base, ...extras];
+  }, [parties, transferredLeads]);
 
   // Stage Verification and Gate Status Inspector
   const getStageApprovalStatus = useCallback((party) => {
@@ -1444,14 +1532,18 @@ export default function PartyMasterModule({
       // Tier filter
       if (allStageTierFilter !== 'ALL' && p.party_type !== allStageTierFilter) return false;
 
-      // Company filter
+      // Company / Branch filter (unified with S01-S08 UniversalBranchSelect)
       if (allStageCompanyFilter !== 'ALL') {
-        const comp = (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR');
-        if (comp !== allStageCompanyFilter && !(allStageCompanyFilter === 'NSTL' && comp === 'NSTLP')) return false;
+        const rawCodeBranch = (p.party_universal_code || '').split('-')[1];
+        const partyComp = p.our_company || rawCodeBranch || 'NSMLR';
+        if (!matchesCompanyToken(partyComp, expandCompanyAliases(allStageCompanyFilter))) return false;
       }
 
       // State filter
-      if (allStageStateFilter !== 'ALL' && (p.state_name || '').toLowerCase() !== allStageStateFilter.toLowerCase()) return false;
+      if (allStageStateFilter !== 'ALL' && (p.state_name || '').trim().toLowerCase() !== allStageStateFilter.trim().toLowerCase()) return false;
+
+      // State-Dependent District filter
+      if (allStageStateFilter !== 'ALL' && allStageDistrictFilter !== 'ALL' && (p.district_name || '').trim().toLowerCase() !== allStageDistrictFilter.trim().toLowerCase()) return false;
 
       // Status filter
       if (allStageStatusFilter !== 'ALL') {
@@ -1474,7 +1566,7 @@ export default function PartyMasterModule({
 
       return code.includes(term) || erpCode.includes(term) || firm.includes(term) || legal.includes(term) || person.includes(term) || phone.includes(term) || dist.includes(term) || state.includes(term);
     });
-  }, [parties, allStageFilter, allStageTierFilter, allStageCompanyFilter, allStageStateFilter, allStageStatusFilter, allStageSearch, getNextPendingStage]);
+  }, [parties, allStageFilter, allStageTierFilter, allStageCompanyFilter, allStageStateFilter, allStageDistrictFilter, allStageStatusFilter, allStageSearch, getNextPendingStage]);
 
   const totalAllStageRecords = filteredAllStageParties.length;
   const effectiveAllStagePageSize = allStagePageSize === 'All' ? totalAllStageRecords : Number(allStagePageSize);
@@ -1518,6 +1610,7 @@ export default function PartyMasterModule({
     setAllStageTierFilter('ALL');
     setAllStageCompanyFilter('ALL');
     setAllStageStateFilter('ALL');
+    setAllStageDistrictFilter('ALL');
     setAllStageStatusFilter('ALL');
     setAllStageCurrentPage(1);
   };
@@ -1529,9 +1622,10 @@ export default function PartyMasterModule({
     if (allStageTierFilter !== 'ALL') count++;
     if (allStageCompanyFilter !== 'ALL') count++;
     if (allStageStateFilter !== 'ALL') count++;
+    if (allStageStateFilter !== 'ALL' && allStageDistrictFilter !== 'ALL') count++;
     if (allStageStatusFilter !== 'ALL') count++;
     return count;
-  }, [allStageSearch, allStageFilter, allStageTierFilter, allStageCompanyFilter, allStageStateFilter, allStageStatusFilter]);
+  }, [allStageSearch, allStageFilter, allStageTierFilter, allStageCompanyFilter, allStageStateFilter, allStageDistrictFilter, allStageStatusFilter]);
 
 
   // Aggregate KPI Metrics for Summary Ribbon
@@ -1934,20 +2028,36 @@ export default function PartyMasterModule({
       let partyId = activePartyId;
       let partyObj = null;
 
-      if (partyId) {
-        partyObj = await updatePartyStep(partyId, 'S00_Party_Master', payload, effectiveTenantId, effectiveUserName, mode);
-      } else {
-        partyObj = await createPartyMaster({
-          ...payload,
-          party_status: 'Draft',
-          onboarding_stage: 'S01_Registration',
-          acquisition_source: 'DIRECT_PARTY_ENTRY'
-        }, effectiveTenantId, effectiveUserName);
+      const response = await fetch('/api/party/s01', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          partyId: partyId || null,
+          payload,
+          tenantId: effectiveTenantId,
+          userName: effectiveUserName,
+          mode
+        })
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result?.success || !result?.party) {
+        throw new Error(result?.error || `Failed to save S01 registration (HTTP ${response.status})`);
+      }
+
+      partyObj = result.party;
+      if (!partyId) {
         partyId = partyObj.id;
         setActivePartyId(partyId);
       }
+
       setWizardParty(partyObj);
-      await loadInitialData();
+      try {
+        await loadInitialData();
+      } catch (refreshErr) {
+        console.warn('[PartyMaster S01] Saved successfully, background list refresh skipped:', refreshErr?.message);
+      }
 
       const stageVal = mode === 'DRAFT' ? 'DRAFT' : (mode === 'PARTIAL' ? 'PARTIAL' : true);
       setStageConfirmedMap(prev => ({
@@ -2602,85 +2712,65 @@ export default function PartyMasterModule({
             })}
           </div>
 
-          {/* Filters & Search Controls Bar */}
+          {/* Filters & Search Controls Bar (Single Compact Responsive Row) */}
           <div style={{
             background: 'var(--bg-surface)',
-            padding: '1rem',
+            padding: '0.85rem 1rem',
             borderRadius: '12px',
             marginBottom: '1rem',
             border: '1px solid var(--border-light)',
             display: 'flex',
-            flexDirection: 'column',
-            gap: '0.85rem'
+            flexWrap: 'wrap',
+            gap: '0.55rem',
+            alignItems: 'center',
+            justifyContent: 'space-between'
           }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ position: 'relative', flex: '1 1 320px', maxWidth: '480px' }}>
-                <Search size={16} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', flex: '1 1 680px' }}>
+              <div style={{ position: 'relative', minWidth: '210px', flex: '1 1 230px', maxWidth: '320px' }}>
+                <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
                 <input
                   type="text"
                   value={allStageSearch}
                   onChange={e => { setAllStageSearch(e.target.value); setAllStageCurrentPage(1); }}
                   placeholder="Search Firm, Code, Person, Mobile, District, State..."
-                  style={{ width: '100%', padding: '0.55rem 0.65rem 0.55rem 2.2rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.86rem' }}
+                  style={{ width: '100%', padding: '0.45rem 0.65rem 0.45rem 2.1rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.84rem' }}
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <button
-                  onClick={handleResetAllStageFilters}
-                  title="Clear all active filters"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.55rem 0.85rem',
-                    background: allStageActiveFilterCount > 0 ? 'rgba(239,68,68,0.15)' : 'transparent',
-                    color: allStageActiveFilterCount > 0 ? '#f87171' : 'var(--text-secondary)',
-                    border: `1px solid ${allStageActiveFilterCount > 0 ? 'rgba(239,68,68,0.4)' : 'var(--border-light)'}`,
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 700,
-                    fontSize: '0.84rem'
+              <div style={{ minWidth: '200px', maxWidth: '260px' }}>
+                <UniversalBranchSelect
+                  mode="filter"
+                  value={allStageCompanyFilter}
+                  onChange={val => { setAllStageCompanyFilter(val || 'ALL'); setAllStageCurrentPage(1); }}
+                  branches={dynamicBranches}
+                  allValue="ALL"
+                  allLabel="All Branches"
+                  title="FILTER BY BRANCH"
+                  triggerStyle={{
+                    minHeight: '34px',
+                    padding: '0.25rem 0.6rem',
+                    borderRadius: '8px'
                   }}
-                >
-                  <RotateCcw size={14} /> Clear Filters {allStageActiveFilterCount > 0 ? `(${allStageActiveFilterCount})` : ''}
-                </button>
-
-                {/* Table / Tiles View Toggle */}
-                <TableViewToggle view={allStageTableView} onChange={setAllStageTableView} />
+                />
               </div>
-            </div>
-
-            {/* Filter Dropdowns */}
-            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              <select
-                value={allStageCompanyFilter}
-                onChange={e => { setAllStageCompanyFilter(e.target.value); setAllStageCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
-              >
-                {(effectiveBranchAccess.isAllBranches || scopedCompanyOptions.length > 1) && (
-                  <option value="ALL">{effectiveBranchAccess.isAllBranches ? 'All Companies' : 'All Assigned Branches'}</option>
-                )}
-                {scopedCompanyOptions.map(opt => (
-                  <option key={opt} value={opt}>{opt}</option>
-                ))}
-              </select>
 
               <select
                 value={allStageTierFilter}
                 onChange={e => { setAllStageTierFilter(e.target.value); setAllStageCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                style={{ padding: '0.45rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
               >
-                <option value="ALL">All Party Tiers</option>
-                <option value="Distributor">Level 1: Distributor</option>
-                <option value="Dealer">Level 2: Dealer</option>
-                <option value="Sub-Dealer">Level 3: Sub-Dealer</option>
+                <option value="ALL">All Channel Tiers</option>
+                {availableStageTiers.map(tier => (
+                  <option key={tier} value={tier}>
+                    {tier === 'Distributor' ? 'Level 1: Distributor' : tier === 'Dealer' ? 'Level 2: Dealer' : tier === 'Sub-Dealer' ? 'Level 3: Sub-Dealer' : tier}
+                  </option>
+                ))}
               </select>
 
               <select
                 value={allStageStateFilter}
-                onChange={e => { setAllStageStateFilter(e.target.value); setAllStageCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                onChange={e => handleSharedStageStateChange(e.target.value)}
+                style={{ padding: '0.45rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
               >
                 <option value="ALL">All States ({availableReportStates.length})</option>
                 {availableReportStates.map(st => (
@@ -2689,14 +2779,63 @@ export default function PartyMasterModule({
               </select>
 
               <select
+                value={allStageStateFilter === 'ALL' ? 'ALL' : allStageDistrictFilter}
+                onChange={e => { setAllStageDistrictFilter(e.target.value); setAllStageCurrentPage(1); }}
+                disabled={allStageStateFilter === 'ALL'}
+                style={{
+                  padding: '0.45rem 0.65rem',
+                  background: 'var(--bg-primary)',
+                  border: '1px solid var(--border-light)',
+                  borderRadius: '8px',
+                  color: allStageStateFilter === 'ALL' ? 'var(--text-secondary)' : 'var(--text-primary)',
+                  opacity: allStageStateFilter === 'ALL' ? 0.65 : 1,
+                  cursor: allStageStateFilter === 'ALL' ? 'not-allowed' : 'pointer',
+                  fontSize: '0.8rem'
+                }}
+                title={allStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${allStageStateFilter}`}
+              >
+                <option value="ALL">
+                  {allStageStateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableStageDistricts.length})`}
+                </option>
+                {availableStageDistricts.map(dist => (
+                  <option key={dist} value={dist}>{dist}</option>
+                ))}
+              </select>
+
+              <select
                 value={allStageStatusFilter}
                 onChange={e => { setAllStageStatusFilter(e.target.value); setAllStageCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                style={{ padding: '0.45rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
               >
                 <option value="ALL">All Statuses (Active &amp; Draft)</option>
                 <option value="Active">Active Verified Only</option>
                 <option value="Draft">In-Progress Drafts Only</option>
               </select>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                onClick={handleResetAllStageFilters}
+                title="Clear all active filters"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.45rem 0.75rem',
+                  background: allStageActiveFilterCount > 0 ? 'rgba(239,68,68,0.15)' : 'transparent',
+                  color: allStageActiveFilterCount > 0 ? '#f87171' : 'var(--text-secondary)',
+                  border: `1px solid ${allStageActiveFilterCount > 0 ? 'rgba(239,68,68,0.4)' : 'var(--border-light)'}`,
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  fontSize: '0.8rem'
+                }}
+              >
+                <RotateCcw size={13} /> Clear Filters {allStageActiveFilterCount > 0 ? `(${allStageActiveFilterCount})` : ''}
+              </button>
+
+              {/* Table / Tiles View Toggle */}
+              <TableViewToggle view={allStageTableView} onChange={setAllStageTableView} />
             </div>
           </div>
 
@@ -3216,6 +3355,23 @@ export default function PartyMasterModule({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <div style={{ minWidth: '200px', maxWidth: '260px' }}>
+                <UniversalBranchSelect
+                  mode="filter"
+                  value={sharedStageCompanyFilter}
+                  onChange={val => { setSharedStageCompanyFilter(val || 'ALL'); setS00CurrentPage(1); }}
+                  branches={dynamicBranches}
+                  allValue="ALL"
+                  allLabel="All Branches"
+                  title="FILTER BY BRANCH"
+                  triggerStyle={{
+                    minHeight: '34px',
+                    padding: '0.25rem 0.6rem',
+                    borderRadius: '8px'
+                  }}
+                />
+              </div>
+
               <select
                 value={s00StatusFilter}
                 onChange={e => { setS00StatusFilter(e.target.value); setS00CurrentPage(1); }}
@@ -3233,10 +3389,78 @@ export default function PartyMasterModule({
                 <option value="CONFIRMED">✓ Confirmed in S01 ({transferredLeads.filter(l => l.transfer_status === 'CONFIRMED').length})</option>
               </select>
 
-              {(s00SearchTerm || s00StatusFilter !== 'ALL') && (
+              <select
+                value={sharedStageTierFilter}
+                onChange={e => { setSharedStageTierFilter(e.target.value); setS00CurrentPage(1); }}
+                style={{
+                  padding: '0.5rem 0.75rem',
+                  background: 'var(--bg-primary)',
+                  border: '1px solid var(--border-light)',
+                  borderRadius: '8px',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.82rem'
+                }}
+              >
+                <option value="ALL">All Channel Tiers</option>
+                {availableStageTiers.map(tier => (
+                  <option key={tier} value={tier}>{tier}</option>
+                ))}
+              </select>
+
+              <select
+                value={sharedStageStateFilter}
+                onChange={e => handleSharedStageStateChange(e.target.value)}
+                style={{
+                  padding: '0.5rem 0.75rem',
+                  background: 'var(--bg-primary)',
+                  border: '1px solid var(--border-light)',
+                  borderRadius: '8px',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.82rem'
+                }}
+              >
+                <option value="ALL">All States ({availableReportStates.length})</option>
+                {availableReportStates.map(st => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
+              </select>
+
+              <select
+                value={sharedStageStateFilter === 'ALL' ? 'ALL' : sharedStageDistrictFilter}
+                onChange={e => { setSharedStageDistrictFilter(e.target.value); setS00CurrentPage(1); }}
+                disabled={sharedStageStateFilter === 'ALL'}
+                style={{
+                  padding: '0.5rem 0.75rem',
+                  background: 'var(--bg-primary)',
+                  border: '1px solid var(--border-light)',
+                  borderRadius: '8px',
+                  color: sharedStageStateFilter === 'ALL' ? 'var(--text-secondary)' : 'var(--text-primary)',
+                  opacity: sharedStageStateFilter === 'ALL' ? 0.65 : 1,
+                  cursor: sharedStageStateFilter === 'ALL' ? 'not-allowed' : 'pointer',
+                  fontSize: '0.82rem'
+                }}
+                title={sharedStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${sharedStageStateFilter}`}
+              >
+                <option value="ALL">
+                  {sharedStageStateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableStageDistricts.length})`}
+                </option>
+                {availableStageDistricts.map(dist => (
+                  <option key={dist} value={dist}>{dist}</option>
+                ))}
+              </select>
+
+              {(s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL') && (
                 <button
                   type="button"
-                  onClick={() => { setS00SearchTerm(''); setS00StatusFilter('ALL'); setS00CurrentPage(1); }}
+                  onClick={() => {
+                    setS00SearchTerm('');
+                    setS00StatusFilter('ALL');
+                    setSharedStageCompanyFilter('ALL');
+                    setSharedStageTierFilter('ALL');
+                    setSharedStageStateFilter('ALL');
+                    setSharedStageDistrictFilter('ALL');
+                    setS00CurrentPage(1);
+                  }}
                   style={{
                     padding: '0.45rem 0.75rem',
                     background: 'transparent',
@@ -3282,16 +3506,24 @@ export default function PartyMasterModule({
                   <tr>
                     <td colSpan="8" style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
                       <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
-                        {s00SearchTerm || s00StatusFilter !== 'ALL' ? 'No transferred leads match your search criteria.' : 'No leads transferred from Stage 08 yet.'}
+                        {s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL' ? 'No transferred leads match your search criteria.' : 'No leads transferred from Stage 08 yet.'}
                       </div>
                       <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', maxWidth: '520px', margin: '0 auto 1.25rem auto' }}>
-                        {s00SearchTerm || s00StatusFilter !== 'ALL'
-                          ? 'Try adjusting your search query or reset status filter to view all records.'
+                        {s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL'
+                          ? 'Try adjusting your search query or reset filters to view all records.'
                           : 'When an executive marks a deal as won in Lead Data > 08 - Transfer to Party (or Stage 07), click the "Transfer to Party Master (S00)" button to send it here.'}
                       </p>
-                      {s00SearchTerm || s00StatusFilter !== 'ALL' ? (
+                      {s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL' ? (
                         <button
-                          onClick={() => { setS00SearchTerm(''); setS00StatusFilter('ALL'); setS00CurrentPage(1); }}
+                          onClick={() => {
+                            setS00SearchTerm('');
+                            setS00StatusFilter('ALL');
+                            setSharedStageCompanyFilter('ALL');
+                            setSharedStageTierFilter('ALL');
+                            setSharedStageStateFilter('ALL');
+                            setSharedStageDistrictFilter('ALL');
+                            setS00CurrentPage(1);
+                          }}
                           style={{ padding: '0.5rem 1.1rem', background: 'rgba(59,130,246,0.15)', border: '1px solid #3b82f6', borderRadius: '8px', color: '#60a5fa', fontWeight: 700, cursor: 'pointer' }}
                         >
                           Clear S00 Filters
@@ -3555,9 +3787,9 @@ export default function PartyMasterModule({
       {/* ========================================================= */}
       {/* SUBMENU TABS S01 TO S08: STAGE DATA TABLES */}
       {/* ========================================================= */}
-      {activeTab === 's01' && (
+      {['s01', 's02', 's03', 's04', 's05', 's06', 's07', 's08'].includes(activeTab) && (
         <StageDataTable
-          stageId="s01"
+          stageId={activeTab}
           parties={parties}
           tenantId={effectiveTenantId}
           activePartyId={activePartyId}
@@ -3567,113 +3799,22 @@ export default function PartyMasterModule({
           onDeleteParty={handleDeleteParty}
           refreshData={loadInitialData}
           userName={effectiveUserName}
-        />
-      )}
-
-      {activeTab === 's02' && (
-        <StageDataTable
-          stageId="s02"
-          parties={parties}
-          tenantId={effectiveTenantId}
-          activePartyId={activePartyId}
-          onSelectParty={handleSelectStageParty}
-          getStageApprovalStatus={getStageApprovalStatus}
-          onNewParty={startNewPartyWizard}
-          onDeleteParty={handleDeleteParty}
-          refreshData={loadInitialData}
-          userName={effectiveUserName}
-        />
-      )}
-
-      {activeTab === 's03' && (
-        <StageDataTable
-          stageId="s03"
-          parties={parties}
-          tenantId={effectiveTenantId}
-          activePartyId={activePartyId}
-          onSelectParty={handleSelectStageParty}
-          getStageApprovalStatus={getStageApprovalStatus}
-          onNewParty={startNewPartyWizard}
-          onDeleteParty={handleDeleteParty}
-          refreshData={loadInitialData}
-          userName={effectiveUserName}
-        />
-      )}
-
-      {activeTab === 's04' && (
-        <StageDataTable
-          stageId="s04"
-          parties={parties}
-          tenantId={effectiveTenantId}
-          activePartyId={activePartyId}
-          onSelectParty={handleSelectStageParty}
-          getStageApprovalStatus={getStageApprovalStatus}
-          onNewParty={startNewPartyWizard}
-          onDeleteParty={handleDeleteParty}
-          refreshData={loadInitialData}
-          userName={effectiveUserName}
-        />
-      )}
-
-      {activeTab === 's05' && (
-        <StageDataTable
-          stageId="s05"
-          parties={parties}
-          tenantId={effectiveTenantId}
-          activePartyId={activePartyId}
-          onSelectParty={handleSelectStageParty}
-          getStageApprovalStatus={getStageApprovalStatus}
-          onNewParty={startNewPartyWizard}
-          onDeleteParty={handleDeleteParty}
-          refreshData={loadInitialData}
-          userName={effectiveUserName}
-        />
-      )}
-
-      {activeTab === 's06' && (
-        <StageDataTable
-          stageId="s06"
-          parties={parties}
-          tenantId={effectiveTenantId}
-          activePartyId={activePartyId}
-          onSelectParty={handleSelectStageParty}
-          getStageApprovalStatus={getStageApprovalStatus}
-          onNewParty={startNewPartyWizard}
-          onDeleteParty={handleDeleteParty}
-          refreshData={loadInitialData}
-          userName={effectiveUserName}
-        />
-      )}
-
-      {activeTab === 's07' && (
-        <StageDataTable
-          stageId="s07"
-          parties={parties}
-          tenantId={effectiveTenantId}
-          activePartyId={activePartyId}
-          onSelectParty={handleSelectStageParty}
-          getStageApprovalStatus={getStageApprovalStatus}
-          onNewParty={startNewPartyWizard}
-          onDeleteParty={handleDeleteParty}
-          refreshData={loadInitialData}
-          userName={effectiveUserName}
-          employees={employees}
-          canBulkManageS07={canBulkManageS07}
-        />
-      )}
-
-      {activeTab === 's08' && (
-        <StageDataTable
-          stageId="s08"
-          parties={parties}
-          tenantId={effectiveTenantId}
-          activePartyId={activePartyId}
-          onSelectParty={handleSelectStageParty}
-          getStageApprovalStatus={getStageApprovalStatus}
-          onNewParty={startNewPartyWizard}
-          onDeleteParty={handleDeleteParty}
-          refreshData={loadInitialData}
-          userName={effectiveUserName}
+          employees={activeTab === 's07' ? employees : undefined}
+          canBulkManageS07={activeTab === 's07' ? canBulkManageS07 : false}
+          searchTerm={sharedStageSearch}
+          onSearchChange={setSharedStageSearch}
+          tierFilter={sharedStageTierFilter}
+          onTierChange={setSharedStageTierFilter}
+          stateFilter={sharedStageStateFilter}
+          onStateChange={handleSharedStageStateChange}
+          districtFilter={sharedStageDistrictFilter}
+          onDistrictChange={setSharedStageDistrictFilter}
+          availableStates={availableReportStates}
+          availableDistricts={availableStageDistricts}
+          availableTiers={availableStageTiers}
+          companyFilter={sharedStageCompanyFilter}
+          onCompanyChange={val => setSharedStageCompanyFilter(val || 'ALL')}
+          branches={dynamicBranches}
         />
       )}
 

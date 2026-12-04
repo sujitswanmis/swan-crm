@@ -234,10 +234,14 @@ export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_I
       const istDue = basePayload.deadline
         ? new Date(basePayload.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
         : '';
+      const isSelfAssigned =
+        Boolean(basePayload.assigned_to_email && basePayload.delegated_by_email) &&
+        String(basePayload.assigned_to_email).trim().toLowerCase() === String(basePayload.delegated_by_email).trim().toLowerCase();
       await triggerPushAlert({
         userIds: basePayload.assigned_to_id ? [basePayload.assigned_to_id] : [],
         emails: basePayload.assigned_to_email ? [basePayload.assigned_to_email] : [],
-        excludeEmails: basePayload.delegated_by_email ? [basePayload.delegated_by_email] : [],
+        names: basePayload.assigned_to_name ? [basePayload.assigned_to_name] : [],
+        excludeEmails: !isSelfAssigned && basePayload.delegated_by_email ? [basePayload.delegated_by_email] : [],
         title: `🎯 New Task Assigned (${assignedCode}): ${basePayload.title}`,
         body: `By ${basePayload.delegated_by_name} • ${priorityMeta.icon} ${priorityMeta.label}${istDue ? ` • Due: ${istDue}` : ''}`,
         url: '/delegation',
@@ -430,16 +434,25 @@ export async function updateTaskStatus({
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
       const upperStatus = status.toUpperCase();
-      if (upperStatus === 'SUBMITTED') {
+      if (['SUBMITTED', 'COMPLETED', 'IN_PROGRESS'].includes(upperStatus)) {
+        const isSelfActor =
+          Boolean(data?.delegated_by_email && user?.email) &&
+          String(data.delegated_by_email).trim().toLowerCase() === String(user.email).trim().toLowerCase();
+        const statusTitle = upperStatus === 'SUBMITTED'
+          ? `✅ Task Submitted for Review: ${data?.title || 'Task'}`
+          : upperStatus === 'COMPLETED'
+            ? `🏁 Task Marked Completed: ${data?.title || 'Task'}`
+            : `🚀 Task In Progress: ${data?.title || 'Task'}`;
         await triggerPushAlert({
           userIds: data?.delegated_by_id ? [data.delegated_by_id] : [],
           emails: data?.delegated_by_email ? [data.delegated_by_email] : [],
-          excludeEmails: user?.email ? [user.email] : [],
-          title: `✅ Task Submitted for Review: ${data?.title || 'Task'}`,
-          body: `${user?.name || data?.assigned_to_name || 'Assignee'} ne task submit kiya hai.`,
+          names: data?.delegated_by_name ? [data.delegated_by_name] : [],
+          excludeEmails: !isSelfActor && user?.email ? [user.email] : [],
+          title: statusTitle,
+          body: `${user?.name || data?.assigned_to_name || 'Assignee'} updated status to ${upperStatus}.`,
           url: '/delegation',
-          tag: `delegation-submit-${taskId}`,
-          data: { type: 'delegation_submitted', taskId: String(taskId) }
+          tag: `delegation-status-${taskId}-${upperStatus.toLowerCase()}`,
+          data: { type: `delegation_${upperStatus.toLowerCase()}`, taskId: String(taskId) }
         });
       }
     } catch (_) {}
@@ -532,6 +545,24 @@ export async function verifyAndCompleteTask({
       });
     } catch (_) {}
 
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const isSelfVerify =
+        Boolean(data?.assigned_to_email && user?.email) &&
+        String(data.assigned_to_email).trim().toLowerCase() === String(user.email).trim().toLowerCase();
+      await triggerPushAlert({
+        userIds: data?.assigned_to_id ? [data.assigned_to_id] : [],
+        emails: data?.assigned_to_email ? [data.assigned_to_email] : [],
+        names: data?.assigned_to_name ? [data.assigned_to_name] : [],
+        excludeEmails: !isSelfVerify && user?.email ? [user.email] : [],
+        title: `🌟 Task Verified (${rating}★): ${data?.title || 'Task'}`,
+        body: feedbackRemarks ? `${feedbackRemarks}` : 'Delegator ne aapka task approve kar diya hai.',
+        url: '/delegation',
+        tag: `delegation-verified-${taskId}`,
+        data: { type: 'delegation_verified', taskId: String(taskId) }
+      });
+    } catch (_) {}
+
     // Non-blocking Official Email Stage Automation for Delegation Completed / Closed
     try {
       const recEmails = Array.from(new Set([data?.assigned_to_email, data?.delegated_by_email].filter(Boolean)));
@@ -614,10 +645,14 @@ export async function reopenTask({
 
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const isSelfReopen =
+        Boolean(data?.assigned_to_email && user?.email) &&
+        String(data.assigned_to_email).trim().toLowerCase() === String(user.email).trim().toLowerCase();
       await triggerPushAlert({
         userIds: data?.assigned_to_id ? [data.assigned_to_id] : [],
         emails: data?.assigned_to_email ? [data.assigned_to_email] : [],
-        excludeEmails: user?.email ? [user.email] : [],
+        names: data?.assigned_to_name ? [data.assigned_to_name] : [],
+        excludeEmails: !isSelfReopen && user?.email ? [user.email] : [],
         title: `🔄 Task Reopened: ${data?.title || 'Task'}`,
         body: remarks ? `Reason: ${remarks}` : 'Delegator ne task reopen kiya hai.',
         url: '/delegation',

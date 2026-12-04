@@ -26,7 +26,8 @@ const textOf = node => typeof node === 'string' ? node : React.Children.toArray(
 
 function fixture({ effects = [], session = null, activeCall = null, optimisticCall = null,
   duration = 0, savedPosition = null, storageFailure = false, assignedAgent = agent,
-  component = 'widget', launcherPlacement = 'floating', bus = null, initialState = {}, fetcher = null } = {}) {
+  component = 'widget', launcherPlacement = 'floating', bus = null, initialState = {}, fetcher = null,
+  device = { platform: 'Win32', userAgent: 'Windows' }, viewportWidth = 1200 } = {}) {
   let now = Date.parse('2026-11-07T12:00:00+05:30'), nextTask = 0;
   const tasks = new Map(), requests = [], errors = [], refs = [], callbacks = [], registeredEffects = [];
   const state = component === 'header' ? { ...initialState }
@@ -44,7 +45,7 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
     return id;
   };
   const cancel = id => tasks.delete(id);
-  const window = { innerWidth: 1200, innerHeight: 900, localStorage,
+  const window = { innerWidth: viewportWidth, innerHeight: 900, localStorage, navigator: device,
     requestAnimationFrame: fn => schedule('frame', fn, 16), cancelAnimationFrame: cancel,
     addEventListener(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
     removeEventListener(name, fn) { listeners.get(name)?.delete(fn); },
@@ -122,6 +123,7 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
   let tree = [];
   const h = { state, requests, errors, tasks, storage, props, refs, bus: { listeners, events },
     emit(type, detail) { window.dispatchEvent(new CustomEvent(type, { detail })); },
+    directCall(number, options) { window.__crm_direct_call(number, options); },
     render() {
       stateAt = refAt = callbackAt = effectAt = 0;
       tree = flatten(component === 'header' ? loaded.exports.SoftphoneHeaderLauncher(props) : loaded.exports.default(props));
@@ -181,6 +183,57 @@ test('direct call opens a scoped chooser, cancellation places no call, and confi
   assert.equal(h.state[slots.session].room_name, 'room-a');
   assert.equal(h.storage.get('softphone_call_method::user-a'), 'mobile');
   h.unmount();
+});
+
+test('Lead Data on a PC dials once with the current method, even in a narrow window', async () => {
+  for (const method of ['browser_webrtc', 'mobile']) {
+    const h = fixture({ effects: ['chooser'], viewportWidth: 600, initialState: { 15: method, 16: '9988776655' },
+      fetcher: async () => ({ ok: true, headers: { get: () => 'application/json' },
+        json: async () => ({ session: connectedSession() }) }) });
+    h.directCall('+91 98765 43210', { source: 'lead-data' });
+    h.directCall('9123456789', { source: 'lead-data' });
+    assert.equal(h.requests.length, 1, method);
+    assert.equal(h.requests[0].url, '/api/plivo/start-call');
+    const body = JSON.parse(h.requests[0].init.body);
+    assert.equal(body.customerNumber, '+919876543210');
+    assert.equal(body.callingMode, method);
+    assert.equal(body.agentMobile, method === 'mobile' ? '9988776655' : undefined);
+    assert.ok(!h.render().some(node => node.props?.['aria-labelledby'] === 'crm-direct-call-title'));
+    await flush();
+    h.unmount();
+  }
+});
+
+test('Lead Data on mobile and other callers on PC still show the calling-method chooser', () => {
+  const cases = [
+    { device: { userAgent: 'Android' }, options: { source: 'lead-data' } },
+    { device: { userAgentData: { platform: 'Android', mobile: false } }, options: { source: 'lead-data' } },
+    { device: { userAgent: 'iPhone' }, options: { source: 'lead-data' } },
+    { device: { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5 }, options: { source: 'lead-data' } },
+    { device: { platform: 'Win32' } },
+  ];
+  for (const { device, options } of cases) {
+    const h = fixture({ effects: ['chooser'], device });
+    h.directCall('9876543210', options);
+    assert.ok(h.render().some(node => node.props?.['aria-labelledby'] === 'crm-direct-call-title'));
+    assert.equal(h.requests.length, 0);
+    h.unmount();
+  }
+});
+
+test('Lead Data on PC honors the existing call readiness and busy checks', () => {
+  for (const options of [
+    { initialState: { 3: 'offline' } },
+    { initialState: { 15: 'mobile', 16: '' } },
+    { initialState: { 7: { callUUID: 'incoming', from: '+919123456789' } } },
+    { session: connectedSession() },
+  ]) {
+    const h = fixture({ effects: ['chooser'], ...options });
+    h.directCall('9876543210', { source: 'lead-data' });
+    assert.equal(h.requests.length, 0);
+    assert.ok(!h.render().some(node => node.props?.['aria-labelledby'] === 'crm-direct-call-title'));
+    h.unmount();
+  }
 });
 
 test('incoming invite, user changes and active calls invalidate a queued direct choice without auto-dialing', () => {

@@ -25,6 +25,7 @@ public class BootRestartReceiver extends BroadcastReceiver {
         }
 
         try {
+            SpcFirebaseMessagingService.ensureAlertChannel(context);
             FieldDeviceStatusReporter.get(context).ensureScheduled();
             SharedPreferences prefs = context.getSharedPreferences(FieldTrackingService.PREFS_NAME, Context.MODE_PRIVATE);
             boolean enabled = prefs.getBoolean("enabled", false);

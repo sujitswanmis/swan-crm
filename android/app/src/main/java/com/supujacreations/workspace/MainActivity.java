@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FieldTrackerPlugin.class);
         super.onCreate(savedInstanceState);
+        SpcFirebaseMessagingService.ensureAlertChannel(this);
         handleNotificationIntent(getIntent(), false);
         // Hardware & feature permissions are requested on-demand by the web CRM's
         // ModulePermissionPromptModal via FieldTrackerPlugin so users are only prompted
@@ -115,7 +116,7 @@ public class MainActivity extends BridgeActivity {
                     } catch (Exception ignored) {}
                 });
                 // Inject native versionCode & dynamic capability flag for web CRM bridge
-                long vCode = 13L;
+                long vCode = 1301L;
                 try {
                     android.content.pm.PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
                     vCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pInfo);

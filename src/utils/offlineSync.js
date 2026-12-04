@@ -460,8 +460,16 @@ function getLeadCacheGeneration(cacheScope) {
 
 const normalizePreviewStage = stage => !stage || ['all', 'lead_dashboard', 'dashboard', 'hourly_work'].includes(stage) ? '' : stage;
 const stagePreviewSuffix = stage => normalizePreviewStage(stage) ? `__stage_${encodeURIComponent(stage)}` : '';
-const leadPreviewKey = (cacheScope, stage) => `__lead_preview_${cacheScope}${stagePreviewSuffix(stage)}`;
-const fastSnapshotKey = (userId, stage) => `${userId ? `supuja_fast_leads_snapshot_${userId}` : 'supuja_fast_leads_snapshot'}${stagePreviewSuffix(stage)}`;
+const LEAD_PREVIEW_LIMIT = 300;
+const LEAD_DISPLAY_PREVIEW_FORMAT = 2;
+const LEGACY_LEAD_PREVIEW_PREFIX = '__lead_preview_';
+const LEAD_DISPLAY_PREVIEW_PREFIX = '__lead_display_preview_';
+const leadPreviewKey = (cacheScope, stage, displayFields) =>
+  `${displayFields ? LEAD_DISPLAY_PREVIEW_PREFIX : LEGACY_LEAD_PREVIEW_PREFIX}${cacheScope}${stagePreviewSuffix(stage)}`;
+const fastSnapshotKey = (userId, stage, displayFields) =>
+  `${displayFields ? 'supuja_leads_display_snapshot' : 'supuja_fast_leads_snapshot'}${userId ? `_${userId}` : ''}${stagePreviewSuffix(stage)}`;
+const isLeadPreviewRecordId = id => typeof id === 'string' &&
+  (id.startsWith(LEGACY_LEAD_PREVIEW_PREFIX) || id.startsWith(LEAD_DISPLAY_PREVIEW_PREFIX));
 
 // Keep the preview predicate identical to the table's stage filter.
 export function matchesLeadPreviewStage(lead, stage) {
@@ -477,7 +485,7 @@ export function matchesLeadPreviewStage(lead, stage) {
     status.startsWith(prefix) || status === stage;
 }
 
-export function getLeadStagePreview(leads, stage, limit = 300) {
+export function getLeadStagePreview(leads, stage, limit = LEAD_PREVIEW_LIMIT) {
   const selected = [];
   for (const lead of leads) {
     if (matchesLeadPreviewStage(lead, stage)) selected.push(lead);
@@ -540,7 +548,58 @@ function projectFastLeads(leads, stage) {
   }));
 }
 
-export async function getLocalLeadsPreview(userCompany, userRole, stage) {
+const LEAD_PREVIEW_DISPLAY_FIELDS = [
+  'id', 'lead_ref_id', 'lead_date', 'name', 'company', 'business_name', 'business_type',
+  'phone', 'email', 'status', 'stage', 'client_status', 'source', 'source_name', 'priority',
+  'remarks', 'our_company', 'assigned_to', 'assigned_to_name', 'entry_by', 'created_by', 'created_at', 'updated_at',
+  'business_contact_1', 'business_contact_2', 'business_alt_1', 'business_alt_2',
+  'business_contact_aio', 'business_contact_in_aio', 'Business Contact in AIO',
+  'business_email', 'business_email_1', 'business_email_2', 'business_alt_email_1', 'business_alt_email_2',
+  'cp1_name', 'cp2_name', 'cp3_name', 'cp1_mobile_2', 'cp1_alt_1', 'cp1_alt_2',
+  'cp2_mobile_1', 'cp2_mobile_2', 'cp2_alt_1', 'cp2_alt_2', 'cp3_mobile_1', 'cp3_mobile_2', 'cp3_alt_1', 'cp3_alt_2',
+  'cp_mobile_aio', 'cp_mobile_in_aio', 'CP Mobile in AIO',
+  'cp1_email_2', 'cp2_email_1', 'cp2_email_2', 'cp3_email_1', 'cp3_email_2',
+  'city', 'district', 'state', 'city_name', 'district_name', 'state_name', 'location_name',
+  'business_city', 'business_district', 'business_state', 'pin_code', 'tehsil_name', 'block_name', 'address',
+  'requirement', 'investment', 'buying_timeline', 'follow_up_date', 'next_follow_up_date', 'last_timestamp'
+];
+
+const LEAD_PREVIEW_EMPLOYEE_FIELDS = ['assigned_to', 'entry_by', 'created_by'];
+
+function projectLeadDisplayRows(leads, stage, employeeNames, previousRows = []) {
+  const previousById = new Map(previousRows.map(lead => [lead?.id, lead]));
+  const selected = getLeadStagePreview(leads, stage).filter(lead => lead?.id != null && !lead.__legacyLeadPreview);
+  return selected.map(lead => {
+    const row = { lead_notes: [] };
+    const names = new Map();
+    for (const field of LEAD_PREVIEW_DISPLAY_FIELDS) {
+      const value = lead[field];
+      const type = typeof value;
+      if (value === null || type === 'string' || type === 'number' || type === 'boolean') row[field] = value;
+    }
+    const previous = previousById.get(lead.id);
+    for (const field of LEAD_PREVIEW_EMPLOYEE_FIELDS) {
+      const id = lead[field];
+      if (typeof id !== 'string' || !id || names.has(id)) continue;
+      const stored = previous?.[field] === id ? previous.__leadPreviewNames : null;
+      const current = lead.__leadPreviewNames;
+      const name = employeeNames ? employeeNames.get(id) :
+        (stored && Object.hasOwn(stored, id) ? stored[id] :
+          current && Object.hasOwn(current, id) ? current[id] : undefined);
+      if (typeof name === 'string' && name.trim()) names.set(id, name.trim());
+    }
+    if (names.size > 0) row.__leadPreviewNames = Object.fromEntries(names);
+    return row;
+  });
+}
+
+function isLocalLeadPreview(row, scope, generation, company, role, displayFields) {
+  return row?.__cacheScope === scope && row.__cacheGeneration === generation &&
+    row.__userCompany === (company || '') && row.__userRole === role && Array.isArray(row.leads) &&
+    (!displayFields || row.previewFormat === LEAD_DISPLAY_PREVIEW_FORMAT);
+}
+
+export async function getLocalLeadsPreview(userCompany, userRole, stage, { displayFields = false } = {}) {
   const cacheScope = getLeadCacheScope();
   if (!cacheScope) return [];
   try {
@@ -553,17 +612,13 @@ export async function getLocalLeadsPreview(userCompany, userRole, stage) {
         const request = store.get(key);
         request.onsuccess = () => {
           const row = request.result;
-          const valid = row?.__cacheScope === cacheScope &&
-            row?.__cacheGeneration === getLeadCacheGeneration(cacheScope) &&
-            row?.__userCompany === (userCompany || '') &&
-            row?.__userRole === userRole &&
-            Array.isArray(row.leads);
-          if (!valid && fallback) { read(leadPreviewKey(cacheScope)); return; }
+          const valid = isLocalLeadPreview(row, cacheScope, getLeadCacheGeneration(cacheScope), userCompany, userRole, displayFields);
+          if (!valid && fallback) { read(leadPreviewKey(cacheScope, undefined, displayFields)); return; }
           resolve(valid ? getLeadStagePreview(row.leads, stage) : []);
         };
         request.onerror = () => resolve([]);
       };
-      read(leadPreviewKey(cacheScope, stage), Boolean(normalizePreviewStage(stage)));
+      read(leadPreviewKey(cacheScope, stage, displayFields), Boolean(normalizePreviewStage(stage)));
       tx.onabort = () => resolve([]);
     });
   } catch (e) {
@@ -571,7 +626,7 @@ export async function getLocalLeadsPreview(userCompany, userRole, stage) {
   }
 }
 
-export async function saveLocalLeadsPreview(leads, generation, userCompany, userRole, stage) {
+export async function saveLocalLeadsPreview(leads, generation, userCompany, userRole, stage, { displayFields = false, employeeNames } = {}) {
   if (!Array.isArray(leads) || leads.length === 0) return false;
   const cacheScope = getLeadCacheScope();
   const cacheGeneration = generation || getLeadCacheGeneration(cacheScope);
@@ -581,21 +636,63 @@ export async function saveLocalLeadsPreview(leads, generation, userCompany, user
     if (!db) return false;
     return await new Promise(resolve => {
       const tx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
-      tx.objectStore(STORES.LEADS_CACHE).put({
-        id: leadPreviewKey(cacheScope, stage),
-        __cacheScope: cacheScope,
-        __cacheGeneration: cacheGeneration,
-        __userCompany: userCompany || '',
-        __userRole: userRole,
-        leads: projectFastLeads(leads, stage)
-      });
+      const store = tx.objectStore(STORES.LEADS_CACHE);
+      const key = leadPreviewKey(cacheScope, stage, displayFields);
+      const putPreview = previousRows => {
+        const rows = displayFields ? projectLeadDisplayRows(leads, stage, employeeNames, previousRows) : projectFastLeads(leads, stage);
+        if (displayFields && rows.length === 0) return;
+        store.put({
+          id: key,
+          __cacheScope: cacheScope,
+          __cacheGeneration: cacheGeneration,
+          __userCompany: userCompany || '',
+          __userRole: userRole,
+          ...(displayFields ? { previewFormat: LEAD_DISPLAY_PREVIEW_FORMAT } : {}),
+          leads: rows
+        });
+      };
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
+      if (displayFields && !employeeNames) {
+        const request = store.get(key);
+        request.onsuccess = () => {
+          const previous = request.result;
+          putPreview(isLocalLeadPreview(previous, cacheScope, cacheGeneration, userCompany, userRole, true) ? previous.leads : []);
+        };
+      } else {
+        putPreview();
+      }
     });
   } catch (e) {
     return false;
   }
+}
+
+function getLeadPreviewStorages() {
+  const storages = [];
+  for (const key of ['sessionStorage', 'localStorage']) {
+    try {
+      const storage = globalThis[key];
+      if (storage) storages.push(storage);
+    } catch (e) {}
+  }
+  return storages;
+}
+
+function readLeadDisplaySnapshot(key, context, generation, storages) {
+  let fullest = [];
+  for (const storage of storages) {
+    try {
+      const parsed = JSON.parse(storage.getItem(key) || 'null');
+      if (parsed?.previewFormat !== LEAD_DISPLAY_PREVIEW_FORMAT || parsed.userCompany !== (context.userCompany || '') ||
+        parsed.userRole !== context.userRole || parsed.generation !== generation || !Array.isArray(parsed.leads)) continue;
+      const selected = getLeadStagePreview(parsed.leads, context.stageKey).filter(lead => lead?.id != null);
+      if (selected.length > fullest.length) fullest = selected;
+      if (fullest.length === LEAD_PREVIEW_LIMIT) break;
+    } catch (e) {}
+  }
+  return fullest;
 }
 
 /**
@@ -604,6 +701,15 @@ export async function saveLocalLeadsPreview(leads, generation, userCompany, user
  */
 export function getFastLeadsSnapshot(userId, context) {
   if (typeof window === 'undefined') return [];
+  if (context?.displayFields) {
+    const generation = getLeadCacheGeneration(userId);
+    const storages = getLeadPreviewStorages();
+    for (const key of new Set([fastSnapshotKey(userId, context.stageKey, true), fastSnapshotKey(userId, undefined, true)])) {
+      const preview = readLeadDisplaySnapshot(key, context, generation, storages);
+      if (preview.length > 0) return preview;
+    }
+    return [];
+  }
   const keys = [...new Set([fastSnapshotKey(userId, context?.stageKey), fastSnapshotKey(userId)])];
   for (const key of keys) {
     for (const storage of [sessionStorage, localStorage]) {
@@ -632,8 +738,30 @@ export function getFastLeadsSnapshot(userId, context) {
  */
 export function saveFastLeadsSnapshot(leads, userId, context) {
   if (typeof window === 'undefined' || !Array.isArray(leads) || leads.length === 0) return;
-  const key = fastSnapshotKey(userId, context?.stageKey);
+  const key = fastSnapshotKey(userId, context?.stageKey, context?.displayFields);
   try {
+    if (context?.displayFields) {
+      const generation = getLeadCacheGeneration(userId);
+      const storages = getLeadPreviewStorages();
+      const previous = context.employeeNames ? [] : readLeadDisplaySnapshot(key, context, generation, storages);
+      const rows = projectLeadDisplayRows(leads, context.stageKey, context.employeeNames, previous);
+      if (rows.length === 0) return;
+      const lengths = [...new Set([rows.length, 100, 25, 10, 1].map(limit => Math.min(limit, rows.length)))];
+      const payloads = new Map();
+      for (const storage of storages) {
+        for (const length of lengths) {
+          try {
+            if (!payloads.has(length)) payloads.set(length, JSON.stringify({
+              previewFormat: LEAD_DISPLAY_PREVIEW_FORMAT,
+              userCompany: context.userCompany || '', userRole: context.userRole, generation, leads: rows.slice(0, length)
+            }));
+            storage.setItem(key, payloads.get(length));
+            break;
+          } catch (e) {}
+        }
+      }
+      return;
+    }
     const subset = projectFastLeads(leads, context?.stageKey);
     if (subset.length === 0) return;
     const compact = subset.slice(0, 100).map(l => ({
@@ -816,7 +944,7 @@ export async function clearLocalLeadsCache() {
 /**
  * Read cached leads from IndexedDB with cursor stream fallback for mobile WebKit IPC limits
  */
-export async function getLocalLeads({ onPreview, onTiming } = {}) {
+export async function getLocalLeads({ onPreview, onTiming, displayFields = false, userCompany, userRole } = {}) {
   // Capture the identity before opening the DB; another tab/user transition
   // must not change the scope of a read that is already in flight.
   const scope = getLeadCacheScope();
@@ -841,9 +969,9 @@ export async function getLocalLeads({ onPreview, onTiming } = {}) {
       const filterRows = rows => (rows || []).filter(lead => lead && lead.id &&
         !String(lead.id).startsWith('__') && (!scope || lead.__cacheScope === scope) &&
         (!generation || lead.__cacheGeneration === generation));
-      const publishPreview = rows => {
+      const publishPreview = (rows, limit = 100) => {
         if (isResolved || previewDelivered || typeof onPreview !== 'function') return;
-        const preview = filterRows(rows).slice(0, 100);
+        const preview = filterRows(rows).slice(0, limit);
         if (preview.length === 0) return;
         previewDelivered = true;
         markLeadStartupTiming('indexeddb-preview', { count: preview.length });
@@ -886,7 +1014,7 @@ export async function getLocalLeads({ onPreview, onTiming } = {}) {
             if (isResolved) return;
             const cursor = ev.target.result;
             if (cursor) {
-              if (cursor.value && String(cursor.value.id || '').startsWith('__lead_preview_')) {
+              if (isLeadPreviewRecordId(cursor.value?.id)) {
                 // A preview is a projection of real rows, not another cache page.
               } else if (cursor.value && cursor.value.id && !String(cursor.value.id).startsWith('__bucket_')) {
                 append(cursor.value);
@@ -935,12 +1063,14 @@ export async function getLocalLeads({ onPreview, onTiming } = {}) {
         // The small stored preview and full bulk read share a transaction.
         // Requesting a preview must not force every lead through a cursor.
         if (scope && typeof onPreview === 'function') {
-          const previewRequest = store.get(leadPreviewKey(scope));
+          const previewRequest = store.get(leadPreviewKey(scope, undefined, displayFields));
           previewRequest.onsuccess = () => {
             const row = previewRequest.result;
-            if (row?.__cacheScope === scope && row.__cacheGeneration === generation) {
+            const valid = displayFields ? isLocalLeadPreview(row, scope, generation, userCompany, userRole, true) :
+              row?.__cacheScope === scope && row.__cacheGeneration === generation;
+            if (valid) {
               publishPreview((row.leads || []).map(lead => ({ ...lead,
-                __cacheScope: scope, __cacheGeneration: generation })));
+                __cacheScope: scope, __cacheGeneration: generation })), displayFields ? LEAD_PREVIEW_LIMIT : 100);
             }
           };
         }
@@ -961,7 +1091,7 @@ export async function getLocalLeads({ onPreview, onTiming } = {}) {
           if (Array.isArray(res) && res.some(r => r && typeof r.id === 'string' && r.id.startsWith('__bucket_'))) {
             let unpacked = [];
             for (const r of res) {
-              if (String(r?.id || '').startsWith('__lead_preview_')) {
+              if (isLeadPreviewRecordId(r?.id)) {
                 continue;
               }
               if (Array.isArray(r.leads)) {

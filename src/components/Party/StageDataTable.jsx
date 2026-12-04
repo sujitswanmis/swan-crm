@@ -7,7 +7,7 @@ import {
   Search, Filter, CheckCircle2, Clock, AlertCircle, ArrowRight,
   Building2, ShieldCheck, Check, Plus, ExternalLink, RefreshCw,
   Users, MapPin, Phone, Shield, ChevronRight, Trash2, Eye,
-  Upload, Download, FileText, AlertTriangle, ArrowRightLeft, UserPlus, X
+  Upload, Download, FileText, AlertTriangle, ArrowRightLeft, UserPlus, X, RotateCcw
 } from 'lucide-react';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
 import PartyImportModal from './PartyImportModal';
@@ -120,7 +120,21 @@ export default function StageDataTable({
   tenantId = null,
   userName = '',
   employees = [],
-  canBulkManageS07 = false
+  canBulkManageS07 = false,
+  searchTerm: controlledSearchTerm,
+  onSearchChange,
+  stateFilter: controlledStateFilter,
+  onStateChange,
+  districtFilter: controlledDistrictFilter,
+  onDistrictChange,
+  tierFilter: controlledTierFilter,
+  onTierChange,
+  availableStates: providedStates,
+  availableDistricts: providedDistricts,
+  availableTiers: providedTiers,
+  companyFilter: controlledCompanyFilter,
+  onCompanyChange,
+  branches: providedBranches
 }) {
   const meta = STAGE_CONFIGS[stageId] || STAGE_CONFIGS.s01;
   const isS07 = stageId === 's07';
@@ -132,23 +146,47 @@ export default function StageDataTable({
   const [selectedS07Ids, setSelectedS07Ids] = useState([]);
   const [s07EmployeeFilter, setS07EmployeeFilter] = useState('ALL');
   const [bulkBanner, setBulkBanner] = useState(null);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [localSearchTerm, setLocalSearchTerm] = useState('');
+  const [localStateFilter, setLocalStateFilter] = useState('ALL');
+  const [localDistrictFilter, setLocalDistrictFilter] = useState('ALL');
+  const [localTierFilter, setLocalTierFilter] = useState('ALL');
+  const [localCompanyFilter, setLocalCompanyFilter] = useState('ALL');
+
+  const searchTerm = controlledSearchTerm !== undefined ? controlledSearchTerm : localSearchTerm;
+  const setSearchTerm = onSearchChange || setLocalSearchTerm;
+  const stateFilter = controlledStateFilter !== undefined ? controlledStateFilter : localStateFilter;
+  const setStateFilter = onStateChange || setLocalStateFilter;
+  const districtFilter = controlledDistrictFilter !== undefined ? controlledDistrictFilter : localDistrictFilter;
+  const setDistrictFilter = onDistrictChange || setLocalDistrictFilter;
+  const tierFilter = controlledTierFilter !== undefined ? controlledTierFilter : localTierFilter;
+  const setTierFilter = onTierChange || setLocalTierFilter;
+  const companyFilter = controlledCompanyFilter !== undefined ? controlledCompanyFilter : localCompanyFilter;
+  const setCompanyFilter = onCompanyChange || setLocalCompanyFilter;
+
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'APPROVED'
-  const [companyFilter, setCompanyFilter] = useState('ALL');
-  const [dynamicBranches, setDynamicBranches] = useState([]);
+  const [localDynamicBranches, setLocalDynamicBranches] = useState([]);
+  const dynamicBranches = Array.isArray(providedBranches) ? providedBranches : localDynamicBranches;
 
   useEffect(() => {
+    if (Array.isArray(providedBranches)) return;
     let isMounted = true;
     getTenantBranches('New Swan Group')
       .then(res => {
         if (isMounted && res?.success && Array.isArray(res.branches)) {
-          setDynamicBranches(res.branches.filter(b => b.is_active !== false));
+          setLocalDynamicBranches(res.branches.filter(b => b.is_active !== false));
         }
       })
       .catch(() => {});
     return () => { isMounted = false; };
-  }, []);
+  }, [providedBranches]);
   const [onlyStageTier, setOnlyStageTier] = useState(Boolean(meta.filterTiers));
+
+  // Sync stage-specific defaults when switching stages while StageDataTable stays mounted
+  useEffect(() => {
+    setOnlyStageTier(Boolean(meta.filterTiers));
+    setSelectedS07Ids([]);
+    setBulkBanner(null);
+  }, [stageId, meta.filterTiers]);
   const [pageSize, setPageSize] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -166,7 +204,62 @@ export default function StageDataTable({
   // Reset to first page when search or filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, statusFilter, companyFilter, onlyStageTier, stageId]);
+  }, [searchTerm, statusFilter, companyFilter, tierFilter, stateFilter, districtFilter, onlyStageTier, stageId]);
+
+  const stateOptions = useMemo(() => {
+    if (Array.isArray(providedStates)) return providedStates;
+    return Array.from(new Set((parties || []).map(p => (p.state_name || '').trim()).filter(Boolean))).sort();
+  }, [providedStates, parties]);
+
+  const districtOptions = useMemo(() => {
+    if (stateFilter === 'ALL') return [];
+    if (Array.isArray(providedDistricts)) return providedDistricts;
+    const targetState = stateFilter.trim().toLowerCase();
+    return Array.from(new Set(
+      (parties || [])
+        .filter(p => (p.state_name || '').trim().toLowerCase() === targetState)
+        .map(p => (p.district_name || '').trim())
+        .filter(Boolean)
+    )).sort();
+  }, [stateFilter, providedDistricts, parties]);
+
+  const tierOptions = useMemo(() => {
+    if (Array.isArray(providedTiers) && providedTiers.length > 0) return providedTiers;
+    const base = ['Distributor', 'Dealer', 'Sub-Dealer'];
+    const extras = Array.from(new Set(
+      (parties || [])
+        .map(p => (p.party_type || '').trim())
+        .filter(t => t && !base.includes(t))
+    )).sort();
+    return [...base, ...extras];
+  }, [providedTiers, parties]);
+
+  const handleStateSelectChange = (newState) => {
+    setStateFilter(newState);
+    setDistrictFilter('ALL');
+    setCurrentPage(1);
+  };
+
+  const hasAnyActiveFilter = Boolean(
+    searchTerm ||
+    statusFilter !== 'ALL' ||
+    companyFilter !== 'ALL' ||
+    tierFilter !== 'ALL' ||
+    stateFilter !== 'ALL' ||
+    districtFilter !== 'ALL' ||
+    (isS07 && s07EmployeeFilter !== 'ALL')
+  );
+
+  const handleClearAllFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('ALL');
+    setCompanyFilter('ALL');
+    setTierFilter('ALL');
+    setStateFilter('ALL');
+    setDistrictFilter('ALL');
+    setS07EmployeeFilter('ALL');
+    setCurrentPage(1);
+  };
 
   // Compute status map for all parties
   const partyApprovalMap = useMemo(() => {
@@ -250,6 +343,21 @@ export default function StageDataTable({
         if (!matchesCompanyToken(partyComp, expandCompanyAliases(companyFilter))) return false;
       }
 
+      // Channel Tier Filter
+      if (tierFilter !== 'ALL' && (p.party_type || '').trim().toLowerCase() !== tierFilter.trim().toLowerCase()) {
+        return false;
+      }
+
+      // State Filter
+      if (stateFilter !== 'ALL' && (p.state_name || '').trim().toLowerCase() !== stateFilter.trim().toLowerCase()) {
+        return false;
+      }
+
+      // State-Dependent District Filter
+      if (stateFilter !== 'ALL' && districtFilter !== 'ALL' && (p.district_name || '').trim().toLowerCase() !== districtFilter.trim().toLowerCase()) {
+        return false;
+      }
+
       // S07 Assigned Employee Filter
       if (isS07 && s07EmployeeFilter !== 'ALL') {
         const assigns = p.team_assignments || [];
@@ -298,7 +406,7 @@ export default function StageDataTable({
         (teamText && teamText.includes(term))
       );
     });
-  }, [tierFilteredParties, partyApprovalMap, meta, statusFilter, companyFilter, searchTerm, isS07, s07EmployeeFilter]);
+  }, [tierFilteredParties, partyApprovalMap, meta, statusFilter, companyFilter, tierFilter, stateFilter, districtFilter, searchTerm, isS07, s07EmployeeFilter]);
 
   // Pagination calculations
   const totalRecords = displayedParties.length;
@@ -943,27 +1051,121 @@ export default function StageDataTable({
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
-        gap: '0.75rem',
+        gap: '0.6rem',
         marginBottom: '1rem'
       }}>
-        {/* Search input */}
-        <div style={{ position: 'relative', minWidth: '260px', flex: '1 1 260px', maxWidth: '400px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-            placeholder={isS07 ? 'Search firm, code, mobile, district, team member...' : 'Search firm, code, mobile, district, GSTIN...'}
+        {/* Left group: Search input + Channel Tier + State + State-Dependent District + Clear */}
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', flex: '1 1 520px' }}>
+          <div style={{ position: 'relative', minWidth: '220px', flex: '1 1 240px', maxWidth: '340px' }}>
+            <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              placeholder={isS07 ? 'Search firm, code, mobile, district, team member...' : 'Search firm, code, mobile, district, GSTIN...'}
+              style={{
+                width: '100%',
+                padding: '0.45rem 0.75rem 0.45rem 2.2rem',
+                background: 'var(--bg-primary)',
+                border: '1px solid var(--border-light)',
+                borderRadius: '8px',
+                color: 'var(--text-primary)',
+                fontSize: '0.84rem'
+              }}
+            />
+          </div>
+
+          <select
+            value={tierFilter}
+            onChange={e => { setTierFilter(e.target.value); setCurrentPage(1); }}
             style={{
-              width: '100%',
-              padding: '0.5rem 0.75rem 0.5rem 2.2rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
+              minHeight: '34px',
+              padding: '0.35rem 0.65rem',
               borderRadius: '8px',
+              border: '1px solid var(--border-light)',
+              background: 'var(--bg-primary)',
               color: 'var(--text-primary)',
-              fontSize: '0.84rem'
+              fontSize: '0.8rem',
+              fontWeight: 600
             }}
-          />
+            title="Filter by Channel Tier"
+          >
+            <option value="ALL">All Channel Tiers</option>
+            {tierOptions.map(tier => (
+              <option key={tier} value={tier}>{tier}</option>
+            ))}
+          </select>
+
+          <select
+            value={stateFilter}
+            onChange={e => handleStateSelectChange(e.target.value)}
+            style={{
+              minHeight: '34px',
+              padding: '0.35rem 0.65rem',
+              borderRadius: '8px',
+              border: '1px solid var(--border-light)',
+              background: 'var(--bg-primary)',
+              color: 'var(--text-primary)',
+              fontSize: '0.8rem',
+              fontWeight: 600
+            }}
+            title="Filter by State"
+          >
+            <option value="ALL">All States ({stateOptions.length})</option>
+            {stateOptions.map(st => (
+              <option key={st} value={st}>{st}</option>
+            ))}
+          </select>
+
+          <select
+            value={stateFilter === 'ALL' ? 'ALL' : districtFilter}
+            onChange={e => { setDistrictFilter(e.target.value); setCurrentPage(1); }}
+            disabled={stateFilter === 'ALL'}
+            style={{
+              minHeight: '34px',
+              padding: '0.35rem 0.65rem',
+              borderRadius: '8px',
+              border: '1px solid var(--border-light)',
+              background: 'var(--bg-primary)',
+              color: stateFilter === 'ALL' ? 'var(--text-secondary)' : 'var(--text-primary)',
+              opacity: stateFilter === 'ALL' ? 0.65 : 1,
+              cursor: stateFilter === 'ALL' ? 'not-allowed' : 'pointer',
+              fontSize: '0.8rem',
+              fontWeight: 600
+            }}
+            title={stateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${stateFilter}`}
+          >
+            <option value="ALL">
+              {stateFilter === 'ALL' ? 'Select State for District' : `All Districts (${districtOptions.length})`}
+            </option>
+            {districtOptions.map(dist => (
+              <option key={dist} value={dist}>{dist}</option>
+            ))}
+          </select>
+
+          {hasAnyActiveFilter && (
+            <button
+              type="button"
+              onClick={handleClearAllFilters}
+              style={{
+                minHeight: '34px',
+                padding: '0.35rem 0.7rem',
+                borderRadius: '8px',
+                border: '1px solid rgba(239,68,68,0.4)',
+                background: 'rgba(239,68,68,0.12)',
+                color: '#f87171',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem'
+              }}
+              title="Clear all active search and filter criteria"
+            >
+              <RotateCcw size={13} /> Clear Filters
+            </button>
+          )}
         </div>
 
         {/* Status filter pills & Tier toggle */}
@@ -1046,7 +1248,7 @@ export default function StageDataTable({
             </button>
           </div>
 
-          <div style={{ minWidth: '220px', maxWidth: '300px' }}>
+          <div style={{ minWidth: '200px', maxWidth: '260px' }}>
             <UniversalBranchSelect
               mode="filter"
               value={companyFilter}
@@ -1169,10 +1371,10 @@ export default function StageDataTable({
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: 0 }}>
                     {searchTerm ? `No records match search term "${searchTerm}".` : 'No channel partner records currently match this filter criteria.'}
                   </p>
-                  {(searchTerm || statusFilter !== 'ALL' || (isS07 && s07EmployeeFilter !== 'ALL')) && (
+                  {hasAnyActiveFilter && (
                     <button
                       type="button"
-                      onClick={() => { setSearchTerm(''); setStatusFilter('ALL'); setS07EmployeeFilter('ALL'); setCurrentPage(1); }}
+                      onClick={handleClearAllFilters}
                       style={{
                         marginTop: '0.75rem',
                         padding: '0.4rem 0.85rem',

@@ -40,7 +40,8 @@ const OPERATIONAL_POWERS = [
   { key: 'can_manage_settings', label: '⚙️ Edit CRM Pipeline Config', desc: 'Allows modifying stages, sources, and system preferences' },
   { key: 'can_manage_column_data', label: '🛠️ Column Data Manager & Bulk Edit Power', desc: 'Allows bulk updating column values and find-and-replace across lead reports' },
   { key: 'allow_multi_punch', label: '🔄 Multiple Punch In/Out Power (Multi-Punch Duty)', desc: 'Allows employee to punch in and out multiple times a day (for field/split shifts). Default is strict 1-time punch.' },
-  { key: 'can_decrease_recruiter_stage', label: '📉 Demote / Decrease Recruiter Stage Power', desc: 'Allows demoting, reverting, or decreasing candidate stages backwards (e.g. S08 to S07/S06). Normal recruiters can only advance forward.' }
+  { key: 'can_decrease_recruiter_stage', label: '📉 Demote / Decrease Recruiter Stage Power', desc: 'Allows demoting, reverting, or decreasing candidate stages backwards (e.g. S08 to S07/S06). Normal recruiters can only advance forward.' },
+  { key: 'require_lead_work_checkin', label: '⏱️ Lead Check-In / Check-Out Required (Default ON)', desc: 'Requires employee to Check-In inside Lead Update History before updating status, remarks, follow-ups or details. Turn OFF to allow direct updates without Check-In.', defaultOn: true }
 ];
 
 const TABLE_COLUMNS = [
@@ -742,10 +743,14 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
 
   // Global Powers Toggle
   const handleTogglePower = (key) => {
-    setPermissions(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }));
+    const powerDef = OPERATIONAL_POWERS.find(p => p.key === key);
+    setPermissions(prev => {
+      const currentlyOn = powerDef?.defaultOn ? prev[key] !== false : prev[key] === true;
+      return {
+        ...prev,
+        [key]: !currentlyOn
+      };
+    });
   };
 
   // Quick Presets Application
@@ -918,7 +923,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
 
     // 1. Global powers
     OPERATIONAL_POWERS.forEach(p => {
-      if (permissions[p.key] === true) {
+      if (p.defaultOn) {
+        finalPermissions[p.key] = permissions[p.key] !== false;
+      } else if (permissions[p.key] === true) {
         finalPermissions[p.key] = true;
       }
     });
@@ -1245,7 +1252,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
               }}
             >
               {OPERATIONAL_POWERS.map(power => {
-                const isActivePower = permissions[power.key] === true;
+                const isActivePower = power.defaultOn
+                  ? permissions[power.key] !== false
+                  : permissions[power.key] === true;
                 return (
                   <label
                     key={power.key}

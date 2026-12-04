@@ -62,7 +62,11 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
   const handleRequestPermission = async () => {
     try {
       const { requestEnableUnifiedNotifications } = await import('@/components/common/PushNotificationBridge');
-      const res = await requestEnableUnifiedNotifications({});
+      let resolvedUid = '';
+      try {
+        resolvedUid = window.localStorage?.getItem('spc_last_push_uid') || '';
+      } catch {}
+      const res = await requestEnableUnifiedNotifications({ userId: resolvedUid || undefined });
       if (res?.status === 'granted') {
         setBrowserPermission('granted');
         savePreferences(popupStyle, true);

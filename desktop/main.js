@@ -10,6 +10,7 @@ if (process.platform === 'win32') {
 
 // Target Hosted Workspace URL
 const TARGET_URL = process.env.CRM_DESKTOP_URL || 'https://app.supujacreations.com';
+const START_HIDDEN = process.argv.includes('--hidden');
 
 let mainWindow = null;
 let tray = null;
@@ -136,10 +137,12 @@ function createWindow() {
     const zoom = Math.max(0.5, Math.min(2.0, windowState.zoomFactor || 1.0));
     mainWindow.webContents.setZoomFactor(zoom);
 
-    if (windowState.isMaximized) {
-      mainWindow.maximize();
+    if (!START_HIDDEN) {
+      if (windowState.isMaximized) {
+        mainWindow.maximize();
+      }
+      mainWindow.show();
     }
-    mainWindow.show();
   });
 
   // Track window resizing, moving, maximizing
@@ -183,9 +186,13 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  mainWindow.on('close', async () => {
+  mainWindow.on('close', (event) => {
     saveWindowState();
-    await flushSessionStorage();
+    void flushSessionStorage();
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
   });
 
   mainWindow.on('closed', () => {
@@ -255,7 +262,14 @@ function createTray() {
   try {
     tray = new Tray(iconPath);
     const trayMenu = Menu.buildFromTemplate([
-      { label: 'Open SPC Workspace', click: () => { mainWindow?.show(); mainWindow?.focus(); } },
+      {
+        label: 'Open SPC Workspace',
+        click: () => {
+          if (mainWindow?.isMinimized()) mainWindow.restore();
+          mainWindow?.show();
+          mainWindow?.focus();
+        }
+      },
       { label: 'Reload', click: () => mainWindow?.reload() },
       { type: 'separator' },
       { label: 'Exit', click: () => { isQuitting = true; app.quit(); } }
@@ -263,6 +277,7 @@ function createTray() {
     tray.setToolTip('SPC Workspace');
     tray.setContextMenu(trayMenu);
     tray.on('double-click', () => {
+      if (mainWindow?.isMinimized()) mainWindow.restore();
       mainWindow?.show();
       mainWindow?.focus();
     });
@@ -295,7 +310,7 @@ ipcMain.on('set-zoom-factor', (_event, percent) => {
 // Windows Native Action Center & Desktop Toast Notifications
 ipcMain.handle('show-native-notification', (_event, payload) => {
   try {
-    const { title = 'SPC Workspace', body = '', silent = false } = payload || {};
+    const { title = 'SPC Workspace', body = '', url = '', silent = false } = payload || {};
     if (Notification.isSupported()) {
       const iconPath = path.join(__dirname, 'icon.png');
       const notification = new Notification({
@@ -309,6 +324,13 @@ ipcMain.handle('show-native-notification', (_event, payload) => {
           if (mainWindow.isMinimized()) mainWindow.restore();
           mainWindow.show();
           mainWindow.focus();
+          const cleanUrl = typeof url === 'string' ? url.trim() : '';
+          if (cleanUrl.startsWith('/') && !cleanUrl.startsWith('//')) {
+            const quoted = JSON.stringify(cleanUrl);
+            mainWindow.webContents.executeJavaScript(
+              `try { window.localStorage.setItem('spc_pending_notification_route', ${quoted}); window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url: ${quoted} } })); } catch(e) {}`
+            ).catch(() => {});
+          }
         }
       });
       notification.show();
@@ -322,6 +344,11 @@ ipcMain.handle('show-native-notification', (_event, payload) => {
 });
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32' && app.isPackaged) {
+    try {
+      app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
+    } catch (_e) {}
+  }
   createWindow();
   createTray();
 
@@ -337,7 +364,7 @@ app.on('before-quit', async () => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  if (process.platform !== 'darwin' && isQuitting) {
     app.quit();
   }
 });

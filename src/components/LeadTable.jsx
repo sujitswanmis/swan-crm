@@ -19,9 +19,10 @@ import { triggerEmailAutomationForStage } from '@/app/actions/emailConfig';
 import { logAuditAction } from '@/app/actions/audit';
 import { enqueueOfflineAction, canPerformOfflineAction, upsertLeadsLocally, matchesLeadPreviewStage, markLeadStartupTiming, showSyncToast } from '@/utils/offlineSync';
 import { normalizeEmployeeName, normalizeStateName, normalizeDistrictName, normalizeCityName } from '@/utils/dataSanitizer';
-import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
+import MaskedPhoneDisplay, { triggerDirectCall as triggerMaskedPhoneCall } from '@/components/common/MaskedPhoneDisplay';
 import Papa from 'papaparse';
 import { sendLeadToParty } from '@/app/actions/partyHandoff';
+import { notifyAssignedLead } from '@/app/actions/userAlerts';
 import { useTableViewPreference, TableViewToggle } from '@/components/common/MobileTableView';
 import { getLeadRuntimeProfile, getMobileLeadPage, createLeadRowReader } from '@/utils/leadPerformance';
 import { getPrimaryClaimAssignees, getLeadStageAccess,
@@ -29,6 +30,7 @@ import { getPrimaryClaimAssignees, getLeadStageAccess,
 import { claimPrimaryReportingLead } from '@/app/actions/reportingLeadClaims';
 import { getLeadFieldAssignmentSummaries } from '@/app/actions/fieldTasks';
 import { formatBranchStandard } from '@/utils/branchAccess';
+import './LeadTable.css';
 
 const LeadFormModal = dynamic(() => import('./LeadFormModal'));
 const LeadProfilePanel = dynamic(() => import('./LeadProfilePanel'));
@@ -40,6 +42,10 @@ const LeadDashboard = dynamic(() => import('./LeadDashboard'));
 
 const LEAD_PROFILE_DOCK_STORAGE_KEY = 'crm:minimized-lead-profiles:v1';
 const EMPTY_MINIMIZED_PROFILES = [];
+const LeadEmployeeNamesContext = React.createContext(null);
+const LEAD_EMPLOYEE_FIELDS = ['assigned_to', 'entry_by', 'created_by'];
+const EMPLOYEE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LEAD_NAME_PREVIEW_LIMIT = 300;
 
 function cleanMinimizedLeadName(value) {
   const name = typeof value === 'string' ? value.trim() : '';
@@ -321,15 +327,88 @@ const processLeads = (rawLeads, teamMembers = [], startIndex = 0) => {
   });
 };
 
-const LeadAssigneeCell = React.memo(({ info }) => {
+function getVisibleEmployeeName(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  return EMPLOYEE_UUID_PATTERN.test(name) ? '' : name;
+}
+
+function getLeadPreviewEmployeeName(lead, identifier) {
+  const names = lead.__leadPreviewNames;
+  return identifier && names && Object.hasOwn(names, identifier)
+    ? getVisibleEmployeeName(names[identifier])
+    : '';
+}
+
+function useLeadPreviewEmployeeRows(leads, scope) {
+  const incoming = useMemo(() => {
+    const rows = new Map();
+    if (!scope) return rows;
+    for (const lead of (leads || []).slice(0, LEAD_NAME_PREVIEW_LIMIT)) {
+      if (lead?.id != null && lead.__leadPreviewNames) {
+        rows.set(lead.id, {
+          assigned_to: lead.assigned_to,
+          entry_by: lead.entry_by,
+          created_by: lead.created_by,
+          __leadPreviewNames: lead.__leadPreviewNames
+        });
+      }
+    }
+    return rows;
+  }, [leads, scope]);
+  const [retained, setRetained] = useState(() => ({ scope, rows: incoming }));
+
+  React.useLayoutEffect(() => {
+    setRetained(previous => {
+      // During a viewer change, the shell can still hold the previous leads for one render.
+      if (previous.scope !== scope) return { scope, rows: new Map(), blockedSource: leads };
+      if (previous.blockedSource === leads) return previous;
+      if (incoming.size === 0) return previous.blockedSource ? { scope, rows: previous.rows } : previous;
+      const hasChanges = [...incoming].some(([id, row]) => {
+        const old = previous.rows.get(id);
+        return old?.__leadPreviewNames !== row.__leadPreviewNames ||
+          LEAD_EMPLOYEE_FIELDS.some(field => old?.[field] !== row[field]);
+      });
+      if (!hasChanges) return previous;
+      const rows = new Map(incoming);
+      for (const [id, row] of previous.rows) {
+        if (rows.size === LEAD_NAME_PREVIEW_LIMIT) break;
+        if (!rows.has(id)) rows.set(id, row);
+      }
+      return { scope, rows };
+    });
+  }, [incoming, leads, scope]);
+
+  return retained.scope === scope ? retained.rows : null;
+}
+
+function getLeadEmployeeDisplayName(names, lead, field, identifier) {
+  const retained = names?.preview?.get(lead.id);
+  return getVisibleEmployeeName(names?.team.get(identifier)) ||
+    getLeadPreviewEmployeeName(lead, identifier) ||
+    (retained && retained[field] === identifier ? getLeadPreviewEmployeeName(retained, identifier) : '');
+}
+
+const LeadEmployeeNameCell = React.memo(({ info }) => {
+  const names = React.useContext(LeadEmployeeNamesContext);
+  const identifier = info.getValue();
+  return getLeadEmployeeDisplayName(names, info.row.original, info.column.id, identifier) ||
+    getVisibleEmployeeName(identifier) || (identifier ? '—' : '');
+});
+
+const LeadAssigneeDisplayCell = React.memo(({ info }) => {
+  const employeeNames = React.useContext(LeadEmployeeNamesContext);
+  const identifier = info.getValue();
+  const assigneeName = getLeadEmployeeDisplayName(employeeNames, info.row.original, 'assigned_to', identifier);
+  return <LeadAssigneeCell info={info} assigneeName={assigneeName} teamMembers={info.table.options.meta?.teamMembers} />;
+});
+
+const LeadAssigneeCell = React.memo(({ info, assigneeName, teamMembers = info.table.options.meta?.teamMembers || [] }) => {
   const assignedToId = info.getValue();
   const lead = info.row.original;
-  const teamMembers = info.table.options.meta?.teamMembers || [];
   const userRole = info.table.options.meta?.userRole;
   const [isInteracting, setIsInteracting] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
-  
-  const assignedMember = teamMembers.find(m => m.user_id === assignedToId);
+  const currentDisplayName = assignedToId ? assigneeName || 'Assigned' : 'Open Lead (Unassigned)';
   const moduleAccess = info.table.options.meta?.moduleAccess || {};
   const isManager = userRole === 'admin' || userRole === 'Admin' || moduleAccess?.['leads']?.is_manager === true || moduleAccess?.can_assign_leads === true;
   const meta = info.table.options.meta || {};
@@ -420,6 +499,18 @@ const LeadAssigneeCell = React.memo(({ info }) => {
 
       showSyncToast(`✅ Saved to Supabase: Lead assigned to ${newAssigneeName}!`, 'success', 3500);
 
+      if (valToSet) {
+        notifyAssignedLead({
+          leadId: lead.id,
+          leadRefId: lead.lead_ref_id,
+          company: lead.company,
+          name: lead.name,
+          phone: lead.phone,
+          assignedTo: valToSet,
+          assignedBy: actualActor
+        }).catch(() => {});
+      }
+
       const updatedRawLead = {
         ...lead,
         assigned_to: valToSet,
@@ -464,12 +555,19 @@ const LeadAssigneeCell = React.memo(({ info }) => {
       );
     }
     return <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem' }}>
-      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{assignedMember ? assignedMember.emp_name : assignedToId}</span>
+      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{currentDisplayName}</span>
       {teamClaimButton}
     </div>;
   }
 
-  const currentDisplayName = assignedMember ? assignedMember.emp_name : 'Open Lead (Unassigned)';
+  const availableMembers = isInteracting ? teamMembers.filter(member => {
+    if (!member.emp_name) return false;
+    if (member.user_id === assignedToId) return true;
+    const status = String(member.emp_status || member.status || 'Active').toLowerCase().trim();
+    return !['inactive', 'terminated', 'resigned', 'trash', 'draft'].includes(status) &&
+      member.is_approved !== false && member.role !== 'customer';
+  }) : [];
+  const keepCurrentOption = assignedToId && !availableMembers.some(member => member.user_id === assignedToId);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
@@ -501,15 +599,8 @@ const LeadAssigneeCell = React.memo(({ info }) => {
       ) : (
         <>
           <option value="">Open Lead (Unassigned)</option>
-          {teamMembers.filter(m => {
-            if (!m.emp_name) return false;
-            if (m.user_id === assignedToId) return true; // keep current selection visible
-            const status = String(m.emp_status || m.status || 'Active').toLowerCase().trim();
-            if (['inactive', 'terminated', 'resigned', 'trash', 'draft'].includes(status)) return false;
-            if (m.is_approved === false) return false;
-            if (m.role === 'customer') return false;
-            return true;
-          }).map(member => (
+          {keepCurrentOption && <option value={assignedToId} disabled>{currentDisplayName}</option>}
+          {availableMembers.map(member => (
             <option key={member.user_id} value={member.user_id}>
               {member.emp_name}
             </option>
@@ -767,7 +858,7 @@ const LeadStatusCell = React.memo(({ info }) => {
     }
   };
 
-  const cleanClass = status.toLowerCase().replace(/\s+/g, '');
+  const cleanClass = status.toLowerCase().replace(/[^a-z0-9_-]/g, '');
   const leadStagePrefix = status.includes(';') ? status.split(';')[0] + ';' : '1;';
   const activeFilters = info.table.getColumn('status')?.getFilterValue();
   const isAllLeads = !activeFilters || activeFilters.length === 0;
@@ -803,118 +894,26 @@ const LeadStatusCell = React.memo(({ info }) => {
   }
 
   return (
-    <select 
-      value={status} 
-      onFocus={() => setIsInteracting(true)}
-      onMouseEnter={() => setIsInteracting(true)}
-      onChange={(e) => {
-        const newStatus = e.target.value;
-        const shortName = newStatus.includes('>') ? newStatus.split('>').pop() : newStatus;
-        const isWonSelected = (
-          shortName.toLowerCase().includes('won') || 
-          newStatus.toLowerCase().includes('>won') ||
-          newStatus.toLowerCase().includes('final stage>won')
-        ) && !newStatus.toLowerCase().includes('transferred');
-
-        if (isWonSelected) {
-          const targetStatus = '8;01>Transfer to Party>Pending Confirmation';
-          if (info.table.options.meta?.setPendingStatusChange) {
-            info.table.options.meta.setPendingStatusChange({
-              leadName: lead.business_name || lead.name || 'this lead',
-              shortName: '08 - Transfer to Party (Pending Confirmation)',
-              isWonAction: true,
-              commit: () => {
-                updateStatus(targetStatus);
-                info.table.options.meta.setPendingStatusChange(null);
-              },
-              moveToS08: () => {
-                updateStatus(targetStatus);
-                info.table.options.meta.setPendingStatusChange(null);
-              },
-              cancel: () => {
-                e.target.value = status; // Revert visually
-                info.table.options.meta.setPendingStatusChange(null);
-              }
-            });
-            return;
-          }
-          updateStatus(targetStatus);
-          return;
-        }
-
-        const savedConfig = localStorage.getItem('crm_config');
-        let confirmChange = true;
-        if (savedConfig) {
-          try {
-            const parsed = JSON.parse(savedConfig);
-            if (parsed.confirmStageChange !== undefined) {
-              confirmChange = parsed.confirmStageChange;
-            }
-          } catch (err) {}
-        }
-        if (confirmChange) {
-          if (info.table.options.meta?.setPendingStatusChange) {
-            info.table.options.meta.setPendingStatusChange({
-              leadName: lead.business_name || lead.name || 'this lead',
-              shortName,
-              commit: () => {
-                updateStatus(newStatus);
-                info.table.options.meta.setPendingStatusChange(null);
-              },
-              cancel: () => {
-                e.target.value = status; // Revert visually
-                info.table.options.meta.setPendingStatusChange(null);
-              }
-            });
-            return;
-          }
-        }
-        updateStatus(newStatus);
+    <div
+      style={{
+        padding: '0.25rem 0.65rem',
+        borderRadius: '9999px',
+        fontSize: '0.8rem',
+        fontWeight: 600,
+        backgroundColor: `var(--status-${cleanClass}-bg, #e2e8f0)`,
+        color: `var(--status-${cleanClass}-text, #334155)`,
+        border: '1px solid rgba(0,0,0,0.1)',
+        display: 'inline-block',
+        maxWidth: '100%',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        cursor: 'default'
       }}
-      style={{ 
-        padding: '0.25rem 1.5rem 0.25rem 0.5rem', 
-        borderRadius: '9999px', 
-        fontSize: '0.8rem', 
-        fontWeight: 600, 
-        backgroundColor: `var(--status-${cleanClass}-bg, #e2e8f0)`, 
-        color: `var(--status-${cleanClass}-text, #334155)`, 
-        border: '1px solid rgba(0,0,0,0.1)', 
-        outline: 'none', 
-        cursor: 'pointer', 
-        textAlign: 'left',
-        appearance: 'auto',
-        width: '100%',
-        minWidth: '130px',
-        maxWidth: '100%'
-      }}
+      title={status}
     >
-      {!isInteracting ? (
-        <option value={status}>{status.includes('>') ? status.split('>').pop() : status}</option>
-      ) : (
-        stages.length > 0 ? (
-          stages.map((stageObj, i) => {
-            const stageNum = i + 1;
-            const cleanStageName = stageObj.name.replace(/^\d+\s*-\s*/, '');
-            const isVisible = (stageObj.enabled !== false) && (isAllLeads || parseInt(leadStagePrefix) === stageNum || parseInt(leadStagePrefix) === stageNum - 1);
-            if (!isVisible) return null;
-
-            return (
-              <React.Fragment key={`stage-${i}`}>
-                <option disabled style={{ fontWeight: 'bold', color: 'var(--text-secondary)' }}>{stageObj.name}</option>
-                {stageObj.substages.map((sub, j) => {
-                  const subNum = String(j + 1).padStart(2, '0');
-                  const prefix = `${stageNum};${subNum}>${cleanStageName}>`;
-                  const val = sub.startsWith(prefix) ? sub : `${prefix}${sub.includes('>') ? sub.split('>').pop() : sub}`;
-                  return <option key={val} value={val}>{val}</option>;
-                })}
-              </React.Fragment>
-            );
-          })
-        ) : (
-          <option value={status}>{status.includes('>') ? status.split('>').pop() : status}</option>
-        )
-      )}
-    </select>
+      {status}
+    </div>
   );
 });
 
@@ -925,14 +924,9 @@ export const triggerDirectCall = (rawNumber) => {
   if (!clean) return;
 
   if (typeof window.__crm_direct_call === 'function') {
-    window.__crm_direct_call(clean);
+    window.__crm_direct_call(clean, { source: 'lead-data' });
   } else {
-    window.dispatchEvent(new CustomEvent('crm:make-call', { detail: { number: clean } }));
-    setTimeout(() => {
-      if (typeof window.__crm_direct_call !== 'function') {
-        alert('Call Center Softphone abhi connect ho raha hai ya agent profile configure nahi hai.');
-      }
-    }, 400);
+    triggerMaskedPhoneCall(clean);
   }
 };
 
@@ -943,7 +937,7 @@ const AioPhoneCell = ({ info }) => {
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center' }}>
-      <MaskedPhoneDisplay phone={rawValue} size="sm" />
+      <MaskedPhoneDisplay phone={rawValue} size="sm" onCall={triggerDirectCall} />
     </div>
   );
 };
@@ -969,6 +963,32 @@ const LeadCompanyCell = ({ info }) => {
       {formatted}
     </span>
   );
+};
+
+const formatWorkSessionIST = (iso) => {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+  } catch {
+    return String(iso);
+  }
+};
+
+const formatWorkDurationShort = (totalSec) => {
+  const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+  if (sec < 60) return `${sec}s`;
+  const hrs = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const rem = sec % 60;
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  return `${mins}m ${rem}s`;
 };
 
 const columns = [
@@ -1009,15 +1029,15 @@ const columns = [
   },
   { accessorKey: 'source', header: 'Lead Source', size: 130, minSize: 80, maxSize: 300 },
   { accessorKey: 'source_name', header: 'Source Name', size: 130, minSize: 80, maxSize: 300 },
-  { accessorKey: 'entry_by', header: 'Lead Entry By', size: 140, minSize: 80, maxSize: 300 },
-  { accessorKey: 'created_by', header: 'Lead Created By', size: 140, minSize: 80, maxSize: 300 },
+  { accessorKey: 'entry_by', header: 'Lead Entry By', size: 140, minSize: 80, maxSize: 300, cell: info => <LeadEmployeeNameCell info={info} /> },
+  { accessorKey: 'created_by', header: 'Lead Created By', size: 140, minSize: 80, maxSize: 300, cell: info => <LeadEmployeeNameCell info={info} /> },
   {
     accessorKey: 'assigned_to',
     header: 'Assigned To',
     size: 220,
     minSize: 180,
     maxSize: 450,
-    cell: info => <LeadAssigneeCell info={info} />
+    cell: info => <LeadAssigneeDisplayCell info={info} />
   },
   {
     id: 'field_person_assign',
@@ -1112,10 +1132,10 @@ const columns = [
   },
   {
     id: 'whatsapp',
-    header: 'Whatsapp',
-    size: 90,
-    minSize: 60,
-    maxSize: 180,
+    header: 'Message Sender',
+    size: 135,
+    minSize: 105,
+    maxSize: 220,
     enableColumnFilter: false,
     enableGlobalFilter: false,
     cell: info => {
@@ -1285,7 +1305,7 @@ const columns = [
       return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }},
   { accessorKey: 'latest_remark', header: 'Remarks', size: 240, minSize: 100, maxSize: 600 },
-  { accessorKey: 'latest_emp_name', header: 'Emp Name', size: 140, minSize: 80, maxSize: 300, cell: info => {
+  { accessorKey: 'latest_emp_name', header: 'Last Emp Name', size: 145, minSize: 80, maxSize: 300, cell: info => {
       const val = info.getValue();
       if (!val || val === 'Agent' || val === 'System') return val || 'Agent';
       const teamMembers = info.table.options.meta?.teamMembers || [];
@@ -1293,7 +1313,117 @@ const columns = [
       return member ? member.emp_name : val;
   }},
   { accessorKey: 'completion_count', header: 'Actual Completion of Count', size: 160, minSize: 90, maxSize: 300 },
-  { accessorKey: 'last_follow_up_duration', header: 'Last Follow-UP Duration in Minute', size: 180, minSize: 90, maxSize: 350 }
+  { accessorKey: 'last_follow_up_duration', header: 'Last Follow-UP Duration in Minute', size: 180, minSize: 90, maxSize: 350 },
+  {
+    id: 'last_work_check_in',
+    header: 'Last Check-In',
+    size: 155,
+    minSize: 110,
+    maxSize: 260,
+    enableColumnFilter: false,
+    enableGlobalFilter: false,
+    cell: info => {
+      const lead = info.row.original;
+      const summary = info.table.options.meta?.workSessionMap?.[lead.id];
+      if (!summary?.lastCheckInAt) {
+        return <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>—</span>;
+      }
+      return (
+        <span
+          style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}
+          title={formatWorkSessionIST(summary.lastCheckInAt)}
+        >
+          {formatWorkSessionIST(summary.lastCheckInAt)}
+        </span>
+      );
+    }
+  },
+  {
+    id: 'last_work_check_out',
+    header: 'Last Check-Out',
+    size: 165,
+    minSize: 115,
+    maxSize: 280,
+    enableColumnFilter: false,
+    enableGlobalFilter: false,
+    cell: info => {
+      const lead = info.row.original;
+      const summary = info.table.options.meta?.workSessionMap?.[lead.id];
+      if (!summary) {
+        return <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>—</span>;
+      }
+      if (summary.hasActiveSession || summary.lastStatus === 'active') {
+        return (
+          <span style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.25rem',
+            fontSize: '0.73rem',
+            fontWeight: 700,
+            padding: '0.2rem 0.5rem',
+            borderRadius: '9999px',
+            backgroundColor: '#dcfce7',
+            color: '#166534',
+            border: '1px solid #86efac',
+            whiteSpace: 'nowrap'
+          }}>
+            🟢 Live Working
+          </span>
+        );
+      }
+      if (!summary.lastCheckOutAt) {
+        return <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>—</span>;
+      }
+      const isManual = summary.lastCheckoutReason === 'manual' || summary.lastStatus === 'checked_out';
+      return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'nowrap' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+            {formatWorkSessionIST(summary.lastCheckOutAt)}
+          </span>
+          <span style={{
+            fontSize: '0.64rem',
+            fontWeight: 700,
+            padding: '1px 5px',
+            borderRadius: '4px',
+            backgroundColor: isManual ? '#e0f2fe' : '#fef3c7',
+            color: isManual ? '#0369a1' : '#b45309',
+            whiteSpace: 'nowrap'
+          }}>
+            {isManual ? 'Manual' : 'Auto'}
+          </span>
+        </div>
+      );
+    }
+  },
+  {
+    id: 'total_work_time',
+    header: 'Total Work Time',
+    size: 170,
+    minSize: 120,
+    maxSize: 280,
+    enableColumnFilter: false,
+    enableGlobalFilter: false,
+    cell: info => {
+      const lead = info.row.original;
+      const summary = info.table.options.meta?.workSessionMap?.[lead.id];
+      if (!summary || !summary.sessionCount) {
+        return <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>—</span>;
+      }
+      return (
+        <div
+          style={{ display: 'flex', flexDirection: 'column', gap: '1px', lineHeight: 1.25 }}
+          title={`${summary.sessionCount} check-in session(s) · Active: ${formatWorkDurationShort(summary.activeSeconds)} · Full history: Update History → Work Time`}
+        >
+          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f766e', whiteSpace: 'nowrap' }}>
+            ⏱️ {formatWorkDurationShort(summary.totalSeconds)}
+          </span>
+          <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+            Active: {formatWorkDurationShort(summary.activeSeconds)} · {summary.sessionCount}x
+          </span>
+        </div>
+      );
+    }
+  }
 ];
 
 const filterNormalizedSetMap = new WeakMap();
@@ -1339,8 +1469,7 @@ const LeadTableRow = React.memo(({ row, activeRowId, idx, onRowClick }) => {
           ? 'var(--table-row-selected, var(--th-filtered-bg))' 
           : (idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))'),
         borderLeft: isActive ? '3px solid var(--accent-color)' : '3px solid transparent',
-        cursor: 'pointer',
-        transition: 'all 0.15s cubic-bezier(0.16, 1, 0.3, 1)'
+        cursor: 'pointer'
       }}
     >
       {row.getVisibleCells().map(cell => (
@@ -1373,6 +1502,11 @@ const isLeadContentChanged = (a, b) => {
   if (a.status !== b.status) return true;
   if (a.updated_at !== b.updated_at) return true;
   if (a.assigned_to !== b.assigned_to) return true;
+  if (a.__legacyLeadPreview !== b.__legacyLeadPreview) return true;
+  if (a.lead_date !== b.lead_date || a.source_name !== b.source_name || a.business_type !== b.business_type ||
+    a.entry_by !== b.entry_by || a.created_by !== b.created_by) return true;
+  if (a.__leadPreviewNames !== b.__leadPreviewNames && LEAD_EMPLOYEE_FIELDS.some(field =>
+    getLeadPreviewEmployeeName(a, a[field]) !== getLeadPreviewEmployeeName(b, b[field]))) return true;
   if (a.follow_up_date !== b.follow_up_date) return true;
   if (a.client_status !== b.client_status) return true;
   if (a.priority !== b.priority) return true;
@@ -1443,6 +1577,7 @@ export default function LeadTable({
   pendingLeadToOpen = null,
   onLeadOpened = null,
   userCompany = '',
+  leadPreviewScope = null,
   minimizedLeadDock,
   pendingMinimizedLeadId,
   onMinimizedLeadOpened
@@ -1718,6 +1853,16 @@ export default function LeadTable({
   const [viewMode, setViewMode] = useTableViewPreference('lead-data', { desktopKey: 'crm_lead_view_mode' });
   const [fieldAssignMap, setFieldAssignMap] = useState({});
   const fetchedFieldIdsRef = useRef(new Set());
+  const [workSessionMap, setWorkSessionMap] = useState({});
+  const fetchedWorkIdsRef = useRef(new Set());
+  const handleWorkSessionChanged = useCallback((leadId, summary) => {
+    if (!leadId || !summary) return;
+    fetchedWorkIdsRef.current.add(String(leadId));
+    setWorkSessionMap(prev => ({
+      ...prev,
+      [leadId]: summary
+    }));
+  }, []);
   const handleFieldTaskAssigned = useCallback((leadId, summary) => {
     if (!leadId || !summary) return;
     fetchedFieldIdsRef.current.add(String(leadId));
@@ -1911,7 +2056,7 @@ export default function LeadTable({
         let size = 15;
         if (settings.defaultPageSize === 'All') size = 100000;
         else size = parseInt(settings.defaultPageSize, 10) || 15;
-        setPagination(prev => ({ ...prev, pageSize: size }));
+        setPagination(prev => prev.pageSize === size ? prev : { pageSize: size, pageIndex: 0 });
       }
       if (settings.pageNumberingJump) {
         setPageJump(settings.pageNumberingJump);
@@ -2031,6 +2176,10 @@ export default function LeadTable({
     }
     return m;
   }, [teamMembers]);
+  const previewEmployeeRows = useLeadPreviewEmployeeRows(initialData, leadPreviewScope);
+  const displayEmployeeNames = useMemo(() => ({
+    team: teamMemberMap, preview: previewEmployeeRows
+  }), [teamMemberMap, previewEmployeeRows]);
 
   const multiSelectFilter = useCallback((row, columnId, filterValue) => {
     if (!filterValue || filterValue.length === 0) return true;
@@ -2186,6 +2335,9 @@ export default function LeadTable({
     }
   }, [stageFilter]);
 
+  useEffect(() => {
+    setPagination(current => current.pageIndex === 0 ? current : { ...current, pageIndex: 0 });
+  }, [stageFilter, globalFilter, columnFilters, filterRules, filterConditionType]);
 
   const readLeadRow = useMemo(() => createLeadRowReader(finalColumns), [finalColumns]);
   const mobileFilteredData = useMemo(() => {
@@ -2234,6 +2386,7 @@ export default function LeadTable({
       teamMembers,
       teamMemberMap,
       fieldAssignMap,
+      workSessionMap,
       stages,
       userRole,
       userName,
@@ -2303,6 +2456,51 @@ export default function LeadTable({
       }
     };
   }, [visibleRowLeadIdsKey]);
+
+  useEffect(() => {
+    if (!visibleRowLeadIdsKey) return;
+    const fetchedSet = fetchedWorkIdsRef.current;
+    const ids = visibleRowLeadIdsKey
+      .split(',')
+      .filter(id => id && !fetchedSet.has(id));
+    if (ids.length === 0) return;
+
+    let active = true;
+    let settled = false;
+    ids.forEach(id => fetchedSet.add(id));
+
+    const timer = setTimeout(() => {
+      fetch('/api/leads/work-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'batch',
+          leadIds: ids,
+          tenantId: userCompany || 'TNT00001'
+        })
+      })
+        .then(r => r.json())
+        .then(res => {
+          settled = true;
+          if (!active || !res?.success || !res.map || typeof res.map !== 'object') return;
+          if (Object.keys(res.map).length > 0) {
+            setWorkSessionMap(prev => ({ ...prev, ...res.map }));
+          }
+        })
+        .catch(() => {
+          settled = true;
+          ids.forEach(id => fetchedSet.delete(id));
+        });
+    }, 100);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      if (!settled) {
+        ids.forEach(id => fetchedSet.delete(id));
+      }
+    };
+  }, [visibleRowLeadIdsKey, userCompany]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production') return;
@@ -2763,7 +2961,9 @@ export default function LeadTable({
             hasPrevLead={hasPrevLead}
             currentLeadIndex={selectedLeadIndex >= 0 ? selectedLeadIndex + 1 : 1}
             totalLeadsCount={filteredLeadRows.length}
+            moduleAccess={moduleAccess}
             onFieldTaskAssigned={handleFieldTaskAssigned}
+            onWorkSessionChanged={handleWorkSessionChanged}
           />
         )}
       </div>
@@ -2771,48 +2971,29 @@ export default function LeadTable({
   }
 
   return (
-    <div className="card" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%', flex: 1, minHeight: 0 }}>
+    <LeadEmployeeNamesContext.Provider value={displayEmployeeNames}>
+    <div className="card lead-data">
       
       {/* Search, Filters, and Export Header */}
-      <div style={{ padding: isMobile ? '0.65rem 0.75rem' : '0.85rem 1.25rem', borderBottom: '1px solid var(--border-light)', display: 'flex', gap: '0.5rem 0.75rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'var(--bg-surface)' }}>
+      <div className="lead-data-toolbar">
         
         {/* Left Side: Search, Status Filter & Clear Filters */}
-        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center', flex: '1 1 260px', minWidth: 0 }}>
-          <div style={{ position: 'relative', flex: isMobile ? '1 1 100%' : '1 1 200px', minWidth: isMobile ? '100%' : '180px' }}>
-            <input 
-              type="text" 
-              placeholder="🔍 Search name, email, phone..." 
+        <div className="lead:flex lead:min-w-0 lead:flex-[1_1_25rem] lead:flex-wrap lead:items-center lead:gap-2">
+          <div className="lead-data-search">
+            <input
+              type="text"
+              aria-label="Search leads"
+              placeholder="Search name, email, phone…"
               value={searchInput}
               onChange={e => handleSearchChange(e.target.value)}
-              style={{ 
-                width: '100%',
-                padding: '0.5rem 1.85rem 0.5rem 0.75rem', 
-                borderRadius: '6px', 
-                border: '1px solid var(--border-light)', 
-                fontSize: '0.85rem', 
-                background: 'var(--bg-surface)',
-                outline: 'none',
-                boxSizing: 'border-box'
-              }}
+              className="lead-data-control"
             />
             {searchInput && (
               <button
                 type="button"
                 onClick={() => handleSearchChange('')}
-                title="Clear search"
-                style={{
-                  position: 'absolute',
-                  right: '0.5rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.85rem',
-                  padding: '0.2rem',
-                  lineHeight: 1
-                }}
+                aria-label="Clear search"
+                className="lead-data-clear-search"
               >
                 ✕
               </button>
@@ -2825,18 +3006,11 @@ export default function LeadTable({
               : (rawStatusFilter ?? '');
             
             return (
-              <select 
+              <select
+                aria-label="Lead status"
                 value={scalarStatusFilter}
                 onChange={e => table.getColumn('status')?.setFilterValue(e.target.value || undefined)}
-                style={{ 
-                  padding: '0.5rem 0.75rem', 
-                  borderRadius: '6px', 
-                  border: '1px solid var(--border-light)', 
-                  flex: isMobile ? '1 1 100%' : '0 1 180px', 
-                  minWidth: isMobile ? '100%' : '140px', 
-                  fontSize: '0.85rem', 
-                  background: 'var(--bg-surface)' 
-                }}
+                className="lead-data-control lead:min-w-0 lead:flex-[1_1_9rem] lead:sm:max-w-52"
               >
                 {scalarStatusFilter === '__multiple__' && (
                   <option value="__multiple__" disabled>{`${rawStatusFilter.length} Statuses Selected`}</option>
@@ -2867,21 +3041,7 @@ export default function LeadTable({
             <button
               onClick={handleClearAllFilters}
               title="Reset all active column filters and search queries in one click"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.45rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid #fca5a5',
-                background: '#fef2f2',
-                color: '#dc2626',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
+              className="lead-data-control"
             >
               <RotateCcw size={13} />
               <span>Clear ({activeFilterCount})</span>
@@ -2891,34 +3051,15 @@ export default function LeadTable({
         </div>
 
         {/* Right Side: Columns, Import/Export, Table/Tiles & Add Lead */}
-        <div style={{ 
-          display: 'flex', 
-          gap: '0.4rem', 
-          alignItems: 'center', 
-          flexShrink: 0,
-          maxWidth: '100%',
-          overflowX: isMobile ? 'auto' : 'visible',
-          WebkitOverflowScrolling: 'touch',
-          paddingBottom: isMobile ? '3px' : '0'
-        }}>
+        <div className="lead:flex lead:max-w-full lead:flex-wrap lead:items-center lead:gap-2">
           
           {/* Settings ⚙️ Icon Button with ColumnSelectorModal (Image 1) */}
-          <div style={{ position: 'relative', flexShrink: 0 }}>
-            <button 
+          <div className="lead:relative lead:shrink-0">
+            <button
               onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
-              style={{ 
-                padding: '0.5rem 0.65rem', 
-                background: showColumnModal ? '#0284c7' : 'var(--bg-surface)', 
-                color: showColumnModal ? '#ffffff' : 'var(--text-primary)',
-                border: '1px solid var(--border-light)', 
-                borderRadius: '6px', 
-                cursor: 'pointer', 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '0.4rem', 
-                fontWeight: 500,
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-              }}
+              className="lead-data-control"
+              aria-label="Column settings"
+              aria-pressed={showColumnModal}
               title="Column Settings (Show/Hide & Push/Keep Reordering)"
             >
               <Settings size={17} />
@@ -2962,49 +3103,22 @@ export default function LeadTable({
           </div>
 
           {/* Filter 🌪️ Icon Button with MultiColumnFilterModal (Image 2) */}
-          <div style={{ position: 'relative', flexShrink: 0 }}>
+          <div className="lead:relative lead:shrink-0">
             {(() => {
               const activeRuleCount = Object.keys(filterRules).filter(k => filterRules[k]?.value && filterRules[k].value.trim() !== '').length;
               return (
                 <>
-                  <button 
+                  <button
                     onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
-                    style={{ 
-                      padding: '0.5rem 0.65rem', 
-                      background: showFilterModal ? '#0284c7' : (activeRuleCount > 0 ? '#eff6ff' : 'var(--bg-surface)'), 
-                      color: showFilterModal ? '#ffffff' : (activeRuleCount > 0 ? '#0284c7' : 'var(--text-primary)'),
-                      border: activeRuleCount > 0 ? '1px solid #0284c7' : '1px solid var(--border-light)', 
-                      borderRadius: '6px', 
-                      cursor: 'pointer', 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '0.4rem', 
-                      fontWeight: 500,
-                      position: 'relative',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                    }}
+                    className="lead-data-control lead:relative"
+                    aria-label={activeRuleCount > 0 ? `Advanced filters, ${activeRuleCount} active` : 'Advanced filters'}
+                    aria-pressed={showFilterModal}
+                    data-filtered={activeRuleCount > 0}
                     title="Advanced Multi-Column Filter (AND / OR conditions)"
                   >
                     <Filter size={17} />
                     {activeRuleCount > 0 && (
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: '-6px',
-                          right: '-6px',
-                          backgroundColor: '#0284c7',
-                          color: '#ffffff',
-                          fontSize: '0.65rem',
-                          fontWeight: 700,
-                          borderRadius: '50%',
-                          width: '18px',
-                          height: '18px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
-                        }}
-                      >
+                      <span aria-hidden="true" className="lead-data-filter-count">
                         {activeRuleCount}
                       </span>
                     )}
@@ -3042,68 +3156,55 @@ export default function LeadTable({
                 ref={fileInputRef} 
                 onChange={handleFileUpload} 
               />
-              <button onClick={() => fileInputRef.current?.click()} disabled={isImporting} style={{ padding: '0.5rem 0.75rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500, color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              <button onClick={() => fileInputRef.current?.click()} disabled={isImporting} className="lead-data-control">
                 {isImporting ? '⏳ Importing...' : (isMobile ? '⬆️ Import' : '⬆️ Import CSV')}
               </button>
             </>
           )}
 
           {(userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_export_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.export) && (
-            <button onClick={exportToCSV} style={{ padding: '0.5rem 0.75rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500, color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <button onClick={exportToCSV} className="lead-data-control">
               {isMobile ? '📥 Export' : '📥 Export CSV'}
             </button>
           )}
 
           <TableViewToggle view={viewMode} onChange={setViewMode} />
 
-          <button onClick={() => setIsModalOpen(true)} className="btn-primary" style={{ padding: '0.5rem 0.9rem', fontSize: '0.82rem', whiteSpace: 'nowrap', flexShrink: 0 }}>
+          <button onClick={() => setIsModalOpen(true)} className="lead-data-control lead-data-primary">
             + Add Lead
           </button>
         </div>
       </div>
 
       {Boolean(stageFilter && (stageFilter.includes('08') || stageFilter.toLowerCase().includes('transfer to party'))) && (
-        <div style={{
-          padding: '0.65rem 1rem',
-          margin: '0.5rem 1rem 0 1rem',
-          borderRadius: '8px',
-          background: 'linear-gradient(135deg, rgba(16,185,129,0.12), rgba(5,150,105,0.06))',
-          border: '1.5px solid rgba(16,185,129,0.35)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          flexWrap: 'wrap'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <span style={{ fontSize: '1.25rem' }}>🏢</span>
+        <div className="lead-data-transfer-note">
+          <div className="lead:flex lead:items-center lead:gap-2.5">
+            <span aria-hidden="true" className="lead:text-xl">🏢</span>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.86rem', color: '#059669' }}>
+              <div className="lead:text-sm lead:font-semibold">
                 Stage 08: Transfer to Party Master Queue
               </div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+              <div className="lead:text-xs lead:text-(--text-secondary)">
                 Won deals are confirmed here and automatically synced into Party Master (S00 Drafts). Transferred leads are frozen to prevent tampering.
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', fontWeight: 600, color: '#059669' }}>
-            <span style={{ padding: '0.25rem 0.6rem', borderRadius: '4px', background: 'rgba(16,185,129,0.2)' }}>
-              🔒 Fraud &amp; Duplicate Lock Enabled
-            </span>
-          </div>
+          <span className="lead:rounded-md lead:bg-(--bg-surface) lead:px-2.5 lead:py-1 lead:text-xs lead:font-semibold">
+            🔒 Fraud &amp; Duplicate Lock Enabled
+          </span>
         </div>
       )}
 
       {viewMode === 'tiles' ? (
-        <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '0.65rem' : '1.25rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: isMobile ? '0.75rem' : '1.25rem', alignContent: 'start', backgroundColor: 'var(--bg-primary)' }}>
+        <div className="lead-data-tiles">
           {table.getRowModel().rows.length === 0 ? (
-            <div className="card" style={{ gridColumn: '1 / -1', padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+            <div className="lead-data-empty" role="status">
               No leads found.
             </div>
           ) : (
             table.getRowModel().rows.map((row, idx) => {
               const lead = row.original;
-              const cleanClass = (lead.status || '').toLowerCase().replace(/\s+/g, '');
+              const cleanClass = (lead.status || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
               const cleanLastClass = (lead.last_status || '').toLowerCase().replace(/\s+/g, '');
               const phoneNumbers = getLeadPhoneNumbers(lead);
               const isLeadInS08 = Boolean(lead.status && (lead.status.startsWith('8;') || lead.status.startsWith('08') || lead.status.toLowerCase().includes('transfer to party')));
@@ -3111,23 +3212,11 @@ export default function LeadTable({
               const isLeadFrozen = Boolean(isLeadInS08 && !isLeadPendingTransfer);
 
               return (
-                <div 
-                  key={row.id} 
+                <div
+                  key={row.id}
                   onClick={() => setActiveRowId(row.id)}
-                  style={{
-                    backgroundColor: activeRowId === row.id ? 'var(--th-filtered-bg)' : 'var(--bg-surface)',
-                    border: `1px solid ${activeRowId === row.id ? 'var(--accent-color)' : 'var(--border-light)'}`,
-                    borderRadius: '10px',
-                    padding: '1.15rem',
-                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.75rem',
-                    cursor: 'pointer',
-                    position: 'relative',
-                    transition: 'all 0.2s ease'
-                  }}
-                  className="card-hover-lift"
+                  className="lead-data-tile"
+                  data-selected={activeRowId === row.id}
                 >
                   {/* Top Header: Business Name & Client Edit Button */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
@@ -3206,7 +3295,7 @@ export default function LeadTable({
                       <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', fontWeight: 600 }}>
                         📱 Mobile:
                       </span>
-                      <MaskedPhoneDisplay phone={phoneNumbers[0]} size="sm" showBorder={true} />
+                      <MaskedPhoneDisplay phone={phoneNumbers[0]} size="sm" showBorder={true} onCall={triggerDirectCall} />
                       <button 
                         type="button"
                         onClick={() => setWhatsappModalLead({ ...lead, phone: phoneNumbers[0] })} 
@@ -3264,7 +3353,7 @@ export default function LeadTable({
                   }}>
                     <div>
                       <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Assigned To</span>
-                      <LeadAssigneeCell info={{ getValue: () => lead.assigned_to, row: { original: lead }, table }} />
+                      <LeadAssigneeDisplayCell info={{ getValue: () => lead.assigned_to, row: { original: lead }, table }} />
                     </div>
 
                     <div>
@@ -3386,62 +3475,7 @@ export default function LeadTable({
                         </span>
                       </div>
                     ) : (
-                      <select
-                        value={lead.status || 'New'}
-                        onChange={(e) => {
-                          const newStatus = e.target.value;
-                          const shortName = newStatus.includes('>') ? newStatus.split('>').pop() : newStatus;
-                          const isWonAction = (shortName.toLowerCase().includes('won') || newStatus.toLowerCase().includes('won')) && !newStatus.toLowerCase().includes('transferred');
-
-                          if (isWonAction) {
-                            setPendingStatusChange({
-                              leadName: lead.company || lead.name || 'this lead',
-                              shortName: '08 - Transfer to Party (Pending Confirmation)',
-                              newStatus: '8;01>Transfer to Party>Pending Confirmation',
-                              isWonAction: true,
-                              commit: () => {
-                                handleDirectStatusChange(lead, '8;01>Transfer to Party>Pending Confirmation');
-                                setPendingStatusChange(null);
-                              },
-                              moveToS08: () => {
-                                handleDirectStatusChange(lead, '8;01>Transfer to Party>Pending Confirmation');
-                                setPendingStatusChange(null);
-                              },
-                              cancel: () => {
-                                e.target.value = lead.status || 'New';
-                                setPendingStatusChange(null);
-                              }
-                            });
-                            return;
-                          }
-
-                          const savedConfig = localStorage.getItem('crm_config');
-                          let confirmChange = true;
-                          if (savedConfig) {
-                            try {
-                              const parsed = JSON.parse(savedConfig);
-                              if (parsed.confirmStageChange !== undefined) {
-                                confirmChange = parsed.confirmStageChange;
-                              }
-                            } catch (err) {}
-                          }
-                          if (confirmChange) {
-                            setPendingStatusChange({
-                              leadName: lead.company || lead.name || 'this lead',
-                              shortName,
-                              commit: () => {
-                                handleDirectStatusChange(lead, newStatus);
-                                setPendingStatusChange(null);
-                              },
-                              cancel: () => {
-                                e.target.value = lead.status || 'New';
-                                setPendingStatusChange(null);
-                              }
-                            });
-                            return;
-                          }
-                          handleDirectStatusChange(lead, newStatus);
-                        }}
+                      <div
                         style={{
                           width: '100%',
                           padding: '0.4rem 0.6rem',
@@ -3451,39 +3485,15 @@ export default function LeadTable({
                           backgroundColor: `var(--status-${cleanClass}-bg, #e2e8f0)`,
                           color: `var(--status-${cleanClass}-text, #334155)`,
                           border: '1px solid rgba(0,0,0,0.15)',
-                          cursor: 'pointer',
-                          outline: 'none'
+                          cursor: 'default',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
                         }}
-                        title="Change Lead Status"
+                        title={lead.status || 'New'}
                       >
-                        {(() => {
-                          const leadStagePrefix = (lead.status && lead.status.includes(';')) ? lead.status.split(';')[0] + ';' : '1;';
-                          const activeFilters = table.getColumn('status')?.getFilterValue();
-                          const isAllLeads = (!activeFilters || activeFilters.length === 0) && (!stageFilter || stageFilter === 'all' || stageFilter === 'lead_dashboard');
-
-                          return stages.map((stageObj, i) => {
-                            const stageNum = i + 1;
-                            const cleanStageName = stageObj.name.replace(/^\d+\s*-\s*/, '');
-                            const isVisible = isAllLeads || parseInt(leadStagePrefix) === stageNum || parseInt(leadStagePrefix) === stageNum - 1;
-                            if (!isVisible) return null;
-
-                            return (
-                              <optgroup key={`tile-stage-${i}`} label={stageObj.name}>
-                                {stageObj.substages.map((sub, j) => {
-                                  const subNum = String(j + 1).padStart(2, '0');
-                                  const prefix = `${stageNum};${subNum}>${cleanStageName}>`;
-                                  const val = sub.startsWith(prefix) ? sub : `${prefix}${sub.includes('>') ? sub.split('>').pop() : sub}`;
-                                  return (
-                                    <option key={val} value={val} style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}>
-                                      {val}
-                                    </option>
-                                  );
-                                })}
-                              </optgroup>
-                            );
-                          });
-                        })()}
-                      </select>
+                        {lead.status || 'New'}
+                      </div>
                     )}
                   </div>
 
@@ -3627,7 +3637,7 @@ export default function LeadTable({
           )}
         </div>
       ) : (
-        <div className="table-responsive-wrapper" style={{ flex: 1, overflow: 'auto', overscrollBehavior: 'contain', overflowAnchor: 'none' }}>
+        <div className="lead-data-scroll">
           <table data-column-resize-managed="true" style={{ width: `${Math.max(1200, table.getTotalSize())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead style={{ backgroundColor: 'var(--th-bg)' }}>
             {table.getHeaderGroups().map(headerGroup => (
@@ -3651,7 +3661,6 @@ export default function LeadTable({
                       maxWidth: header.column.columnDef.maxSize ? `${header.column.columnDef.maxSize}px` : undefined,
                       boxSizing: 'border-box',
                       userSelect: header.column.getIsResizing() ? 'none' : 'auto',
-                      position: 'relative',
                       whiteSpace: 'normal',
                       verticalAlign: 'middle'
                     }}
@@ -3766,8 +3775,7 @@ export default function LeadTable({
                             height: '75%',
                             backgroundColor: header.column.getIsResizing() ? 'var(--accent-color, #2563eb)' : '#64748b',
                             borderRadius: '3px',
-                            boxShadow: header.column.getIsResizing() ? '0 0 6px var(--accent-color)' : '0 1px 2px rgba(0,0,0,0.15)',
-                            transition: 'all 0.15s ease'
+                            boxShadow: header.column.getIsResizing() ? '0 0 6px var(--accent-color)' : '0 1px 2px rgba(0,0,0,0.15)'
                           }}
                         />
                       </div>
@@ -3789,11 +3797,14 @@ export default function LeadTable({
             ))}
           </tbody>
         </table>
+        {table.getRowModel().rows.length === 0 && (
+          <div className="lead-data-empty" role="status">No leads found.</div>
+        )}
       </div>
       )}
       
-      <div style={{ padding: '0.85rem 1.25rem', borderTop: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem' }}>
+      <nav className="lead-data-pagination" aria-label="Lead pages">
+        <div className="lead:flex lead:flex-wrap lead:items-center lead:gap-2.5">
           <span>
             {(() => {
               const pageIndex = table.getState().pagination.pageIndex;
@@ -3801,18 +3812,19 @@ export default function LeadTable({
               const totalRecords = leadProfile.mobile ? mobileFilteredData.length : table.getFilteredRowModel().rows.length;
               const startRecord = totalRecords === 0 ? 0 : pageIndex * pageSize + 1;
               const endRecord = Math.min((pageIndex + 1) * pageSize, totalRecords);
-              return `Showing ${startRecord} to ${endRecord} of ${totalRecords} records`;
+              return <>Showing <strong>{startRecord}</strong> to <strong>{endRecord}</strong> of <strong>{totalRecords}</strong> records</>;
             })()}
           </span>
           <select
+            aria-label="Leads per page"
             value={table.getState().pagination.pageSize}
             onChange={e => {
               const newSize = Number(e.target.value);
               React.startTransition(() => {
-                table.setPageSize(newSize);
+                setPagination({ pageSize: newSize, pageIndex: 0 });
               });
             }}
-            style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-light)' }}
+            className="lead-data-control"
           >
             {(() => {
               const currentSize = table.getState().pagination.pageSize;
@@ -3830,16 +3842,16 @@ export default function LeadTable({
           </select>
         </div>
         
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+        <div className="lead:flex lead:flex-wrap lead:items-center lead:gap-1.5">
           <button
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
-            style={{ padding: '0.25rem 0.75rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '4px', cursor: table.getCanPreviousPage() ? 'pointer' : 'not-allowed', opacity: table.getCanPreviousPage() ? 1 : 0.5 }}
+            className="lead-data-control"
           >
             Previous
           </button>
           
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', justifyContent: 'center' }}>
+          <div className="lead:flex lead:flex-wrap lead:gap-1">
             {(() => {
               const totalPages = table.getPageCount();
               const currentPage = table.getState().pagination.pageIndex + 1;
@@ -3857,14 +3869,9 @@ export default function LeadTable({
                   <button
                     key={i}
                     onClick={() => table.setPageIndex(i - 1)}
-                    style={{
-                      padding: '0.25rem 0.5rem',
-                      border: '1px solid var(--border-light)',
-                      borderRadius: '4px',
-                      background: currentPage === i ? 'var(--accent-color)' : 'var(--bg-surface)',
-                      color: currentPage === i ? 'white' : 'var(--text-primary)',
-                      cursor: 'pointer'
-                    }}
+                    className="lead-data-control lead:min-w-9"
+                    aria-label={`Page ${i}`}
+                    aria-current={currentPage === i ? 'page' : undefined}
                   >
                     {i}
                   </button>
@@ -3877,12 +3884,12 @@ export default function LeadTable({
           <button
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
-            style={{ padding: '0.25rem 0.75rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '4px', cursor: table.getCanNextPage() ? 'pointer' : 'not-allowed', opacity: table.getCanNextPage() ? 1 : 0.5 }}
+            className="lead-data-control"
           >
             Next
           </button>
         </div>
-      </div>
+      </nav>
 
       {isModalOpen && (
         <LeadFormModal 
@@ -4059,9 +4066,12 @@ export default function LeadTable({
           hasPrevLead={hasPrevLead}
           currentLeadIndex={selectedLeadIndex >= 0 ? selectedLeadIndex + 1 : 1}
           totalLeadsCount={filteredLeadRows.length}
+          moduleAccess={moduleAccess}
           onFieldTaskAssigned={handleFieldTaskAssigned}
+          onWorkSessionChanged={handleWorkSessionChanged}
         />
       )}
     </div>
+    </LeadEmployeeNamesContext.Provider>
   );
 }

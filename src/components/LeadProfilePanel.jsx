@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { logAuditAction } from '@/app/actions/audit';
 import { getLeadCallHistory, getTeamMembers } from '@/app/actions/team';
@@ -12,6 +12,7 @@ import { triggerEmailAutomationForStage } from '@/app/actions/emailConfig';
 import { sendLeadToParty } from '@/app/actions/partyHandoff';
 import { getFieldHistoryForLead, createFieldTask, updateFieldTask, getLeadFieldAssignmentSummaries } from '@/app/actions/fieldTasks';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
+import LeadWorkSessionBar, { LeadWorkSessionsHistoryList, isAdminOrSuperAdminRole } from './LeadWorkSessionBar';
 
 // Standard 7 CRM Stages Fallback Definition
 const DEFAULT_STAGES = [
@@ -701,7 +702,9 @@ export default function LeadProfilePanel({
   totalLeadsCount,
   onFieldTaskAssigned,
   onMinimizeProfile,
-  restoredProfileDraft
+  restoredProfileDraft,
+  onWorkSessionChanged,
+  moduleAccess = null
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [activeLead, setActiveLead] = useState(lead);
@@ -742,6 +745,53 @@ export default function LeadProfilePanel({
   const [editTaskDesc, setEditTaskDesc] = useState('');
   const [editTaskError, setEditTaskError] = useState('');
   const [isUpdatingFieldTask, setIsUpdatingFieldTask] = useState(false);
+  const workSessionBarRef = useRef(null);
+  const [workSessions, setWorkSessions] = useState([]);
+  const [workSessionTotals, setWorkSessionTotals] = useState({ totalSeconds: 0, totalActiveSeconds: 0, sessionCount: 0 });
+  const isAdminUser = useMemo(() => isAdminOrSuperAdminRole(userRole), [userRole]);
+  const isLeadWorkCheckInEnabled = moduleAccess?.require_lead_work_checkin !== false;
+  const isWorkCheckInExempt = useMemo(
+    () => mode !== 'history' || isAdminUser || !isLeadWorkCheckInEnabled,
+    [mode, isAdminUser, isLeadWorkCheckInEnabled]
+  );
+  const [isWorkCheckedIn, setIsWorkCheckedIn] = useState(false);
+  const isWorkLocked = mode === 'history' && !isWorkCheckInExempt && !isWorkCheckedIn;
+
+  const handleWorkSessionsChange = useCallback((list, totals) => {
+    setWorkSessions(list || []);
+    setWorkSessionTotals(totals || { totalSeconds: 0, totalActiveSeconds: 0, sessionCount: 0 });
+  }, []);
+
+  const handleWorkCheckInChange = useCallback((val) => {
+    setIsWorkCheckedIn(prev => (prev === val ? prev : val));
+  }, []);
+
+  const requireWorkCheckIn = (actionLabel = 'अपडेट') => {
+    if (isWorkCheckInExempt) return true;
+    if (workSessionBarRef.current?.isCheckedIn?.()) return true;
+    workSessionBarRef.current?.pulseCheckInHint?.(actionLabel);
+    showSyncToast(`🔒 कृपया ${actionLabel} करने से पहले ऊपर "Check-In to Work" पर क्लिक करें।`, 'warning', 3500);
+    return false;
+  };
+
+  const triggerSafeAutoCheckout = useCallback((reason) => {
+    workSessionBarRef.current?.autoCheckout?.(reason);
+  }, []);
+
+  const handleSafeClose = useCallback(() => {
+    triggerSafeAutoCheckout('auto_close');
+    if (onClose) onClose();
+  }, [triggerSafeAutoCheckout, onClose]);
+
+  const handleSafeNextLead = useCallback(() => {
+    triggerSafeAutoCheckout('auto_next_lead');
+    if (onNextLead) onNextLead();
+  }, [triggerSafeAutoCheckout, onNextLead]);
+
+  const handleSafePrevLead = useCallback(() => {
+    triggerSafeAutoCheckout('auto_prev_lead');
+    if (onPrevLead) onPrevLead();
+  }, [triggerSafeAutoCheckout, onPrevLead]);
 
   useEffect(() => {
     const comp = company || lead?.company || 'TNT00002';
@@ -851,22 +901,22 @@ export default function LeadProfilePanel({
 
       if (e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault();
-        if (hasPrevLead && onPrevLead) onPrevLead();
+        if (hasPrevLead) handleSafePrevLead();
       } else if (e.altKey && e.key === 'ArrowRight') {
         e.preventDefault();
-        if (hasNextLead && onNextLead) onNextLead();
+        if (hasNextLead) handleSafeNextLead();
       } else if (!isInput && e.key === 'ArrowLeft') {
-        if (hasPrevLead && onPrevLead) onPrevLead();
+        if (hasPrevLead) handleSafePrevLead();
       } else if (!isInput && e.key === 'ArrowRight') {
-        if (hasNextLead && onNextLead) onNextLead();
+        if (hasNextLead) handleSafeNextLead();
       } else if (e.key === 'Escape') {
-        if (onClose) onClose();
+        handleSafeClose();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, hasNextLead, hasPrevLead, onNextLead, onPrevLead, onClose]);
+  }, [isOpen, hasNextLead, hasPrevLead, handleSafeNextLead, handleSafePrevLead, handleSafeClose]);
 
   useEffect(() => {
     const l = activeLead || lead;
@@ -956,6 +1006,7 @@ export default function LeadProfilePanel({
       ? hindiToHinglish(latestInterimRef.current).trim()
       : '';
     if (isListening) stopListening();
+    triggerSafeAutoCheckout('auto_minimize');
 
     onMinimizeProfile({
       name: currentLead.name,
@@ -1107,6 +1158,8 @@ export default function LeadProfilePanel({
 
   const handleStatusUpdate = async (newStatus) => {
     if (!newStatus || isUpdatingStatus || !lead?.id) return;
+    if (!requireWorkCheckIn('Lead Status अपडेट')) return;
+    workSessionBarRef.current?.recordAction?.('status_changed');
 
     let targetStatus = newStatus;
     const isWonSelected = (
@@ -1237,6 +1290,8 @@ export default function LeadProfilePanel({
     const cleanNewVal = (newValue !== undefined && newValue !== null) ? String(newValue).trim() : '';
 
     if (storedVal === cleanNewVal && savingField !== fieldKey) return;
+    if (!requireWorkCheckIn(displayLabel || 'Lead Detail अपडेट')) return;
+    workSessionBarRef.current?.recordAction?.('field_updated');
 
     if (fieldKey === 'client_status') setCurrentClientStatus(newValue);
     else if (fieldKey === 'priority') setCurrentPriority(newValue);
@@ -1670,6 +1725,8 @@ export default function LeadProfilePanel({
   const handleAddNote = async (e) => {
     e.preventDefault();
     if (!newNote.trim() && !statusForNewNote) return;
+    if (!requireWorkCheckIn('Remark सेव')) return;
+    workSessionBarRef.current?.recordAction?.('remark_added');
 
     if (isListening && recognitionRef.current) {
       try {
@@ -1821,6 +1878,8 @@ export default function LeadProfilePanel({
 
   const handleFollowUpChange = async (e) => {
     const newDate = e.target.value;
+    if (!requireWorkCheckIn('Follow-up अपडेट')) return;
+    workSessionBarRef.current?.recordAction?.('followup_updated');
     const actor = userName || 'System';
 
     if (!newDate) {
@@ -1900,6 +1959,8 @@ export default function LeadProfilePanel({
   };
 
   const handleSaveEdit = async () => {
+    if (!requireWorkCheckIn('Profile Edit सेव')) return;
+    workSessionBarRef.current?.recordAction?.('profile_edited');
     const rawNormalized = normalizeLeadRecord({ ...editForm });
     const cleanForm = sanitizeLeadPayloadForDb(rawNormalized, true);
     const actor = normalizeEmployeeName(userName || 'System');
@@ -2052,7 +2113,7 @@ export default function LeadProfilePanel({
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: 'var(--bg-primary)', padding: '3px 6px', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
                 <button
                   type="button"
-                  onClick={onPrevLead}
+                  onClick={handleSafePrevLead}
                   disabled={!hasPrevLead}
                   title="Previous Lead (Alt + Left Arrow)"
                   style={{
@@ -2090,7 +2151,7 @@ export default function LeadProfilePanel({
 
                 <button
                   type="button"
-                  onClick={onNextLead}
+                  onClick={handleSafeNextLead}
                   disabled={!hasNextLead}
                   title="Next Lead (Alt + Right Arrow)"
                   style={{
@@ -2121,6 +2182,7 @@ export default function LeadProfilePanel({
               <button
                 type="button"
                 onClick={() => {
+                  if (!requireWorkCheckIn('Field Visit Assign')) return;
                   setFieldVisitStage(getDefaultFieldVisitStage(fieldVisitPurpose, currentStatus));
                   setFieldVisitPriority('MEDIUM');
                   setShowFieldAssignModal(true);
@@ -2131,7 +2193,8 @@ export default function LeadProfilePanel({
                   background: '#eff6ff',
                   color: '#1d4ed8',
                   borderRadius: '6px',
-                  cursor: 'pointer',
+                  cursor: isWorkLocked ? 'not-allowed' : 'pointer',
+                  opacity: isWorkLocked ? 0.55 : 1,
                   fontSize: '0.76rem',
                   fontWeight: 600,
                   display: 'flex',
@@ -2181,7 +2244,7 @@ export default function LeadProfilePanel({
                   <button
                     type="button"
                     className="lead-profile-window-control"
-                    onClick={onClose}
+                    onClick={handleSafeClose}
                     title="Close (Esc)"
                     aria-label="Close lead profile"
                   >
@@ -2190,7 +2253,7 @@ export default function LeadProfilePanel({
                 </div>
               ) : (
                 <button
-                  onClick={onClose}
+                  onClick={handleSafeClose}
                   title="Close (Esc)"
                   style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.35rem', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}
                 >
@@ -2199,6 +2262,24 @@ export default function LeadProfilePanel({
               )}
             </div>
           </div>
+
+          {mode === 'history' && (
+            <LeadWorkSessionBar
+              ref={workSessionBarRef}
+              lead={currentLead}
+              userId={userId}
+              userName={userName}
+              userRole={userRole}
+              tenantId={company || 'TNT00001'}
+              isExempt={isWorkCheckInExempt}
+              isAdminUser={isAdminUser}
+              checkInDisabledByAccess={!isAdminUser && !isLeadWorkCheckInEnabled}
+              onSessionsChange={handleWorkSessionsChange}
+              onOpenWorkLogsTab={() => setHistoryFilter('work_time')}
+              onCheckInStateChange={handleWorkCheckInChange}
+              onSessionSummaryUpdated={onWorkSessionChanged}
+            />
+          )}
 
           {/* Field Assignment Mini Modal */}
           {showFieldAssignModal && (
@@ -2568,6 +2649,7 @@ export default function LeadProfilePanel({
                           form_details: taskFormDetails
                         });
                         if (res.success) {
+                          workSessionBarRef.current?.recordAction?.('field_visit_assigned');
                           const assignedMember = (effectiveTeamMembers || []).find(m => (m.user_id || m.id) === selectedFieldExecutive);
                           const executiveName = assignedMember?.emp_name || assignedMember?.name || 'Field Executive';
                           setFieldTaskSuccessModal({
@@ -3100,6 +3182,22 @@ export default function LeadProfilePanel({
           </div>
 
           {/* Structured Lead & Client Parameters (2-column grid with 3 rows) */}
+          {isWorkLocked && (
+            <div style={{
+              padding: '0.45rem 0.65rem',
+              borderRadius: '6px',
+              backgroundColor: '#fffbeb',
+              border: '1px solid #fde68a',
+              color: '#92400e',
+              fontSize: '0.73rem',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem'
+            }}>
+              🔒 Read-Only Mode — Status / Details अपडेट करने के लिए ऊपर &quot;Check-In to Work&quot; दबाएँ
+            </div>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
             
             {/* 1. Lead Status (CRM Stage with Stage & Sub-number) */}
@@ -3121,7 +3219,7 @@ export default function LeadProfilePanel({
               </span>
               <select
                 value={currentStatus}
-                disabled={isLeadFrozen || isUpdatingStatus}
+                disabled={isWorkLocked || isLeadFrozen || isUpdatingStatus}
                 onChange={(e) => handleStatusUpdate(e.target.value)}
                 style={{
                   width: '100%',
@@ -3136,7 +3234,9 @@ export default function LeadProfilePanel({
                     ? 'rgba(16, 185, 129, 0.08)' 
                     : isLeadPendingTransfer 
                       ? 'rgba(245, 158, 11, 0.08)' 
-                      : 'var(--bg-surface, #ffffff)',
+                      : isWorkLocked
+                        ? 'var(--bg-primary, #f1f5f9)'
+                        : 'var(--bg-surface, #ffffff)',
                   color: isLeadFrozen 
                     ? '#059669' 
                     : isLeadPendingTransfer 
@@ -3144,12 +3244,13 @@ export default function LeadProfilePanel({
                       : 'var(--text-primary, #0f172a)',
                   fontSize: '0.76rem',
                   fontWeight: 600,
-                  cursor: isLeadFrozen ? 'not-allowed' : (isUpdatingStatus ? 'wait' : 'pointer'),
+                  opacity: isWorkLocked ? 0.65 : 1,
+                  cursor: (isWorkLocked || isLeadFrozen) ? 'not-allowed' : (isUpdatingStatus ? 'wait' : 'pointer'),
                   outline: 'none',
                   whiteSpace: 'nowrap',
                   textOverflow: 'ellipsis'
                 }}
-                title={isLeadFrozen ? "Sales stage is locked because this lead is transferred to Party Master. Profile details remain editable." : isLeadPendingTransfer ? "Lead Won. Waiting for Party Master confirmation below." : currentStatus}
+                title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : isLeadFrozen ? "Sales stage is locked because this lead is transferred to Party Master. Profile details remain editable." : isLeadPendingTransfer ? "Lead Won. Waiting for Party Master confirmation below." : currentStatus}
               >
                 {renderLeadStageOptgroups(stages, currentStatus, 'top')}
               </select>
@@ -3164,23 +3265,24 @@ export default function LeadProfilePanel({
               </span>
               <select
                 value={currentClientStatus}
-                disabled={savingField === 'client_status'}
+                disabled={isWorkLocked || savingField === 'client_status'}
                 onChange={(e) => handleAttributeUpdate('client_status', e.target.value, 'Client Status')}
                 style={{
                   width: '100%',
                   padding: '0.35rem 0.5rem',
                   borderRadius: '6px',
                   border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
+                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
                   color: 'var(--text-primary, #0f172a)',
                   fontSize: '0.76rem',
                   fontWeight: 500,
-                  cursor: savingField === 'client_status' ? 'wait' : 'pointer',
+                  opacity: isWorkLocked ? 0.65 : 1,
+                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'client_status' ? 'wait' : 'pointer'),
                   outline: 'none',
                   whiteSpace: 'nowrap',
                   textOverflow: 'ellipsis'
                 }}
-                title={currentClientStatus}
+                title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentClientStatus}
               >
                 {!clientStatuses.includes(currentClientStatus) && currentClientStatus && (
                   <option value={currentClientStatus}>{currentClientStatus}</option>
@@ -3200,23 +3302,24 @@ export default function LeadProfilePanel({
               </span>
               <select
                 value={currentPriority}
-                disabled={savingField === 'priority'}
+                disabled={isWorkLocked || savingField === 'priority'}
                 onChange={(e) => handleAttributeUpdate('priority', e.target.value, 'Lead Priority')}
                 style={{
                   width: '100%',
                   padding: '0.35rem 0.5rem',
                   borderRadius: '6px',
                   border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
+                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
                   color: 'var(--text-primary, #0f172a)',
                   fontSize: '0.76rem',
                   fontWeight: 500,
-                  cursor: savingField === 'priority' ? 'wait' : 'pointer',
+                  opacity: isWorkLocked ? 0.65 : 1,
+                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'priority' ? 'wait' : 'pointer'),
                   outline: 'none',
                   whiteSpace: 'nowrap',
                   textOverflow: 'ellipsis'
                 }}
-                title={currentPriority}
+                title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentPriority}
               >
                 {!priorities.includes(currentPriority) && currentPriority && (
                   <option value={currentPriority}>{currentPriority}</option>
@@ -3236,23 +3339,24 @@ export default function LeadProfilePanel({
               </span>
               <select
                 value={currentBusinessType}
-                disabled={savingField === 'business_type'}
+                disabled={isWorkLocked || savingField === 'business_type'}
                 onChange={(e) => handleAttributeUpdate('business_type', e.target.value, 'Business Type')}
                 style={{
                   width: '100%',
                   padding: '0.35rem 0.5rem',
                   borderRadius: '6px',
                   border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
+                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
                   color: 'var(--text-primary, #0f172a)',
                   fontSize: '0.76rem',
                   fontWeight: 500,
-                  cursor: savingField === 'business_type' ? 'wait' : 'pointer',
+                  opacity: isWorkLocked ? 0.65 : 1,
+                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'business_type' ? 'wait' : 'pointer'),
                   outline: 'none',
                   whiteSpace: 'nowrap',
                   textOverflow: 'ellipsis'
                 }}
-                title={currentBusinessType}
+                title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentBusinessType}
               >
                 <option value="">Select Business Type...</option>
                 {!businessTypes.includes(currentBusinessType) && currentBusinessType && (
@@ -3273,23 +3377,24 @@ export default function LeadProfilePanel({
               </span>
               <select
                 value={currentInvestment}
-                disabled={savingField === 'investment'}
+                disabled={isWorkLocked || savingField === 'investment'}
                 onChange={(e) => handleAttributeUpdate('investment', e.target.value, 'Investment Size')}
                 style={{
                   width: '100%',
                   padding: '0.35rem 0.5rem',
                   borderRadius: '6px',
                   border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
+                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
                   color: 'var(--text-primary, #0f172a)',
                   fontSize: '0.76rem',
                   fontWeight: 500,
-                  cursor: savingField === 'investment' ? 'wait' : 'pointer',
+                  opacity: isWorkLocked ? 0.65 : 1,
+                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'investment' ? 'wait' : 'pointer'),
                   outline: 'none',
                   whiteSpace: 'nowrap',
                   textOverflow: 'ellipsis'
                 }}
-                title={currentInvestment}
+                title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentInvestment}
               >
                 <option value="">Select Investment...</option>
                 {!INVESTMENT_OPTIONS.includes(currentInvestment) && currentInvestment && (
@@ -3310,23 +3415,24 @@ export default function LeadProfilePanel({
               </span>
               <select
                 value={currentBuyingTimeline}
-                disabled={savingField === 'buying_timeline'}
+                disabled={isWorkLocked || savingField === 'buying_timeline'}
                 onChange={(e) => handleAttributeUpdate('buying_timeline', e.target.value, 'Buying Timeline')}
                 style={{
                   width: '100%',
                   padding: '0.35rem 0.5rem',
                   borderRadius: '6px',
                   border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
+                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
                   color: 'var(--text-primary, #0f172a)',
                   fontSize: '0.76rem',
                   fontWeight: 500,
-                  cursor: savingField === 'buying_timeline' ? 'wait' : 'pointer',
+                  opacity: isWorkLocked ? 0.65 : 1,
+                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'buying_timeline' ? 'wait' : 'pointer'),
                   outline: 'none',
                   whiteSpace: 'nowrap',
                   textOverflow: 'ellipsis'
                 }}
-                title={currentBuyingTimeline}
+                title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentBuyingTimeline}
               >
                 <option value="">Select Timeline...</option>
                 {!BUYING_TIMELINE_OPTIONS.includes(currentBuyingTimeline) && currentBuyingTimeline && (
@@ -3489,6 +3595,7 @@ export default function LeadProfilePanel({
             <input 
               type="datetime-local" 
               value={followUpDate} 
+              disabled={isWorkLocked}
               onChange={handleFollowUpChange}
               style={{
                 width: '100%',
@@ -3498,9 +3605,11 @@ export default function LeadProfilePanel({
                 backgroundColor: 'var(--bg-primary, #f8fafc)',
                 color: 'var(--text-primary, #0f172a)',
                 fontSize: '0.75rem',
+                opacity: isWorkLocked ? 0.65 : 1,
                 outline: 'none',
-                cursor: 'pointer'
+                cursor: isWorkLocked ? 'not-allowed' : 'pointer'
               }}
+              title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : 'Next Follow-up Date'}
             />
           </div>
 
@@ -3516,6 +3625,7 @@ export default function LeadProfilePanel({
                 {/* Voice Language Toggle (EN / HI) */}
                 <button
                   type="button"
+                  disabled={isWorkLocked}
                   onClick={toggleSpeechLanguage}
                   title={`Click to switch speech language (Current: ${speechLang.startsWith('en') ? 'English' : 'Hindi'})`}
                   style={{
@@ -3526,7 +3636,8 @@ export default function LeadProfilePanel({
                     border: '1px solid var(--border-light, #e2e8f0)',
                     backgroundColor: speechLang === 'hi-IN' ? '#fef3c7' : 'var(--bg-primary, #f8fafc)',
                     color: speechLang === 'hi-IN' ? '#b45309' : 'var(--accent-color, #2563eb)',
-                    cursor: 'pointer',
+                    opacity: isWorkLocked ? 0.55 : 1,
+                    cursor: isWorkLocked ? 'not-allowed' : 'pointer',
                     userSelect: 'none'
                   }}
                 >
@@ -3535,6 +3646,7 @@ export default function LeadProfilePanel({
 
                 <button
                   type="button"
+                  disabled={isWorkLocked}
                   onClick={() => toggleSpeechRecognition('requirement')}
                   title={isListening && listeningTarget === 'requirement' ? "Stop voice dictation" : "Dictate requirement with voice"}
                   style={{
@@ -3547,7 +3659,8 @@ export default function LeadProfilePanel({
                     border: isListening && listeningTarget === 'requirement' ? '1px solid #ef4444' : '1px solid var(--border-light, #e2e8f0)',
                     backgroundColor: isListening && listeningTarget === 'requirement' ? '#fef2f2' : 'var(--bg-primary, #f8fafc)',
                     color: isListening && listeningTarget === 'requirement' ? '#dc2626' : 'var(--text-secondary, #64748b)',
-                    cursor: 'pointer',
+                    opacity: isWorkLocked ? 0.55 : 1,
+                    cursor: isWorkLocked ? 'not-allowed' : 'pointer',
                     transition: 'all 0.15s ease'
                   }}
                 >
@@ -3568,7 +3681,7 @@ export default function LeadProfilePanel({
                   <button
                     type="button"
                     onClick={() => handleAttributeUpdate('requirement', currentRequirement, 'Detailed Requirement')}
-                    disabled={savingField === 'requirement'}
+                    disabled={isWorkLocked || savingField === 'requirement'}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -3580,7 +3693,8 @@ export default function LeadProfilePanel({
                       border: 'none',
                       backgroundColor: 'var(--accent-color, #2563eb)',
                       color: '#ffffff',
-                      cursor: savingField === 'requirement' ? 'wait' : 'pointer'
+                      opacity: isWorkLocked ? 0.55 : 1,
+                      cursor: isWorkLocked ? 'not-allowed' : (savingField === 'requirement' ? 'wait' : 'pointer')
                     }}
                   >
                     Save
@@ -3591,7 +3705,8 @@ export default function LeadProfilePanel({
             
             <textarea
               value={currentRequirement}
-              placeholder="Enter client requirements, product details, model, specifications..."
+              disabled={isWorkLocked}
+              placeholder={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : 'Enter client requirements, product details, model, specifications...'}
               onChange={(e) => setCurrentRequirement(e.target.value)}
               onBlur={() => {
                 if (currentRequirement !== (currentLead.requirement || '')) {
@@ -3608,6 +3723,8 @@ export default function LeadProfilePanel({
                 color: 'var(--text-primary, #0f172a)',
                 fontSize: '0.76rem',
                 lineHeight: 1.4,
+                opacity: isWorkLocked ? 0.65 : 1,
+                cursor: isWorkLocked ? 'not-allowed' : 'text',
                 resize: 'vertical',
                 outline: 'none',
                 fontFamily: 'inherit'
@@ -3759,10 +3876,28 @@ export default function LeadProfilePanel({
                   >
                     🚗 Field Visits ({fieldVisits.length})
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryFilter('work_time')}
+                    style={{
+                      padding: '3px 8px',
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      borderRadius: '4px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      backgroundColor: historyFilter === 'work_time' ? '#0f766e' : 'transparent',
+                      color: historyFilter === 'work_time' ? '#ffffff' : 'var(--text-secondary)'
+                    }}
+                  >
+                    ⏱️ Work Time ({workSessions.length})
+                  </button>
                 </div>
               </div>
               
-              {unifiedHistory.length === 0 ? (
+              {historyFilter === 'work_time' ? (
+                <LeadWorkSessionsHistoryList sessions={workSessions} totals={workSessionTotals} />
+              ) : unifiedHistory.length === 0 ? (
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
                   No interaction or call history yet.
                 </p>
@@ -4107,6 +4242,20 @@ export default function LeadProfilePanel({
 
             {/* Add Note & Voice Dictation Area */}
             <div style={{ padding: '1.25rem 1.5rem', borderTop: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>
+              {isWorkLocked && (
+                <div style={{
+                  marginBottom: '0.55rem',
+                  padding: '0.4rem 0.65rem',
+                  borderRadius: '6px',
+                  backgroundColor: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  color: '#92400e',
+                  fontSize: '0.74rem',
+                  fontWeight: 600
+                }}>
+                  🔒 Remark / Status अपडेट करने के लिए ऊपर &quot;Check-In to Work&quot; दबाएँ
+                </div>
+              )}
               {/* Optional Quick Status Transition Bar */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem', gap: '0.5rem' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
@@ -4116,19 +4265,20 @@ export default function LeadProfilePanel({
                   <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Status:</span>
                   <select
                     value={statusForNewNote}
-                    disabled={isLeadFrozen}
+                    disabled={isWorkLocked || isLeadFrozen}
                     onChange={e => setStatusForNewNote(e.target.value)}
                     style={{
                       fontSize: '0.72rem',
                       padding: '2px 6px',
                       borderRadius: '4px',
                       border: isLeadFrozen ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid var(--border-light)',
-                      backgroundColor: isLeadFrozen ? 'rgba(16, 185, 129, 0.08)' : 'var(--bg-surface)',
+                      backgroundColor: isLeadFrozen ? 'rgba(16, 185, 129, 0.08)' : isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface)',
                       color: isLeadFrozen ? '#059669' : 'var(--text-primary)',
                       maxWidth: '170px',
-                      cursor: isLeadFrozen ? 'not-allowed' : 'pointer'
+                      opacity: isWorkLocked ? 0.6 : 1,
+                      cursor: (isWorkLocked || isLeadFrozen) ? 'not-allowed' : 'pointer'
                     }}
-                    title={isLeadFrozen ? "Status locked for transferred party" : "Change status with remark"}
+                    title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : isLeadFrozen ? "Status locked for transferred party" : "Change status with remark"}
                   >
                     <option value="">{isLeadFrozen ? 'Locked (Transferred to Party)' : `Keep current (${formatStatusWithNumbers(currentStatus, stages)})`}</option>
                     {stages.filter(s => s && s.enabled !== false).map((stageObj, i) => {
@@ -4190,16 +4340,19 @@ export default function LeadProfilePanel({
                 <input 
                   type="text" 
                   value={newNote} 
+                  disabled={isWorkLocked}
                   onChange={e => setNewNote(e.target.value)} 
-                  placeholder={isListening && listeningTarget === 'note' ? "Listening... speak now..." : "Type or dictate remark..."} 
+                  placeholder={isWorkLocked ? 'Read-Only — ऊपर "Check-In to Work" दबाकर अनलॉक करें' : (isListening && listeningTarget === 'note' ? "Listening... speak now..." : "Type or dictate remark...")} 
                   style={{ 
                     flex: 1, 
                     padding: '0.65rem 0.8rem', 
                     borderRadius: '8px', 
                     border: isListening && listeningTarget === 'note' ? '2px solid #ef4444' : '1px solid var(--border-light)', 
-                    backgroundColor: 'var(--bg-surface)',
+                    backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface)',
                     color: 'var(--text-primary)',
                     fontSize: '0.84rem',
+                    opacity: isWorkLocked ? 0.65 : 1,
+                    cursor: isWorkLocked ? 'not-allowed' : 'text',
                     outline: 'none'
                   }} 
                 />
@@ -4207,6 +4360,7 @@ export default function LeadProfilePanel({
                 {/* Voice Language Toggle (EN / HI) */}
                 <button
                   type="button"
+                  disabled={isWorkLocked}
                   onClick={toggleSpeechLanguage}
                   title={`Click to switch speech language (Current: ${speechLang.startsWith('en') ? 'English' : 'Hindi'})`}
                   style={{
@@ -4217,7 +4371,8 @@ export default function LeadProfilePanel({
                     border: '1px solid var(--border-light)',
                     backgroundColor: speechLang === 'hi-IN' ? '#fef3c7' : 'var(--bg-surface)',
                     color: speechLang === 'hi-IN' ? '#b45309' : 'var(--accent-color)',
-                    cursor: 'pointer',
+                    opacity: isWorkLocked ? 0.55 : 1,
+                    cursor: isWorkLocked ? 'not-allowed' : 'pointer',
                     height: '38px',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -4231,6 +4386,7 @@ export default function LeadProfilePanel({
                 {/* Microphone Toggle Button */}
                 <button
                   type="button"
+                  disabled={isWorkLocked}
                   onClick={() => toggleSpeechRecognition('note')}
                   title={isListening && listeningTarget === 'note' ? "Stop Voice Dictation" : "Dictate note with Voice"}
                   style={{
@@ -4243,7 +4399,8 @@ export default function LeadProfilePanel({
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    cursor: 'pointer',
+                    opacity: isWorkLocked ? 0.55 : 1,
+                    cursor: isWorkLocked ? 'not-allowed' : 'pointer',
                     flexShrink: 0,
                     boxShadow: isListening && listeningTarget === 'note' ? '0 0 10px rgba(239, 68, 68, 0.5)' : 'none',
                     transition: 'all 0.15s ease'
@@ -4255,16 +4412,16 @@ export default function LeadProfilePanel({
                 {/* Send Note Button */}
                 <button 
                   type="submit" 
-                  disabled={!newNote.trim() && !statusForNewNote}
+                  disabled={isWorkLocked || (!newNote.trim() && !statusForNewNote)}
                   title="Send Note"
                   style={{ 
                     width: '38px',
                     height: '38px',
-                    background: (!newNote.trim() && !statusForNewNote) ? 'var(--border-light)' : 'var(--accent-color)', 
+                    background: (isWorkLocked || (!newNote.trim() && !statusForNewNote)) ? 'var(--border-light)' : 'var(--accent-color)', 
                     color: 'white', 
                     border: 'none', 
                     borderRadius: '8px', 
-                    cursor: (!newNote.trim() && !statusForNewNote) ? 'not-allowed' : 'pointer',
+                    cursor: (isWorkLocked || (!newNote.trim() && !statusForNewNote)) ? 'not-allowed' : 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
