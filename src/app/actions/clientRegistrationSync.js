@@ -129,17 +129,18 @@ export async function saveClientRegistrationDraft(draftData, userCompany = '', c
 
     const companyName = (draftData.company || draftData.firm_name || '').trim();
     const contactName = (draftData.name || '').trim();
-    const phone = normalizePhone(draftData.phone || draftData.business_contact_1);
+    const cp1Phone = normalizePhone(draftData.phone);
+    const anyPhone = cp1Phone || normalizePhone(draftData.business_contact_1);
 
-    if (!companyName && !contactName && !phone) {
+    if (!companyName && !contactName && !anyPhone) {
       return { success: false, error: 'Please enter at least a Business Name, Contact Name, or Mobile Number to save as draft.' };
     }
 
     const rawPayload = {
       ...draftData,
       company: companyName || 'Draft Company',
-      name: contactName || 'Draft Contact',
-      phone: phone || draftData.phone || draftData.business_contact_1 || null,
+      name: contactName,
+      phone: cp1Phone || (draftData.phone || '').trim() || '',
       status: 'DRAFT',
       entry_by: currentUser || draftData.entry_by || 'User',
       our_company: draftData.our_company || userCompany || 'NSMLR',
@@ -356,7 +357,7 @@ export async function submitClientRegistrationAndSync(formData, userCompany = ''
 
     const companyName = (formData.company || formData.firm_name || '').trim();
     const contactName = (formData.name || '').trim();
-    const primaryPhone = normalizePhone(formData.phone || formData.business_contact_1);
+    const primaryPhone = normalizePhone(formData.phone);
     const finalCompany = formData.our_company || userCompany || existingLead?.our_company || 'New Swan Group';
     assertRegistrationCompany(context, finalCompany);
 
@@ -370,8 +371,8 @@ export async function submitClientRegistrationAndSync(formData, userCompany = ''
     const rawPayload = {
       ...formData,
       company: companyName,
-      name: contactName || 'Contact Person',
-      phone: primaryPhone || formData.phone,
+      name: contactName,
+      phone: primaryPhone || (formData.phone || '').trim(),
       status: targetStatus,
       our_company: finalCompany,
       entry_by: currentUser || formData.entry_by || 'User',
