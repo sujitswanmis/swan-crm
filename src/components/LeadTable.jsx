@@ -30,6 +30,14 @@ import { getPrimaryClaimAssignees, getLeadStageAccess,
 import { claimPrimaryReportingLead } from '@/app/actions/reportingLeadClaims';
 import { getLeadFieldAssignmentSummaries } from '@/app/actions/fieldTasks';
 import { formatBranchStandard } from '@/utils/branchAccess';
+import {
+  buildLeadMetaScope,
+  loadCachedLeadMeta,
+  upsertCachedWorkSessions,
+  upsertCachedFieldAssignments,
+  upsertSingleWorkSessionCache,
+  upsertSingleFieldAssignmentCache
+} from '@/utils/leadMetaLocalDb';
 import './LeadTable.css';
 
 const LeadFormModal = dynamic(() => import('./LeadFormModal'));
@@ -972,6 +980,7 @@ const formatWorkSessionIST = (iso) => {
       timeZone: 'Asia/Kolkata',
       day: '2-digit',
       month: 'short',
+      year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
       hour12: true
@@ -989,6 +998,39 @@ const formatWorkDurationShort = (totalSec) => {
   const rem = sec % 60;
   if (hrs > 0) return `${hrs}h ${mins}m`;
   return `${mins}m ${rem}s`;
+};
+
+const formatISTDateKey = (iso) => {
+  if (!iso) return '';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date(iso));
+  } catch {
+    return '';
+  }
+};
+
+const WORK_DURATION_BUCKETS = [
+  'No Work Time',
+  '< 1 min',
+  '1 - 5 min',
+  '5 - 15 min',
+  '15 - 30 min',
+  '30+ min'
+];
+
+const getWorkDurationBucket = (summary) => {
+  if (!summary || !summary.sessionCount || !summary.totalSeconds) return 'No Work Time';
+  const sec = Number(summary.totalSeconds) || 0;
+  if (sec < 60) return '< 1 min';
+  if (sec < 300) return '1 - 5 min';
+  if (sec < 900) return '5 - 15 min';
+  if (sec < 1800) return '15 - 30 min';
+  return '30+ min';
 };
 
 const columns = [
@@ -1045,6 +1087,8 @@ const columns = [
     size: 170,
     minSize: 130,
     maxSize: 320,
+    accessorFn: row => row.field_person_name || row.field_person || '',
+    enableColumnFilter: true,
     cell: info => <FieldPersonAssignCell info={info} />
   },
   { accessorKey: 'business_type', header: 'Business Type', size: 140, minSize: 80, maxSize: 300 },
@@ -1317,10 +1361,11 @@ const columns = [
   {
     id: 'last_work_check_in',
     header: 'Last Check-In',
-    size: 155,
-    minSize: 110,
-    maxSize: 260,
-    enableColumnFilter: false,
+    size: 185,
+    minSize: 140,
+    maxSize: 280,
+    accessorFn: row => row.id || '',
+    enableColumnFilter: true,
     enableGlobalFilter: false,
     cell: info => {
       const lead = info.row.original;
@@ -1341,10 +1386,11 @@ const columns = [
   {
     id: 'last_work_check_out',
     header: 'Last Check-Out',
-    size: 165,
-    minSize: 115,
-    maxSize: 280,
-    enableColumnFilter: false,
+    size: 215,
+    minSize: 155,
+    maxSize: 320,
+    accessorFn: row => row.id || '',
+    enableColumnFilter: true,
     enableGlobalFilter: false,
     cell: info => {
       const lead = info.row.original;
@@ -1401,7 +1447,8 @@ const columns = [
     size: 170,
     minSize: 120,
     maxSize: 280,
-    enableColumnFilter: false,
+    accessorFn: row => row.id || '',
+    enableColumnFilter: true,
     enableGlobalFilter: false,
     cell: info => {
       const lead = info.row.original;
@@ -1855,6 +1902,18 @@ export default function LeadTable({
   const fetchedFieldIdsRef = useRef(new Set());
   const [workSessionMap, setWorkSessionMap] = useState({});
   const fetchedWorkIdsRef = useRef(new Set());
+  const loadedAllWorkSummariesRef = useRef(false);
+  const resolvedWorkTenantId = useMemo(
+    () => userCompany || data?.[0]?.our_company || data?.[0]?.tenant_id || '',
+    [userCompany, data]
+  );
+  const resolvedWorkTenantRef = useRef(resolvedWorkTenantId);
+  resolvedWorkTenantRef.current = resolvedWorkTenantId;
+  const workLastSyncedAtRef = useRef(null);
+  const fieldLastSyncedAtRef = useRef(null);
+  const deltaSyncInFlightRef = useRef(false);
+  const lastMetaScopeRef = useRef(null);
+
   const handleWorkSessionChanged = useCallback((leadId, summary) => {
     if (!leadId || !summary) return;
     fetchedWorkIdsRef.current.add(String(leadId));
@@ -1862,18 +1921,23 @@ export default function LeadTable({
       ...prev,
       [leadId]: summary
     }));
+    upsertSingleWorkSessionCache(resolvedWorkTenantRef.current, leadId, summary);
   }, []);
   const handleFieldTaskAssigned = useCallback((leadId, summary) => {
     if (!leadId || !summary) return;
     fetchedFieldIdsRef.current.add(String(leadId));
-    setFieldAssignMap(prev => ({
-      ...prev,
-      [leadId]: {
+    setFieldAssignMap(prev => {
+      const merged = {
         ...summary,
         field_tasks_count: summary.field_tasks_count ?? (Number(prev[leadId]?.field_tasks_count || 0) + 1),
         field_active_tasks_count: summary.field_active_tasks_count ?? (Number(prev[leadId]?.field_active_tasks_count || 0) + 1)
-      }
-    }));
+      };
+      upsertSingleFieldAssignmentCache(resolvedWorkTenantRef.current, leadId, merged);
+      return {
+        ...prev,
+        [leadId]: merged
+      };
+    });
   }, []);
   const fileInputRef = React.useRef(null);
   const [columnFilters, setColumnFilters] = useState(() => {
@@ -2189,6 +2253,41 @@ export default function LeadTable({
     if (columnId === 'assigned_to') {
       const tmMap = teamMemberMap;
       val = tmMap ? (tmMap.get(val) || (val ? 'Unknown' : 'Open Lead (Unassigned)')) : val;
+    } else if (columnId === 'field_person_assign') {
+      const hydrated = fieldAssignMap?.[row.original.id];
+      val = hydrated?.field_person_name || row.original.field_person_name || row.original.field_person || 'Not Assigned';
+      const set = getNormalizedFilterSet(columnId, filterValue, null);
+      return set ? set.has(val) : false;
+    } else if (columnId === 'last_work_check_in') {
+      const summary = workSessionMap?.[row.original.id];
+      if (filterValue === '__NOT_CHECKED_IN__') {
+        return !summary?.lastCheckInAt;
+      }
+      if (typeof filterValue === 'string' && filterValue.includes('-')) {
+        return formatISTDateKey(summary?.lastCheckInAt) === filterValue;
+      }
+      val = formatISTDateKey(summary?.lastCheckInAt) || 'Not Checked-In';
+      const set = getNormalizedFilterSet(columnId, filterValue, null);
+      return set ? set.has(val) : false;
+    } else if (columnId === 'last_work_check_out') {
+      const summary = workSessionMap?.[row.original.id];
+      if (filterValue === '__LIVE_WORKING__') {
+        return Boolean(summary && (summary.hasActiveSession || summary.lastStatus === 'active'));
+      }
+      if (filterValue === '__NOT_CHECKED_OUT__') {
+        return Boolean(!summary?.lastCheckOutAt && !(summary?.hasActiveSession || summary?.lastStatus === 'active'));
+      }
+      if (typeof filterValue === 'string' && filterValue.includes('-')) {
+        return formatISTDateKey(summary?.lastCheckOutAt) === filterValue;
+      }
+      val = formatISTDateKey(summary?.lastCheckOutAt) || 'Not Checked-Out';
+      const set = getNormalizedFilterSet(columnId, filterValue, null);
+      return set ? set.has(val) : false;
+    } else if (columnId === 'total_work_time') {
+      const summary = workSessionMap?.[row.original.id];
+      val = getWorkDurationBucket(summary);
+      const set = getNormalizedFilterSet(columnId, filterValue, null);
+      return set ? set.has(val) : false;
     } else if (columnId === 'state_name') {
       val = normalizeStateName(val || row.original.state_name || row.original.state || row.original.business_state);
       const set = getNormalizedFilterSet(columnId, filterValue, null);
@@ -2245,7 +2344,7 @@ export default function LeadTable({
 
     const set = getNormalizedFilterSet(columnId, filterValue, null);
     return set ? set.has(val) : false;
-  }, [teamMemberMap, teamMembers]);
+  }, [teamMemberMap, teamMembers, fieldAssignMap, workSessionMap]);
 
   const finalColumns = useMemo(() => columns.map(c => ({ ...c, filterFn: multiSelectFilter })), [multiSelectFilter]);
 
@@ -2476,7 +2575,7 @@ export default function LeadTable({
         body: JSON.stringify({
           action: 'batch',
           leadIds: ids,
-          tenantId: userCompany || 'TNT00001'
+          tenantId: resolvedWorkTenantId
         })
       })
         .then(r => r.json())
@@ -2500,7 +2599,140 @@ export default function LeadTable({
         ids.forEach(id => fetchedSet.delete(id));
       }
     };
-  }, [visibleRowLeadIdsKey, userCompany]);
+  }, [visibleRowLeadIdsKey, resolvedWorkTenantId]);
+
+  // Hydrate full-tenant work session summaries once when any Work Session column filter is opened or active
+  useEffect(() => {
+    const workFilterCols = new Set(['last_work_check_in', 'last_work_check_out', 'total_work_time']);
+    const hasActiveWorkFilter = (columnFilters || []).some(
+      f => workFilterCols.has(f.id) && f.value !== undefined && f.value !== null && (Array.isArray(f.value) ? f.value.length > 0 : f.value !== '')
+    );
+    if (!workFilterCols.has(activeFilterColumn) && !hasActiveWorkFilter) return;
+    if (loadedAllWorkSummariesRef.current) return;
+
+    loadedAllWorkSummariesRef.current = true;
+    let active = true;
+    const qs = new URLSearchParams({
+      mode: 'all_summaries',
+      tenantId: resolvedWorkTenantId
+    }).toString();
+
+    fetch(`/api/leads/work-session?${qs}`, { cache: 'no-store' })
+      .then(r => r.json())
+      .then(res => {
+        if (!active || !res?.success || !res.map || typeof res.map !== 'object') {
+          if (!active) return;
+          loadedAllWorkSummariesRef.current = false;
+          return;
+        }
+        Object.keys(res.map).forEach(id => fetchedWorkIdsRef.current.add(id));
+        setWorkSessionMap(prev => ({ ...res.map, ...prev }));
+      })
+      .catch(() => {
+        if (active) loadedAllWorkSummariesRef.current = false;
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeFilterColumn, columnFilters, resolvedWorkTenantId]);
+
+  // Dedicated LocalDB (IndexedDB) 0ms instant hydrate + Delta Sync (60s interval) for Work Sessions & Field Person Assign
+  useEffect(() => {
+    const scope = buildLeadMetaScope(resolvedWorkTenantId);
+    let cancelled = false;
+
+    const runDeltaSync = async () => {
+      if (deltaSyncInFlightRef.current) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      deltaSyncInFlightRef.current = true;
+      try {
+        const params = { tenantId: resolvedWorkTenantId };
+        if (workLastSyncedAtRef.current) params.workSince = workLastSyncedAtRef.current;
+        if (fieldLastSyncedAtRef.current) params.fieldSince = fieldLastSyncedAtRef.current;
+        const qs = new URLSearchParams({ mode: 'delta_meta', ...params }).toString();
+        const res = await fetch(`/api/leads/work-session?${qs}`, { cache: 'no-store' }).then(r => r.json());
+        if (cancelled || !res?.success) return;
+
+        if (res.work?.success) {
+          const wMap = res.work.map || {};
+          const wKeys = Object.keys(wMap);
+          wKeys.forEach(id => fetchedWorkIdsRef.current.add(id));
+          if (res.work.isFullSync) {
+            loadedAllWorkSummariesRef.current = true;
+          }
+          if (wKeys.length > 0) {
+            setWorkSessionMap(prev => ({ ...prev, ...wMap }));
+          }
+          if (res.work.serverNowIso) {
+            workLastSyncedAtRef.current = res.work.serverNowIso;
+          }
+          upsertCachedWorkSessions(resolvedWorkTenantId, wMap, res.work.serverNowIso);
+        }
+
+        if (res.field?.success) {
+          const fMap = res.field.map || {};
+          const fKeys = Object.keys(fMap);
+          fKeys.forEach(id => fetchedFieldIdsRef.current.add(id));
+          if (fKeys.length > 0) {
+            setFieldAssignMap(prev => ({ ...prev, ...fMap }));
+          }
+          if (res.field.serverNowIso) {
+            fieldLastSyncedAtRef.current = res.field.serverNowIso;
+          }
+          upsertCachedFieldAssignments(resolvedWorkTenantId, fMap, res.field.serverNowIso);
+        }
+      } catch {
+        // Fail-open silently; visible-row fallbacks keep table operational
+      } finally {
+        deltaSyncInFlightRef.current = false;
+      }
+    };
+
+    const bootstrapLocalAndSync = async () => {
+      if (lastMetaScopeRef.current !== scope) {
+        lastMetaScopeRef.current = scope;
+        const cached = await loadCachedLeadMeta(resolvedWorkTenantId);
+        if (cancelled) return;
+
+        const wKeys = Object.keys(cached.workMap || {});
+        if (wKeys.length > 0) {
+          wKeys.forEach(id => fetchedWorkIdsRef.current.add(id));
+          setWorkSessionMap(prev => ({ ...cached.workMap, ...prev }));
+        }
+        if (cached.workLastSyncedAt) {
+          workLastSyncedAtRef.current = cached.workLastSyncedAt;
+          loadedAllWorkSummariesRef.current = true;
+        }
+
+        const fKeys = Object.keys(cached.fieldMap || {});
+        if (fKeys.length > 0) {
+          fKeys.forEach(id => fetchedFieldIdsRef.current.add(id));
+          setFieldAssignMap(prev => ({ ...cached.fieldMap, ...prev }));
+        }
+        if (cached.fieldLastSyncedAt) {
+          fieldLastSyncedAtRef.current = cached.fieldLastSyncedAt;
+        }
+      }
+
+      await runDeltaSync();
+    };
+
+    const bootTimer = setTimeout(() => {
+      bootstrapLocalAndSync();
+    }, 60);
+
+    const deltaInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      runDeltaSync();
+    }, 60 * 1000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(bootTimer);
+      clearInterval(deltaInterval);
+    };
+  }, [resolvedWorkTenantId]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'production') return;
@@ -2547,6 +2779,11 @@ export default function LeadTable({
         const val = row.original[columnId];
         const tmMap = teamMemberMap;
         formattedVal = tmMap ? (tmMap.get(val) || (val ? 'Unknown' : 'Open Lead (Unassigned)')) : val;
+      } else if (columnId === 'field_person_assign') {
+        const hydrated = fieldAssignMap?.[row.original.id];
+        formattedVal = hydrated?.field_person_name || row.original.field_person_name || row.original.field_person || 'Not Assigned';
+      } else if (columnId === 'total_work_time') {
+        formattedVal = getWorkDurationBucket(workSessionMap?.[row.original.id]);
       } else if (columnId === 'state_name') {
         formattedVal = normalizeStateName(row.getValue(columnId) || row.original.state_name || row.original.state || row.original.business_state);
       } else if (columnId === 'district_name') {
@@ -2581,13 +2818,17 @@ export default function LeadTable({
       }
     }
 
+    if (columnId === 'total_work_time') {
+      return WORK_DURATION_BUCKETS.filter(b => uniqueSet.has(b));
+    }
+
     return Array.from(uniqueSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   };
 
   const activeColumnUniqueValues = useMemo(() => {
     if (!activeFilterColumn) return [];
     return getUniqueValues(activeFilterColumn);
-  }, [activeFilterColumn, stageFilteredData, columnFilters, globalFilter, teamMemberMap]);
+  }, [activeFilterColumn, stageFilteredData, columnFilters, globalFilter, teamMemberMap, fieldAssignMap, workSessionMap]);
 
   const filteredActiveColumnValues = useMemo(() => {
     if (!filterSearchText.trim()) return activeColumnUniqueValues;
@@ -2947,7 +3188,7 @@ export default function LeadTable({
             userRole={userRole}
             userId={userId}
             userName={userName}
-            company={userCompany || 'TNT00001'}
+            company={resolvedWorkTenantId || userCompany || 'TNT00001'}
             stages={stages}
             onLeadUpdate={(updatedLead) => {
               const processed = processLeads([updatedLead], teamMembers)[0] || updatedLead;
@@ -3683,9 +3924,83 @@ export default function LeadTable({
                               <Filter size={14} />
                             </button>
                             
-                            {activeFilterColumn === header.id && (
-                              <div className="column-filter-popup" style={{ position: 'absolute', top: '100%', left: 0, marginTop: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 10px 30px rgba(0,0,0,0.22)', zIndex: 99999, minWidth: '320px', maxWidth: '480px', width: 'max-content', padding: '0.65rem', fontWeight: 'normal', color: 'var(--text-primary)' }}>
-                                {(header.id === 'last_timestamp' || header.id === 'next_follow_up_date' || header.id === 'lead_date') ? (
+                            {activeFilterColumn === header.id && (() => {
+                              const isRightAlignedFilter = ['last_work_check_in', 'last_work_check_out', 'total_work_time', 'last_follow_up_duration', 'completion_count'].includes(header.id);
+                              const currentColFilter = header.column.getFilterValue();
+                              return (
+                              <div className="column-filter-popup" style={{ position: 'absolute', top: '100%', left: isRightAlignedFilter ? 'auto' : 0, right: isRightAlignedFilter ? 0 : 'auto', marginTop: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 10px 30px rgba(0,0,0,0.22)', zIndex: 99999, minWidth: '320px', maxWidth: '480px', width: 'max-content', padding: '0.65rem', fontWeight: 'normal', color: 'var(--text-primary)' }}>
+                                {(header.id === 'last_work_check_in' || header.id === 'last_work_check_out') ? (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                                    <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                      {header.id === 'last_work_check_in' ? 'Filter by Check-In Date (IST):' : 'Filter by Check-Out Date (IST):'}
+                                    </label>
+                                    <input
+                                      type="date"
+                                      value={typeof currentColFilter === 'string' && currentColFilter.includes('-') ? currentColFilter : ''}
+                                      onChange={e => header.column.setFilterValue(e.target.value ? e.target.value : undefined)}
+                                      style={{ width: '100%', padding: '0.4rem', border: '1px solid var(--border-light)', borderRadius: '4px', fontSize: '0.8rem' }}
+                                    />
+                                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                      {header.id === 'last_work_check_in' ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => header.column.setFilterValue(currentColFilter === '__NOT_CHECKED_IN__' ? undefined : '__NOT_CHECKED_IN__')}
+                                          style={{
+                                            padding: '0.3rem 0.6rem',
+                                            borderRadius: '6px',
+                                            fontSize: '0.76rem',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                            border: '1px solid var(--border-light)',
+                                            backgroundColor: currentColFilter === '__NOT_CHECKED_IN__' ? 'var(--accent-color)' : 'var(--bg-primary)',
+                                            color: currentColFilter === '__NOT_CHECKED_IN__' ? '#ffffff' : 'var(--text-primary)'
+                                          }}
+                                        >
+                                          Not Checked-In
+                                        </button>
+                                      ) : (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => header.column.setFilterValue(currentColFilter === '__LIVE_WORKING__' ? undefined : '__LIVE_WORKING__')}
+                                            style={{
+                                              padding: '0.3rem 0.6rem',
+                                              borderRadius: '6px',
+                                              fontSize: '0.76rem',
+                                              fontWeight: 600,
+                                              cursor: 'pointer',
+                                              border: '1px solid #86efac',
+                                              backgroundColor: currentColFilter === '__LIVE_WORKING__' ? '#16a34a' : '#dcfce7',
+                                              color: currentColFilter === '__LIVE_WORKING__' ? '#ffffff' : '#166534'
+                                            }}
+                                          >
+                                            🟢 Live Working Only
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => header.column.setFilterValue(currentColFilter === '__NOT_CHECKED_OUT__' ? undefined : '__NOT_CHECKED_OUT__')}
+                                            style={{
+                                              padding: '0.3rem 0.6rem',
+                                              borderRadius: '6px',
+                                              fontSize: '0.76rem',
+                                              fontWeight: 600,
+                                              cursor: 'pointer',
+                                              border: '1px solid var(--border-light)',
+                                              backgroundColor: currentColFilter === '__NOT_CHECKED_OUT__' ? 'var(--accent-color)' : 'var(--bg-primary)',
+                                              color: currentColFilter === '__NOT_CHECKED_OUT__' ? '#ffffff' : 'var(--text-primary)'
+                                            }}
+                                          >
+                                            Not Checked-Out
+                                          </button>
+                                        </>
+                                      )}
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.3rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
+                                      <button onClick={() => header.column.setFilterValue(undefined)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem' }}>Clear</button>
+                                      <button onClick={() => setActiveFilterColumn(null)} style={{ background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}>OK</button>
+                                    </div>
+                                  </div>
+                                ) : (header.id === 'last_timestamp' || header.id === 'next_follow_up_date' || header.id === 'lead_date') ? (
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                                     <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Select Date:</label>
                                     <input 
@@ -3738,7 +4053,8 @@ export default function LeadTable({
                                   </>
                                 )}
                               </div>
-                            )}
+                              );
+                            })()}
                           </div>
                         )}
                       </div>
@@ -4043,7 +4359,7 @@ export default function LeadTable({
           teamMembers={teamMembers}
           userRole={userRole}
           userId={userId}
-          company={userCompany}
+          company={resolvedWorkTenantId || userCompany || 'TNT00001'}
           userName={userName}
           stages={stages}
           onLeadUpdate={(updatedRawLead) => {

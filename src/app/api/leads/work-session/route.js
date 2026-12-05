@@ -5,7 +5,10 @@ import {
   endLeadWorkSession,
   getLeadWorkSessions,
   getLeadWorkSessionSummary,
-  getLeadWorkSessionSummariesForLeads
+  getLeadWorkSessionSummariesForLeads,
+  getAllLeadWorkSessionSummaries,
+  getDeltaLeadWorkSessionSummaries,
+  getDeltaLeadFieldAssignmentSummaries
 } from '@/app/actions/leadWorkSession';
 
 export async function GET(request) {
@@ -20,6 +23,21 @@ export async function GET(request) {
       const userName = searchParams.get('userName') || undefined;
       const res = await getLeadWorkSessionSummary({ tenantId, dateFromIST, dateToIST, userName });
       return NextResponse.json(res, { status: 200 });
+    }
+
+    if (mode === 'all_summaries') {
+      const res = await getAllLeadWorkSessionSummaries({ tenantId });
+      return NextResponse.json(res, { status: 200 });
+    }
+
+    if (mode === 'delta_meta') {
+      const workSince = searchParams.get('workSince') || undefined;
+      const fieldSince = searchParams.get('fieldSince') || undefined;
+      const [work, field] = await Promise.all([
+        getDeltaLeadWorkSessionSummaries({ tenantId, sinceIso: workSince }),
+        getDeltaLeadFieldAssignmentSummaries({ tenantId, sinceIso: fieldSince })
+      ]);
+      return NextResponse.json({ success: true, work, field }, { status: 200 });
     }
 
     const leadId = searchParams.get('leadId');

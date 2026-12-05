@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { getLeadFieldAssignmentSummaries } from './fieldTasks';
 
 const DEFAULT_ACTIONS_SUMMARY = {
   status_changed: false,
@@ -33,6 +34,49 @@ function getTodayISTDate() {
 function normalizeTenantCode(tenantId) {
   const raw = String(tenantId || '').trim();
   return raw || 'TNT00001';
+}
+
+const SWAN_TENANT_ALIASES = [
+  'NSMLR', 'NSTLP', 'NSTL', 'New Swan Group', 'New Swan', 'SWAN',
+  'TNT00002', '00000000-0000-0000-0000-000000000001'
+];
+const SUPUJA_TENANT_ALIASES = [
+  'SuPuja', 'SuPuja Creations', 'SUPUJA',
+  'TNT00001', '0a37b8e8-1c28-4e19-8891-951fc3f8f8af'
+];
+const TESTING_TENANT_ALIASES = [
+  'Testing', 'TESTING',
+  'TNT00003', '922d3e72-6588-457f-a562-4f1bdbf10d98'
+];
+
+function resolveTenantFilterValues(tenantId) {
+  const raw = String(tenantId || '').trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('nsmlr') ||
+    lower.includes('nstl') ||
+    lower.includes('swan') ||
+    lower === 'tnt00002' ||
+    lower === '00000000-0000-0000-0000-000000000001'
+  ) {
+    return Array.from(new Set([...SWAN_TENANT_ALIASES, raw]));
+  }
+  if (
+    lower.includes('supuja') ||
+    lower === 'tnt00001' ||
+    lower === '0a37b8e8-1c28-4e19-8891-951fc3f8f8af'
+  ) {
+    return Array.from(new Set([...SUPUJA_TENANT_ALIASES, raw]));
+  }
+  if (
+    lower.includes('testing') ||
+    lower === 'tnt00003' ||
+    lower === '922d3e72-6588-457f-a562-4f1bdbf10d98'
+  ) {
+    return Array.from(new Set([...TESTING_TENANT_ALIASES, raw]));
+  }
+  return [raw];
 }
 
 function sanitizeActionsSummary(raw) {
@@ -335,18 +379,12 @@ export async function getLeadWorkSessions({ leadId, tenantId, limit = 50 }) {
       };
     }
 
-    let query = admin
+    const { data, error } = await admin
       .from('lead_work_sessions')
       .select('*')
       .eq('lead_id', String(leadId))
       .order('check_in_at', { ascending: false })
       .limit(Math.min(100, Math.max(1, Number(limit) || 50)));
-
-    if (tenantId) {
-      query = query.eq('tenant_id', normalizeTenantCode(tenantId));
-    }
-
-    const { data, error } = await query;
     if (error) {
       return {
         success: false,
@@ -409,8 +447,9 @@ export async function getLeadWorkSessionSummary({
       .order('check_in_at', { ascending: false })
       .limit(1000);
 
-    if (tenantId) {
-      query = query.eq('tenant_id', normalizeTenantCode(tenantId));
+    const tenantValues = resolveTenantFilterValues(tenantId);
+    if (tenantValues && tenantValues.length > 0) {
+      query = query.in('tenant_id', tenantValues);
     }
     if (userName && String(userName).trim()) {
       query = query.eq('user_name', String(userName).trim());
@@ -507,21 +546,14 @@ export async function getLeadWorkSessionSummariesForLeads({ leadIds = [], tenant
 
     const map = {};
     const CHUNK_SIZE = 200;
-    const cleanTenant = tenantId ? normalizeTenantCode(tenantId) : null;
 
     for (let i = 0; i < cleanIds.length; i += CHUNK_SIZE) {
       const chunk = cleanIds.slice(i, i + CHUNK_SIZE);
-      let query = admin
+      const { data, error } = await admin
         .from('lead_work_sessions')
         .select('lead_id, check_in_at, check_out_at, total_seconds, active_seconds, status, checkout_reason')
         .in('lead_id', chunk)
         .order('check_in_at', { ascending: false });
-
-      if (cleanTenant) {
-        query = query.eq('tenant_id', cleanTenant);
-      }
-
-      const { data, error } = await query;
       if (error) {
         return {
           success: false,
@@ -563,6 +595,213 @@ export async function getLeadWorkSessionSummariesForLeads({ leadIds = [], tenant
       map: {},
       error: err?.message || 'Failed to load batch work session summaries',
       tableMissing: isMissingTableError(err)
+    };
+  }
+}
+
+export async function getAllLeadWorkSessionSummaries({ tenantId }) {
+  try {
+    const admin = getAdminClient();
+    if (!admin) {
+      return { success: false, map: {}, error: 'Supabase admin client unavailable' };
+    }
+
+    const tenantValues = resolveTenantFilterValues(tenantId);
+    let query = admin
+      .from('lead_work_sessions')
+      .select('lead_id, check_in_at, check_out_at, total_seconds, active_seconds, status, checkout_reason')
+      .order('check_in_at', { ascending: false })
+      .limit(5000);
+
+    if (tenantValues && tenantValues.length > 0) {
+      query = query.in('tenant_id', tenantValues);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      return {
+        success: false,
+        map: {},
+        error: error.message,
+        tableMissing: isMissingTableError(error)
+      };
+    }
+
+    const map = {};
+    for (const row of (data || [])) {
+      const lid = String(row.lead_id || '').trim();
+      if (!lid) continue;
+      if (!map[lid]) {
+        map[lid] = {
+          lastCheckInAt: row.check_in_at || null,
+          lastCheckOutAt: row.check_out_at || null,
+          lastStatus: row.status || null,
+          lastCheckoutReason: row.checkout_reason || null,
+          totalSeconds: 0,
+          activeSeconds: 0,
+          sessionCount: 0,
+          hasActiveSession: false
+        };
+      }
+      const entry = map[lid];
+      entry.totalSeconds += clampNonNegativeInt(row.total_seconds);
+      entry.activeSeconds += clampNonNegativeInt(row.active_seconds);
+      entry.sessionCount += 1;
+      if (row.status === 'active') {
+        entry.hasActiveSession = true;
+      }
+    }
+
+    return { success: true, map };
+  } catch (err) {
+    return {
+      success: false,
+      map: {},
+      error: err?.message || 'Failed to load all work session summaries',
+      tableMissing: isMissingTableError(err)
+    };
+  }
+}
+
+export async function getDeltaLeadWorkSessionSummaries({ tenantId, sinceIso }) {
+  const serverNowIso = new Date().toISOString();
+  try {
+    if (!sinceIso) {
+      const fullRes = await getAllLeadWorkSessionSummaries({ tenantId });
+      const map = fullRes?.map || {};
+      return {
+        success: Boolean(fullRes?.success),
+        map,
+        serverNowIso,
+        isFullSync: true,
+        deltaCount: Object.keys(map).length,
+        error: fullRes?.error
+      };
+    }
+
+    const admin = getAdminClient();
+    if (!admin) {
+      return { success: false, map: {}, serverNowIso, isFullSync: false, deltaCount: 0, error: 'Supabase admin client unavailable' };
+    }
+
+    const tenantValues = resolveTenantFilterValues(tenantId);
+    let deltaQuery = admin
+      .from('lead_work_sessions')
+      .select('lead_id')
+      .gte('updated_at', sinceIso)
+      .limit(2000);
+
+    if (tenantValues && tenantValues.length > 0) {
+      deltaQuery = deltaQuery.in('tenant_id', tenantValues);
+    }
+
+    const { data, error } = await deltaQuery;
+    if (error) {
+      return {
+        success: false,
+        map: {},
+        serverNowIso,
+        isFullSync: false,
+        deltaCount: 0,
+        error: error.message,
+        tableMissing: isMissingTableError(error)
+      };
+    }
+
+    const changedIds = Array.from(
+      new Set((data || []).map(r => String(r?.lead_id || '').trim()).filter(Boolean))
+    );
+    if (changedIds.length === 0) {
+      return { success: true, map: {}, serverNowIso, isFullSync: false, deltaCount: 0 };
+    }
+
+    const batchRes = await getLeadWorkSessionSummariesForLeads({ leadIds: changedIds });
+    const map = batchRes?.map || {};
+    return {
+      success: Boolean(batchRes?.success),
+      map,
+      serverNowIso,
+      isFullSync: false,
+      deltaCount: Object.keys(map).length,
+      error: batchRes?.error
+    };
+  } catch (err) {
+    return {
+      success: false,
+      map: {},
+      serverNowIso,
+      isFullSync: false,
+      deltaCount: 0,
+      error: err?.message || 'Failed to delta-sync work sessions'
+    };
+  }
+}
+
+export async function getDeltaLeadFieldAssignmentSummaries({ tenantId, sinceIso }) {
+  const serverNowIso = new Date().toISOString();
+  try {
+    const admin = getAdminClient();
+    if (!admin) {
+      return { success: false, map: {}, serverNowIso, isFullSync: !sinceIso, deltaCount: 0, error: 'Supabase admin client unavailable' };
+    }
+
+    let tasksQuery = admin
+      .from('field_tasks')
+      .select('lead_id')
+      .not('lead_id', 'is', null)
+      .limit(5000);
+
+    let subsQuery = admin
+      .from('field_form_submissions')
+      .select('lead_id')
+      .not('lead_id', 'is', null)
+      .limit(5000);
+
+    if (sinceIso) {
+      tasksQuery = tasksQuery.or(`updated_at.gte.${sinceIso},created_at.gte.${sinceIso}`);
+      subsQuery = subsQuery.gte('created_at', sinceIso);
+    }
+
+    const [tasksRes, subsRes] = await Promise.all([tasksQuery, subsQuery]);
+    if (tasksRes.error && subsRes.error) {
+      return {
+        success: false,
+        map: {},
+        serverNowIso,
+        isFullSync: !sinceIso,
+        deltaCount: 0,
+        error: tasksRes.error.message || subsRes.error.message
+      };
+    }
+
+    const changedLeadIds = Array.from(
+      new Set([
+        ...(tasksRes.data || []).map(r => String(r?.lead_id || '').trim()).filter(Boolean),
+        ...(subsRes.data || []).map(r => String(r?.lead_id || '').trim()).filter(Boolean)
+      ])
+    );
+
+    if (changedLeadIds.length === 0) {
+      return { success: true, map: {}, serverNowIso, isFullSync: !sinceIso, deltaCount: 0 };
+    }
+
+    const summaries = await getLeadFieldAssignmentSummaries(changedLeadIds);
+    const map = (summaries && typeof summaries === 'object') ? summaries : {};
+    return {
+      success: true,
+      map,
+      serverNowIso,
+      isFullSync: !sinceIso,
+      deltaCount: Object.keys(map).length
+    };
+  } catch (err) {
+    return {
+      success: false,
+      map: {},
+      serverNowIso,
+      isFullSync: !sinceIso,
+      deltaCount: 0,
+      error: err?.message || 'Failed to delta-sync field assignments'
     };
   }
 }
