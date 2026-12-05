@@ -1289,22 +1289,33 @@ export default function BroadcastNotificationReceiver({ userId }) {
               try {
                 const bTitle = next.crm_broadcasts?.title || 'SPC Workspace Announcement';
                 const bMsg = String(next.crm_broadcasts?.message || '').replace(/\s+/g, ' ').slice(0, 180);
+                const url = '/home';
                 if (window.desktopApp?.showNotification) {
-                  window.desktopApp.showNotification({ title: bTitle, body: bMsg, silent: false }).catch(() => {});
+                  window.desktopApp.showNotification({ title: bTitle, body: bMsg, url, silent: false }).catch(() => {});
                 } else if (window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
-                  window.Capacitor.Plugins.FieldTracker.showNotification({ title: bTitle, message: bMsg, url: '/home' }).catch(() => {});
+                  window.Capacitor.Plugins.FieldTracker.showNotification({ title: bTitle, message: bMsg, url }).catch(() => {});
                 } else if ('Notification' in window && Notification.permission === 'granted') {
-                  try {
-                    const n = new Notification(bTitle, { body: bMsg, icon: '/icon-192x192.png', tag: `broadcast-${next.broadcast_id}`, data: { url: '/home' } });
-                    n.onclick = () => {
+                  const options = {
+                    body: bMsg,
+                    icon: '/icon-192x192.png',
+                    tag: `broadcast-${next.broadcast_id}`,
+                    data: { url }
+                  };
+                  void (async () => {
+                    try {
+                      const registration = await navigator.serviceWorker?.getRegistration();
+                      if (registration?.active) {
+                        await registration.showNotification(bTitle, options);
+                        return;
+                      }
+                    } catch {}
+                    const notification = new Notification(bTitle, options);
+                    notification.onclick = () => {
+                      notification.close();
                       window.focus();
-                      n.close();
+                      window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url } }));
                     };
-                  } catch {
-                    navigator.serviceWorker?.ready?.then((reg) => {
-                      reg.showNotification(bTitle, { body: bMsg, icon: '/icon-192x192.png', tag: `broadcast-${next.broadcast_id}`, data: { url: '/home' } });
-                    })?.catch?.(() => {});
-                  }
+                  })().catch(() => {});
                 }
               } catch {}
               // Record viewed status when notification is displayed on screen

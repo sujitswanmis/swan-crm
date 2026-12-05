@@ -378,53 +378,94 @@ self.addEventListener('push', (event) => {
   event.waitUntil(handlePush());
 });
 
+function routeNotificationInWorkspace(client, url) {
+  const replyTimeout = 150;
+  const expiresAt = Date.now() + replyTimeout;
+  const { port1, port2 } = new MessageChannel();
+  return new Promise((resolve) => {
+    const finish = (handled) => {
+      clearTimeout(timer);
+      port1.close();
+      resolve(handled);
+    };
+    const timer = setTimeout(() => finish(false), replyTimeout);
+    port1.onmessage = (event) => finish(event.data?.handled === true);
+    try {
+      client.postMessage({ type: 'SPC_NOTIFICATION_NAVIGATE', url, expiresAt }, [port2]);
+    } catch {
+      port2.close();
+      finish(false);
+    }
+  });
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification?.close?.();
   const rawUrl = event.notification?.data?.url || event.notification?.data?.route || '/home';
   let targetUrl = `${self.location.origin}/home`;
   try {
-    targetUrl = new URL(rawUrl, self.location.origin).href;
+    const target = new URL(rawUrl, self.location.origin);
+    if (target.origin === self.location.origin && (target.protocol === 'https:' || target.protocol === 'http:')) {
+      targetUrl = target.href;
+    }
   } catch {}
 
   event.waitUntil((async () => {
     const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+    const matchingClients = [];
+    const workspaceClients = [];
+    const loginClients = [];
     for (const client of clientList) {
       try {
-        if (!client?.url || new URL(client.url).origin !== self.location.origin) continue;
-        let activeClient = client;
-        let focused = false;
-        let navigated = false;
-        // Focus first while notification click gesture activation is still active on Android/iOS
-        if (typeof client.focus === 'function') {
-          try {
-            activeClient = (await client.focus()) || client;
-            focused = true;
-          } catch {}
+        if (client.frameType === 'nested') continue;
+        const url = new URL(client.url);
+        const workspace = isWorkspacePath(url);
+        if (!workspace && !(url.origin === self.location.origin && url.pathname === '/login')) continue;
+        const candidate = { client, workspace };
+        if (url.href === targetUrl) matchingClients.push(candidate);
+        else if (workspace) workspaceClients.push(candidate);
+        else loginClients.push(candidate);
+      } catch {}
+    }
+
+    let requestedWorkspaceNavigation = false;
+    let fallbackClient;
+    for (const { client, workspace } of [...matchingClients, ...workspaceClients, ...loginClients]) {
+      try {
+        const focusedClient = await client.focus();
+        if (!focusedClient?.focused) continue;
+        if (workspace) {
+          if (!isWorkspacePath(new URL(focusedClient.url))) continue;
+          if (!requestedWorkspaceNavigation && typeof MessageChannel === 'function') {
+            requestedWorkspaceNavigation = true;
+            // Give the workspace a chance to switch tabs without losing live state in a reload.
+            if (await routeNotificationInWorkspace(focusedClient, targetUrl)) return focusedClient;
+          } else if (!requestedWorkspaceNavigation) {
+            fallbackClient = focusedClient;
+          }
+        } else if (focusedClient.url === targetUrl) {
+          return focusedClient;
         }
-        if (activeClient && typeof activeClient.navigate === 'function' && activeClient.url !== targetUrl) {
-          try {
-            await activeClient.navigate(targetUrl);
-            navigated = true;
-          } catch {}
-        }
-        if (activeClient && typeof activeClient.postMessage === 'function') {
-          try {
-            activeClient.postMessage({ type: 'SPC_NOTIFICATION_NAVIGATE', url: targetUrl });
-          } catch {}
-        }
-        if (focused || navigated) {
-          return activeClient;
-        }
+
+        // Client.url can still be the original URL after the workspace changes tabs.
+        const navigatedClient = await focusedClient.navigate(targetUrl);
+        if (!navigatedClient) continue;
+        const targetClient = navigatedClient.focused ? navigatedClient : await navigatedClient.focus();
+        if (targetClient?.focused) return targetClient;
       } catch {
-        // Ignore stale/unfocusable background tab and try next or openWindow below
+        // A stale or unfocusable window can disappear during the click.
       }
     }
 
-    if (self.clients.openWindow) {
-      try {
-        return await self.clients.openWindow(targetUrl);
-      } catch {}
-    }
+    try {
+      const openedClient = await self.clients.openWindow(targetUrl);
+      if (openedClient) return openedClient;
+    } catch {}
+
+    // A browser without reply channels can still deliver the existing workspace message.
+    try {
+      fallbackClient?.postMessage({ type: 'SPC_NOTIFICATION_NAVIGATE', url: targetUrl });
+    } catch {}
     return undefined;
   })());
 });

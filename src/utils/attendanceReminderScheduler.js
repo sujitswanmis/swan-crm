@@ -57,39 +57,47 @@ function parseTimeToMinutes(timeStr, fallbackMinutes) {
   }
 }
 
-export function dispatchAttendancePushNotification(title, message) {
+export async function dispatchAttendancePushNotification(title, message) {
+  if (typeof window === 'undefined') return;
+  const url = '/attendance';
   try {
-    // 1. Native Android App Notification if Capacitor is available
-    if (typeof window !== 'undefined' && window.Capacitor?.Plugins?.FieldTracker) {
-      const plugin = window.Capacitor.Plugins.FieldTracker;
-      if (typeof plugin.showNotification === 'function') {
-        plugin.showNotification({ title, message });
-      }
+    if (window.desktopApp?.showNotification) {
+      const result = await window.desktopApp.showNotification({ title, body: message, url }).catch(() => null);
+      if (result?.success) return;
     }
 
-    // 2. Browser Web Push Notification (Desktop & Mobile Chrome/Edge/Safari)
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'granted') {
-        new Notification(title, {
-          body: message,
-          icon: '/favicon.ico',
-          badge: '/favicon.ico',
-          tag: 'attendance-shift-reminder',
-          renotify: true
-        });
-      } else if (Notification.permission !== 'denied') {
-        Notification.requestPermission().then((perm) => {
-          if (perm === 'granted') {
-            new Notification(title, {
-              body: message,
-              icon: '/favicon.ico',
-              badge: '/favicon.ico',
-              tag: 'attendance-shift-reminder'
-            });
-          }
-        });
-      }
+    const plugin = window.Capacitor?.Plugins?.FieldTracker;
+    if (typeof plugin?.showNotification === 'function') {
+      const result = await plugin.showNotification({ title, message, url }).catch(() => null);
+      if (result?.success) return;
     }
+
+    if (!('Notification' in window) || Notification.permission === 'denied') return;
+    const alreadyGranted = Notification.permission === 'granted';
+    if (!alreadyGranted && await Notification.requestPermission() !== 'granted') return;
+
+    const options = {
+      body: message,
+      icon: '/favicon.ico',
+      badge: '/favicon.ico',
+      tag: 'attendance-shift-reminder',
+      renotify: alreadyGranted,
+      data: { url }
+    };
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      if (registration?.active) {
+        await registration.showNotification(title, options);
+        return;
+      }
+    } catch {}
+
+    const notification = new Notification(title, options);
+    notification.onclick = () => {
+      notification.close();
+      window.focus();
+      window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url } }));
+    };
   } catch (e) {
     console.warn('[attendanceReminderScheduler] Notification error:', e);
   }

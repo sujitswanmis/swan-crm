@@ -4229,11 +4229,11 @@ export default function CRMContainer({
     const navigateFromRawUrl = (rawUrl) => {
       try {
         const clean = String(rawUrl || '').trim();
-        if (!clean) return;
+        if (!clean) return false;
         const parsed = clean.startsWith('http')
           ? new URL(clean)
           : new URL(clean.startsWith('/') ? clean : `/${clean}`, window.location.origin);
-        if (parsed.origin !== window.location.origin) return;
+        if (parsed.origin !== window.location.origin) return false;
         const parts = parsed.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
         const seg0 = (parts[0] || 'home').toLowerCase();
         const seg1 = (parts[1] || '').toLowerCase();
@@ -4266,18 +4266,21 @@ export default function CRMContainer({
         if (validTabs.has(mapped)) {
           setShowNotifications(false);
           handleTabChangeRef.current(mapped, subParam || null);
+          return true;
         }
       } catch {}
+      return false;
     };
 
-    const consumePendingNotificationRoute = () => {
+    const consumePendingNotificationRoute = (route = '') => {
+      let pending = '';
       try {
-        const pending = window.localStorage?.getItem('spc_pending_notification_route');
-        if (pending) {
+        pending = window.localStorage?.getItem('spc_pending_notification_route') || '';
+        if (pending && (!route || pending === route)) {
           window.localStorage.removeItem('spc_pending_notification_route');
-          navigateFromRawUrl(pending);
         }
       } catch {}
+      navigateFromRawUrl(route || pending);
     };
 
     consumePendingNotificationRoute();
@@ -4287,12 +4290,17 @@ export default function CRMContainer({
     ];
 
     const onNativeRoute = (e) => {
-      navigateFromRawUrl(e?.detail?.url || e?.detail?.route || '');
+      consumePendingNotificationRoute(e?.detail?.url || e?.detail?.route || '');
     };
     const onSwMessage = (e) => {
-      if (e?.data?.type === 'SPC_NOTIFICATION_NAVIGATE') {
-        navigateFromRawUrl(e.data.url || '');
+      if (e?.data?.type !== 'SPC_NOTIFICATION_NAVIGATE') return;
+      const reply = e.ports?.[0];
+      if (!reply) {
+        navigateFromRawUrl(e.data.url);
+        return;
       }
+      const handled = Date.now() < e.data.expiresAt && navigateFromRawUrl(e.data.url);
+      try { reply.postMessage({ handled }); } catch {}
     };
     const onVisibilityOrFocus = () => {
       if (document.visibilityState !== 'hidden') {
@@ -5091,7 +5099,7 @@ export default function CRMContainer({
   };
 
   // Universal Multi-Platform Notification Dispatcher (Windows Desktop Electron + Android Capacitor + Web Browser)
-  const dispatchDesktopNotification = (title, body, onClick, routeUrl = '/home') => {
+  const dispatchDesktopNotification = async (title, body, routeUrl, onPageClick) => {
     try {
       if (typeof window === 'undefined') return;
 
@@ -5100,6 +5108,7 @@ export default function CRMContainer({
         window.desktopApp.showNotification({
           title: title || 'SPC Workspace',
           body: body || '',
+          url: routeUrl,
           silent: false
         }).catch(() => {});
         return;
@@ -5110,33 +5119,47 @@ export default function CRMContainer({
         window.Capacitor.Plugins.FieldTracker.showNotification({
           title: title || 'SPC Workspace',
           message: body || '',
-          url: routeUrl || '/home'
+          url: routeUrl
         }).catch(() => {});
         return;
       }
 
-      // 3. Web Browser Fallback (Standard HTML5 Notification + SW fallback on Android Chrome)
       if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          const n = new Notification(title, {
-            body: body || '',
-            icon: '/favicon.ico',
-            data: { url: routeUrl || '/home' }
-          });
-          n.onclick = () => {
+        const notificationTitle = title || 'SPC Workspace';
+        const options = {
+          body: body || '',
+          icon: '/icon-192x192.png',
+          data: { url: routeUrl }
+        };
+        const showPageNotification = () => {
+          const notification = new Notification(notificationTitle, options);
+          notification.onclick = () => {
+            notification.close();
             window.focus();
-            if (typeof onClick === 'function') onClick();
-            n.close();
+            if (onPageClick) {
+              onPageClick();
+            } else {
+              window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url: routeUrl } }));
+            }
           };
-        } catch {
-          navigator.serviceWorker?.ready?.then((reg) => {
-            reg.showNotification(title || 'SPC Workspace', {
-              body: body || '',
-              icon: '/icon-192x192.png',
-              data: { url: routeUrl || '/home' }
-            });
-          })?.catch?.(() => {});
+        };
+
+        // Keep the live radar's per-employee click action when the originating page supports it.
+        if (onPageClick) {
+          try {
+            showPageNotification();
+            return;
+          } catch {}
         }
+
+        try {
+          const registration = await navigator.serviceWorker?.getRegistration();
+          if (registration?.active) {
+            await registration.showNotification(notificationTitle, options);
+            return;
+          }
+        } catch {}
+        if (!onPageClick) showPageNotification();
       }
     } catch (e) {
       console.warn('Universal notification error:', e);
@@ -5197,12 +5220,11 @@ export default function CRMContainer({
         lead: '/leads',
         task_planner: '/task_planner',
         order_desk: '/channel_ops?tab=order_followup',
-        test: '/settings'
+        test: '/settings/notifications'
       };
-      const routeUrl = routeMap[type] || (targetTab ? `/${targetTab}` : '/home');
-      dispatchDesktopNotification(title, `${subtitle ? subtitle + ' - ' : ''}${details || ''}`, () => {
-        if (targetTab) handleTabChange(targetTab, targetSubTab);
-      }, routeUrl);
+      const subTabQuery = targetSubTab ? `?tab=${encodeURIComponent(targetSubTab)}` : '';
+      const routeUrl = routeMap[type] || (targetTab ? `/${targetTab}${subTabQuery}` : '/home');
+      void dispatchDesktopNotification(title, `${subtitle ? subtitle + ' - ' : ''}${details || ''}`, routeUrl);
     }
 
     // 3. Screen popup based on chosen style
@@ -5690,9 +5712,10 @@ export default function CRMContainer({
 
         // Also trigger unified desktop notification
         try {
-          dispatchDesktopNotification(
+          void dispatchDesktopNotification(
             `🚨 GPS Warning: ${data.userName}`,
             data.message || `${data.userName} disabled location during duty hours.`,
+            '/field_force?tab=live_radar',
             () => {
               if (data.userId && typeof window !== 'undefined') {
                 try {

@@ -9,6 +9,10 @@ import WebKit
 /// Custom Capacitor root ViewController registering native SPC plugins for iOS
 @objc(SpcBridgeViewController)
 public class SpcBridgeViewController: CAPBridgeViewController {
+    private let notificationHost = "app.supujacreations.com"
+    private var notificationPageObservation: NSKeyValueObservation?
+    private var notificationDispatchInProgress = false
+    private var notificationDispatchRequested = false
 
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
@@ -25,6 +29,11 @@ public class SpcBridgeViewController: CAPBridgeViewController {
             name: UIApplication.didBecomeActiveNotification,
             object: nil
         )
+        notificationPageObservation = webView?.observe(\.isLoading, options: [.new]) { [weak self] _, change in
+            if change.newValue == false {
+                self?.dispatchPendingNotificationRoute()
+            }
+        }
     }
 
     deinit {
@@ -39,16 +48,67 @@ public class SpcBridgeViewController: CAPBridgeViewController {
         DispatchQueue.main.async { [weak self] in
             guard let self = self,
                   let route = AppDelegate.pendingNotificationRoute,
-                  !route.isEmpty,
                   let wv = self.webView else { return }
-            AppDelegate.pendingNotificationRoute = nil
-            if let data = try? JSONSerialization.data(withJSONObject: [route]),
-               let arrStr = String(data: data, encoding: .utf8),
-               arrStr.count >= 2 {
-                let quoted = String(arrStr.dropFirst().dropLast())
-                let js = "try { window.localStorage.setItem('spc_pending_notification_route', \(quoted)); window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url: \(quoted) } })); } catch(e){}"
-                wv.evaluateJavaScript(js, completionHandler: nil)
+            guard route.hasPrefix("/"), !route.hasPrefix("//"), !route.contains("\\"),
+                  route.rangeOfCharacter(from: .controlCharacters) == nil else {
+                AppDelegate.pendingNotificationRoute = nil
+                return
             }
+            if self.notificationDispatchInProgress {
+                self.notificationDispatchRequested = true
+                return
+            }
+            guard !wv.isLoading else { return }
+
+            let origin = "https://\(self.notificationHost)"
+            guard self.isNotificationOrigin(wv.url) else {
+                self.loadNotificationRoute(route, in: wv)
+                return
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: [route]),
+                  let arrStr = String(data: data, encoding: .utf8) else { return }
+            let quoted = String(arrStr.dropFirst().dropLast())
+            let js = """
+            (() => {
+                if (window.location.origin !== '\(origin)' || document.readyState === 'loading') return 'waiting';
+                try {
+                    window.localStorage.setItem('spc_pending_notification_route', \(quoted));
+                    window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url: \(quoted) } }));
+                    return 'stored';
+                } catch(e) { return 'unavailable'; }
+            })()
+            """
+            self.notificationDispatchInProgress = true
+            wv.evaluateJavaScript(js) { [weak self] result, _ in
+                guard let self = self else { return }
+                self.notificationDispatchInProgress = false
+                let retry = self.notificationDispatchRequested
+                self.notificationDispatchRequested = false
+                if AppDelegate.pendingNotificationRoute == route {
+                    if result as? String == "stored" {
+                        AppDelegate.pendingNotificationRoute = nil
+                    } else if result as? String == "unavailable" || !wv.isLoading {
+                        self.loadNotificationRoute(route, in: wv)
+                    }
+                }
+                if retry {
+                    self.dispatchPendingNotificationRoute()
+                }
+            }
+        }
+    }
+
+    private func isNotificationOrigin(_ url: URL?) -> Bool {
+        guard let url = url else { return false }
+        return url.scheme?.lowercased() == "https" && url.host?.lowercased() == notificationHost
+            && url.user == nil && (url.port == nil || url.port == 443)
+    }
+
+    private func loadNotificationRoute(_ route: String, in webView: WKWebView) {
+        guard let url = URL(string: "https://\(notificationHost)\(route)"), isNotificationOrigin(url),
+              webView.load(URLRequest(url: url)) != nil else { return }
+        if AppDelegate.pendingNotificationRoute == route {
+            AppDelegate.pendingNotificationRoute = nil
         }
     }
 

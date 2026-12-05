@@ -1,5 +1,16 @@
 {
-  "07fa35d3-f50a-4e41-ae15-b2692e393ea0": [],
+  "07fa35d3-f50a-4e41-ae15-b2692e393ea0": [
+    {
+      "user_id": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "company": "New Swan Group",
+      "platform": "web",
+      "fcm_token": "{\"kind\":\"webpush\",\"subscription\":{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/dkJD5JPl2wA:APA91bGMTgcNI343jIQd4ZODM6DfboIq7LGo3ebOo-24kjoJiOWYKOR0v_vmmBQkqVeaVgLFAXGbr4KrtQxemua_sqjyM9QpZSvzZ5awkWjuO6KSb84SOonLWP7zk09f2B8IxP6zNJ5F\",\"expirationTime\":null,\"keys\":{\"p256dh\":\"BGuEJS4Wbzu_3Nr3LkpOQHindZGPcr5xxrXfkxMCsANr1fGVcNeXOiKkco24ZGuLZ_RIHgcZkAcCh4BF8s9bE0Y\",\"auth\":\"Y7529tgxqCZec66pAHd3oA\"}}}",
+      "app_version_code": 0,
+      "device_model": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "is_active": true,
+      "updated_at": "2026-12-05T10:50:26.745Z"
+    }
+  ],
   "15e6a4bb-ca0c-4743-bf79-494ae64074ee": [
     {
       "user_id": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
@@ -12,16 +23,5 @@
       "updated_at": "2026-12-04T07:06:40.786Z"
     }
   ],
-  "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72": [
-    {
-      "user_id": "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72",
-      "company": "NSMLR",
-      "platform": "web",
-      "fcm_token": "{\"kind\":\"webpush\",\"subscription\":{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/dkJD5JPl2wA:APA91bGMTgcNI343jIQd4ZODM6DfboIq7LGo3ebOo-24kjoJiOWYKOR0v_vmmBQkqVeaVgLFAXGbr4KrtQxemua_sqjyM9QpZSvzZ5awkWjuO6KSb84SOonLWP7zk09f2B8IxP6zNJ5F\",\"expirationTime\":null,\"keys\":{\"p256dh\":\"BPMlY50QHPod8wn52KoBnyv-vpgzAmFX2oF4OM5GDFEaWuJZuJB-PkTYeKJURk0oQwDIoJ7VEd0X7JS4iyNSk3Y\",\"auth\":\"a0zKJ2eUt6X3ROJrLBR94g\"}}}",
-      "app_version_code": 0,
-      "device_model": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
-      "is_active": true,
-      "updated_at": "2026-12-04T16:51:57.568Z"
-    }
-  ]
+  "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72": []
 }

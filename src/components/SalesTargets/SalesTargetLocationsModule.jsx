@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import Papa from 'papaparse';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
@@ -93,6 +93,14 @@ const DEFAULT_TARGET_COLS = {
   sales_amt: 150,
   actions: 110
 };
+
+function SalesTableViewport({ children }) {
+  return (
+    <div style={{ minWidth: 0, overflow: 'auto', maxHeight: 'calc(100vh - 350px)', minHeight: '340px' }}>
+      <div style={{ containerType: 'inline-size' }}>{children}</div>
+    </div>
+  );
+}
 
 function getISTCurrentMonth() {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()).split('-');
@@ -195,6 +203,8 @@ export default function SalesTargetLocationsModule({
     }
     return selectedTab;
   }, [visibleTabs, selectedTab]);
+  const tableViewId = `SalesTargets-${activeTab}`;
+  const [tableView, setTableView] = useTableViewPreference(tableViewId);
 
   const handleSelectTab = (tabId) => {
     setSelectedTab(tabId);
@@ -256,6 +266,19 @@ export default function SalesTargetLocationsModule({
   const locResize = useTableColumnResize(DEFAULT_LOC_COLS, 'stl_loc_col_widths');
   const assignResize = useTableColumnResize(DEFAULT_ASSIGN_COLS, 'stl_assign_col_widths');
   const targetResize = useTableColumnResize(DEFAULT_TARGET_COLS, 'stl_target_col_widths');
+  const activeResize = { dashboard: dashResize, locations: locResize, assignments: assignResize, targets: targetResize }[activeTab];
+  const { columnWidths } = activeResize;
+  const tableMinWidth = activeResize.getTableTotalWidth();
+  const flexibleColumns = Object.keys(columnWidths).filter(key => key !== 'actions' && key !== 'status');
+  // Use the scroll viewport width to share spare space without stretching controls.
+  const extraColumnWidth = `max(0px, calc((100cqw - ${tableMinWidth}px) / ${flexibleColumns.length}))`;
+  const getColumnWidth = key => flexibleColumns.includes(key)
+    ? `calc(${columnWidths[key]}px + ${extraColumnWidth})`
+    : columnWidths[key];
+  const tableStyle = {
+    width: '100%', minWidth: tableMinWidth, tableLayout: 'fixed', borderCollapse: 'collapse',
+    fontSize: '0.84rem', overflowWrap: 'anywhere'
+  };
 
   // Modals
   const [showLocModal, setShowLocModal] = useState(false);
@@ -748,7 +771,7 @@ export default function SalesTargetLocationsModule({
   const fyOptions = useMemo(() => getISTFYOptions(), []);
 
   return (
-    <div style={{ padding: '0.75rem 1rem', display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--text-primary, #0f172a)' }}>
+    <div style={{ minWidth: 0, padding: '0.75rem 1rem', display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--text-primary, #0f172a)' }}>
       {/* Toast Notification */}
       {toast && (
         <div style={{
@@ -972,7 +995,7 @@ export default function SalesTargetLocationsModule({
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', marginInlineStart: 'auto', gap: '0.5rem' }}>
           {activeTab === 'locations' && tabPerms.add && (
             <>
               <button
@@ -1069,6 +1092,7 @@ export default function SalesTargetLocationsModule({
               </button>
             </>
           )}
+          <TableViewToggle view={tableView} onChange={setTableView} />
         </div>
       </div>
 
@@ -1083,10 +1107,10 @@ export default function SalesTargetLocationsModule({
           </div>
         )}
 
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 350px)', minHeight: '340px' }}>
-          <MobileTableView id={`SalesTargets-${activeTab}`}>
+        <SalesTableViewport>
+          <MobileTableView id={tableViewId} view={tableView} hideToggle>
             {activeTab === 'dashboard' && (
-              <table style={{ width: `${Math.max(1150, dashResize.getTableTotalWidth())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+              <table data-column-resize-managed="true" style={tableStyle}>
                 <thead>
                   <tr>
                     {[
@@ -1102,8 +1126,8 @@ export default function SalesTargetLocationsModule({
                     ].map(col => (
                       <th key={col.k} style={{
                         position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: `${dashResize.columnWidths[col.k]}px`,
-                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem'
+                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: getColumnWidth(col.k),
+                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem', overflow: 'clip'
                       }}>
                         <div style={{ paddingRight: '8px' }}>{col.label}</div>
                         <ColumnResizer columnKey={col.k} isResizing={dashResize.isResizing(col.k)} onMouseDown={(e) => dashResize.handleMouseDown(col.k, e)} onTouchStart={(e) => dashResize.handleTouchStart(col.k, e)} onDoubleClick={() => dashResize.handleDoubleClickReset(col.k)} />
@@ -1135,7 +1159,7 @@ export default function SalesTargetLocationsModule({
             )}
 
             {activeTab === 'locations' && (
-              <table style={{ width: `${Math.max(1200, locResize.getTableTotalWidth())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+              <table data-column-resize-managed="true" style={tableStyle}>
                 <thead>
                   <tr>
                     {[
@@ -1152,8 +1176,8 @@ export default function SalesTargetLocationsModule({
                     ].map(col => (
                       <th key={col.k} style={{
                         position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: `${locResize.columnWidths[col.k]}px`,
-                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem'
+                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: getColumnWidth(col.k),
+                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem', overflow: 'clip'
                       }}>
                         <div style={{ paddingRight: '8px' }}>{col.label}</div>
                         <ColumnResizer columnKey={col.k} isResizing={locResize.isResizing(col.k)} onMouseDown={(e) => locResize.handleMouseDown(col.k, e)} onTouchStart={(e) => locResize.handleTouchStart(col.k, e)} onDoubleClick={() => locResize.handleDoubleClickReset(col.k)} />
@@ -1183,9 +1207,9 @@ export default function SalesTargetLocationsModule({
                           {loc.status}
                         </span>
                       </td>
-                      <td style={{ padding: '0.65rem 0.75rem', display: 'flex', gap: '0.4rem' }}>
+                      <td style={{ padding: '0.65rem 0.75rem' }}>
                         {tabPerms.edit && (
-                          <>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
                             <button
                               type="button"
                               onClick={() => {
@@ -1215,7 +1239,7 @@ export default function SalesTargetLocationsModule({
                             >
                               <Power size={13} />
                             </button>
-                          </>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -1225,7 +1249,7 @@ export default function SalesTargetLocationsModule({
             )}
 
             {activeTab === 'assignments' && (
-              <table style={{ width: `${Math.max(1050, assignResize.getTableTotalWidth())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+              <table data-column-resize-managed="true" style={tableStyle}>
                 <thead>
                   <tr>
                     {[
@@ -1240,8 +1264,8 @@ export default function SalesTargetLocationsModule({
                     ].map(col => (
                       <th key={col.k} style={{
                         position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: `${assignResize.columnWidths[col.k]}px`,
-                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem'
+                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: getColumnWidth(col.k),
+                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem', overflow: 'clip'
                       }}>
                         <div style={{ paddingRight: '8px' }}>{col.label}</div>
                         <ColumnResizer columnKey={col.k} isResizing={assignResize.isResizing(col.k)} onMouseDown={(e) => assignResize.handleMouseDown(col.k, e)} onTouchStart={(e) => assignResize.handleTouchStart(col.k, e)} onDoubleClick={() => assignResize.handleDoubleClickReset(col.k)} />
@@ -1287,7 +1311,7 @@ export default function SalesTargetLocationsModule({
             )}
 
             {activeTab === 'targets' && (
-              <table style={{ width: `${Math.max(1050, targetResize.getTableTotalWidth())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+              <table data-column-resize-managed="true" style={tableStyle}>
                 <thead>
                   <tr>
                     {[
@@ -1303,8 +1327,8 @@ export default function SalesTargetLocationsModule({
                     ].map(col => (
                       <th key={col.k} style={{
                         position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: `${targetResize.columnWidths[col.k]}px`,
-                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem'
+                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: getColumnWidth(col.k),
+                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem', overflow: 'clip'
                       }}>
                         <div style={{ paddingRight: '8px' }}>{col.label}</div>
                         <ColumnResizer columnKey={col.k} isResizing={targetResize.isResizing(col.k)} onMouseDown={(e) => targetResize.handleMouseDown(col.k, e)} onTouchStart={(e) => targetResize.handleTouchStart(col.k, e)} onDoubleClick={() => targetResize.handleDoubleClickReset(col.k)} />
@@ -1359,7 +1383,7 @@ export default function SalesTargetLocationsModule({
               </table>
             )}
           </MobileTableView>
-        </div>
+        </SalesTableViewport>
 
         <StandardTablePagination
           currentPage={currentPage}

@@ -82,29 +82,53 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
   };
 
   const handleTestNativeNotification = async () => {
-    if (isWindowsApp && window.desktopApp?.showNotification) {
-      window.desktopApp.showNotification({
-        title: '🔔 SPC Workspace Windows Alert',
-        body: 'Windows Action Center toast notification is active and working!'
-      });
-    } else if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
-      window.Capacitor.Plugins.FieldTracker.showNotification({
-        title: isIosApp ? '🔔 SPC Workspace iOS Alert' : '🔔 SPC Workspace Android Alert',
-        message: isIosApp ? 'iPhone / iPad native notifications are active!' : 'Android system notification channel is active and working!'
-      });
-    } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification('🔔 SPC Workspace Alert', {
-        body: 'Browser / PWA desktop push notification is working perfectly!',
-        icon: '/icon-192x192.png'
-      });
-    }
+    const url = '/home';
+    try {
+      if (isWindowsApp && window.desktopApp?.showNotification) {
+        void window.desktopApp.showNotification({
+          title: '🔔 SPC Workspace Windows Alert',
+          body: 'Windows Action Center toast notification is active and working!',
+          url
+        }).catch(() => {});
+      } else if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
+        void window.Capacitor.Plugins.FieldTracker.showNotification({
+          title: isIosApp ? '🔔 SPC Workspace iOS Alert' : '🔔 SPC Workspace Android Alert',
+          message: isIosApp ? 'iPhone / iPad native notifications are active!' : 'Android system notification channel is active and working!',
+          url
+        }).catch(() => {});
+      } else if ('Notification' in window && Notification.permission === 'granted') {
+        const title = '🔔 SPC Workspace Alert';
+        const options = {
+          body: 'Browser / PWA desktop push notification is working perfectly!',
+          icon: '/icon-192x192.png',
+          data: { url }
+        };
+        let shownByWorker = false;
+        try {
+          const registration = await navigator.serviceWorker?.getRegistration();
+          if (registration?.active) {
+            await registration.showNotification(title, options);
+            shownByWorker = true;
+          }
+        } catch {}
+        if (!shownByWorker) {
+          const notification = new Notification(title, options);
+          notification.onclick = () => {
+            notification.close();
+            window.focus();
+            window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url } }));
+          };
+        }
+      }
+    } catch {}
     try {
       const r = await fetch('/api/push/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: '🔔 SPC Workspace Push Test',
-          body: 'Background push check across your registered devices!'
+          body: 'Background push check across your registered devices!',
+          url
         })
       });
       const j = await r.json().catch(() => null);

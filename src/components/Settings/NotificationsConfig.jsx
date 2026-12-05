@@ -96,38 +96,45 @@ export default function NotificationsConfig() {
         return;
       }
 
-      if (isWindowsApp && window.desktopApp?.showNotification) {
-        window.desktopApp.showNotification({
-          title: '🔔 SPC Workspace Windows Alert',
-          body: 'Windows Action Center toast notification is active and working!'
-        });
-      } else if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
-        window.Capacitor.Plugins.FieldTracker.showNotification({
-          title: isIosApp ? '🔔 SPC Workspace iOS Alert' : '🔔 SPC Workspace Android Alert',
-          message: isIosApp ? 'iPhone / iPad native notifications are active!' : 'Android system notification channel is active and working!',
-          url: '/settings'
-        });
-      } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-        try {
-          const n = new Notification('🔔 Notifications Enabled!', {
+      const url = '/settings/notifications';
+      try {
+        if (isWindowsApp && window.desktopApp?.showNotification) {
+          void window.desktopApp.showNotification({
+            title: '🔔 SPC Workspace Windows Alert',
+            body: 'Windows Action Center toast notification is active and working!',
+            url
+          }).catch(() => {});
+        } else if ((isAndroidApp || isIosApp) && window.Capacitor?.Plugins?.FieldTracker?.showNotification) {
+          void window.Capacitor.Plugins.FieldTracker.showNotification({
+            title: isIosApp ? '🔔 SPC Workspace iOS Alert' : '🔔 SPC Workspace Android Alert',
+            message: isIosApp ? 'iPhone / iPad native notifications are active!' : 'Android system notification channel is active and working!',
+            url
+          }).catch(() => {});
+        } else if ('Notification' in window && Notification.permission === 'granted') {
+          const title = '🔔 Notifications Enabled!';
+          const options = {
             body: 'You will now receive alerts across Web, Android, Windows & iOS PWA.',
             icon: '/icon-192x192.png',
-            data: { url: '/settings' }
-          });
-          n.onclick = () => {
-            window.focus();
-            n.close();
+            data: { url }
           };
-        } catch {
-          navigator.serviceWorker?.ready?.then((reg) => {
-            reg.showNotification('🔔 Notifications Enabled!', {
-              body: 'You will now receive alerts across Web, Android, Windows & iOS PWA.',
-              icon: '/icon-192x192.png',
-              data: { url: '/settings' }
-            });
-          })?.catch?.(() => {});
+          let shownByWorker = false;
+          try {
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (registration?.active) {
+              await registration.showNotification(title, options);
+              shownByWorker = true;
+            }
+          } catch {}
+          if (!shownByWorker) {
+            const notification = new Notification(title, options);
+            notification.onclick = () => {
+              notification.close();
+              window.focus();
+              window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url } }));
+            };
+          }
         }
-      }
+      } catch {}
 
       window.dispatchEvent(new CustomEvent('spc_push_resync'));
       const sendRes = await fetch('/api/push/send', {
@@ -135,7 +142,8 @@ export default function NotificationsConfig() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: '🔔 Multi-Platform Test Push',
-          body: 'SPC Workspace notification test successful!'
+          body: 'SPC Workspace notification test successful!',
+          url
         })
       }).catch(() => null);
       const sendJson = sendRes ? await sendRes.json().catch(() => null) : null;

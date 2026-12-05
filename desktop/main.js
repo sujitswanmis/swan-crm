@@ -1,4 +1,5 @@
 const { app, BrowserWindow, shell, session, Tray, Menu, ipcMain, Notification } = require('electron');
+const { randomUUID } = require('node:crypto');
 const path = require('path');
 const fs = require('fs');
 
@@ -10,7 +11,13 @@ if (process.platform === 'win32') {
 
 // Target Hosted Workspace URL
 const TARGET_URL = process.env.CRM_DESKTOP_URL || 'https://app.supujacreations.com';
+const TARGET_ORIGIN = URL.canParse(TARGET_URL) ? new URL(TARGET_URL).origin : '';
 const START_HIDDEN = process.argv.includes('--hidden');
+const supportsWindowsActivation = process.platform === 'win32' && typeof Notification.handleActivation === 'function';
+const recentNotifications = new Map();
+let pendingNotificationRoute = null;
+let deliveringNotificationRoute = false;
+let retryNotificationDelivery = false;
 
 let mainWindow = null;
 let tray = null;
@@ -130,6 +137,7 @@ function createWindow() {
   mainWindow = new BrowserWindow(windowOptions);
 
   // Load live hosted cloud CRM
+  mainWindow.webContents.on('did-stop-loading', deliverPendingNotificationRoute);
   mainWindow.loadURL(TARGET_URL);
 
   mainWindow.once('ready-to-show', () => {
@@ -308,31 +316,103 @@ ipcMain.on('set-zoom-factor', (_event, percent) => {
 });
 
 // Windows Native Action Center & Desktop Toast Notifications
-ipcMain.handle('show-native-notification', (_event, payload) => {
+function isWorkspacePage(url) {
+  if (!URL.canParse(url)) return false;
+  const { origin, protocol } = new URL(url);
+  return /^https?:$/.test(protocol) && origin === TARGET_ORIGIN;
+}
+
+function getNotificationRoute(url) {
+  const rawRoute = typeof url === 'string' ? url.trim() : '';
+  if (!rawRoute || !URL.canParse(rawRoute, TARGET_URL)) return '/home';
+  const target = new URL(rawRoute, TARGET_URL);
+  if (!isWorkspacePage(target.href) || target.username || target.password || target.pathname.startsWith('//')) {
+    return '/home';
+  }
+  return `${target.pathname}${target.search}${target.hash}`;
+}
+
+async function deliverPendingNotificationRoute() {
+  if (!pendingNotificationRoute || !mainWindow || mainWindow.isDestroyed()) return;
+  if (deliveringNotificationRoute) {
+    retryNotificationDelivery = true;
+    return;
+  }
+  const { webContents } = mainWindow;
+  if (webContents.isLoadingMainFrame() || !isWorkspacePage(webContents.getURL())) return;
+
+  const pending = pendingNotificationRoute;
+  const quotedRoute = JSON.stringify(pending.url);
+  deliveringNotificationRoute = true;
   try {
+    const delivered = await webContents.executeJavaScript(`(() => {
+      if (window.location.origin !== ${JSON.stringify(TARGET_ORIGIN)}) return false;
+      try { window.localStorage.setItem('spc_pending_notification_route', ${quotedRoute}); } catch {}
+      window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url: ${quotedRoute} } }));
+      return true;
+    })()`);
+    if (delivered && pendingNotificationRoute === pending) pendingNotificationRoute = null;
+  } catch {
+    // A document change can interrupt delivery. Keep the route for the next load.
+  } finally {
+    deliveringNotificationRoute = false;
+    const shouldRetry = retryNotificationDelivery;
+    retryNotificationDelivery = false;
+    if (shouldRetry) void deliverPendingNotificationRoute();
+  }
+}
+
+function activateNotification(url, id) {
+  if (isQuitting || (id && recentNotifications.get(id) === null)) return;
+  if (id) rememberNotification(id, null);
+  pendingNotificationRoute = { url: getNotificationRoute(url) };
+  if (!mainWindow || mainWindow.isDestroyed()) createWindow();
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  void deliverPendingNotificationRoute();
+}
+
+function rememberNotification(id, notification) {
+  // Keep recent toast objects alive for WinRT click events and share the same IDs with COM.
+  recentNotifications.delete(id);
+  recentNotifications.set(id, notification);
+  if (recentNotifications.size > 128) {
+    recentNotifications.delete(recentNotifications.keys().next().value);
+  }
+}
+
+function escapeToastXml(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+}
+
+ipcMain.handle('show-native-notification', (event, payload) => {
+  try {
+    if (!isWorkspacePage(event.senderFrame?.url)) {
+      return { success: false, reason: 'Notification sender is outside the workspace' };
+    }
     const { title = 'SPC Workspace', body = '', url = '', silent = false } = payload || {};
     if (Notification.isSupported()) {
-      const iconPath = path.join(__dirname, 'icon.png');
-      const notification = new Notification({
+      const route = getNotificationRoute(url);
+      const id = randomUUID();
+      const options = {
         title,
         body,
-        icon: iconPath,
+        icon: path.join(__dirname, 'icon.png'),
         silent: Boolean(silent)
-      });
-      notification.on('click', () => {
-        if (mainWindow) {
-          if (mainWindow.isMinimized()) mainWindow.restore();
-          mainWindow.show();
-          mainWindow.focus();
-          const cleanUrl = typeof url === 'string' ? url.trim() : '';
-          if (cleanUrl.startsWith('/') && !cleanUrl.startsWith('//')) {
-            const quoted = JSON.stringify(cleanUrl);
-            mainWindow.webContents.executeJavaScript(
-              `try { window.localStorage.setItem('spc_pending_notification_route', ${quoted}); window.dispatchEvent(new CustomEvent('spc_native_route', { detail: { url: ${quoted} } })); } catch(e) {}`
-            ).catch(() => {});
-          }
-        }
-      });
+      };
+      if (supportsWindowsActivation) {
+        const launch = new URLSearchParams({ type: 'click', tag: id, spcRoute: route });
+        options.id = id;
+        options.toastXml = `<toast launch="${escapeToastXml(launch)}"><visual><binding template="ToastGeneric">`
+          + `<text>${escapeToastXml(title)}</text>${body ? `<text>${escapeToastXml(body)}</text>` : ''}`
+          + `</binding></visual>${silent ? '<audio silent="true"/>' : ''}</toast>`;
+      }
+      const notification = new Notification(options);
+      rememberNotification(id, notification);
+      notification.once('failed', () => recentNotifications.delete(id));
+      notification.once('click', () => activateNotification(route, id));
       notification.show();
       return { success: true };
     }
@@ -351,6 +431,17 @@ app.whenReady().then(() => {
   }
   createWindow();
   createTray();
+
+  if (gotSingleInstanceLock && supportsWindowsActivation) {
+    Notification.handleActivation(({ type, arguments: launch }) => {
+      if (type !== 'click') return;
+      const params = new URLSearchParams(launch);
+      const route = params.get('spcRoute');
+      if (route || !launch) activateNotification(route, params.get('tag'));
+    });
+    // Initialize the notification presenter so Windows can deliver a cold-start activation.
+    Notification.isSupported();
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

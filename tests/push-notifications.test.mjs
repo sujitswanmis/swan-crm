@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import { MessageChannel } from 'node:worker_threads';
 
 // Load pure ESM helpers with zero DB calls for unit verification
 function readModuleNoAlias(relPath) {
@@ -115,6 +117,111 @@ function decryptAes128GcmPayload(encryptedBuf, uaPrivateKey, uaRawPub, authSecre
   assert.ok(swSrc.includes('showFallback'), 'Service worker must enforce Apple iOS fallback showNotification');
   assert.ok(swSrc.includes("addEventListener('notificationclick'"), 'Service worker must handle notificationclick');
   console.log('✓ Test 3 passed: Service account hardening & SW iOS/Web Push guarantees verified');
+}
+
+const notificationOrigin = 'https://workspace.example';
+
+async function tapNotification(data, windows = [], { canOpen = true, replyChannels = true } = {}) {
+  const calls = [];
+  const listeners = {};
+  const makeWindow = ({ path, focusFails = false, focused = false, navigationResult, spaHandles = false, frameType = 'top-level' }) => {
+    const client = {
+      url: `${notificationOrigin}${path}`,
+      frameType,
+      focused,
+      async focus() {
+        calls.push(['focus', path]);
+        if (focusFails) throw new Error('Window unavailable');
+        return { ...client, focused: true };
+      },
+      async navigate(url) {
+        calls.push(['navigate', url]);
+        return navigationResult ? makeWindow(navigationResult) : null;
+      },
+      postMessage({ type, url, expiresAt }, [replyPort] = []) {
+        calls.push(['message', type, url]);
+        if (replyPort) {
+          assert.equal(typeof expiresAt, 'number');
+          if (spaHandles !== null) replyPort.postMessage({ handled: spaHandles });
+          replyPort.close();
+        }
+      }
+    };
+    return client;
+  };
+
+  vm.runInNewContext(readModuleNoAlias('public/sw.js'), {
+    URL,
+    Request,
+    MessageChannel: replyChannels ? MessageChannel : undefined,
+    clearTimeout,
+    setTimeout,
+    self: {
+      location: { origin: notificationOrigin },
+      addEventListener(type, handler) {
+        listeners[type] = handler;
+      },
+      clients: {
+        async matchAll() {
+          return windows.map(makeWindow);
+        },
+        async openWindow(url) {
+          calls.push(['open', url]);
+          return canOpen ? { url } : null;
+        }
+      }
+    }
+  });
+
+  let completion;
+  listeners.notificationclick({
+    notification: { data, close() { calls.push(['close']); } },
+    waitUntil(promise) { completion = promise; }
+  });
+  assert.ok(completion, 'The click keeps the service worker alive while opening the workspace');
+  await completion;
+  return calls;
+}
+
+{
+  const path = '/channel_ops?tab=complaints#latest';
+  const url = `${notificationOrigin}${path}`;
+  const workspaceMessage = ['message', 'SPC_NOTIFICATION_NAVIGATE', url];
+  assert.deepEqual(await tapNotification({ route: path }), [['close'], ['open', url]]);
+  assert.deepEqual(await tapNotification({ url: 'https://other.example/away' }), [
+    ['close'], ['open', `${notificationOrigin}/home`]
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path: '/home' }, { path, spaHandles: true }]), [
+    ['close'], ['focus', path], workspaceMessage
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path: '/login' }, { path: '/leads', spaHandles: true }]), [
+    ['close'], ['focus', '/leads'], workspaceMessage
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path, spaHandles: null }]), [
+    ['close'], ['focus', path], workspaceMessage, ['navigate', url], ['open', url]
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path: '/home', focusFails: true }]), [
+    ['close'], ['focus', '/home'], ['open', url]
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path: '/login' }]), [
+    ['close'], ['focus', '/login'], ['navigate', url], ['open', url]
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path: '/home', navigationResult: { path } }]), [
+    ['close'], ['focus', '/home'], workspaceMessage, ['navigate', url], ['focus', path]
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path: '/home' }], { canOpen: false }), [
+    ['close'], ['focus', '/home'], workspaceMessage, ['navigate', url], ['open', url]
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path: '/home' }], { canOpen: false, replyChannels: false }), [
+    ['close'], ['focus', '/home'], ['navigate', url], ['open', url], workspaceMessage
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path: '/home?view_as=preview' }]), [
+    ['close'], ['open', url]
+  ]);
+  assert.deepEqual(await tapNotification({ url: path }, [{ path, frameType: 'nested', spaHandles: true }]), [
+    ['close'], ['open', url]
+  ]);
+  console.log('✓ Test 4 passed: Service worker notification tap focuses, navigates, or opens the workspace');
 }
 
 console.log('ALL PUSH NOTIFICATION UNIT TESTS PASSED');
