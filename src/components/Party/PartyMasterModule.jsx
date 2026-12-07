@@ -44,6 +44,7 @@ import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import EndCustomerMasterModule from '../Orders/EndCustomerMasterModule';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 const INDIAN_STATES = ALL_INDIAN_STATES;
@@ -359,6 +360,41 @@ export default function PartyMasterModule({
   const [showWizard, setShowWizard] = useState(false);
   const [wizardStep, setWizardStep] = useState('S00'); // 'S00' | 'S01' | 'S02' | 'S03' | 'S04' | 'S05' | 'S06' | 'S07'
   const [activePartyId, setActivePartyId] = useState(null);
+  const pendingPartyDeepLinkRef = useRef(null);
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('party', (payload) => {
+      if (!payload) return;
+      setStatusFilter('ALL');
+      setStageFilter('ALL');
+      if (payload.stage) {
+        setActiveTab(String(payload.stage).toLowerCase());
+      }
+      if (payload.q !== undefined) {
+        setSearchTerm(String(payload.q || ''));
+      }
+      if (payload.partyId) {
+        setActivePartyId(payload.partyId);
+        pendingPartyDeepLinkRef.current = {
+          partyId: String(payload.partyId),
+          q: String(payload.q || '').trim().toLowerCase()
+        };
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const dl = pendingPartyDeepLinkRef.current;
+    if (!dl || !Array.isArray(parties) || parties.length === 0) return;
+    const matched = parties.find((p) => String(p.id) === dl.partyId);
+    if (matched) {
+      pendingPartyDeepLinkRef.current = null;
+      setActivePartyId(matched.id);
+      if (!searchTerm && (matched.firm_name || matched.party_universal_code)) {
+        setSearchTerm(matched.party_universal_code || matched.firm_name);
+      }
+    }
+  }, [parties]);
   const [wizardParty, setWizardParty] = useState(null);
   const [s00ContactTab, setS00ContactTab] = useState('biz'); // 'biz' | 'person1' | 'person2' | 'person3'
 

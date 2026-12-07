@@ -1,5 +1,6 @@
 export const THEME_CONFIG_ID = 'theme-config';
 export const THEME_PREFERENCES_KEY = 'crm-theme-preferences';
+export const THEME_PREFS_COOKIE_KEY = 'crm-theme-prefs';
 export const LEGACY_THEME_KEY = 'crm-theme';
 export const THEME_PREVIEW_QUERY_PARAM = 'theme_preview';
 export const THEME_PREVIEW_MSG_READY = 'CRM_THEME_PREVIEW_READY';
@@ -185,37 +186,77 @@ export function resolveThemePalette(preferences) {
   return { ...palette, accentInk };
 }
 
-export function readThemePreferences(storage, fallbackPreset, storageKey) {
+export function parseThemePrefsCookie(rawValue) {
+  if (typeof rawValue !== 'string' || !rawValue.trim()) return null;
   try {
-    const saved = storageKey ? JSON.parse(storage.getItem(storageKey)) : null;
-    const legacy = storage.getItem(LEGACY_THEME_KEY);
-    const preferences = normalizeThemePreferences(saved, legacy || fallbackPreset);
+    return JSON.parse(decodeURIComponent(rawValue));
+  } catch {
+    try {
+      return JSON.parse(rawValue);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function readBrowserThemePrefsCookie() {
+  if (typeof document === 'undefined') return null;
+  try {
+    const prefix = `${THEME_PREFS_COOKIE_KEY}=`;
+    const match = document.cookie
+      .split('; ')
+      .find(entry => entry.startsWith(prefix));
+    return match ? parseThemePrefsCookie(match.slice(prefix.length)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readThemePreferences(storage, fallbackPreset, storageKey, fallbackPreferences = null) {
+  try {
+    const rawLocal = storageKey && storage ? storage.getItem(storageKey) : null;
+    const savedLocal = rawLocal ? JSON.parse(rawLocal) : null;
+    const cookiePrefs = readBrowserThemePrefsCookie();
+    const saved = savedLocal || cookiePrefs || fallbackPreferences || null;
+    const legacy = storage ? storage.getItem(LEGACY_THEME_KEY) : null;
+    const preferences = normalizeThemePreferences(saved, fallbackPreferences?.preset || legacy || fallbackPreset);
     if (preferences.applyAcrossCrm && getThemeContrastIssues(resolveThemePalette(preferences)).length > 0) {
       return { ...preferences, colors: {} };
     }
     return preferences;
   } catch {
     try {
-      return normalizeThemePreferences(null, storage.getItem(LEGACY_THEME_KEY) || fallbackPreset);
+      const cookiePrefs = readBrowserThemePrefsCookie();
+      const legacy = storage ? storage.getItem(LEGACY_THEME_KEY) : null;
+      return normalizeThemePreferences(
+        cookiePrefs || fallbackPreferences,
+        fallbackPreferences?.preset || legacy || fallbackPreset
+      );
     } catch {
-      return normalizeThemePreferences(null, fallbackPreset);
+      return normalizeThemePreferences(fallbackPreferences, fallbackPreset);
     }
   }
 }
 
 export function persistThemePreferences(preferences, storageKey) {
+  const normalized = normalizeThemePreferences(preferences);
+  const secureFlag = typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : '';
+  let cookiePersisted = false;
+
   try {
-    document.cookie = `${LEGACY_THEME_KEY}=${preferences.preset}; path=/; max-age=31536000; SameSite=Lax`;
+    document.cookie = `${LEGACY_THEME_KEY}=${normalized.preset}; path=/; max-age=31536000; SameSite=Lax${secureFlag}`;
+    document.cookie = `${THEME_PREFS_COOKIE_KEY}=${encodeURIComponent(JSON.stringify(normalized))}; path=/; max-age=31536000; SameSite=Lax${secureFlag}`;
+    cookiePersisted = true;
   } catch {
     // Browser storage can still keep the appearance preference.
   }
 
   try {
-    if (storageKey) localStorage.setItem(storageKey, JSON.stringify(preferences));
-    localStorage.setItem(LEGACY_THEME_KEY, preferences.preset);
-    return !preferences.applyAcrossCrm || Boolean(storageKey);
+    if (storageKey) localStorage.setItem(storageKey, JSON.stringify(normalized));
+    localStorage.setItem(LEGACY_THEME_KEY, normalized.preset);
+    return !normalized.applyAcrossCrm || Boolean(storageKey) || cookiePersisted;
   } catch {
-    return false;
+    return cookiePersisted;
   }
 }
 

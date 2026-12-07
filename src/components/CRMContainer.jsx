@@ -34,6 +34,7 @@ import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { getTeamMembers } from '@/app/actions/team';
 import { logAuditAction } from '@/app/actions/audit';
 import { getProfilePhoto, uploadUserAvatar, removeUserAvatar } from '@/app/actions/userProfile';
+import { saveThemePreferencesAction } from '@/app/actions/themePreferences';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import WorkspaceSkeleton from './WorkspaceSkeleton';
 import SidebarSubmenu from './SidebarSubmenu';
@@ -43,6 +44,7 @@ import SessionExpiryTracker from './SessionExpiryTracker';
 import OfflineSyncCenter from './OfflineSyncCenter';
 import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, markLeadStartupTiming } from '@/utils/offlineSync';
 import { getUserPendingAlerts } from '@/app/actions/userAlerts';
+import { storePendingModuleFilter, buildNotificationUrl, mapLeadStatusToStageCode } from '@/utils/notificationDeepLink';
 import UserNotificationPreferencesModal from '@/components/common/UserNotificationPreferencesModal';
 import { getTransferredLeads } from '@/app/actions/partyHandoff';
 
@@ -545,6 +547,7 @@ export default function CRMContainer({
   initialRoute = '',
   initialSearchParams = null,
   initialTheme = 'default',
+  initialThemePreferences = null,
   initialSidebarCollapsed = false,
   initialExpandedCategories = null,
   tenantId = null,
@@ -789,6 +792,10 @@ export default function CRMContainer({
     userCompany, userRole, stageKey: initialLeadStage, displayFields: true
   }));
   const [leads, setLeads] = useState(initialLeadSnapshot);
+  const leadsRef = useRef(leads);
+  leadsRef.current = leads;
+  const deepLinkContextRef = useRef({});
+  deepLinkContextRef.current = { moduleAccess, userRole, isAdmin };
   const [rawLeads, setRawLeads] = useState(initialLeadSnapshot);
   const rawLeadsRef = useRef([]);
   const [loadingLeads, setLoadingLeads] = useState(initialLeadSnapshot.length === 0);
@@ -1713,7 +1720,15 @@ export default function CRMContainer({
   });
   const [isSidebarScrolled, setIsSidebarScrolled] = useState(false);
   const sidebarRef = useRef(null);
+  const sidebarHeaderRef = useRef(null);
   const navListRef = useRef(null);
+
+  const updateSidebarScrollState = useCallback((scrollContainer) => {
+    const headerHeight = sidebarHeaderRef.current?.offsetHeight || 68;
+    const scrollTop = scrollContainer?.scrollTop || 0;
+    const scrolled = scrollTop >= headerHeight;
+    setIsSidebarScrolled(prev => (prev !== scrolled ? scrolled : prev));
+  }, []);
 
   useMobileSidebarSwipe({
     sidebarRef,
@@ -1924,20 +1939,32 @@ export default function CRMContainer({
   const canViewThemeConfig = !isImpersonating && themeConfigAccess.view === true;
   const canEditThemeConfig = canViewThemeConfig && themeConfigAccess.edit === true;
   const themeStorageKey = canEditThemeConfig && userId ? `${THEME_PREFERENCES_KEY}:${userId}` : null;
-  const [themePreferences, setThemePreferences] = useState(() => normalizeThemePreferences(null, initialTheme));
+  const [themePreferences, setThemePreferences] = useState(() =>
+    normalizeThemePreferences(initialThemePreferences, initialTheme)
+  );
   const currentTheme = themePreferences.preset;
 
-  const commitTheme = (preferences) => {
+  const commitTheme = async (preferences) => {
     const next = normalizeThemePreferences(preferences, initialTheme);
     applyThemeToRoot(document.documentElement, next);
     setThemePreferences(next);
     if (isThemePreview) return false;
-    return persistThemePreferences(next, themeStorageKey);
+    const localPersisted = persistThemePreferences(next, themeStorageKey);
+    let serverPersisted = false;
+    if (!isImpersonating && canEditThemeConfig) {
+      try {
+        const res = await saveThemePreferencesAction(next);
+        serverPersisted = res?.success === true;
+      } catch (_e) {
+        serverPersisted = false;
+      }
+    }
+    return { localPersisted, serverPersisted };
   };
 
   const applyTheme = (preset) => {
     if (preset === currentTheme) return;
-    commitTheme({
+    void commitTheme({
       preset,
       applyAcrossCrm: canEditThemeConfig && themePreferences.applyAcrossCrm,
     });
@@ -2032,11 +2059,23 @@ export default function CRMContainer({
       if (event?.key != null && event.key !== LEGACY_THEME_KEY && event.key !== themeStorageKey) return;
       let next;
       try {
-        next = readThemePreferences(window.localStorage, initialTheme, themeStorageKey);
+        next = readThemePreferences(
+          window.localStorage,
+          initialTheme,
+          themeStorageKey,
+          initialThemePreferences
+        );
       } catch {
-        next = normalizeThemePreferences(null, initialTheme);
+        next = normalizeThemePreferences(initialThemePreferences, initialTheme);
       }
       applyThemeToRoot(root, next);
+      if (!event && !isImpersonating && initialThemePreferences && themeStorageKey) {
+        try {
+          if (!window.localStorage.getItem(themeStorageKey)) {
+            persistThemePreferences(next, themeStorageKey);
+          }
+        } catch (_e) {}
+      }
       setThemePreferences(previous =>
         JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
     };
@@ -2046,7 +2085,7 @@ export default function CRMContainer({
       window.removeEventListener('storage', syncTheme);
       clearThemeCustomization(root);
     };
-  }, [initialTheme, themeStorageKey, isThemePreview]);
+  }, [initialTheme, initialThemePreferences, themeStorageKey, isThemePreview, isImpersonating]);
 
   // Click outside for all top header dropdowns (desktop + mobile touch)
   useEffect(() => {
@@ -3320,6 +3359,9 @@ export default function CRMContainer({
   const [userBroadcastAlerts, setUserBroadcastAlerts] = useState([]);
   const [userTaskPlannerAlerts, setUserTaskPlannerAlerts] = useState([]);
   const [userOrderDeskAlerts, setUserOrderDeskAlerts] = useState([]);
+  const [userAttendanceApprovals, setUserAttendanceApprovals] = useState([]);
+  const [userOrderPipelineAlerts, setUserOrderPipelineAlerts] = useState([]);
+  const [userWorkflowSlaAlerts, setUserWorkflowSlaAlerts] = useState([]);
   const userChecklistSlotsRef = useRef(userChecklistSlots);
   useEffect(() => {
     userChecklistSlotsRef.current = userChecklistSlots;
@@ -3913,7 +3955,7 @@ export default function CRMContainer({
     }
   }, [moduleAccess, userRole, activeTab, isMasterAdmin, effectiveTenantEntitlements, effectiveTenantId, userEmail]);
 
-  const handleTabChange = (tabId, explicitSubTab = null) => {
+  const handleTabChange = (tabId, explicitSubTab = null, preserveQuery = '') => {
     if (tabId === 'ai' && activeTab !== 'ai') {
       const requestId = ++screenCaptureRequestRef.current;
       setLastScreenCapture(null);
@@ -4210,7 +4252,8 @@ export default function CRMContainer({
 
     setActiveTab(tabId);
     
-    const newPath = `/${tabId}`;
+    const qsSuffix = preserveQuery && String(preserveQuery).startsWith('?') ? preserveQuery : '';
+    const newPath = `/${tabId}${qsSuffix}`;
     
     // Update URL instantly using native History API with a clean slate
     window.history.pushState(null, '', newPath);
@@ -4222,6 +4265,7 @@ export default function CRMContainer({
 
   const handleTabChangeRef = useRef(handleTabChange);
   handleTabChangeRef.current = handleTabChange;
+  const navigateFromRawUrlRef = useRef(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -4245,6 +4289,35 @@ export default function CRMContainer({
           || ''
         ).trim().toLowerCase();
 
+        const qParam = (parsed.searchParams.get('q') || '').trim();
+        const filterParam = (parsed.searchParams.get('filter') || '').trim();
+        const stageParam = (parsed.searchParams.get('stage') || '').trim();
+        const leadIdParam = (parsed.searchParams.get('leadId') || '').trim();
+        const taskIdParam = (parsed.searchParams.get('taskId') || '').trim();
+        const templateIdParam = (parsed.searchParams.get('templateId') || '').trim();
+        const periodKeyParam = (parsed.searchParams.get('periodKey') || '').trim();
+        const complaintIdParam = (parsed.searchParams.get('complaintId') || '').trim();
+        const ticketParam = (parsed.searchParams.get('ticket') || '').trim();
+        const orderNoParam = (parsed.searchParams.get('orderNo') || '').trim();
+        const partyIdParam = (parsed.searchParams.get('partyId') || '').trim();
+        const candidateIdParam = (parsed.searchParams.get('candidateId') || '').trim();
+        const positionIdParam = (parsed.searchParams.get('positionId') || '').trim();
+        const requestIdParam = (parsed.searchParams.get('requestId') || '').trim();
+        const instanceIdParam = (parsed.searchParams.get('instanceId') || '').trim();
+        const dateParam = (parsed.searchParams.get('date') || '').trim();
+        const openChatParam = (parsed.searchParams.get('openChat') || '').trim();
+        const openBellParam = (parsed.searchParams.get('openBell') || '').trim();
+        const broadcastIdParam = (parsed.searchParams.get('broadcastId') || '').trim();
+        const multiStageParam = (parsed.searchParams.get('multiStage') || '').trim();
+
+        const { moduleAccess: ma, userRole: ur, isAdmin: adm } = deepLinkContextRef.current || {};
+
+        if (openBellParam === 'broadcasts' || openBellParam === 'notices' || broadcastIdParam) {
+          setNotifMainTab('notices');
+          setShowNotifications(true);
+          return true;
+        }
+
         const aliasMap = {
           'channel-operations': 'channel_ops',
           'field-force': 'field_force',
@@ -4263,14 +4336,216 @@ export default function CRMContainer({
           'aiadmin', 'aiknowledgebase', 'mrp', 'mrp_against', 'team', 'user_management_new',
           'location_master', 'settings'
         ]);
-        if (validTabs.has(mapped)) {
-          setShowNotifications(false);
-          handleTabChangeRef.current(mapped, subParam || null);
+        if (!validTabs.has(mapped)) return false;
+
+        setShowNotifications(false);
+
+        if (mapped === 'leads') {
+          const leadsAccess = ma?.['leads'];
+          const canSeeAllLeads = Boolean(adm || leadsAccess?.is_manager || leadsAccess?.sub_items?.all_leads?.view !== false);
+          const assignedSteps = Array.isArray(leadsAccess?.steps) ? leadsAccess.steps : [];
+          const permittedStageList = assignedSteps
+            .map((st) => (/^(?:S)?0?[1-8](?:\s*[-;:]|$)/i.test(String(st).trim()) ? getLeadStageKey(st) : st))
+            .filter(Boolean);
+
+          let resolvedStage = stageParam ? getStageFromStatus(stageParam) : null;
+          if (!canSeeAllLeads && permittedStageList.length > 0) {
+            if (!resolvedStage || !permittedStageList.includes(resolvedStage)) {
+              resolvedStage = permittedStageList[0];
+            }
+          } else if (multiStageParam === '1' && canSeeAllLeads && !leadIdParam) {
+            resolvedStage = null;
+          }
+
+          if (resolvedStage) {
+            setLeadsFilterStage(resolvedStage);
+            try { localStorage.setItem('crmActiveStage', resolvedStage); } catch {}
+          } else {
+            setLeadsFilterStage(null);
+            try { localStorage.removeItem('crmActiveStage'); } catch {}
+          }
+          setLeadDataExpanded(true);
+          if (qParam) setActiveSearchQuery(qParam);
+
+          storePendingModuleFilter('leads', {
+            stage: resolvedStage || '',
+            filter: filterParam,
+            q: qParam,
+            leadId: leadIdParam
+          });
+
+          const matchedLead = (leadsRef.current || []).find(
+            (l) => (leadIdParam && String(l.id) === String(leadIdParam)) || (qParam && (l.lead_ref_id === qParam || l.phone === qParam))
+          );
+          if (matchedLead) {
+            setPendingLeadToOpen(matchedLead);
+            window.dispatchEvent(new CustomEvent('open_lead_details', {
+              detail: { leadId: matchedLead.id, leadRefId: matchedLead.lead_ref_id, lead: matchedLead }
+            }));
+          } else if (leadIdParam) {
+            const stub = { id: leadIdParam, lead_ref_id: qParam, phone: qParam, status: stageParam || '' };
+            setPendingLeadToOpen(stub);
+            window.dispatchEvent(new CustomEvent('open_lead_details', {
+              detail: { leadId: leadIdParam, leadRefId: qParam, lead: stub }
+            }));
+          }
+
+          handleTabChangeRef.current('leads', null, parsed.search);
           return true;
         }
+
+        if (mapped === 'recruiter') {
+          const recStage = stageParam ? stageParam.toUpperCase() : (subParam || 'all_stages');
+          setRecruiterFilterStage(recStage);
+          setRecruiterMenuExpanded(true);
+          storePendingModuleFilter('recruiter', {
+            stage: recStage,
+            candidateId: candidateIdParam,
+            positionId: positionIdParam,
+            q: qParam,
+            filter: filterParam
+          });
+          handleTabChangeRef.current('recruiter', null, parsed.search);
+          return true;
+        }
+
+        if (mapped === 'channel_ops') {
+          const cSub = subParam || 'order_followup';
+          if (cSub === 'complaints') {
+            if (stageParam) setComplaintStageFilter(stageParam.toUpperCase());
+            storePendingModuleFilter('complaints', {
+              stage: stageParam ? stageParam.toUpperCase() : '',
+              complaintId: complaintIdParam,
+              ticket: ticketParam,
+              q: ticketParam || qParam,
+              filter: filterParam
+            });
+          } else if (cSub === 'order_followup') {
+            storePendingModuleFilter('order_followup', {
+              partyId: partyIdParam,
+              q: qParam,
+              filter: filterParam
+            });
+          } else if (cSub === 'order_pipeline') {
+            if (stageParam) setOrderPipelineStage(stageParam.toUpperCase());
+            storePendingModuleFilter('order_pipeline', {
+              stage: stageParam ? stageParam.toUpperCase() : '',
+              orderNo: orderNoParam || qParam,
+              q: orderNoParam || qParam,
+              filter: filterParam
+            });
+          }
+          handleTabChangeRef.current('channel_ops', cSub, parsed.search);
+          return true;
+        }
+
+        if (mapped === 'delegation') {
+          const dSub = subParam || 'to_me';
+          storePendingModuleFilter('delegation', {
+            tab: dSub,
+            taskId: taskIdParam,
+            q: qParam,
+            filter: filterParam,
+            openChat: openChatParam === '1'
+          });
+          handleTabChangeRef.current('delegation', dSub, parsed.search);
+          if (taskIdParam) {
+            window.dispatchEvent(new CustomEvent('open_delegation_task', {
+              detail: { id: taskIdParam, openChat: openChatParam === '1' }
+            }));
+          }
+          return true;
+        }
+
+        if (mapped === 'checklist') {
+          const chkSub = subParam || 'my_checklists';
+          storePendingModuleFilter('checklist', {
+            tab: chkSub,
+            templateId: templateIdParam,
+            periodKey: periodKeyParam,
+            filter: filterParam
+          });
+          if (templateIdParam) {
+            const slotObj = { templateId: templateIdParam, periodKey: periodKeyParam };
+            setPendingChecklistSlot(slotObj);
+            window.dispatchEvent(new CustomEvent('open_checklist_slot', { detail: slotObj }));
+          }
+          handleTabChangeRef.current('checklist', chkSub, parsed.search);
+          return true;
+        }
+
+        if (mapped === 'task_planner') {
+          const tpSub = subParam || 'day';
+          storePendingModuleFilter('task_planner', {
+            tab: tpSub,
+            date: dateParam,
+            itemId: parsed.searchParams.get('itemId') || '',
+            q: qParam,
+            filter: filterParam
+          });
+          handleTabChangeRef.current('task_planner', tpSub, parsed.search);
+          return true;
+        }
+
+        if (mapped === 'attendance') {
+          const requestedAttSub = subParam || 'my_attendance';
+          const canAttSub = getSubItemPermissions(ma, ur, 'attendance', requestedAttSub).view;
+          const resolvedAttSub = resolveAttendanceSubTab(canAttSub ? requestedAttSub : 'my_attendance');
+          storePendingModuleFilter('attendance', {
+            tab: resolvedAttSub,
+            filter: filterParam,
+            requestId: requestIdParam,
+            q: qParam
+          });
+          handleTabChangeRef.current('attendance', resolvedAttSub, parsed.search);
+          return true;
+        }
+
+        if (mapped === 'field_force') {
+          const requestedFfSub = subParam || 'task_manager';
+          const canFfSub = getSubItemPermissions(ma, ur, 'field_force', requestedFfSub).view;
+          const resolvedFfSub = resolveFieldForceSubTab(canFfSub ? requestedFfSub : 'mobile_dashboard');
+          storePendingModuleFilter('field_force', {
+            tab: resolvedFfSub,
+            taskId: taskIdParam,
+            complaintId: complaintIdParam,
+            q: qParam,
+            filter: filterParam
+          });
+          handleTabChangeRef.current('field_force', resolvedFfSub, parsed.search);
+          return true;
+        }
+
+        if (mapped === 'party') {
+          const pSub = subParam || 's00';
+          storePendingModuleFilter('party', {
+            stage: pSub,
+            partyId: partyIdParam,
+            q: qParam
+          });
+          handleTabChangeRef.current('party', pSub, parsed.search);
+          return true;
+        }
+
+        if (mapped === 'workplace') {
+          const wfSub = subParam || 'tracker';
+          storePendingModuleFilter('workplace', {
+            tab: wfSub,
+            instanceId: instanceIdParam,
+            q: qParam,
+            filter: filterParam
+          });
+          handleTabChangeRef.current('workplace', wfSub, parsed.search);
+          return true;
+        }
+
+        handleTabChangeRef.current(mapped, subParam || null, parsed.search);
+        return true;
       } catch {}
       return false;
     };
+
+    navigateFromRawUrlRef.current = navigateFromRawUrl;
 
     const consumePendingNotificationRoute = (route = '') => {
       let pending = '';
@@ -4280,13 +4555,17 @@ export default function CRMContainer({
           window.localStorage.removeItem('spc_pending_notification_route');
         }
       } catch {}
-      navigateFromRawUrl(route || pending);
+      const target = route || pending;
+      if (target) {
+        navigateFromRawUrl(target);
+      }
     };
 
     consumePendingNotificationRoute();
     const retryTimers = [
       window.setTimeout(consumePendingNotificationRoute, 700),
-      window.setTimeout(consumePendingNotificationRoute, 2000)
+      window.setTimeout(consumePendingNotificationRoute, 2000),
+      window.setTimeout(consumePendingNotificationRoute, 4500)
     ];
 
     const onNativeRoute = (e) => {
@@ -4756,23 +5035,26 @@ export default function CRMContainer({
     configMasterSubTab,
   ]);
 
-  // Seamless cross-module navigation directly to Lead profile & table
+  // Seamless cross-module navigation directly to Lead profile & table (permission-aware)
   const handleNavigateToLead = (lead) => {
     if (!lead) return;
-    const targetStage = getStageFromStatus(lead.status);
-
-    const params = new URLSearchParams();
-    if (targetStage && targetStage !== 'all') {
-      params.set('stage', targetStage);
-      localStorage.setItem('crmActiveStage', targetStage);
-    } else {
-      params.set('stage', 'all');
-      localStorage.removeItem('crmActiveStage');
+    const stageCode = mapLeadStatusToStageCode(lead.status);
+    const query = lead.lead_ref_id || lead.phone || lead.name || '';
+    const url = buildNotificationUrl('/leads', {
+      stage: stageCode,
+      leadId: lead.id || '',
+      q: query,
+      filter: 'followup'
+    });
+    if (navigateFromRawUrlRef.current?.(url)) {
+      setShowNotifications(false);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+      return;
     }
 
-    const queryString = params.toString() ? `?${params.toString()}` : '';
-    window.history.pushState(null, '', `/leads${queryString}`);
-
+    const targetStage = getStageFromStatus(lead.status);
     setLeadsFilterStage(targetStage);
     setActiveTab('leads');
     setVisitedTabs(prev => {
@@ -4780,10 +5062,7 @@ export default function CRMContainer({
       next.add('leads');
       return next;
     });
-
-    const query = lead.lead_ref_id || lead.phone || lead.name || '';
     setActiveSearchQuery(query);
-
     setPendingLeadToOpen(lead);
     setShowNotifications(false);
 
@@ -4861,19 +5140,21 @@ export default function CRMContainer({
     window.location.href = '/auth/logout';
   };
 
-  // Comprehensive Follow-up categorization: All, Yesterday, Today, Tomorrow, Overdue, Upcoming
+  // Comprehensive Follow-up categorization strictly in IST (Asia/Kolkata): All, Yesterday, Today, Tomorrow, Overdue, Upcoming
   const categorizedFollowUps = React.useMemo(() => {
     if (!leads || leads.length === 0) {
       return { all: [], yesterday: [], today: [], tomorrow: [], overdue: [], upcoming: [] };
     }
-    
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+
+    const todayISTStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const todayStart = new Date(`${todayISTStr}T00:00:00+05:30`).getTime();
     const todayEnd = todayStart + 24 * 60 * 60 * 1000 - 1;
     const yesterdayStart = todayStart - 24 * 60 * 60 * 1000;
     const yesterdayEnd = todayStart - 1;
     const tomorrowStart = todayEnd + 1;
     const tomorrowEnd = tomorrowStart + 24 * 60 * 60 * 1000 - 1;
+
+    const closedKeywords = ['converted', 'closed', 'order received', 'won', 'lost', 'dropped', 'junk', 'transfer to party', 'not interested'];
 
     const all = [];
     const yesterday = [];
@@ -4886,7 +5167,11 @@ export default function CRMContainer({
       if (!lead.follow_up_date) return;
 
       const statusLower = (lead.status || '').toLowerCase();
-      if (['converted', 'closed', 'order received', 'won', 'lost'].some(keyword => statusLower.includes(keyword))) {
+      if (closedKeywords.some(keyword => statusLower.includes(keyword))) {
+        return;
+      }
+
+      if (!getLeadStageAccess({ role: userRole, module_access: moduleAccess }, lead.status).view) {
         return;
       }
 
@@ -4924,7 +5209,7 @@ export default function CRMContainer({
     upcoming.sort((a, b) => new Date(b.follow_up_date).getTime() - new Date(a.follow_up_date).getTime());
 
     return { all, yesterday, today, tomorrow, overdue, upcoming };
-  }, [leads]);
+  }, [leads, userRole, moduleAccess]);
 
   // Filtered follow-ups based on selected tab and search query
   const filteredNotificationList = React.useMemo(() => {
@@ -4954,14 +5239,14 @@ export default function CRMContainer({
   const groupedFollowUpsByDate = React.useMemo(() => {
     const groups = new Map();
     
+    const istDateKeyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+    const istDateDisplayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata' });
+
     filteredNotificationList.forEach(lead => {
       const d = new Date(lead.follow_up_date);
       if (isNaN(d.getTime())) return;
-      const day = String(d.getDate()).padStart(2, '0');
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const year = d.getFullYear();
-      const dateKey = `${year}-${month}-${day}`;
-      const displayDate = `${day}/${month}/${year}`;
+      const dateKey = istDateKeyFmt.format(d);
+      const displayDate = istDateDisplayFmt.format(d);
 
       if (!groups.has(dateKey)) {
         let label = displayDate;
@@ -5042,9 +5327,9 @@ export default function CRMContainer({
     });
   };
 
-  // Calculate due follow-ups (overdue + today) for alerts & notifications
+  // Calculate due follow-ups (only actionable Today + Overdue for Bell count & alerts; future dates remain browsable inside the drawer)
   const dueFollowUps = React.useMemo(() => {
-    return categorizedFollowUps.all;
+    return [...categorizedFollowUps.today, ...categorizedFollowUps.overdue];
   }, [categorizedFollowUps]);
 
   const prevDueCount = useRef(dueFollowUps.length);
@@ -5287,6 +5572,9 @@ export default function CRMContainer({
       const broadcasts = Array.isArray(res.broadcastAlerts) ? res.broadcastAlerts : [];
       const plannerItems = Array.isArray(res.taskPlannerAlerts) ? res.taskPlannerAlerts : [];
       const orderCalls = Array.isArray(res.orderDeskAlerts) ? res.orderDeskAlerts : [];
+      const approvals = Array.isArray(res.attendanceApprovals) ? res.attendanceApprovals : [];
+      const orderPipeline = Array.isArray(res.orderPipelineAlerts) ? res.orderPipelineAlerts : [];
+      const workflowSla = Array.isArray(res.workflowSlaAlerts) ? res.workflowSlaAlerts : [];
 
       setUserDelegationTasks(current => sameAlertItems(current, tasks) ? current : tasks);
       setUserChecklistSlots(current => sameAlertItems(current, slots) ? current : slots);
@@ -5295,6 +5583,9 @@ export default function CRMContainer({
       setUserBroadcastAlerts(broadcasts);
       setUserTaskPlannerAlerts(current => sameAlertItems(current, plannerItems) ? current : plannerItems);
       setUserOrderDeskAlerts(current => sameAlertItems(current, orderCalls) ? current : orderCalls);
+      setUserAttendanceApprovals(current => sameAlertItems(current, approvals) ? current : approvals);
+      setUserOrderPipelineAlerts(current => sameAlertItems(current, orderPipeline) ? current : orderPipeline);
+      setUserWorkflowSlaAlerts(current => sameAlertItems(current, workflowSla) ? current : workflowSla);
 
       const { storageKey, keys: dailyLedger } = readDailyAlertLedger();
       const isInitialSync = !initialAlertSyncFinishedRef.current;
@@ -5869,14 +6160,9 @@ export default function CRMContainer({
       <aside 
         ref={sidebarRef}
         className={`sidebar spc-sidebar ${isSidebarOpen ? 'open' : ''} ${isSidebarCollapsed ? 'collapsed' : ''}`}
-        onScroll={(e) => {
-          const scrolled = e.currentTarget.scrollTop > 35;
-          if (scrolled !== isSidebarScrolled) {
-            setIsSidebarScrolled(scrolled);
-          }
-        }}
+        onScroll={(e) => updateSidebarScrollState(e.currentTarget)}
       >
-        <div className="sidebar-header" style={{ display: 'flex', justifyContent: isSidebarCollapsed ? 'center' : 'space-between', alignItems: 'center', position: 'relative', padding: isSidebarCollapsed ? '1rem 0.5rem' : '0.9rem 1rem', borderBottom: '1px solid var(--border-light)' }}>
+        <div ref={sidebarHeaderRef} className="sidebar-header" style={{ display: 'flex', justifyContent: isSidebarCollapsed ? 'center' : 'space-between', alignItems: 'center', position: 'relative', padding: isSidebarCollapsed ? '1rem 0.5rem' : '0.9rem 1rem', borderBottom: '1px solid var(--border-light)' }}>
           <div 
             onClick={() => { if (isSidebarCollapsed) setIsSidebarCollapsed(false); }}
             style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', overflow: 'hidden', minWidth: 0, cursor: isSidebarCollapsed ? 'pointer' : 'default', justifyContent: isSidebarCollapsed ? 'center' : 'flex-start', width: isSidebarCollapsed ? '100%' : 'auto' }}
@@ -5982,9 +6268,10 @@ export default function CRMContainer({
           ref={navListRef}
           className="nav-list"
           onScroll={(e) => {
-            const scrolled = e.currentTarget.scrollTop > 35;
-            if (scrolled !== isSidebarScrolled) {
-              setIsSidebarScrolled(scrolled);
+            if (sidebarRef.current && sidebarRef.current.scrollTop > 0) {
+              updateSidebarScrollState(sidebarRef.current);
+            } else {
+              updateSidebarScrollState(e.currentTarget);
             }
           }}
         >
@@ -6004,8 +6291,9 @@ export default function CRMContainer({
                 borderBottom: isSidebarScrolled ? '1px solid var(--border-light)' : 'none',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                width: isSidebarCollapsed ? 'auto' : '100%',
+                gap: isSidebarScrolled && !isSidebarCollapsed ? '0.35rem' : '0.45rem',
+                width: isSidebarCollapsed ? 'auto' : (isSidebarScrolled ? 'calc(100% + 0.7rem)' : '100%'),
+                maxWidth: isSidebarCollapsed ? 'none' : (isSidebarScrolled ? 'calc(100% + 0.7rem)' : '100%'),
                 boxSizing: 'border-box'
               }}
             >
@@ -6024,9 +6312,9 @@ export default function CRMContainer({
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.35rem',
+                    gap: '0.28rem',
                     cursor: 'pointer',
-                    padding: '0.2rem 0.45rem',
+                    padding: '0.18rem 0.38rem',
                     borderRadius: '8px',
                     background: 'var(--bg-main, rgba(0,0,0,0.03))',
                     border: '1px solid var(--border-light)',
@@ -6035,9 +6323,9 @@ export default function CRMContainer({
                   }}
                 >
                   <div style={{
-                    width: '22px',
-                    height: '22px',
-                    borderRadius: '6px',
+                    width: '20px',
+                    height: '20px',
+                    borderRadius: '5px',
                     background: '#ffffff',
                     padding: '1px',
                     display: 'flex',
@@ -6053,20 +6341,21 @@ export default function CRMContainer({
                       style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
                     />
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.8rem', color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>SPC</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.22rem' }}>
+                    <span style={{ fontWeight: 800, fontSize: '0.76rem', color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1 }}>SPC</span>
                     <span
                       suppressHydrationWarning
                       style={{
-                        fontSize: '0.58rem',
+                        fontSize: '0.56rem',
                         fontWeight: 700,
                         color: 'var(--accent-color)',
                         background: 'var(--nav-active-bg)',
-                        padding: '0.05rem 0.35rem',
+                        padding: '0.04rem 0.3rem',
                         borderRadius: '9999px',
                         border: '1px solid rgba(37, 99, 235, 0.2)',
-                        letterSpacing: '0.02em',
-                        whiteSpace: 'nowrap'
+                        letterSpacing: '0.01em',
+                        whiteSpace: 'nowrap',
+                        lineHeight: 1.25
                       }}
                     >
                       v{pkg.version || '1.0.584'}
@@ -6089,21 +6378,22 @@ export default function CRMContainer({
                   borderRight: isSidebarScrolled && !isSidebarCollapsed && activeTab !== 'home' ? '1px solid var(--border-light)' : 'none',
                   borderBottom: isSidebarScrolled && !isSidebarCollapsed && activeTab !== 'home' ? '1px solid var(--border-light)' : 'none',
                   borderLeft: activeTab === 'home' ? '3px solid #2563eb' : (isSidebarScrolled && !isSidebarCollapsed ? '1px solid var(--border-light)' : 'none'),
-                  width: '100%', 
-                  flex: 1,
+                  width: isSidebarScrolled && !isSidebarCollapsed ? 'auto' : '100%',
+                  flex: '1 1 0%',
+                  minWidth: 0,
                   textAlign: 'left', 
                   cursor: 'pointer', 
                   fontFamily: 'inherit', 
                   display: 'flex', 
                   alignItems: 'center', 
-                  gap: isSidebarScrolled && !isSidebarCollapsed ? '0.5rem' : '0.75rem',
-                  padding: isSidebarCollapsed ? '0' : (isSidebarScrolled ? '0.35rem 0.6rem' : undefined),
+                  gap: isSidebarScrolled && !isSidebarCollapsed ? '0.4rem' : '0.75rem',
+                  padding: isSidebarCollapsed ? '0' : (isSidebarScrolled ? '0.3rem 0.45rem' : undefined),
                   marginBottom: '0',
                   borderRadius: isSidebarScrolled ? '8px' : undefined
                 }}
               >
                 {renderNavIconBadge(<Home size={18} />, '#2563eb')}
-                <span style={{ fontWeight: activeTab === 'home' ? 700 : 500, fontSize: isSidebarScrolled ? '0.88rem' : undefined }}>Home</span>
+                <span style={{ fontWeight: activeTab === 'home' ? 700 : 500, fontSize: isSidebarScrolled ? '0.84rem' : undefined }}>Home</span>
               </button>
 
               {/* Scrolled Collapse Toggle on right */}
@@ -8502,7 +8792,12 @@ export default function CRMContainer({
                   {activeTab === 'joining' && 'Joining Process'}
                   {activeTab === 'attendance' && 'Smart Attendance & Regularization'}
                   {activeTab === 'checklist' && 'Smart Checklist Management'}
-                  {activeTab === 'delegation' && 'Employee-to-Employee Task Delegation'}
+                  {activeTab === 'delegation' && (
+                    delegationSubTab === 'to_me' ? 'Delegation — Tasks To Me' :
+                    delegationSubTab === 'by_me' ? 'Delegation — Tasks By Me' :
+                    delegationSubTab === 'all' ? 'Delegation — Team Task Board' :
+                    'Delegation — Executive Dashboard'
+                  )}
                   {activeTab === 'field_force' && 'Field Force System'}
                   {activeTab === 'registration' && 'Lead Registration'}
                   {activeTab === 'report' && 'Lead Registered Report'}
@@ -8684,7 +8979,7 @@ export default function CRMContainer({
             {/* Notifications Button (Square Button Box) */}
             <div style={{ position: 'relative', flexShrink: 0 }} ref={notificationMenuRef}>
               {(() => {
-                const totalAlertCount = (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0);
+                const totalAlertCount = (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0);
                 return (
                   <button
                     type="button"
@@ -8713,14 +9008,14 @@ export default function CRMContainer({
                       <div style={{
                         position: 'absolute',
                         top: '-5px',
-                        right: '-5px',
+                        right: totalAlertCount > 999 ? '-7px' : '-5px',
                         backgroundColor: '#ef4444',
                         color: '#ffffff',
-                        fontSize: '0.58rem',
+                        fontSize: totalAlertCount > 999 ? '0.54rem' : '0.58rem',
                         fontWeight: 800,
                         minWidth: '16px',
                         height: '16px',
-                        padding: '0 4px',
+                        padding: '0 4.5px',
                         borderRadius: '9999px',
                         display: 'flex',
                         alignItems: 'center',
@@ -8729,9 +9024,10 @@ export default function CRMContainer({
                         boxShadow: '0 0 10px rgba(239, 68, 68, 0.45)',
                         pointerEvents: 'none',
                         lineHeight: 1,
-                        whiteSpace: 'nowrap'
+                        whiteSpace: 'nowrap',
+                        zIndex: 2
                       }}>
-                        {totalAlertCount > 99 ? '99+' : totalAlertCount}
+                        {totalAlertCount}
                       </div>
                     )}
                   </button>
@@ -8779,7 +9075,7 @@ export default function CRMContainer({
                         padding: '0.2rem 0.6rem',
                         borderRadius: '9999px'
                       }}>
-                        {(dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0)} Total
+                        {(dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0)} Total
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -8859,11 +9155,14 @@ export default function CRMContainer({
                     overflowX: 'auto'
                   }}>
                     {[
-                      { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) },
+                      { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) },
+                      { id: 'approvals', label: 'Approvals', Icon: UserCheck, count: userAttendanceApprovals.length },
                       { id: 'checklist', label: 'Checklist', Icon: CheckSquare, count: userChecklistSlots.length },
                       { id: 'delegation', label: 'Delegation', Icon: Target, count: userDelegationTasks.length },
                       { id: 'task_planner', label: 'Planner', Icon: CalendarCheck, count: userTaskPlannerAlerts.length },
                       { id: 'order_desk', label: 'Order Desk', Icon: Package, count: userOrderDeskAlerts.length },
+                      { id: 'order_sla', label: 'Orders SLA', Icon: Truck, count: userOrderPipelineAlerts.length },
+                      { id: 'workflows', label: 'Workflows', Icon: GitMerge, count: userWorkflowSlaAlerts.length },
                       { id: 'leads', label: 'Leads', Icon: PhoneCall, count: dueFollowUps.length },
                       { id: 'recruiter', label: 'Recruiter', Icon: Users, count: userRecruiterAlerts.length },
                       { id: 'complaints', label: 'Complaints', Icon: AlertTriangle, count: userComplaintAlerts.length },
@@ -9397,11 +9696,18 @@ export default function CRMContainer({
                         userRecruiterAlerts.map(item => (
                           <div
                             key={item.id}
-                            onClick={() => { setActiveTab('recruiter'); setShowNotifications(false); }}
+                            onClick={() => {
+                              const url = item.url || buildNotificationUrl('/recruiter', {
+                                stage: item.current_stage || 'S02',
+                                ...(item.position_id ? { positionId: item.position_id } : { candidateId: item.id }),
+                                q: item.candidate_code || item.name || ''
+                              });
+                              navigateFromRawUrlRef.current?.(url);
+                            }}
                             style={{
                               padding: '0.75rem 0.85rem',
                               borderRadius: '10px',
-                              border: '1px solid var(--border-light)',
+                              border: item.type === 'sla_breached' ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-light)',
                               backgroundColor: 'var(--bg-primary)',
                               display: 'flex',
                               flexDirection: 'column',
@@ -9412,11 +9718,27 @@ export default function CRMContainer({
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: item.type === 'joining' ? '#10b981' : '#3b82f6' }}>
-                                {item.type === 'joining' ? '🎉 JOINING DUE' : '👥 INTERVIEW DUE'}
+                              <span style={{
+                                fontSize: '0.75rem',
+                                fontWeight: 800,
+                                color: item.type === 'joining'
+                                  ? '#10b981'
+                                  : item.type === 'sla_breached'
+                                    ? '#ef4444'
+                                    : item.type === 'sla_warning'
+                                      ? '#d97706'
+                                      : '#3b82f6'
+                              }}>
+                                {item.type === 'joining'
+                                  ? '🎉 JOINING DUE'
+                                  : item.type === 'sla_breached'
+                                    ? `🔴 ${item.current_stage || ''} SLA DELAYED`
+                                    : item.type === 'sla_warning'
+                                      ? `⏳ ${item.current_stage || ''} SLA DUE SOON`
+                                      : '👥 INTERVIEW DUE'}
                               </span>
                               <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)' }}>
-                                #{item.candidate_code}
+                                {item.current_stage || ''} • #{item.candidate_code}
                               </span>
                             </div>
                             <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
@@ -9427,19 +9749,23 @@ export default function CRMContainer({
                             </div>
                             {item.interviewer_name && (
                               <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                                Interviewer: {item.interviewer_name}
+                                Owner: {item.interviewer_name}
                               </div>
                             )}
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.2rem' }}>
                               <span style={{ fontSize: '0.72rem', color: 'var(--accent-color)', fontWeight: 600 }}>
-                                📅 {item.scheduled_date ? new Date(item.scheduled_date).toLocaleDateString('en-IN') : 'Scheduled'}
+                                📅 {item.scheduled_date ? new Date(item.scheduled_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Scheduled'}
                               </span>
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setActiveTab('recruiter');
-                                  setShowNotifications(false);
+                                  const url = item.url || buildNotificationUrl('/recruiter', {
+                                    stage: item.current_stage || 'S02',
+                                    ...(item.position_id ? { positionId: item.position_id } : { candidateId: item.id }),
+                                    q: item.candidate_code || item.name || ''
+                                  });
+                                  navigateFromRawUrlRef.current?.(url);
                                 }}
                                 style={{
                                   padding: '0.35rem 0.8rem',
@@ -9455,7 +9781,7 @@ export default function CRMContainer({
                                   gap: '0.25rem'
                                 }}
                               >
-                                <span>View Candidate</span>
+                                <span>{item.position_id ? 'Open Position' : 'View Candidate'}</span>
                                 <ChevronRight size={13} />
                               </button>
                             </div>
@@ -9479,9 +9805,14 @@ export default function CRMContainer({
                           <div
                             key={ticket.id}
                             onClick={() => {
-                              setActiveTab('channel_ops');
-                              setChannelOpsSubTab('complaints');
-                              setShowNotifications(false);
+                              const url = buildNotificationUrl('/channel_ops', {
+                                tab: 'complaints',
+                                stage: ticket.stage_id || 'C01',
+                                complaintId: ticket.id,
+                                ticket: ticket.ticket_number || '',
+                                filter: ticket.is_breached ? 'sla_breached' : 'open'
+                              });
+                              navigateFromRawUrlRef.current?.(url);
                             }}
                             style={{
                               padding: '0.75rem 0.85rem',
@@ -9526,9 +9857,14 @@ export default function CRMContainer({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setActiveTab('channel_ops');
-                                  setChannelOpsSubTab('complaints');
-                                  setShowNotifications(false);
+                                  const url = buildNotificationUrl('/channel_ops', {
+                                    tab: 'complaints',
+                                    stage: ticket.stage_id || 'C01',
+                                    complaintId: ticket.id,
+                                    ticket: ticket.ticket_number || '',
+                                    filter: ticket.is_breached ? 'sla_breached' : 'open'
+                                  });
+                                  navigateFromRawUrlRef.current?.(url);
                                 }}
                                 style={{
                                   padding: '0.35rem 0.8rem',
@@ -9568,8 +9904,14 @@ export default function CRMContainer({
                           <div
                             key={`tp_tab_${tp.id}`}
                             onClick={() => {
-                              setActiveTab('task_planner');
-                              setShowNotifications(false);
+                              const url = buildNotificationUrl('/task_planner', {
+                                tab: 'day',
+                                date: tp.planned_date || '',
+                                itemId: tp.id,
+                                q: tp.title || '',
+                                filter: tp.is_overdue ? 'overdue' : 'pending'
+                              });
+                              navigateFromRawUrlRef.current?.(url);
                             }}
                             style={{
                               padding: '0.75rem 0.85rem',
@@ -9625,9 +9967,13 @@ export default function CRMContainer({
                           <div
                             key={`ord_tab_${ord.id}`}
                             onClick={() => {
-                              setActiveTab('channel_ops');
-                              setChannelOpsSubTab('order_followup');
-                              setShowNotifications(false);
+                              const url = buildNotificationUrl('/channel_ops', {
+                                tab: 'order_followup',
+                                partyId: ord.party_id || '',
+                                q: ord.party_name || '',
+                                filter: 'due_today'
+                              });
+                              navigateFromRawUrlRef.current?.(url);
                             }}
                             style={{
                               padding: '0.75rem 0.85rem',
@@ -9663,6 +10009,149 @@ export default function CRMContainer({
                                 📞 {ord.party_mobile}
                               </div>
                             )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB CONTENT: ATTENDANCE APPROVALS */}
+                  {notifMainTab === 'approvals' && (
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                      {userAttendanceApprovals.length === 0 ? (
+                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                          <UserCheck size={28} style={{ opacity: 0.4, color: '#10b981' }} />
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>No Pending Approvals!</span>
+                          <span style={{ fontSize: '0.78rem' }}>All team Leave &amp; Missing Punch requests are clear.</span>
+                        </div>
+                      ) : (
+                        userAttendanceApprovals.map(apr => (
+                          <div
+                            key={apr.id}
+                            onClick={() => navigateFromRawUrlRef.current?.(apr.url)}
+                            style={{
+                              padding: '0.75rem 0.85rem',
+                              borderRadius: '10px',
+                              border: '1px solid var(--border-light)',
+                              backgroundColor: 'var(--bg-primary)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.35rem',
+                              cursor: 'pointer',
+                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.74rem', fontWeight: 800, color: apr.type === 'leave' ? '#7c3aed' : '#d97706' }}>
+                                {apr.type === 'leave' ? '🏖️ LEAVE APPROVAL' : '⏱️ MISSING PUNCH'}
+                              </span>
+                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)' }}>
+                                {apr.date_label}
+                              </span>
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                              {apr.emp_name}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                              {apr.subtitle}
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.15rem' }}>
+                              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--accent-color)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                                Review Request <ChevronRight size={13} />
+                              </span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB CONTENT: ORDER PIPELINE SLA */}
+                  {notifMainTab === 'order_sla' && (
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                      {userOrderPipelineAlerts.length === 0 ? (
+                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                          <Truck size={28} style={{ opacity: 0.4, color: '#10b981' }} />
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Order Pipeline On Track!</span>
+                          <span style={{ fontSize: '0.78rem' }}>No S01–S12 order stages are near or past SLA.</span>
+                        </div>
+                      ) : (
+                        userOrderPipelineAlerts.map(ord => (
+                          <div
+                            key={`ord_sla_${ord.id}`}
+                            onClick={() => navigateFromRawUrlRef.current?.(ord.url)}
+                            style={{
+                              padding: '0.75rem 0.85rem',
+                              borderRadius: '10px',
+                              border: ord.is_breached ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-light)',
+                              backgroundColor: 'var(--bg-primary)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.35rem',
+                              cursor: 'pointer',
+                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.74rem', fontWeight: 800, color: ord.is_breached ? '#ef4444' : '#d97706' }}>
+                                {ord.is_breached ? `🚨 ${ord.stage_id} SLA BREACHED` : `⏳ ${ord.stage_id} SLA DUE SOON`}
+                              </span>
+                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)' }}>
+                                #{ord.order_number}
+                              </span>
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                              {ord.title}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                              {ord.subtitle}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB CONTENT: WORKFLOWS SLA */}
+                  {notifMainTab === 'workflows' && (
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                      {userWorkflowSlaAlerts.length === 0 ? (
+                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                          <GitMerge size={28} style={{ opacity: 0.4, color: '#10b981' }} />
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Workflows On Schedule!</span>
+                          <span style={{ fontSize: '0.78rem' }}>No custom workflow instances are overdue.</span>
+                        </div>
+                      ) : (
+                        userWorkflowSlaAlerts.map(wf => (
+                          <div
+                            key={`wf_sla_${wf.id}`}
+                            onClick={() => navigateFromRawUrlRef.current?.(wf.url)}
+                            style={{
+                              padding: '0.75rem 0.85rem',
+                              borderRadius: '10px',
+                              border: wf.is_breached ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-light)',
+                              backgroundColor: 'var(--bg-primary)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.35rem',
+                              cursor: 'pointer',
+                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.74rem', fontWeight: 800, color: wf.is_breached ? '#ef4444' : '#d97706' }}>
+                                {wf.is_breached ? '🚨 WORKFLOW OVERDUE' : '⏳ WORKFLOW DUE SOON'}
+                              </span>
+                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)' }}>
+                                {wf.instance_code}
+                              </span>
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                              {wf.stage_name}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                              {wf.subtitle}
+                            </div>
                           </div>
                         ))
                       )}
@@ -9878,12 +10367,19 @@ export default function CRMContainer({
                             {userRecruiterAlerts.slice(0, 3).map(item => (
                               <div
                                 key={`all_rec_${item.id}`}
-                                onClick={() => { setActiveTab('recruiter'); setShowNotifications(false); }}
+                                onClick={() => {
+                                  const url = item.url || buildNotificationUrl('/recruiter', {
+                                    stage: item.current_stage || 'S02',
+                                    ...(item.position_id ? { positionId: item.position_id } : { candidateId: item.id }),
+                                    q: item.candidate_code || item.name || ''
+                                  });
+                                  navigateFromRawUrlRef.current?.(url);
+                                }}
                                 style={{
                                   padding: '0.5rem 0.75rem',
                                   borderRadius: '8px',
                                   backgroundColor: 'var(--bg-primary)',
-                                  border: '1px solid var(--border-light)',
+                                  border: item.type === 'sla_breached' ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
                                   cursor: 'pointer',
                                   display: 'flex',
                                   alignItems: 'center',
@@ -9898,8 +10394,33 @@ export default function CRMContainer({
                                     ({item.position_title})
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.1rem 0.35rem', borderRadius: '4px', backgroundColor: item.type === 'joining' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(59, 130, 246, 0.15)', color: item.type === 'joining' ? '#10b981' : '#3b82f6' }}>
-                                  {item.type === 'joining' ? 'Joining' : 'Interview'}
+                                <span style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  padding: '0.1rem 0.35rem',
+                                  borderRadius: '4px',
+                                  backgroundColor: item.type === 'joining'
+                                    ? 'rgba(16, 185, 129, 0.15)'
+                                    : item.type === 'sla_breached'
+                                      ? 'rgba(239, 68, 68, 0.15)'
+                                      : item.type === 'sla_warning'
+                                        ? 'rgba(245, 158, 11, 0.15)'
+                                        : 'rgba(59, 130, 246, 0.15)',
+                                  color: item.type === 'joining'
+                                    ? '#10b981'
+                                    : item.type === 'sla_breached'
+                                      ? '#ef4444'
+                                      : item.type === 'sla_warning'
+                                        ? '#d97706'
+                                        : '#3b82f6'
+                                }}>
+                                  {item.type === 'joining'
+                                    ? 'Joining'
+                                    : item.type === 'sla_breached'
+                                      ? `${item.current_stage || ''} SLA`
+                                      : item.type === 'sla_warning'
+                                        ? `${item.current_stage || ''} Due`
+                                        : 'Interview'}
                                 </span>
                               </div>
                             ))}
@@ -9927,7 +10448,16 @@ export default function CRMContainer({
                             {userComplaintAlerts.slice(0, 3).map(ticket => (
                               <div
                                 key={`all_cmp_${ticket.id}`}
-                                onClick={() => { setActiveTab('channel_ops'); setChannelOpsSubTab('complaints'); setShowNotifications(false); }}
+                                onClick={() => {
+                                  const url = buildNotificationUrl('/channel_ops', {
+                                    tab: 'complaints',
+                                    stage: ticket.stage_id || 'C01',
+                                    complaintId: ticket.id,
+                                    ticket: ticket.ticket_number || '',
+                                    filter: ticket.is_breached ? 'sla_breached' : 'open'
+                                  });
+                                  navigateFromRawUrlRef.current?.(url);
+                                }}
                                 style={{
                                   padding: '0.5rem 0.75rem',
                                   borderRadius: '8px',
@@ -9976,7 +10506,16 @@ export default function CRMContainer({
                             {userTaskPlannerAlerts.slice(0, 3).map(tp => (
                               <div
                                 key={`all_tp_${tp.id}`}
-                                onClick={() => { setActiveTab('task_planner'); setShowNotifications(false); }}
+                                onClick={() => {
+                                  const url = buildNotificationUrl('/task_planner', {
+                                    tab: 'day',
+                                    date: tp.planned_date || '',
+                                    itemId: tp.id,
+                                    q: tp.title || '',
+                                    filter: tp.is_overdue ? 'overdue' : 'pending'
+                                  });
+                                  navigateFromRawUrlRef.current?.(url);
+                                }}
                                 style={{
                                   padding: '0.5rem 0.75rem',
                                   borderRadius: '8px',
@@ -10025,7 +10564,15 @@ export default function CRMContainer({
                             {userOrderDeskAlerts.slice(0, 3).map(ord => (
                               <div
                                 key={`all_ord_${ord.id}`}
-                                onClick={() => { setActiveTab('channel_ops'); setChannelOpsSubTab('order_followup'); setShowNotifications(false); }}
+                                onClick={() => {
+                                  const url = buildNotificationUrl('/channel_ops', {
+                                    tab: 'order_followup',
+                                    partyId: ord.party_id || '',
+                                    q: ord.party_name || '',
+                                    filter: 'due_today'
+                                  });
+                                  navigateFromRawUrlRef.current?.(url);
+                                }}
                                 style={{
                                   padding: '0.5rem 0.75rem',
                                   borderRadius: '8px',
@@ -10049,6 +10596,153 @@ export default function CRMContainer({
                                 </div>
                                 <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ord.is_overdue ? '#d97706' : '#059669' }}>
                                   {ord.frequency_type}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Section 8: Attendance HOD Approvals */}
+                      {userAttendanceApprovals.length > 0 && (
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#7c3aed', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                              ⏱️ Attendance Approvals ({userAttendanceApprovals.length})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => navigateFromRawUrlRef.current?.('/attendance?tab=approvals')}
+                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                            >
+                              <span>Review</span>
+                              <ChevronRight size={13} />
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            {userAttendanceApprovals.slice(0, 3).map(apr => (
+                              <div
+                                key={`all_apr_${apr.id}`}
+                                onClick={() => navigateFromRawUrlRef.current?.(apr.url)}
+                                style={{
+                                  padding: '0.5rem 0.75rem',
+                                  borderRadius: '8px',
+                                  backgroundColor: 'var(--bg-primary)',
+                                  border: '1px solid var(--border-light)',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between'
+                                }}
+                              >
+                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    {apr.emp_name}
+                                  </span>
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                    {apr.subtitle}
+                                  </span>
+                                </div>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: apr.type === 'leave' ? '#7c3aed' : '#d97706' }}>
+                                  {apr.type === 'leave' ? 'Leave' : 'Punch'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Section 9: Order Pipeline SLA */}
+                      {userOrderPipelineAlerts.length > 0 && (
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                              🚚 Order Pipeline SLA ({userOrderPipelineAlerts.length})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => navigateFromRawUrlRef.current?.('/channel_ops?tab=order_pipeline')}
+                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                            >
+                              <span>Go to Pipeline</span>
+                              <ChevronRight size={13} />
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            {userOrderPipelineAlerts.slice(0, 3).map(ord => (
+                              <div
+                                key={`all_ord_sla_${ord.id}`}
+                                onClick={() => navigateFromRawUrlRef.current?.(ord.url)}
+                                style={{
+                                  padding: '0.5rem 0.75rem',
+                                  borderRadius: '8px',
+                                  backgroundColor: 'var(--bg-primary)',
+                                  border: ord.is_breached ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between'
+                                }}
+                              >
+                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    #{ord.order_number}
+                                  </span>
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                    {ord.subtitle}
+                                  </span>
+                                </div>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ord.is_breached ? '#ef4444' : '#d97706' }}>
+                                  {ord.is_breached ? 'Breached' : 'Due Soon'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Section 10: Custom Workflows SLA */}
+                      {userWorkflowSlaAlerts.length > 0 && (
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                              ⚙️ Workflow SLA ({userWorkflowSlaAlerts.length})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => navigateFromRawUrlRef.current?.('/workplace?tab=tracker')}
+                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                            >
+                              <span>Go to Tracker</span>
+                              <ChevronRight size={13} />
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            {userWorkflowSlaAlerts.slice(0, 3).map(wf => (
+                              <div
+                                key={`all_wf_${wf.id}`}
+                                onClick={() => navigateFromRawUrlRef.current?.(wf.url)}
+                                style={{
+                                  padding: '0.5rem 0.75rem',
+                                  borderRadius: '8px',
+                                  backgroundColor: 'var(--bg-primary)',
+                                  border: wf.is_breached ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between'
+                                }}
+                              >
+                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    {wf.instance_code}
+                                  </span>
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                    {wf.stage_name}
+                                  </span>
+                                </div>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: wf.is_breached ? '#ef4444' : '#d97706' }}>
+                                  {wf.is_breached ? 'Overdue' : 'Due Soon'}
                                 </span>
                               </div>
                             ))}
@@ -10824,7 +11518,7 @@ export default function CRMContainer({
               {/* Employee-to-Employee Task Delegation */}
               <KeepAliveTab 
                 isActive={activeTab === 'delegation'} 
-                isVisited={isTabPermitted('delegation', moduleAccess, userRole) && visitedTabs.has('delegation')}
+                isVisited={isTabPermitted('delegation', moduleAccess, userRole) && (visitedTabs.has('delegation') || activeTab === 'delegation')}
               >
                 <ErrorBoundary>
                   <DelegationTaskModule 
@@ -11583,6 +12277,18 @@ export default function CRMContainer({
                     handleNavigateToDelegationTask(activeCornerToast.rawItem);
                   } else if (activeCornerToast.type === 'lead' && activeCornerToast.rawItem) {
                     handleNavigateToLead(activeCornerToast.rawItem);
+                  } else if (activeCornerToast.type === 'recruiter' && activeCornerToast.rawItem) {
+                    const r = activeCornerToast.rawItem;
+                    navigateFromRawUrlRef.current?.(buildNotificationUrl('/recruiter', { stage: r.current_stage || 'S02', candidateId: r.id, q: r.candidate_code || r.name || '' }));
+                  } else if (activeCornerToast.type === 'complaint' && activeCornerToast.rawItem) {
+                    const c = activeCornerToast.rawItem;
+                    navigateFromRawUrlRef.current?.(buildNotificationUrl('/channel_ops', { tab: 'complaints', stage: c.stage_id || 'C01', complaintId: c.id, ticket: c.ticket_number || '', filter: c.is_breached ? 'sla_breached' : 'open' }));
+                  } else if (activeCornerToast.type === 'task_planner' && activeCornerToast.rawItem) {
+                    const tp = activeCornerToast.rawItem;
+                    navigateFromRawUrlRef.current?.(buildNotificationUrl('/task_planner', { tab: 'day', date: tp.planned_date || '', itemId: tp.id, q: tp.title || '', filter: tp.is_overdue ? 'overdue' : 'pending' }));
+                  } else if (activeCornerToast.type === 'order_desk' && activeCornerToast.rawItem) {
+                    const o = activeCornerToast.rawItem;
+                    navigateFromRawUrlRef.current?.(buildNotificationUrl('/channel_ops', { tab: 'order_followup', partyId: o.party_id || '', q: o.party_name || '', filter: 'due_today' }));
                   } else if (activeCornerToast.targetTab) {
                     handleTabChange(activeCornerToast.targetTab, activeCornerToast.targetSubTab || null);
                   }
@@ -11717,6 +12423,18 @@ export default function CRMContainer({
                     handleNavigateToDelegationTask(activeCenterModal.rawItem);
                   } else if (activeCenterModal.type === 'lead' && activeCenterModal.rawItem) {
                     handleNavigateToLead(activeCenterModal.rawItem);
+                  } else if (activeCenterModal.type === 'recruiter' && activeCenterModal.rawItem) {
+                    const r = activeCenterModal.rawItem;
+                    navigateFromRawUrlRef.current?.(buildNotificationUrl('/recruiter', { stage: r.current_stage || 'S02', candidateId: r.id, q: r.candidate_code || r.name || '' }));
+                  } else if (activeCenterModal.type === 'complaint' && activeCenterModal.rawItem) {
+                    const c = activeCenterModal.rawItem;
+                    navigateFromRawUrlRef.current?.(buildNotificationUrl('/channel_ops', { tab: 'complaints', stage: c.stage_id || 'C01', complaintId: c.id, ticket: c.ticket_number || '', filter: c.is_breached ? 'sla_breached' : 'open' }));
+                  } else if (activeCenterModal.type === 'task_planner' && activeCenterModal.rawItem) {
+                    const tp = activeCenterModal.rawItem;
+                    navigateFromRawUrlRef.current?.(buildNotificationUrl('/task_planner', { tab: 'day', date: tp.planned_date || '', itemId: tp.id, q: tp.title || '', filter: tp.is_overdue ? 'overdue' : 'pending' }));
+                  } else if (activeCenterModal.type === 'order_desk' && activeCenterModal.rawItem) {
+                    const o = activeCenterModal.rawItem;
+                    navigateFromRawUrlRef.current?.(buildNotificationUrl('/channel_ops', { tab: 'order_followup', partyId: o.party_id || '', q: o.party_name || '', filter: 'due_today' }));
                   } else if (activeCenterModal.targetTab) {
                     handleTabChange(activeCenterModal.targetTab, activeCenterModal.targetSubTab || null);
                   }

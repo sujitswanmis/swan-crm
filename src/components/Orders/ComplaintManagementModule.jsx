@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   AlertTriangle, Shield, CheckCircle2, Clock, Search, Filter,
   RefreshCw, Plus, ArrowRight, CheckSquare, Phone, User, ExternalLink,
@@ -27,6 +27,7 @@ import ComplaintStageActionModal from './modals/ComplaintStageActionModal';
 import ComplaintStageHistoryModal from './modals/ComplaintStageHistoryModal';
 import RegisterEndCustomerModal from './modals/RegisterEndCustomerModal';
 import EndCustomerMasterModule from './EndCustomerMasterModule';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 
 // Master 8 Categories Baseline
 const DEFAULT_CATEGORIES = [
@@ -128,6 +129,7 @@ export default function ComplaintManagementModule({
   const [showRegisterCustomerModal, setShowRegisterCustomerModal] = useState(false);
   const [stageActionModal, setStageActionModal] = useState({ isOpen: false, ticket: null, targetStage: null });
   const [stageHistoryModal, setStageHistoryModal] = useState({ isOpen: false, ticket: null });
+  const pendingTicketOpenRef = useRef(null);
 
   // Ticket Creation Form State
   const [createForm, setCreateForm] = useState({
@@ -228,6 +230,45 @@ export default function ComplaintManagementModule({
   useEffect(() => {
     loadTickets();
   }, [loadTickets]);
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('complaints', (payload) => {
+      if (!payload) return;
+      setDatePreset('all');
+      setCustomStartDate('');
+      setCustomEndDate('');
+      setStatusFilter('ALL');
+      const f = String(payload.filter || '').toLowerCase();
+      if (f === 'sla_breached' || f === 'breached') {
+        setStageFilter('BREACHED');
+      } else if (payload.stage) {
+        setStageFilter(String(payload.stage).toUpperCase());
+      }
+      if (payload.ticket || payload.q) {
+        setSearchTerm(String(payload.ticket || payload.q));
+      }
+      if (payload.complaintId || payload.ticket || payload.q) {
+        pendingTicketOpenRef.current = {
+          id: payload.complaintId ? String(payload.complaintId) : '',
+          ticket: String(payload.ticket || payload.q || '').trim().toLowerCase()
+        };
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const dl = pendingTicketOpenRef.current;
+    if (!dl || !Array.isArray(tickets) || tickets.length === 0) return;
+    const matched = tickets.find((t) => {
+      if (dl.id && String(t.id) === dl.id) return true;
+      if (dl.ticket && String(t.ticket_number || '').trim().toLowerCase() === dl.ticket) return true;
+      return false;
+    });
+    if (matched) {
+      pendingTicketOpenRef.current = null;
+      setStageHistoryModal({ isOpen: true, ticket: matched });
+    }
+  }, [tickets]);
 
   // Resolve Stage Helper
   const resolveTicketStage = useCallback((ticket) => {

@@ -393,10 +393,24 @@
       "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
-      "activeSeconds": 6563,
-      "idleSeconds": 32033,
+      "activeSeconds": 6564,
+      "idleSeconds": 32274,
       "firstSeen": "2026-12-04T18:30:19.025993+00:00",
-      "lastSeen": "2026-12-05T11:17:26.694Z",
+      "lastSeen": "2026-12-05T11:19:26.723Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-07": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 4644,
+      "idleSeconds": 17654,
+      "firstSeen": "2026-12-07T06:06:41.056156+00:00",
+      "lastSeen": "2026-12-07T08:54:39.033Z",
       "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:D9C091]",
       "lastIp": "::1"

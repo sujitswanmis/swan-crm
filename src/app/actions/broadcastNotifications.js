@@ -397,10 +397,13 @@ export async function sendBroadcastNotification(input) {
     if (!isScheduled) {
       try {
         const { sendFcmPushToUsers } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
         const recipientIds = recipients.map(r => r.user_id).filter(Boolean);
         await sendFcmPushToUsers(recipientIds, {
+          tenantId: actor?.tenant_id || input?.audience?.workspace || null,
           title: broadcastTitle,
           body: String(message || '').slice(0, 240),
+          url: buildNotificationUrl('/home', { openBell: 'broadcasts', broadcastId: id }),
           data: { broadcastId: String(id), type: 'crm_broadcast' }
         });
       } catch {}

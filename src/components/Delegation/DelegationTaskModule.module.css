@@ -1,0 +1,442 @@
+.navigation,
+.filterBar,
+.metrics,
+.leaderboardControls {
+  --delegation-surface: var(--card-bg, var(--bg-surface, #fff));
+  --delegation-raised: var(--bg-primary, #f8fafc);
+  --delegation-border: var(--border-color, #d9e1eb);
+  --delegation-accent: var(--accent-color, #2563eb);
+  --delegation-accent-ink: var(--crm-theme-accent-ink, var(--delegation-accent));
+  --delegation-tint: color-mix(in srgb, var(--delegation-accent) 9%, var(--delegation-surface));
+  --delegation-ink: var(--text-primary, #0f172a);
+  --delegation-muted: var(--text-secondary, #475569);
+}
+
+.navigation,
+.filterBar,
+.metrics {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-shrink: 0;
+  border: 1px solid var(--delegation-border);
+  border-radius: 10px;
+  background: var(--delegation-surface);
+  color: var(--delegation-ink);
+  box-sizing: border-box;
+}
+
+.navigation,
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.tabs,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.tabs {
+  gap: 2px;
+}
+
+.actions {
+  justify-content: flex-end;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.tab,
+.action,
+.scopeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--delegation-ink);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.tab,
+.action {
+  min-block-size: 34px;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+
+.tab {
+  position: relative;
+  color: var(--delegation-muted);
+}
+
+.tab:hover,
+.refreshAction:hover,
+.scopeButton:hover {
+  background: var(--delegation-raised);
+  box-shadow: none;
+}
+
+.tab[aria-current='page'] {
+  background: var(--delegation-tint);
+  color: var(--delegation-accent-ink);
+}
+
+.tab[aria-current='page']::after {
+  position: absolute;
+  inset-inline: 9px;
+  inset-block-end: 2px;
+  block-size: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  content: '';
+}
+
+.primaryAction {
+  border-color: var(--delegation-accent);
+  background: var(--delegation-accent);
+  color: var(--crm-theme-on-accent, #fff);
+}
+
+.refreshAction {
+  border-color: var(--delegation-border);
+}
+
+.taskCount,
+.scopeHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--delegation-border);
+  border-radius: 999px;
+  background: var(--delegation-raised);
+  color: var(--delegation-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.taskCount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.field,
+.searchField {
+  min-block-size: 34px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--delegation-border);
+  border-radius: 7px;
+  background: var(--delegation-surface);
+  color: var(--delegation-ink);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+.statusField {
+  inline-size: clamp(120px, 14vw, 168px);
+}
+
+.priorityField {
+  inline-size: clamp(115px, 12vw, 150px);
+}
+
+.departmentField,
+.categoryField {
+  flex: 1 1 144px;
+  min-inline-size: min(100%, 124px);
+  max-inline-size: min(100%, 218px);
+}
+
+.searchField {
+  display: flex;
+  flex: 1 1 210px;
+  align-items: center;
+  gap: 6px;
+  color: var(--delegation-muted);
+}
+
+:is(.filterBar, .leaderboardControls) .searchField input[type] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--delegation-ink);
+  font: inherit;
+  outline: none;
+  box-shadow: none;
+}
+
+.dateField,
+.scopeField,
+.scopePicker,
+.customDates,
+.fieldLabel {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.dateField > .field {
+  inline-size: 120px;
+}
+
+.fieldLabel,
+.dateField,
+.customDates {
+  color: var(--delegation-muted);
+  font-size: 0.75rem;
+}
+
+.scopePicker {
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--delegation-border);
+  border-radius: 8px;
+  background: var(--delegation-surface);
+}
+
+.scopeButton {
+  min-block-size: 28px;
+  padding: 3px 7px;
+  color: var(--delegation-muted);
+  font-size: 0.75rem;
+}
+
+.scopeButton[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--delegation-accent) 27%, var(--delegation-border));
+  background: var(--delegation-tint);
+  color: var(--delegation-accent-ink);
+}
+
+.customDates {
+  flex-basis: 100%;
+}
+
+.viewToggle {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+
+.viewToggle > div {
+  box-sizing: border-box;
+  min-block-size: 34px;
+}
+
+.navigation :focus-visible,
+.filterBar :focus-visible,
+.leaderboardControls :focus-visible,
+.searchField:focus-within {
+  outline: 2px solid var(--delegation-accent-ink);
+  outline-offset: 2px;
+}
+
+.leaderboardControls {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+}
+
+.leaderboardHeading,
+.leaderboardFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.leaderboardTitle {
+  flex: 1 1 180px;
+  min-inline-size: 0;
+}
+
+.leaderboardTitle h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--delegation-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.leaderboardTitle h3 svg {
+  flex-shrink: 0;
+  color: var(--delegation-accent-ink);
+}
+
+.leaderboardTitle p {
+  margin: 2px 0 0;
+  color: var(--delegation-muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.leaderboardFilters > .searchField {
+  flex-basis: 232px;
+  min-inline-size: min(100%, 220px);
+  max-inline-size: 380px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: clip;
+}
+
+.metric {
+  --delegation-metric-tone: var(--delegation-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  min-block-size: 58px;
+  padding: 6px 9px;
+  box-shadow: 1px 0 0 var(--delegation-border), 0 1px 0 var(--delegation-border);
+}
+
+.metric[data-tone='accent'] {
+  --delegation-metric-tone: var(--delegation-accent-ink);
+}
+
+.metric[data-tone='danger'] {
+  --delegation-metric-tone: color-mix(in srgb, #dc2626 65%, var(--delegation-ink));
+}
+
+.metric[data-tone='warning'] {
+  --delegation-metric-tone: color-mix(in srgb, #c06b0b 70%, var(--delegation-ink));
+}
+
+.metric[data-tone='success'] {
+  --delegation-metric-tone: color-mix(in srgb, #16835d 70%, var(--delegation-ink));
+}
+
+.metricLabel {
+  color: var(--delegation-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.metricValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  color: var(--delegation-metric-tone);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.metricValue small,
+.metricDetail {
+  color: var(--delegation-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.metricDetail {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.metricProgress {
+  block-size: 4px;
+  margin: 2px 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--delegation-raised);
+}
+
+.metricProgress > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: currentColor;
+  color: var(--delegation-metric-tone);
+}
+
+.metricStatus {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--delegation-metric-tone) 11%, var(--delegation-surface));
+  color: var(--delegation-metric-tone);
+  font-size: 0.68rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 0 100%;
+    gap: 2px 6px;
+  }
+
+  .tab {
+    justify-content: flex-start;
+    min-inline-size: 0;
+    padding-inline: 6px;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .tab > svg {
+    flex-shrink: 0;
+  }
+
+  .searchField {
+    flex-basis: 100%;
+  }
+
+  .leaderboardFilters > .searchField {
+    flex-basis: 100%;
+    max-inline-size: none;
+  }
+
+  .departmentField,
+  .categoryField {
+    flex-basis: 124px;
+  }
+
+  .viewToggle {
+    justify-content: flex-end;
+  }
+}

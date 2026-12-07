@@ -20,6 +20,7 @@ import { queueOfflineAction, getPendingQueue, syncOfflineQueue, isOnline } from 
 import LeadFormModal from '@/components/LeadFormModal';
 import RegisterEndCustomerModal from '@/components/Orders/modals/RegisterEndCustomerModal';
 import { createPartyMaster } from '@/app/actions/partyMaster';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { getTenantProducts } from '@/app/actions/tenantProducts';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
 import {
@@ -220,6 +221,7 @@ export default function FieldMobileDashboard({
   const [moduleEntities, setModuleEntities] = useState([]);
   const [loadingEntities, setLoadingEntities] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const pendingMobileTaskRef = useRef(null);
   const [isManualEntry, setIsManualEntry] = useState(false);
 
   const [partyName, setPartyName] = useState('');
@@ -1036,6 +1038,38 @@ export default function FieldMobileDashboard({
     applyTaskPipelineDefaults(task);
     setMainView('CHECK_IN');
   }, [fetchLiveGPS, applyTaskPipelineDefaults]);
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('field_force', (payload) => {
+      if (!payload) return;
+      setActiveTab('SCHEDULED_TASKS');
+      if (payload.q !== undefined) {
+        setSearchQuery(String(payload.q || ''));
+      }
+      if (payload.taskId || payload.complaintId || payload.q) {
+        pendingMobileTaskRef.current = {
+          taskId: payload.taskId ? String(payload.taskId) : '',
+          complaintId: payload.complaintId ? String(payload.complaintId) : '',
+          q: String(payload.q || '').trim().toLowerCase()
+        };
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const dl = pendingMobileTaskRef.current;
+    if (!dl || !Array.isArray(tasks) || tasks.length === 0) return;
+    const matched = tasks.find((t) => {
+      if (dl.taskId && String(t.id) === dl.taskId) return true;
+      if (dl.complaintId && String(t.complaint_id || '') === dl.complaintId) return true;
+      if (dl.q && String(t.task_code || '').trim().toLowerCase() === dl.q) return true;
+      return false;
+    });
+    if (matched) {
+      pendingMobileTaskRef.current = null;
+      handleSelectTask(matched);
+    }
+  }, [tasks, handleSelectTask]);
 
   const handleDirectAttendancePunch = useCallback(async (type = 'IN') => {
     if (isPunchingAttendance) return;

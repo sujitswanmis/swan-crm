@@ -292,6 +292,7 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
 
   try {
     const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+    const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
     const handoffTenantId = party?.tenant_id || lead?.tenant_id || effectiveTenantId || '';
     const handoffCompany = lead?.our_company || '';
     const approverIds = await resolveApproverUserIds({ tenantId: handoffTenantId, company: handoffCompany });
@@ -302,7 +303,10 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
         company: handoffCompany,
         title: `🏢 New S00 Partner Handoff: ${party?.firm_name || lead?.company || 'Partner'}`,
         body: `Code: ${party?.party_universal_code || party?.id || 'Pending'} • Ready for Party Master Onboarding`,
-        url: '/party/dashboard',
+        url: buildNotificationUrl('/party/s00', {
+          partyId: party?.id || '',
+          q: party?.party_universal_code || party?.firm_name || ''
+        }),
         tag: `party-s00-${party?.id || lead?.id}`,
         data: { type: 'party_s00_handoff', partyId: String(party?.id || ''), leadId: String(lead?.id || '') }
       });

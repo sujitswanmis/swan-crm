@@ -1,14 +1,17 @@
 'use client';
 
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import tileStyles from '@/components/common/MobileTableView.module.css';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import styles from './DelegationTaskModule.module.css';
+import { useCRMPageSize, useCRMResizableTable } from '@/components/common/CRMDesignSystem';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Clock, Calendar, AlertTriangle, CheckCircle2, AlertCircle, Plus,
   Search, Filter, RefreshCw, User, Users, ArrowRight, MessageSquare,
-  Star, Check, X, ShieldCheck, ChevronRight, ChevronDown, Send, CheckSquare,
+  Star, Check, X, ShieldCheck, ChevronRight, ChevronDown, Send,
   FileText, ExternalLink, Flame, Sparkles, Award, CornerDownRight, RotateCcw,
-  BarChart3, TrendingUp, Layers, Eye, Activity, CheckCircle, LayoutGrid, List
+  BarChart3, TrendingUp, Layers, CheckCircle, LayoutDashboard, Inbox
 } from 'lucide-react';
 import {
   createDelegationTask,
@@ -27,7 +30,8 @@ import { getReportingTeam } from '@/utils/reportingHierarchy';
 import { createClient } from '@/utils/supabase/client';
 import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSelect';
 import { enqueueOfflineAction, canPerformOfflineAction, saveDelegationTasksLocally, getLocalDelegationTasks, getPendingQueue } from '@/utils/offlineSync';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
+import { ColumnResizer } from '@/utils/tableColumnResize';
 import {
   ALL_DELEGATION_CATEGORIES,
   DEFAULT_DELEGATION_CATEGORY,
@@ -68,6 +72,98 @@ const DELEGATION_MIN_COL_WIDTHS = {
   rating: 80,
   actions: 90
 };
+
+const DELEGATION_TASK_COLUMNS = [
+  { key: 'task', label: 'Task & Priority' },
+  { key: 'category', label: 'Category' },
+  { key: 'delegated_by', label: 'Delegated By' },
+  { key: 'assigned_to', label: 'Assigned To' },
+  { key: 'checkpoints', label: 'Checkpoints', align: 'center' },
+  { key: 'deadline', label: 'Due Deadline' },
+  { key: 'status', label: 'Status', align: 'center' },
+  { key: 'rating', label: 'Rating', align: 'center' },
+  { key: 'actions', label: 'Actions', align: 'right' }
+];
+
+const DELEGATION_LEADERBOARD_ID = 'Delegation/DelegationTaskModule-1';
+
+function DelegationScopePicker({ label, options, value, onChange, showLabel = false }) {
+  if (options.length === 1 && options[0].value === value) {
+    return (
+      <span className={styles.scopeHint}>
+        <Users size={14} aria-hidden="true" />
+        {options[0].label}
+      </span>
+    );
+  }
+
+  return (
+    <div role="group" aria-label={label} className={styles.scopeField}>
+      {showLabel && <span className={styles.fieldLabel}>{label}</span>}
+      <div className={styles.scopePicker}>
+        {options.map(option => (
+          <button
+            key={option.value}
+            type="button"
+            className={styles.scopeButton}
+            aria-pressed={value === option.value}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DelegationDateSelect({ value, onChange }) {
+  return (
+    <label className={styles.dateField}>
+      <Calendar size={14} aria-hidden="true" />
+      <span className={styles.fieldLabel}>Quick Date</span>
+      <select className={styles.field} value={value} onChange={event => onChange(event.target.value)}>
+        <option value="all">All Time</option>
+        <option value="today">Today</option>
+        <option value="tomorrow">Tomorrow</option>
+        <option value="upcoming">Upcoming</option>
+        <option value="this_week">This Week</option>
+        <option value="this_month">This Month</option>
+        <option value="last_30_days">Last 30 Days</option>
+        <option value="yesterday">Yesterday</option>
+        <option value="custom">Custom</option>
+      </select>
+    </label>
+  );
+}
+
+function DelegationMetrics({ label, metrics }) {
+  return (
+    <dl className={styles.metrics} aria-label={label}>
+      {metrics.map(metric => (
+        <div key={metric.label} className={styles.metric} data-tone={metric.tone}>
+          <dt className={styles.metricLabel}>{metric.label}</dt>
+          <dd className={styles.metricValue}>
+            {metric.value}
+            {metric.status && <span className={styles.metricStatus}>{metric.status}</span>}
+          </dd>
+          {metric.progress !== undefined && (
+            <dd className={styles.metricProgress} aria-hidden="true">
+              <span style={{ width: `${metric.progress}%` }} />
+            </dd>
+          )}
+          <dd className={styles.metricDetail}>{metric.subtext}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function formatActiveTaskDetail({ inProgress, pending, reopened }) {
+  const details = [`${inProgress} in progress`, `${pending} pending`];
+  if (reopened) details.push(`${reopened} reopened`);
+  return details.join(' · ');
+}
 
 function SearchableDelegationCategorySelect({ value, onChange, customCategories = [], onAddCustomCategory = null }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -357,20 +453,7 @@ export default function DelegationTaskModule({
   const [priorityFilter, setPriorityFilter] = useState('ALL');
   const [employeesList, setEmployeesList] = useState([]);
   const [customCategories, setCustomCategories] = useState([]);
-  const [teamBoardFilter, setTeamBoardFilter] = useState('MY_TEAM'); // 'MY_TEAM' | 'ALL'
-
-  // Interactive Column Resizing
-  const {
-    colWidths: taskColWidths,
-    resizingCol: taskResizingCol,
-    handleResizeStart: handleTaskResizeStart,
-    resetColWidth: resetTaskColWidth,
-    getTotalTableWidth: getTaskTotalWidth
-  } = useTableColumnResize(
-    'delegation_task_master_col_widths',
-    DELEGATION_DEFAULT_COL_WIDTHS,
-    DELEGATION_MIN_COL_WIDTHS
-  );
+  const [teamBoardFilter, setTeamBoardFilter] = useState(() => (isAdmin ? 'ALL' : 'MY_TEAM')); // 'MY_TEAM' | 'ALL'
 
   // Dashboard specific filters
   const [dashboardScope, setDashboardScope] = useState(isAdmin ? 'COMPANY_WIDE' : 'MY_DELEGATIONS');
@@ -381,19 +464,34 @@ export default function DelegationTaskModule({
   const [dashboardCategory, setDashboardCategory] = useState('ALL');
   const [leaderboardSearch, setLeaderboardSearch] = useState('');
   const [leaderboardTier, setLeaderboardTier] = useState('ALL'); // 'ALL' | 'STAR' | 'RELIABLE' | 'AT_RISK'
+  const [leaderboardView, setLeaderboardView] = useTableViewPreference(DELEGATION_LEADERBOARD_ID);
 
-  useEffect(() => {
-    if (initialSubTab && initialSubTab !== activeTab) {
+  const [prevInitialSubTab, setPrevInitialSubTab] = useState(initialSubTab);
+  if (initialSubTab && initialSubTab !== prevInitialSubTab) {
+    setPrevInitialSubTab(initialSubTab);
+    if (initialSubTab !== activeTab) {
       setActiveTab(initialSubTab);
     }
-  }, [initialSubTab]);
+  }
 
-  const handleTabChange = (t) => {
+  const moduleScrollRef = useRef(null);
+  useEffect(() => {
+    if (moduleScrollRef.current) {
+      moduleScrollRef.current.scrollTop = 0;
+      const outerScroller = moduleScrollRef.current.parentElement?.parentElement;
+      if (outerScroller && outerScroller.scrollTop > 0) {
+        outerScroller.scrollTop = 0;
+      }
+    }
+  }, [activeTab]);
+
+  const handleTabChange = useCallback((t) => {
     setActiveTab(t);
+    setPrevInitialSubTab(t);
     if (onSubTabChange) {
       onSubTabChange(t);
     }
-  };
+  }, [onSubTabChange]);
 
   // Detect Subordinates who report to logged-in user as Primary, Secondary, or HOD
   const myReportingTeam = useMemo(() => {
@@ -431,13 +529,108 @@ export default function DelegationTaskModule({
   }, [userEmail, effectiveTenantId, userCompany]);
   const canAccessTeamBoard = isManager || isReportingManager || moduleAccess?.delegation?.sub_items?.all?.view === true;
 
+  const [drawerTask, setDrawerTask] = useState(null);
+  const [activities, setActivities] = useState([]);
+  const [newComment, setNewComment] = useState('');
+  const [sendingComment, setSendingComment] = useState(false);
+
+  const handleOpenDrawer = useCallback(async (task) => {
+    setDrawerTask(task);
+    setActivities([]);
+    try {
+      const res = await getTaskActivities(task.id, effectiveTenantId);
+      if (res.success) {
+        setActivities(res.data || []);
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+  }, [effectiveTenantId]);
+
+  const pendingTaskOpenRef = useRef(null);
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('delegation', (payload) => {
+      if (!payload) return;
+      const requestedTab = String(payload.tab || '').trim();
+      if (['dashboard', 'to_me', 'by_me', 'all'].includes(requestedTab)) {
+        const safeTab = (requestedTab === 'all' && !canAccessTeamBoard) ? 'to_me' : requestedTab;
+        handleTabChange(safeTab);
+      }
+      setTaskDateRange('all');
+      if (payload.q !== undefined) {
+        setSearchQuery(String(payload.q || ''));
+      }
+      const f = String(payload.filter || '').toLowerCase();
+      if (f === 'overdue') setStatusFilter('OVERDUE');
+      else if (f === 'pending') setStatusFilter('PENDING');
+      else if (f) setStatusFilter('ALL');
+
+      if (payload.taskId || payload.q) {
+        pendingTaskOpenRef.current = {
+          taskId: payload.taskId ? String(payload.taskId) : '',
+          q: String(payload.q || '').trim().toLowerCase(),
+          openChat: Boolean(payload.openChat)
+        };
+      }
+    });
+  }, [canAccessTeamBoard, handleTabChange]);
+
+  useEffect(() => {
+    const onOpenDelegationTask = (e) => {
+      const detail = e?.detail;
+      if (!detail?.id) return;
+      pendingTaskOpenRef.current = {
+        taskId: String(detail.id),
+        q: '',
+        openChat: Boolean(detail.openChat)
+      };
+      const pool = [...(tasks || []), ...(allDashboardTasks || [])];
+      const matched = pool.find((t) => String(t.id) === String(detail.id));
+      if (matched) {
+        pendingTaskOpenRef.current = null;
+        handleOpenDrawer(matched);
+      }
+    };
+    window.addEventListener('open_delegation_task', onOpenDelegationTask);
+    return () => window.removeEventListener('open_delegation_task', onOpenDelegationTask);
+  }, [tasks, allDashboardTasks, handleOpenDrawer]);
+
+  useEffect(() => {
+    const pending = pendingTaskOpenRef.current;
+    if (!pending) return;
+    const pool = [...(tasks || []), ...(allDashboardTasks || [])];
+    if (pool.length === 0) return;
+    const matched = pool.find((t) => {
+      if (pending.taskId && String(t.id) === pending.taskId) return true;
+      if (pending.q && (String(t.task_code || '').toLowerCase() === pending.q || String(t.title || '').toLowerCase().includes(pending.q))) {
+        return true;
+      }
+      return false;
+    });
+    if (matched) {
+      pendingTaskOpenRef.current = null;
+      handleOpenDrawer(matched);
+    }
+  }, [tasks, allDashboardTasks, handleOpenDrawer]);
+
   // Notifications
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
+  const showNotification = useCallback((msg, isError = false) => {
+    if (isError) {
+      setErrorMsg(msg);
+      setTimeout(() => setErrorMsg(''), 4000);
+    } else {
+      setSuccessMsg(msg);
+      setTimeout(() => setSuccessMsg(''), 4000);
+    }
+  }, []);
+
   // Modals & Drawers
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [createForm, setCreateForm] = useState({
+  const [createForm, setCreateForm] = useState(() => ({
     title: '',
     description: '',
     priority: DEFAULT_DELEGATION_PRIORITY,
@@ -445,10 +638,10 @@ export default function DelegationTaskModule({
     assigned_to_email: '',
     assigned_to_name: '',
     assigned_to_department: 'General',
-    deadlineDate: '',
+    deadlineDate: getISTDateKey(new Date(new Date().getTime() + 24 * 60 * 60 * 1000)),
     deadlineTime: '18:00',
     subtasks: [{ id: 'st_1', title: '', completed: false }]
-  });
+  }));
 
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
   const [submittingTask, setSubmittingTask] = useState(null);
@@ -462,11 +655,6 @@ export default function DelegationTaskModule({
   const [reopenDeadlineDate, setReopenDeadlineDate] = useState('');
   const [reopenDeadlineTime, setReopenDeadlineTime] = useState('18:00');
 
-  const [drawerTask, setDrawerTask] = useState(null);
-  const [activities, setActivities] = useState([]);
-  const [newComment, setNewComment] = useState('');
-  const [sendingComment, setSendingComment] = useState(false);
-
   // Drilldown Tasks Modal (Popup on metric count click)
   const [drilldownModal, setDrilldownModal] = useState({
     open: false,
@@ -478,7 +666,7 @@ export default function DelegationTaskModule({
   });
   const [drilldownSearch, setDrilldownSearch] = useState('');
 
-  const getOfflineTasks = async () => {
+  const getOfflineTasks = useCallback(async () => {
     const cached = await getLocalDelegationTasks(userEmail);
     const queue = await getPendingQueue();
     const email = String(userEmail || '').trim().toLowerCase();
@@ -500,21 +688,245 @@ export default function DelegationTaskModule({
       }
     }
     return [...tasksById.values()];
-  };
+  }, [userEmail]);
+
+  const loadTasksReqRef = useRef(0);
+  const tasksRef = useRef(tasks);
+  const allDashboardTasksRef = useRef(allDashboardTasks);
+  const hasFullDashboardSnapshotRef = useRef(false);
+  const tabTasksCacheRef = useRef({});
+  const activeTabRef = useRef(activeTab);
+
+  const filterTasksForCurrentTab = useCallback((sourceList = [], targetTab = activeTab) => {
+    const emailLow = String(userEmail || '').trim().toLowerCase();
+    const teamEmailsClean = (myReportingTeam || [])
+      .map((e) => String(e?.email || '').trim().toLowerCase())
+      .filter(Boolean);
+    const upperStatus = String(statusFilter || 'ALL').trim().toUpperCase();
+    const upperPriority = String(priorityFilter || 'ALL').trim().toUpperCase();
+    const searchLow = String(searchQuery || '').trim().toLowerCase();
+    const nowMs = new Date().getTime();
+
+    return (Array.isArray(sourceList) ? sourceList : []).filter((t) => {
+      if (!t) return false;
+      const assignLow = String(t.assigned_to_email || '').trim().toLowerCase();
+      const delegLow = String(t.delegated_by_email || '').trim().toLowerCase();
+
+      if (targetTab === 'to_me' && emailLow && assignLow !== emailLow) {
+        return false;
+      }
+      if (targetTab === 'by_me' && emailLow && delegLow !== emailLow) {
+        return false;
+      }
+      if (targetTab === 'all') {
+        const isTeamView = teamBoardFilter === 'MY_TEAM' || !isAdmin;
+        if (isTeamView && teamEmailsClean.length > 0) {
+          const inTeam =
+            teamEmailsClean.includes(assignLow) ||
+            teamEmailsClean.includes(delegLow) ||
+            (emailLow && (assignLow === emailLow || delegLow === emailLow));
+          if (!inTeam) return false;
+        }
+      }
+
+      const taskStatus = String(t.status || '').trim().toUpperCase();
+      if (upperStatus === 'OVERDUE') {
+        const isClosed = taskStatus === 'COMPLETED' || taskStatus === 'CANCELLED';
+        const isPastDeadline = t.deadline ? new Date(t.deadline).getTime() < nowMs : false;
+        if (isClosed || (!t.is_overdue && !isPastDeadline)) return false;
+      } else if (upperStatus !== 'ALL' && taskStatus !== upperStatus) {
+        return false;
+      }
+
+      if (upperPriority !== 'ALL') {
+        if (normalizeDelegationPriority(t.priority) !== normalizeDelegationPriority(upperPriority)) {
+          return false;
+        }
+      }
+
+      if (searchLow) {
+        const hit =
+          (t.title && t.title.toLowerCase().includes(searchLow)) ||
+          (t.task_code && t.task_code.toLowerCase().includes(searchLow)) ||
+          (t.assigned_to_name && t.assigned_to_name.toLowerCase().includes(searchLow)) ||
+          (t.delegated_by_name && t.delegated_by_name.toLowerCase().includes(searchLow)) ||
+          (t.category && t.category.toLowerCase().includes(searchLow));
+        if (!hit) return false;
+      }
+
+      return true;
+    });
+  }, [activeTab, userEmail, myReportingTeam, statusFilter, priorityFilter, searchQuery, teamBoardFilter, isAdmin]);
+
+  const filterTasksForCurrentTabRef = useRef(filterTasksForCurrentTab);
+  useEffect(() => {
+    tasksRef.current = tasks;
+    allDashboardTasksRef.current = allDashboardTasks;
+    activeTabRef.current = activeTab;
+    filterTasksForCurrentTabRef.current = filterTasksForCurrentTab;
+  }, [tasks, allDashboardTasks, activeTab, filterTasksForCurrentTab]);
+
+  const loadEmployees = useCallback(async () => {
+    try {
+      const emps = await getEmployeesMaster(effectiveTenantId, userCompany);
+      setEmployeesList(Array.isArray(emps) ? emps : []);
+    } catch (e) {
+      console.warn('Could not load employees master:', e.message);
+    }
+  }, [effectiveTenantId, userCompany]);
+
+  const loadTasks = useCallback(async ({ forceRefreshAll = false } = {}) => {
+    const reqId = ++loadTasksReqRef.current;
+    if (forceRefreshAll) {
+      tabTasksCacheRef.current = {};
+    }
+
+    const scopeKey = `${effectiveTenantId}::${String(userEmail || '').toLowerCase()}::${activeTab}::${activeTab === 'all' ? teamBoardFilter : ''}::${statusFilter}::${priorityFilter}::${searchQuery}`;
+
+    if (activeTab === 'dashboard') {
+      if (allDashboardTasksRef.current.length > 0) {
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+    } else if (!forceRefreshAll && Array.isArray(tabTasksCacheRef.current[scopeKey])) {
+      setTasks(tabTasksCacheRef.current[scopeKey]);
+      setLoading(false);
+    } else if (hasFullDashboardSnapshotRef.current && allDashboardTasksRef.current.length > 0) {
+      setTasks(filterTasksForCurrentTab(allDashboardTasksRef.current, activeTab));
+      setLoading(false);
+    } else {
+      setTasks([]);
+      setLoading(true);
+    }
+
+    try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const cached = await getOfflineTasks();
+        if (loadTasksReqRef.current !== reqId) return;
+        if (cached.length > 0) {
+          setAllDashboardTasks(cached);
+          setTasks(filterTasksForCurrentTab(cached, activeTab));
+        } else {
+          showNotification('No delegation tasks are cached on this device. Open them once while online.', true);
+        }
+        return;
+      }
+
+      const teamEmails = myReportingTeam.map(e => e.email).filter(Boolean);
+      const isTeamView = activeTab === 'all' && (teamBoardFilter === 'MY_TEAM' || !isAdmin);
+      const needsDashFetch = forceRefreshAll || activeTab === 'dashboard' || !hasFullDashboardSnapshotRef.current;
+      const tabViewType = isTeamView && teamEmails.length > 0 ? 'team' : (activeTab === 'dashboard' ? 'all' : activeTab);
+
+      const [resDash, res] = await Promise.all([
+        needsDashFetch
+          ? getDelegatedTasks({
+              userEmail,
+              viewType: 'all',
+              teamMemberEmails: teamEmails,
+              status: 'ALL',
+              priority: 'ALL',
+              search: '',
+              tenantId: effectiveTenantId
+            })
+          : Promise.resolve(null),
+        activeTab === 'dashboard' && needsDashFetch
+          ? Promise.resolve(null)
+          : getDelegatedTasks({
+              userEmail,
+              viewType: tabViewType,
+              teamMemberEmails: teamEmails,
+              status: statusFilter,
+              priority: priorityFilter,
+              search: searchQuery,
+              tenantId: effectiveTenantId
+            })
+      ]);
+
+      if (loadTasksReqRef.current !== reqId) return;
+
+      if (resDash?.success && Array.isArray(resDash.data)) {
+        hasFullDashboardSnapshotRef.current = true;
+        setAllDashboardTasks(resDash.data);
+        saveDelegationTasksLocally(resDash.data, userEmail);
+        if (activeTab === 'dashboard') {
+          setTasks(resDash.data);
+        }
+      }
+
+      if (res?.success && Array.isArray(res.data)) {
+        tabTasksCacheRef.current[scopeKey] = res.data;
+        setTasks(res.data);
+      } else if (resDash?.success && Array.isArray(resDash.data) && activeTab !== 'dashboard') {
+        const derived = filterTasksForCurrentTab(resDash.data, activeTab);
+        tabTasksCacheRef.current[scopeKey] = derived;
+        setTasks(derived);
+      }
+    } catch (e) {
+      if (loadTasksReqRef.current !== reqId) return;
+      console.warn('Network loadTasks failed, reading offline IndexedDB cache:', e);
+      const cached = await getOfflineTasks();
+      if (loadTasksReqRef.current !== reqId) return;
+      if (cached && cached.length > 0) {
+        setAllDashboardTasks(cached);
+        setTasks(filterTasksForCurrentTab(cached, activeTab));
+      } else {
+        showNotification('Failed to load tasks', true);
+      }
+    } finally {
+      if (loadTasksReqRef.current === reqId) {
+        setLoading(false);
+      }
+    }
+  }, [
+    effectiveTenantId,
+    userEmail,
+    activeTab,
+    teamBoardFilter,
+    statusFilter,
+    priorityFilter,
+    searchQuery,
+    myReportingTeam,
+    isAdmin,
+    filterTasksForCurrentTab,
+    getOfflineTasks,
+    showNotification
+  ]);
+
+  const loadAnalytics = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    try {
+      const res = await getDelegationAnalytics(userEmail, effectiveTenantId);
+      if (res.success) {
+        setAnalytics(res.stats);
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+  }, [userEmail, effectiveTenantId]);
 
   useEffect(() => {
-    // 0ms Instant Offline Hydration from IndexedDB
+    hasFullDashboardSnapshotRef.current = false;
+    tabTasksCacheRef.current = {};
+
+    // 0ms Instant Offline Hydration from IndexedDB (for active tab preview only — never masquerade as full dashboard snapshot while online)
     getOfflineTasks().then((cached) => {
       if (Array.isArray(cached) && cached.length > 0) {
-        setTasks(cached);
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setAllDashboardTasks((prev) => (prev.length > 0 ? prev : cached));
+        }
+        setTasks((prev) => (
+          prev.length > 0 ? prev : filterTasksForCurrentTabRef.current(cached, activeTabRef.current)
+        ));
       }
     }).catch(() => {});
 
-    if (typeof navigator === 'undefined' || navigator.onLine) loadEmployees();
-    // Default deadline to tomorrow 6 PM
-    const tomorrowKey = getISTDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000));
-    setCreateForm(prev => ({ ...prev, deadlineDate: tomorrowKey }));
-  }, [effectiveTenantId, userCompany, userEmail]);
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      void Promise.resolve().then(() => {
+        loadEmployees();
+      });
+    }
+  }, [effectiveTenantId, userCompany, userEmail, getOfflineTasks, loadEmployees]);
 
   // Load & auto-sync tenant custom categories
   useEffect(() => {
@@ -591,93 +1003,16 @@ export default function DelegationTaskModule({
   };
 
   useEffect(() => {
-    loadTasks();
-    loadAnalytics();
-  }, [activeTab, teamBoardFilter, statusFilter, priorityFilter, searchQuery, userEmail, reportingTeamKey, effectiveTenantId]);
-
-  const showNotification = (msg, isError = false) => {
-    if (isError) {
-      setErrorMsg(msg);
-      setTimeout(() => setErrorMsg(''), 4000);
-    } else {
-      setSuccessMsg(msg);
-      setTimeout(() => setSuccessMsg(''), 4000);
-    }
-  };
-
-  const loadEmployees = async () => {
-    try {
-      const emps = await getEmployeesMaster(effectiveTenantId, userCompany);
-      setEmployeesList(Array.isArray(emps) ? emps : []);
-    } catch (e) {
-      console.warn('Could not load employees master:', e.message);
-    }
-  };
-
-  const loadTasks = async () => {
-    if (tasks.length === 0) setLoading(true);
-    try {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        const cached = await getOfflineTasks();
-        if (cached.length > 0) setTasks(cached);
-        else showNotification('No delegation tasks are cached on this device. Open them once while online.', true);
-        return;
-      }
-      const teamEmails = myReportingTeam.map(e => e.email).filter(Boolean);
-      const isTeamView = activeTab === 'all' && (teamBoardFilter === 'MY_TEAM' || !isAdmin);
-
-      if (activeTab === 'dashboard' || allDashboardTasks.length === 0) {
-        const resDash = await getDelegatedTasks({
-          userEmail,
-          viewType: 'all',
-          teamMemberEmails: teamEmails,
-          status: 'ALL',
-          priority: 'ALL',
-          search: '',
-          tenantId: effectiveTenantId
-        });
-        if (resDash.success) {
-          setAllDashboardTasks(resDash.data || []);
-        }
-      }
-
-      const res = await getDelegatedTasks({
-        userEmail,
-        viewType: isTeamView && teamEmails.length > 0 ? 'team' : (activeTab === 'dashboard' ? 'all' : activeTab),
-        teamMemberEmails: teamEmails,
-        status: statusFilter,
-        priority: priorityFilter,
-        search: searchQuery,
-        tenantId: effectiveTenantId
-      });
-      if (res.success && Array.isArray(res.data)) {
-        setTasks(res.data);
-        saveDelegationTasksLocally(res.data, userEmail);
-      }
-    } catch (e) {
-      console.warn('Network loadTasks failed, reading offline IndexedDB cache:', e);
-      const cached = await getOfflineTasks();
-      if (cached && cached.length > 0) {
-        setTasks(cached);
-      } else {
-        showNotification('Failed to load tasks', true);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadAnalytics = async () => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    try {
-      const res = await getDelegationAnalytics(userEmail, effectiveTenantId);
-      if (res.success) {
-        setAnalytics(res.stats);
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-  };
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      loadTasks();
+      loadAnalytics();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadTasks, loadAnalytics]);
 
   // Distinct departments extracted from employees & tasks
   const availableDepartments = useMemo(() => {
@@ -709,16 +1044,20 @@ export default function DelegationTaskModule({
     [customCategories]
   );
 
-  // Filter tasks by selected Quick Date Range in task list view
+  // Authoritative per-tab list filtered by Quick Date Range (zero stale cross-tab merge)
   const filteredTasks = useMemo(() => {
-    let list = [...tasks];
+    const basePool = activeTab === 'dashboard' ? (allDashboardTasks || []) : (tasks || []);
+    let list = activeTab === 'dashboard'
+      ? [...basePool]
+      : filterTasksForCurrentTab(basePool, activeTab);
     const now = new Date();
+    const nowMs = now.getTime();
     const todayStr = getISTDateKey(now);
 
     if (taskDateRange === 'today') {
       list = list.filter(t => getISTDateKey(t.created_at) === todayStr || getISTDateKey(t.deadline) === todayStr || getISTDateKey(t.start_date) === todayStr);
     } else if (taskDateRange === 'tomorrow') {
-      const tom = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const tom = new Date(nowMs + 24 * 60 * 60 * 1000);
       const tomStr = getISTDateKey(tom);
       list = list.filter(t => getISTDateKey(t.deadline) === tomStr || getISTDateKey(t.start_date) === tomStr);
     } else if (taskDateRange === 'upcoming') {
@@ -728,7 +1067,7 @@ export default function DelegationTaskModule({
         return dStr > todayStr || sStr > todayStr;
       });
     } else if (taskDateRange === 'yesterday') {
-      const yest = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const yest = new Date(nowMs - 24 * 60 * 60 * 1000);
       const yestStr = getISTDateKey(yest);
       list = list.filter(t => getISTDateKey(t.created_at) === yestStr || getISTDateKey(t.deadline) === yestStr || getISTDateKey(t.start_date) === yestStr);
     } else if (taskDateRange === 'this_week') {
@@ -742,7 +1081,7 @@ export default function DelegationTaskModule({
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       list = list.filter(t => new Date(t.created_at || t.deadline || t.start_date) >= startOfMonth);
     } else if (taskDateRange === 'last_30_days') {
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const thirtyDaysAgo = new Date(nowMs - 30 * 24 * 60 * 60 * 1000);
       list = list.filter(t => new Date(t.created_at || t.deadline || t.start_date) >= thirtyDaysAgo);
     } else if (taskDateRange === 'custom') {
       if (taskCustomStartDate) {
@@ -754,7 +1093,199 @@ export default function DelegationTaskModule({
     }
 
     return list;
-  }, [tasks, taskDateRange, taskCustomStartDate, taskCustomEndDate]);
+  }, [tasks, allDashboardTasks, activeTab, filterTasksForCurrentTab, taskDateRange, taskCustomStartDate, taskCustomEndDate]);
+
+  const showTaskTable = activeTab !== 'dashboard' && viewMode === 'table' && !loading && filteredTasks.length > 0;
+  const taskTableViewportRef = useRef(null);
+  const {
+    attachContainer: attachTaskTable,
+    colWidths: taskColWidths,
+    resizingCol: taskResizingCol,
+    handleResizeStart: handleTaskResizeStart,
+    resetColWidth: resetTaskColWidth,
+    getTotalTableWidth: getTaskTotalWidth
+  } = useCRMResizableTable(
+    'delegation_task_master_col_widths',
+    DELEGATION_DEFAULT_COL_WIDTHS,
+    DELEGATION_MIN_COL_WIDTHS,
+    showTaskTable
+  );
+  const setTaskTableViewport = useCallback((node) => {
+    taskTableViewportRef.current = node;
+    attachTaskTable(node);
+  }, [attachTaskTable]);
+
+  const [taskPage, setTaskPage] = useState(1);
+  const [taskPageSize, setTaskPageSize] = useCRMPageSize(setTaskPage);
+  const taskTableScope = JSON.stringify([
+    effectiveTenantId, userEmail, activeTab, searchQuery, statusFilter, priorityFilter,
+    teamBoardFilter, taskDateRange, taskCustomStartDate, taskCustomEndDate
+  ]);
+  const [previousTaskTableScope, setPreviousTaskTableScope] = useState(taskTableScope);
+  const taskPageLimit = taskPageSize === 100000 ? 1 : Math.max(1, Math.ceil(filteredTasks.length / taskPageSize));
+  const currentTaskPage = Math.min(taskPage, taskPageLimit);
+  if (previousTaskTableScope !== taskTableScope) {
+    setPreviousTaskTableScope(taskTableScope);
+    setTaskPage(1);
+  } else if (!loading && taskPage !== currentTaskPage) {
+    setTaskPage(currentTaskPage);
+  }
+
+  const taskPageStart = (currentTaskPage - 1) * taskPageSize;
+  const tablePageTasks = taskPageSize === 100000
+    ? filteredTasks
+    : filteredTasks.slice(taskPageStart, taskPageStart + taskPageSize);
+
+  useEffect(() => {
+    if (taskTableViewportRef.current) taskTableViewportRef.current.scrollTop = 0;
+  }, [currentTaskPage, taskPageSize, taskTableScope]);
+
+  // Tab-specific KPI cards so Tasks To Me, Tasks By Me & Team Task Board display accurate per-view metrics
+  const activeTabKpis = useMemo(() => {
+    const emailLow = String(userEmail || '').trim().toLowerCase();
+    const teamEmailsClean = (myReportingTeam || [])
+      .map((e) => String(e?.email || '').trim().toLowerCase())
+      .filter(Boolean);
+    const hasSnapshot = allDashboardTasks.length > 0;
+    const pool = hasSnapshot ? allDashboardTasks : tasks;
+    const now = new Date();
+
+    const calcBreakdown = (list) => {
+      let pending = 0;
+      let inProgress = 0;
+      let reopened = 0;
+      let submitted = 0;
+      let completed = 0;
+      let overdue = 0;
+      for (const t of list) {
+        if (!t) continue;
+        const st = String(t.status || '').trim().toUpperCase();
+        if (st === 'PENDING') pending += 1;
+        else if (st === 'IN_PROGRESS') inProgress += 1;
+        else if (st === 'REOPENED') reopened += 1;
+        else if (st === 'SUBMITTED') submitted += 1;
+        else if (st === 'COMPLETED') completed += 1;
+        if (!['COMPLETED', 'CANCELLED'].includes(st) && t.deadline && new Date(t.deadline) < now) {
+          overdue += 1;
+        }
+      }
+      return {
+        total: list.length,
+        pending,
+        inProgress,
+        reopened,
+        active: pending + inProgress + reopened,
+        submitted,
+        completed,
+        overdue
+      };
+    };
+
+    if (activeTab === 'to_me') {
+      const scoped = (pool || []).filter((t) => t && (!emailLow || String(t.assigned_to_email || '').trim().toLowerCase() === emailLow));
+      const b = calcBreakdown(scoped);
+      const useFallback = !hasSnapshot && scoped.length === 0 && analytics;
+      return [
+        {
+          label: 'Active assignments',
+          value: useFallback ? (analytics.assignedPending + analytics.assignedInProgress) : b.active,
+          subtext: useFallback ? `${analytics.assignedInProgress} in progress` : formatActiveTaskDetail(b),
+          tone: 'accent'
+        },
+        {
+          label: 'Overdue',
+          value: useFallback ? analytics.assignedOverdue : b.overdue,
+          subtext: 'Past deadline',
+          tone: 'danger'
+        },
+        {
+          label: 'In review',
+          value: useFallback ? (analytics.assignedSubmitted || 0) : b.submitted,
+          subtext: 'Waiting delegator sign-off',
+          tone: 'warning'
+        },
+        {
+          label: 'Completed',
+          value: useFallback ? analytics.assignedCompleted : b.completed,
+          subtext: 'Approved & closed',
+          tone: 'success'
+        }
+      ];
+    }
+
+    if (activeTab === 'by_me') {
+      const scoped = (pool || []).filter((t) => t && (!emailLow || String(t.delegated_by_email || '').trim().toLowerCase() === emailLow));
+      const b = calcBreakdown(scoped);
+      const useFallback = !hasSnapshot && scoped.length === 0 && analytics;
+      return [
+        {
+          label: 'Delegated',
+          value: useFallback ? analytics.delegatedTotal : b.total,
+          subtext: `${b.active} active with assignees`
+        },
+        {
+          label: 'Active',
+          value: useFallback ? Math.max(0, (analytics.delegatedTotal || 0) - (analytics.delegatedPendingReview || 0) - (analytics.delegatedCompleted || 0)) : b.active,
+          subtext: formatActiveTaskDetail(b),
+          tone: 'accent'
+        },
+        {
+          label: 'Awaiting verification',
+          value: useFallback ? analytics.delegatedPendingReview : b.submitted,
+          subtext: 'Submitted for your rating',
+          tone: 'warning'
+        },
+        {
+          label: 'Verified',
+          value: useFallback ? analytics.delegatedCompleted : b.completed,
+          subtext: `${useFallback ? (analytics.delegatedOverdue || 0) : b.overdue} overdue follow-ups`,
+          tone: 'success'
+        }
+      ];
+    }
+
+    // Team Task Board ('all')
+    const isTeamView = teamBoardFilter === 'MY_TEAM' || !isAdmin;
+    const scoped = (pool || []).filter((t) => {
+      if (!t) return false;
+      if (isTeamView && teamEmailsClean.length > 0) {
+        const assignLow = String(t.assigned_to_email || '').trim().toLowerCase();
+        const delegLow = String(t.delegated_by_email || '').trim().toLowerCase();
+        return (
+          teamEmailsClean.includes(assignLow) ||
+          teamEmailsClean.includes(delegLow) ||
+          (emailLow && (assignLow === emailLow || delegLow === emailLow))
+        );
+      }
+      return true;
+    });
+    const b = calcBreakdown(scoped);
+    return [
+      {
+        label: 'Total tasks',
+        value: b.total,
+        subtext: `${b.submitted} in review`
+      },
+      {
+        label: 'Active',
+        value: b.active,
+        subtext: formatActiveTaskDetail(b),
+        tone: 'accent'
+      },
+      {
+        label: 'Overdue',
+        value: b.overdue,
+        subtext: 'Past deadline',
+        tone: 'danger'
+      },
+      {
+        label: 'Completed',
+        value: b.completed,
+        subtext: 'Approved & closed',
+        tone: 'success'
+      }
+    ];
+  }, [activeTab, allDashboardTasks, tasks, analytics, userEmail, myReportingTeam, teamBoardFilter, isAdmin]);
 
   // Executive Dashboard Analytics Calculation
   const dashboardAnalytics = useMemo(() => {
@@ -780,12 +1311,13 @@ export default function DelegationTaskModule({
 
     // 2. Date Range Filter
     const now = new Date();
+    const nowMs = now.getTime();
     const todayStr = getISTDateKey(now);
 
     if (dashboardTimeRange === 'today') {
       baseTasks = baseTasks.filter(t => getISTDateKey(t.created_at) === todayStr || getISTDateKey(t.deadline) === todayStr);
     } else if (dashboardTimeRange === 'tomorrow') {
-      const tom = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const tom = new Date(nowMs + 24 * 60 * 60 * 1000);
       const tomStr = getISTDateKey(tom);
       baseTasks = baseTasks.filter(t => getISTDateKey(t.deadline) === tomStr || getISTDateKey(t.start_date) === tomStr);
     } else if (dashboardTimeRange === 'upcoming') {
@@ -795,7 +1327,7 @@ export default function DelegationTaskModule({
         return dStr > todayStr || sStr > todayStr;
       });
     } else if (dashboardTimeRange === 'yesterday') {
-      const yest = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const yest = new Date(nowMs - 24 * 60 * 60 * 1000);
       const yestStr = getISTDateKey(yest);
       baseTasks = baseTasks.filter(t => getISTDateKey(t.created_at) === yestStr || getISTDateKey(t.deadline) === yestStr);
     } else if (dashboardTimeRange === 'this_week') {
@@ -1243,7 +1775,7 @@ export default function DelegationTaskModule({
         const codeLabel = res.data?.task_code ? ` (${res.data.task_code})` : '';
         showNotification(`✅ Task${codeLabel} successfully delegated to ${createForm.assigned_to_name}!`);
         setCreateModalOpen(false);
-        loadTasks();
+        loadTasks({ forceRefreshAll: true });
         loadAnalytics();
       } else {
         showNotification(res.error || 'Failed to create task', true);
@@ -1307,7 +1839,7 @@ export default function DelegationTaskModule({
       });
       if (res.success) {
         showNotification('Task marked as In Progress');
-        loadTasks();
+        loadTasks({ forceRefreshAll: true });
         loadAnalytics();
       }
     } catch (e) {
@@ -1380,7 +1912,7 @@ export default function DelegationTaskModule({
       if (res.success) {
         showNotification('✅ Task submitted for Delegator review!');
         setSubmitModalOpen(false);
-        loadTasks();
+        loadTasks({ forceRefreshAll: true });
         loadAnalytics();
       } else {
         showNotification(res.error || 'Failed to submit task', true);
@@ -1446,7 +1978,7 @@ export default function DelegationTaskModule({
         user: { name: userName, email: userEmail },
         tenantId: effectiveTenantId
       });
-      loadTasks();
+      loadTasks({ forceRefreshAll: true });
     } catch (e) {
       const isNetErr = (typeof navigator !== 'undefined' && !navigator.onLine) ||
         (e && (e.name === 'TypeError' || /failed to fetch|network\s*error|load\s*failed|fetch failed/i.test(e.message || '')));
@@ -1509,7 +2041,7 @@ export default function DelegationTaskModule({
       if (res.success) {
         showNotification(`🎉 Task approved and closed with ${rating}★!`);
         setVerifyModalOpen(false);
-        loadTasks();
+        loadTasks({ forceRefreshAll: true });
         loadAnalytics();
       } else {
         showNotification(res.error || 'Failed to verify task', true);
@@ -1543,7 +2075,7 @@ export default function DelegationTaskModule({
       if (res.success) {
         showNotification('Task reopened with revision instructions');
         setVerifyModalOpen(false);
-        loadTasks();
+        loadTasks({ forceRefreshAll: true });
         loadAnalytics();
       } else {
         showNotification(res.error || 'Failed to reopen task', true);
@@ -1556,19 +2088,6 @@ export default function DelegationTaskModule({
   // ==========================================
   // TASK ACTIVITY & DISCUSSION DRAWER
   // ==========================================
-
-  const handleOpenDrawer = async (task) => {
-    setDrawerTask(task);
-    setActivities([]);
-    try {
-      const res = await getTaskActivities(task.id, effectiveTenantId);
-      if (res.success) {
-        setActivities(res.data || []);
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-  };
 
   const handleSendComment = async () => {
     if (!drawerTask || !newComment.trim()) return;
@@ -1628,8 +2147,14 @@ export default function DelegationTaskModule({
     };
   };
 
+  const isDashboard = activeTab === 'dashboard';
+  const completionStatus = dashboardAnalytics.completionRate >= 90
+    ? { tone: 'success', status: 'Star' }
+    : dashboardAnalytics.completionRate >= 75
+      ? { tone: 'warning', status: 'Reliable' }
+      : { tone: 'danger', status: 'At risk' };
   return (
-    <div style={{ padding: 0, display: 'flex', flexDirection: 'column', gap: '1.25rem', height: '100%', overflowY: 'auto' }}>
+    <div ref={moduleScrollRef} style={{ padding: 0, display: 'flex', flexDirection: 'column', gap: 8, height: '100%', overflowY: 'auto', scrollbarGutter: 'stable' }}>
       
       {/* Toast Alert */}
       {successMsg && (
@@ -1645,89 +2170,42 @@ export default function DelegationTaskModule({
         </div>
       )}
 
-      {/* Header Banner */}
-      <div style={{
-        background: 'var(--crm-config-banner-background, linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%))',
-        color: 'var(--crm-config-banner-text, #ffffff)',
-        border: '1px solid var(--crm-config-banner-badge-border, transparent)',
-        padding: 'clamp(1rem, 2.5vw, 1.5rem) clamp(1rem, 3vw, 2rem)',
-        borderRadius: '12px',
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '0.85rem 1rem',
-        boxShadow: 'var(--crm-config-banner-shadow, 0 4px 12px rgba(0,0,0,0.1))'
-      }}>
-        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '1.75rem', flexShrink: 0 }}>🤝</span>
-            <h1 style={{ fontSize: 'clamp(1.15rem, 3vw, 1.5rem)', fontWeight: 700, margin: 0, lineHeight: 1.25 }}>Employee-to-Employee Task Delegation</h1>
-            <span style={{
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              padding: '2px 8px',
-              borderRadius: '6px',
-              background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
-              color: 'var(--crm-config-banner-badge-text, #93c5fd)',
-              border: '1px solid var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.4))',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              whiteSpace: 'nowrap',
-              maxWidth: '100%',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis'
-            }}>
-              🏢 Workspace: {userCompany || 'Default'}
-            </span>
-          </div>
-          <p style={{ margin: '0.25rem 0 0', color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.85))', fontSize: '0.86rem', lineHeight: 1.45 }}>
-            Assign, track, and complete high-priority tasks with strict deadline governance & quality sign-off
-          </p>
-        </div>
+      <div className={styles.navigation}>
+        <nav className={styles.tabs} aria-label="Delegation pages">
+          {[
+            moduleAccess?.delegation?.sub_items?.dashboard?.view !== false && { id: 'dashboard', label: 'Delegation Dashboard', icon: LayoutDashboard },
+            canAccessToMe && { id: 'to_me', label: 'Tasks To Me', icon: Inbox },
+            canAccessByMe && { id: 'by_me', label: 'Tasks By Me', icon: Send },
+            canAccessTeamBoard && { id: 'all', label: 'Team Task Board', icon: Users }
+          ].filter(Boolean).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={styles.tab}
+              aria-current={activeTab === id ? 'page' : undefined}
+              onClick={() => handleTabChange(id)}
+            >
+              <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </nav>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
-          <button
-            onClick={handleOpenCreateModal}
-            style={{
-              background: 'var(--crm-theme-accent, #3b82f6)',
-              color: 'var(--crm-theme-on-accent, #fff)',
-              border: 'none',
-              padding: '0.55rem 1rem',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-              cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(59,130,246,0.3)'
-            }}
-          >
-            <Plus size={18} /> Assign New Task
+        <div className={styles.actions}>
+          {!isDashboard && (
+            <span role="status" className={styles.taskCount}>
+              {loading ? 'Refreshing…' : `${filteredTasks.length} ${filteredTasks.length === 1 ? 'Task' : 'Tasks'}`}
+            </span>
+          )}
+          <button type="button" className={`${styles.action} ${styles.primaryAction}`} onClick={handleOpenCreateModal}>
+            <Plus size={16} aria-hidden="true" /> Assign New Task
           </button>
           <button
-            onClick={() => { loadTasks(); loadAnalytics(); }}
-            style={{
-              background: 'var(--crm-theme-raised, rgba(255,255,255,0.15))',
-              color: 'var(--crm-config-banner-text, #fff)',
-              border: '1px solid var(--crm-theme-border, rgba(255,255,255,0.2))',
-              padding: '0.55rem 0.9rem',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-              flexShrink: 0
-            }}
+            type="button"
+            className={`${styles.action} ${styles.refreshAction}`}
+            onClick={() => { loadTasks({ forceRefreshAll: true }); loadAnalytics(); }}
           >
-            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Refresh
+            <RefreshCw size={15} className={loading ? 'spin' : ''} aria-hidden="true" /> Refresh
           </button>
         </div>
       </div>
@@ -1735,294 +2213,112 @@ export default function DelegationTaskModule({
       {/* ==================================================== */}
       {/* 📊 DELEGATION DASHBOARD VIEW                        */}
       {/* ==================================================== */}
-      {activeTab === 'dashboard' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {isDashboard && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0, flexShrink: 0 }}>
           
-          {/* Dashboard Control Bar (Scope & Date Filters) */}
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            borderRadius: '12px',
-            padding: '1rem 1.25rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
-          }}>
-            {/* Scope Selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)' }}>
-                View Scope:
-              </span>
-              <div style={{ display: 'flex', background: '#f1f5f9', padding: '0.2rem', borderRadius: '8px' }}>
-                <button
-                  onClick={() => setDashboardScope('MY_DELEGATIONS')}
-                  style={{
-                    border: 'none',
-                    padding: '0.4rem 0.85rem',
-                    borderRadius: '6px',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    background: dashboardScope === 'MY_DELEGATIONS' ? '#ffffff' : 'transparent',
-                    color: dashboardScope === 'MY_DELEGATIONS' ? '#1e293b' : '#64748b',
-                    boxShadow: dashboardScope === 'MY_DELEGATIONS' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                  }}
-                >
-                  👤 My Delegations
-                </button>
-                {(isReportingManager || isManager) && (
-                  <button
-                    onClick={() => setDashboardScope('MY_TEAM')}
-                    style={{
-                      border: 'none',
-                      padding: '0.4rem 0.85rem',
-                      borderRadius: '6px',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: dashboardScope === 'MY_TEAM' ? '#ffffff' : 'transparent',
-                      color: dashboardScope === 'MY_TEAM' ? '#1e293b' : '#64748b',
-                      boxShadow: dashboardScope === 'MY_TEAM' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                    }}
-                  >
-                    👥 My Team ({myReportingTeam.length})
-                  </button>
-                )}
-                {isAdmin && (
-                  <button
-                    onClick={() => setDashboardScope('COMPANY_WIDE')}
-                    style={{
-                      border: 'none',
-                      padding: '0.4rem 0.85rem',
-                      borderRadius: '6px',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: dashboardScope === 'COMPANY_WIDE' ? '#ffffff' : 'transparent',
-                      color: dashboardScope === 'COMPANY_WIDE' ? '#1e293b' : '#64748b',
-                      boxShadow: dashboardScope === 'COMPANY_WIDE' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                    }}
-                  >
-                    🏢 Entire Company
-                  </button>
-                )}
-              </div>
-            </div>
+          <div className={styles.filterBar} role="group" aria-label="Dashboard filters">
+            <DelegationScopePicker
+              label="View Scope"
+              showLabel
+              value={dashboardScope}
+              onChange={setDashboardScope}
+              options={[
+                { value: 'MY_DELEGATIONS', label: 'My Delegations' },
+                (isReportingManager || isManager) && { value: 'MY_TEAM', label: `My Team (${myReportingTeam.length})` },
+                isAdmin && { value: 'COMPANY_WIDE', label: 'Entire Company' }
+              ].filter(Boolean)}
+            />
+            <DelegationDateSelect value={dashboardTimeRange} onChange={setDashboardTimeRange} />
 
-            {/* Quick Date Presets */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginRight: '0.2rem' }}>
-                <Calendar size={14} /> Quick Date:
-              </span>
-              {[
-                { id: 'all', label: 'All Time' },
-                { id: 'today', label: 'Today' },
-                { id: 'tomorrow', label: 'Tomorrow' },
-                { id: 'upcoming', label: '⏳ Upcoming' },
-                { id: 'this_week', label: 'This Week' },
-                { id: 'this_month', label: 'This Month' },
-                { id: 'last_30_days', label: 'Last 30 Days' },
-                { id: 'yesterday', label: 'Yesterday' },
-                { id: 'custom', label: 'Custom' }
-              ].map(preset => (
-                <button
-                  key={preset.id}
-                  onClick={() => setDashboardTimeRange(preset.id)}
-                  style={{
-                    border: '1px solid',
-                    borderColor: dashboardTimeRange === preset.id ? '#3b82f6' : 'var(--border-color, #e2e8f0)',
-                    background: dashboardTimeRange === preset.id ? '#eff6ff' : 'var(--bg-secondary, #f8fafc)',
-                    color: dashboardTimeRange === preset.id ? '#1d4ed8' : 'var(--text-secondary, #64748b)',
-                    padding: '0.25rem 0.65rem',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  {preset.label}
-                </button>
+            <select
+              aria-label="Department"
+              value={dashboardDept}
+              onChange={event => setDashboardDept(event.target.value)}
+              className={`${styles.field} ${styles.departmentField}`}
+            >
+              <option value="ALL">All Departments</option>
+              {availableDepartments.map(department => <option key={department} value={department}>{department}</option>)}
+            </select>
+
+            <select
+              aria-label="Category"
+              value={dashboardCategory}
+              onChange={event => setDashboardCategory(event.target.value)}
+              className={`${styles.field} ${styles.categoryField}`}
+            >
+              <option value="ALL">All Categories</option>
+              {dashboardCategoryGroups.map(group => (
+                <optgroup key={group.id} label={`${group.icon} ${group.domain}`}>
+                  {group.categories.map(category => <option key={category} value={category}>{category}</option>)}
+                </optgroup>
               ))}
-            </div>
+              {legacyCategories.length > 0 && (
+                <optgroup label="Legacy Categories">
+                  {legacyCategories.map(category => <option key={category} value={category}>{category}</option>)}
+                </optgroup>
+              )}
+            </select>
 
-            {/* Custom Date Pickers */}
             {dashboardTimeRange === 'custom' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <input
-                  type="date"
-                  value={customStartDate}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
-                  style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
-                />
-                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>to</span>
-                <input
-                  type="date"
-                  value={customEndDate}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
-                  style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
-                />
+              <div role="group" aria-label="Custom dashboard date range" className={styles.customDates}>
+                <input type="date" aria-label="Start date" value={customStartDate} onChange={event => setCustomStartDate(event.target.value)} className={styles.field} />
+                <span className={styles.fieldLabel}>to</span>
+                <input type="date" aria-label="End date" value={customEndDate} onChange={event => setCustomEndDate(event.target.value)} className={styles.field} />
               </div>
             )}
-
-            {/* Department & Category Filter */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <select
-                value={dashboardDept}
-                onChange={(e) => setDashboardDept(e.target.value)}
-                style={{ padding: '0.38rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 500 }}
-              >
-                <option value="ALL">🏢 All Departments</option>
-                {availableDepartments.map(d => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-
-              <select
-                value={dashboardCategory}
-                onChange={(e) => setDashboardCategory(e.target.value)}
-                style={{ padding: '0.38rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', fontWeight: 500, maxWidth: '280px' }}
-              >
-                <option value="ALL">📂 All Categories</option>
-                {dashboardCategoryGroups.map(group => (
-                  <optgroup key={group.id} label={`${group.icon} ${group.domain}`}>
-                    {group.categories.map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </optgroup>
-                ))}
-                {legacyCategories.length > 0 && (
-                  <optgroup label="🏷️ Legacy Categories">
-                    {legacyCategories.map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </div>
           </div>
 
-          {/* 6 Executive KPI Metric Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-            
-            {/* Card 1: Completion Score */}
-            <div style={{
-              background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-              color: '#ffffff',
-              padding: '1.25rem',
-              borderRadius: '12px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              boxShadow: '0 4px 12px rgba(49, 46, 129, 0.15)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, opacity: 0.9 }}>COMPLETION SCORE</span>
-                <span style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  padding: '0.2rem 0.5rem',
-                  borderRadius: '12px',
-                  background: dashboardAnalytics.completionRate >= 90 ? 'rgba(16,185,129,0.25)' : dashboardAnalytics.completionRate >= 75 ? 'rgba(245,158,11,0.25)' : 'rgba(239,68,68,0.25)',
-                  color: dashboardAnalytics.completionRate >= 90 ? '#6ee7b7' : dashboardAnalytics.completionRate >= 75 ? '#fde68a' : '#fca5a5'
-                }}>
-                  {dashboardAnalytics.completionRate >= 90 ? '🌟 Star' : dashboardAnalytics.completionRate >= 75 ? '👍 Reliable' : '🚨 At Risk'}
-                </span>
-              </div>
-              <div style={{ margin: '0.75rem 0 0.5rem' }}>
-                <span style={{ fontSize: '2.2rem', fontWeight: 800, lineHeight: 1 }}>
-                  {dashboardAnalytics.completionRate}%
-                </span>
-              </div>
-              <div style={{ width: '100%', background: 'rgba(255,255,255,0.2)', height: '6px', borderRadius: '3px', overflow: 'hidden' }}>
-                <div style={{
-                  width: `${dashboardAnalytics.completionRate}%`,
-                  background: dashboardAnalytics.completionRate >= 90 ? '#10b981' : dashboardAnalytics.completionRate >= 75 ? '#f59e0b' : '#ef4444',
-                  height: '100%',
-                  borderRadius: '3px'
-                }} />
-              </div>
-              <span style={{ fontSize: '0.75rem', opacity: 0.8, marginTop: '0.4rem' }}>
-                {dashboardAnalytics.completed} of {dashboardAnalytics.totalTasks} tasks closed
-              </span>
-            </div>
-
-            {/* Card 2: Total Delegated Tasks */}
-            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', padding: '1.25rem', borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '0.35rem', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>TOTAL DELEGATED</span>
-                <span style={{ background: '#f1f5f9', padding: '0.3rem', borderRadius: '6px' }}><CheckSquare size={16} color="#64748b" /></span>
-              </div>
-              <span style={{ fontSize: '2rem', fontWeight: 800, color: '#0f172a' }}>{dashboardAnalytics.totalTasks}</span>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Across all selected filters</span>
-            </div>
-
-            {/* Card 3: Active & In Progress */}
-            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid #bfdbfe', padding: '1.25rem', borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '0.35rem', boxShadow: '0 2px 6px rgba(59,130,246,0.05)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#1e40af' }}>⚡ ACTIVE / IN PROGRESS</span>
-                <span style={{ background: '#dbeafe', padding: '0.3rem', borderRadius: '6px' }}><Activity size={16} color="#2563eb" /></span>
-              </div>
-              <span style={{ fontSize: '2rem', fontWeight: 800, color: '#2563eb' }}>
-                {dashboardAnalytics.inProgress + dashboardAnalytics.pending}
-              </span>
-              <span style={{ fontSize: '0.75rem', color: '#3b82f6' }}>
-                {dashboardAnalytics.inProgress} in progress • {dashboardAnalytics.pending} pending start
-              </span>
-            </div>
-
-            {/* Card 4: Pending Review */}
-            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid #fde68a', padding: '1.25rem', borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '0.35rem', boxShadow: '0 2px 6px rgba(245,158,11,0.05)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#92400e' }}>⏳ PENDING REVIEW</span>
-                <span style={{ background: '#fef3c7', padding: '0.3rem', borderRadius: '6px' }}><Eye size={16} color="#d97706" /></span>
-              </div>
-              <span style={{ fontSize: '2rem', fontWeight: 800, color: '#d97706' }}>{dashboardAnalytics.submitted}</span>
-              <span style={{ fontSize: '0.75rem', color: '#b45309' }}>Submitted by assignee for rating</span>
-            </div>
-
-            {/* Card 5: Overdue / SLA Breach */}
-            <div style={{ background: '#fff5f5', border: '1px solid #fecaca', padding: '1.25rem', borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '0.35rem', boxShadow: '0 2px 6px rgba(239,68,68,0.08)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#991b1b' }}>⚠️ OVERDUE / DELAYED</span>
-                <span style={{ background: '#fee2e2', padding: '0.3rem', borderRadius: '6px' }}><AlertTriangle size={16} color="#dc2626" /></span>
-              </div>
-              <span style={{ fontSize: '2rem', fontWeight: 800, color: '#dc2626' }}>{dashboardAnalytics.overdueActive}</span>
-              <span style={{ fontSize: '0.75rem', color: '#b91c1c', fontWeight: 600 }}>Past deadline without completion</span>
-            </div>
-
-            {/* Card 6: Quality Rating */}
-            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', padding: '1.25rem', borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '0.35rem', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>⭐ AVG QUALITY RATING</span>
-                <span style={{ background: '#fef3c7', padding: '0.3rem', borderRadius: '6px' }}><Star size={16} color="#f59e0b" /></span>
-              </div>
-              <span style={{ fontSize: '2rem', fontWeight: 800, color: '#f59e0b' }}>
-                {dashboardAnalytics.avgRating} <span style={{ fontSize: '1rem', color: '#94a3b8', fontWeight: 500 }}>/ 5.0</span>
-              </span>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                From {dashboardAnalytics.ratedTasksCount} verified task sign-offs
-              </span>
-            </div>
-
-          </div>
+          <DelegationMetrics label="Dashboard metrics" metrics={[
+            {
+              label: 'Completion score',
+              value: `${dashboardAnalytics.completionRate}%`,
+              subtext: `${dashboardAnalytics.completed} of ${dashboardAnalytics.totalTasks} tasks closed`,
+              progress: dashboardAnalytics.completionRate,
+              ...completionStatus
+            },
+            {
+              label: 'Total delegated',
+              value: dashboardAnalytics.totalTasks,
+              subtext: 'Across selected filters'
+            },
+            {
+              label: 'Active',
+              value: dashboardAnalytics.inProgress + dashboardAnalytics.pending,
+              subtext: `${dashboardAnalytics.inProgress} in progress · ${dashboardAnalytics.pending} pending`,
+              tone: 'accent'
+            },
+            {
+              label: 'In review',
+              value: dashboardAnalytics.submitted,
+              subtext: 'Waiting for rating',
+              tone: 'warning'
+            },
+            {
+              label: 'Overdue',
+              value: dashboardAnalytics.overdueActive,
+              subtext: 'Past deadline',
+              tone: 'danger'
+            },
+            {
+              label: 'Average rating',
+              value: <>{dashboardAnalytics.avgRating} <small>/ 5.0</small></>,
+              subtext: `${dashboardAnalytics.ratedTasksCount} verified sign-offs`
+            }
+          ]} />
 
           {/* Analytics Breakdown Row (Status & Priority Matrices) */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: 8 }}>
             
             {/* Status Distribution */}
-            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '8px', padding: 10, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <BarChart3 size={18} color="#3b82f6" /> Task Status Distribution
                 </h3>
                 <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{dashboardAnalytics.totalTasks} total</span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {[
                   { label: 'Completed (Approved)', count: dashboardAnalytics.completed, color: '#10b981', bg: '#ecfdf5' },
                   { label: 'In Progress', count: dashboardAnalytics.inProgress, color: '#3b82f6', bg: '#eff6ff' },
@@ -2047,14 +2343,14 @@ export default function DelegationTaskModule({
             </div>
 
             {/* Priority & SLA Risk Breakdown */}
-            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '8px', padding: 10, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Flame size={18} color="#ef4444" /> Priority & SLA Risk Breakdown
                 </h3>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(135px, 100%), 1fr))', gap: 8 }}>
                 {Object.entries(dashboardAnalytics.priorityStats).map(([prioKey, stats]) => {
                   const cfg = getDelegationPriorityMeta(prioKey);
                   const complPct = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
@@ -2065,13 +2361,13 @@ export default function DelegationTaskModule({
                         background: cfg.bg,
                         border: `1px solid ${cfg.color}30`,
                         borderRadius: '10px',
-                        padding: '0.85rem',
+                        padding: 8,
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '0.35rem'
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                         <span style={{ fontSize: '0.82rem', fontWeight: 700, color: cfg.color }}>
                           {cfg.icon} {cfg.label}
                         </span>
@@ -2094,15 +2390,15 @@ export default function DelegationTaskModule({
 
           {/* Critical Escalations & Urgent Watchlist */}
           {dashboardAnalytics.criticalTasks.length > 0 && (
-            <div style={{ background: 'rgba(234, 88, 12, 0.08)', border: '1.5px solid rgba(234, 88, 12, 0.3)', borderRadius: '12px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ background: 'rgba(234, 88, 12, 0.08)', border: '1.5px solid rgba(234, 88, 12, 0.3)', borderRadius: '8px', padding: 10, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#ea580c', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <AlertTriangle size={18} color="#ea580c" /> 🚨 Critical Attention & Overdue Escalations ({dashboardAnalytics.criticalTasks.length})
                 </h3>
                 <span style={{ fontSize: '0.75rem', color: '#ea580c', fontWeight: 600 }}>Action Required by Delegator / Assignee</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: 8 }}>
                 {dashboardAnalytics.criticalTasks.map(task => {
                   const prio = getDelegationPriorityMeta(task.priority);
                   const deadlineBadge = formatDeadlineBadge(task.deadline, task.status);
@@ -2157,55 +2453,50 @@ export default function DelegationTaskModule({
           )}
 
           {/* Employee Delegation Accountability & Leaderboard Table */}
-          <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
+          <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '8px', padding: 10, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
             
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary, #0f172a)' }}>
-                  <Award size={20} color="#f59e0b" /> Employee Delegation Accountability & Leaderboard
-                </h3>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
-                  Live 360° task completion score, delegator velocity, on-time velocity, and quality rating (Click any count to drilldown)
-                </p>
+            <div role="group" aria-label="Leaderboard controls" className={styles.leaderboardControls}>
+              <div className={styles.leaderboardHeading}>
+                <div className={styles.leaderboardTitle}>
+                  <h3>
+                    <Award size={17} strokeWidth={1.75} aria-hidden="true" />
+                    Employee Leaderboard
+                  </h3>
+                  <p>Select a task count to see details.</p>
+                </div>
+                <div className={styles.viewToggle}>
+                  <TableViewToggle view={leaderboardView} onChange={setLeaderboardView} />
+                </div>
               </div>
 
-              {/* Leaderboard Filters */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-light, #cbd5e1)', borderRadius: '6px', padding: '0.35rem 0.6rem' }}>
-                  <Search size={14} color="var(--text-muted, #94a3b8)" style={{ marginRight: '0.4rem' }} />
+              <div className={styles.leaderboardFilters}>
+                <label className={styles.searchField}>
+                  <Search size={15} aria-hidden="true" />
                   <input
-                    type="text"
-                    placeholder="Search staff, email, dept..."
+                    type="search"
+                    aria-label="Search staff"
+                    placeholder="Search staff, email or department"
                     value={leaderboardSearch}
-                    onChange={(e) => setLeaderboardSearch(e.target.value)}
-                    style={{ border: 'none', background: 'none', outline: 'none', fontSize: '0.8rem', width: '160px', color: 'var(--text-primary)' }}
+                    onChange={event => setLeaderboardSearch(event.target.value)}
                   />
-                </div>
+                </label>
 
-                <div style={{ display: 'flex', background: 'var(--bg-primary, #f1f5f9)', padding: '0.2rem', borderRadius: '6px', flexWrap: 'wrap', gap: '0.2rem' }}>
+                <div role="group" aria-label="Performance tier" className={styles.scopePicker}>
                   {[
                     { id: 'ALL', label: 'All Staff' },
-                    { id: 'ACTIVE', label: '⚡ Active' },
-                    { id: 'STAR', label: '🌟 Star (≥90%)' },
-                    { id: 'RELIABLE', label: '👍 Reliable (75-89%)' },
-                    { id: 'ON_TRACK', label: '⚡ On Track' },
-                    { id: 'AT_RISK', label: '🚨 At Risk' },
-                    { id: 'NO_TASKS', label: '⚪ No Tasks' }
+                    { id: 'ACTIVE', label: 'Active' },
+                    { id: 'STAR', label: 'Star (≥90%)' },
+                    { id: 'RELIABLE', label: 'Reliable (75–89%)' },
+                    { id: 'ON_TRACK', label: 'On Track' },
+                    { id: 'AT_RISK', label: 'At Risk' },
+                    { id: 'NO_TASKS', label: 'No Tasks' }
                   ].map(tier => (
                     <button
                       key={tier.id}
+                      type="button"
+                      className={styles.scopeButton}
+                      aria-pressed={leaderboardTier === tier.id}
                       onClick={() => setLeaderboardTier(tier.id)}
-                      style={{
-                        border: 'none',
-                        padding: '0.3rem 0.65rem',
-                        borderRadius: '4px',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        background: leaderboardTier === tier.id ? 'var(--card-bg, #ffffff)' : 'transparent',
-                        color: leaderboardTier === tier.id ? 'var(--text-primary, #1e293b)' : 'var(--text-secondary, #64748b)',
-                        boxShadow: leaderboardTier === tier.id ? '0 1px 2px rgba(0,0,0,0.1)' : 'none'
-                      }}
                     >
                       {tier.label}
                     </button>
@@ -2216,7 +2507,7 @@ export default function DelegationTaskModule({
 
             {/* Leaderboard Table */}
             <div style={{ overflowX: 'auto', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
-              <MobileTableView id="Delegation/DelegationTaskModule-1"><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+              <MobileTableView id={DELEGATION_LEADERBOARD_ID} hideToggle view={leaderboardView}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
                 <thead>
                   <tr style={{ background: 'var(--th-bg, #f8fafc)', borderBottom: '1.5px solid var(--border-light, #e2e8f0)', color: 'var(--text-secondary, #475569)', fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>Rank</th>
@@ -2479,210 +2770,75 @@ export default function DelegationTaskModule({
         </div>
       )}
 
-      {/* Analytics KPI Metric Cards (Only for Tasks list views) */}
-      {activeTab !== 'dashboard' && analytics && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
-          <div style={{ background: 'var(--card-bg, #ffffff)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600 }}>📥 My Pending Tasks</span>
-            <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#3b82f6' }}>{analytics.assignedPending + analytics.assignedInProgress}</span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>{analytics.assignedInProgress} in progress</span>
-          </div>
-
-          <div style={{ background: 'var(--card-bg, #ffffff)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600 }}>⚠️ Overdue (Past Deadline)</span>
-            <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#ef4444' }}>{analytics.assignedOverdue}</span>
-            <span style={{ fontSize: '0.75rem', color: '#ef4444' }}>Requires immediate action</span>
-          </div>
-
-          <div style={{ background: 'var(--card-bg, #ffffff)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600 }}>📤 Delegated Waiting Review</span>
-            <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#f59e0b' }}>{analytics.delegatedPendingReview}</span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>Submitted by assignee</span>
-          </div>
-
-          <div style={{ background: 'var(--card-bg, #ffffff)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600 }}>✅ Tasks Completed</span>
-            <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#10b981' }}>{analytics.assignedCompleted}</span>
-            <span style={{ fontSize: '0.75rem', color: '#10b981' }}>Approved & closed</span>
-          </div>
-        </div>
+      {!isDashboard && (
+        <DelegationMetrics label="Task summary" metrics={activeTabKpis} />
       )}
 
-      {/* Filter Bar (Only for tasks list views) */}
-      {activeTab !== 'dashboard' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #cbd5e1)', borderRadius: '8px', padding: '0.45rem 0.75rem', flex: 1, minWidth: '220px' }}>
-              <Search size={16} style={{ color: '#94a3b8', marginRight: '0.5rem' }} />
-              <input
-                type="text"
-                placeholder="Search task title, code, employee, category..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ border: 'none', background: 'none', outline: 'none', width: '100%', fontSize: '0.85rem' }}
-              />
-            </div>
+      {!isDashboard && (
+        <div className={styles.filterBar} role="group" aria-label="Task filters">
+          <label className={styles.searchField}>
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search tasks"
+              placeholder="Search task title, code, employee, category..."
+              value={searchQuery}
+              onChange={event => setSearchQuery(event.target.value)}
+            />
+          </label>
 
-            {activeTab === 'all' && myReportingTeam.length > 0 && (
-              <select
-                value={teamBoardFilter}
-                onChange={(e) => setTeamBoardFilter(e.target.value)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1.5px solid #3b82f6',
-                  background: '#eff6ff',
-                  color: '#1d4ed8',
-                  fontWeight: 600,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
-              >
-                <option value="MY_TEAM">👥 My Reporting Team ({myReportingTeam.length} Members)</option>
-                {isAdmin && <option value="ALL">🏢 All Company Tasks</option>}
-              </select>
-            )}
+          {activeTab === 'all' && (isAdmin || myReportingTeam.length > 0) && (
+            <DelegationScopePicker
+              label="Task scope"
+              value={teamBoardFilter}
+              onChange={setTeamBoardFilter}
+              options={[
+                isAdmin && { value: 'ALL', label: 'All Company' },
+                myReportingTeam.length > 0 && { value: 'MY_TEAM', label: `My Reporting Team (${myReportingTeam.length})` }
+              ].filter(Boolean)}
+            />
+          )}
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="PENDING">Pending (Not Started)</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="SUBMITTED">Submitted for Review</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="REOPENED">Reopened</option>
-            </select>
+          <select
+            aria-label="Task status"
+            value={statusFilter}
+            onChange={event => setStatusFilter(event.target.value)}
+            className={`${styles.field} ${styles.statusField}`}
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="OVERDUE">Overdue (Past Deadline)</option>
+            <option value="PENDING">Pending (Not Started)</option>
+            <option value="IN_PROGRESS">In Progress</option>
+            <option value="SUBMITTED">Submitted for Review</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="REOPENED">Reopened</option>
+          </select>
 
-            <select
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.85rem' }}
-            >
-              <option value="ALL">All Priorities</option>
-              {DELEGATION_PRIORITY_ORDER.map(key => {
-                const cfg = DELEGATION_PRIORITY_CONFIG[key];
-                return (
-                  <option key={key} value={key}>{cfg.icon} {cfg.label}</option>
-                );
-              })}
-            </select>
+          <select
+            aria-label="Task priority"
+            value={priorityFilter}
+            onChange={event => setPriorityFilter(event.target.value)}
+            className={`${styles.field} ${styles.priorityField}`}
+          >
+            <option value="ALL">All Priorities</option>
+            {DELEGATION_PRIORITY_ORDER.map(key => (
+              <option key={key} value={key}>{DELEGATION_PRIORITY_CONFIG[key].label}</option>
+            ))}
+          </select>
 
-            {/* View Mode Toggle: Tiles (Cards) vs Table */}
-            <div style={{ display: 'flex', background: '#f1f5f9', padding: '0.2rem', borderRadius: '8px', border: '1px solid #cbd5e1', marginLeft: 'auto' }}>
-              <button
-                onClick={() => setViewMode('tiles')}
-                title="Tiles / Cards View"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  border: 'none',
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '6px',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  background: viewMode === 'tiles' ? '#ffffff' : 'transparent',
-                  color: viewMode === 'tiles' ? '#1e293b' : '#64748b',
-                  boxShadow: viewMode === 'tiles' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                }}
-              >
-                <LayoutGrid size={15} /> Tiles
-              </button>
-              <button
-                onClick={() => setViewMode('table')}
-                title="Table View"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  border: 'none',
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '6px',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  background: viewMode === 'table' ? '#ffffff' : 'transparent',
-                  color: viewMode === 'table' ? '#1e293b' : '#64748b',
-                  boxShadow: viewMode === 'table' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                }}
-              >
-                <List size={15} /> Table
-              </button>
-            </div>
+          <DelegationDateSelect value={taskDateRange} onChange={setTaskDateRange} />
+
+          <div className={styles.viewToggle}>
+            <TableViewToggle view={viewMode} onChange={setViewMode} />
           </div>
 
-          {/* Quick Date Presets Row */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            flexWrap: 'wrap',
-            background: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            borderRadius: '8px',
-            padding: '0.5rem 0.75rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-          }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <Calendar size={14} /> Quick Date:
-            </span>
-
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-              {[
-                { id: 'all', label: 'All Time' },
-                { id: 'today', label: 'Today' },
-                { id: 'tomorrow', label: 'Tomorrow' },
-                { id: 'upcoming', label: '⏳ Upcoming' },
-                { id: 'this_week', label: 'This Week' },
-                { id: 'this_month', label: 'This Month' },
-                { id: 'last_30_days', label: 'Last 30 Days' },
-                { id: 'yesterday', label: 'Yesterday' },
-                { id: 'custom', label: 'Custom' }
-              ].map(preset => (
-                <button
-                  key={preset.id}
-                  onClick={() => setTaskDateRange(preset.id)}
-                  style={{
-                    border: '1px solid',
-                    borderColor: taskDateRange === preset.id ? '#3b82f6' : 'var(--border-color, #e2e8f0)',
-                    background: taskDateRange === preset.id ? '#eff6ff' : 'var(--bg-secondary, #f8fafc)',
-                    color: taskDateRange === preset.id ? '#1d4ed8' : 'var(--text-secondary, #64748b)',
-                    padding: '0.25rem 0.65rem',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  {preset.label}
-                </button>
-              ))}
+          {taskDateRange === 'custom' && (
+            <div role="group" aria-label="Custom task date range" className={styles.customDates}>
+              <input type="date" aria-label="Start date" value={taskCustomStartDate} onChange={event => setTaskCustomStartDate(event.target.value)} className={styles.field} />
+              <span className={styles.fieldLabel}>to</span>
+              <input type="date" aria-label="End date" value={taskCustomEndDate} onChange={event => setTaskCustomEndDate(event.target.value)} className={styles.field} />
             </div>
-
-            {/* Custom Date Pickers */}
-            {taskDateRange === 'custom' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: 'auto' }}>
-                <input
-                  type="date"
-                  value={taskCustomStartDate}
-                  onChange={(e) => setTaskCustomStartDate(e.target.value)}
-                  style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
-                />
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>to</span>
-                <input
-                  type="date"
-                  value={taskCustomEndDate}
-                  onChange={(e) => setTaskCustomEndDate(e.target.value)}
-                  style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
-                />
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
 
@@ -2707,7 +2863,11 @@ export default function DelegationTaskModule({
           <span style={{ fontSize: '2.5rem', display: 'block', marginBottom: '0.5rem' }}>🤝</span>
           <h3 style={{ margin: '0 0 0.5rem', fontWeight: 600 }}>No Tasks Found</h3>
           <p style={{ margin: 0, fontSize: '0.9rem' }}>
-            {activeTab === 'to_me' ? 'You have no delegated tasks matching this filter.' : 'You have not delegated any tasks matching this filter.'}
+            {activeTab === 'to_me'
+              ? 'You have no tasks assigned to you matching this filter.'
+              : activeTab === 'by_me'
+              ? 'You have not delegated any tasks matching this filter.'
+              : 'No team or company tasks match the current board filters.'}
           </p>
           <button
             onClick={handleOpenCreateModal}
@@ -2961,76 +3121,53 @@ export default function DelegationTaskModule({
       {/* ==================================================== */}
       {/* 📊 TABLE VIEW                                       */}
       {/* ==================================================== */}
-      {activeTab !== 'dashboard' && !loading && filteredTasks.length > 0 && viewMode === 'table' && (
+      {showTaskTable && (
         <div style={{
           background: 'var(--card-bg, #ffffff)',
           border: '1px solid var(--border-color, #e2e8f0)',
           borderRadius: '12px',
+          minWidth: 0,
+          flexShrink: 0,
           overflow: 'hidden',
           boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
         }}>
-          <div style={{ overflowX: 'auto' }}>
-            <MobileTableView id="Delegation/DelegationTaskModule-2" hideToggle view="table"><table style={{ width: `${getTaskTotalWidth()}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '1.5px solid #e2e8f0', color: '#475569', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  <th style={{ width: `${taskColWidths.task}px`, padding: '0.75rem 0.85rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Task & Priority</span>
-                    </div>
-                    <ColumnResizer colKey="task" isResizing={taskResizingCol === 'task'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
-                  <th style={{ width: `${taskColWidths.category}px`, padding: '0.75rem 0.85rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Category</span>
-                    </div>
-                    <ColumnResizer colKey="category" isResizing={taskResizingCol === 'category'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
-                  <th style={{ width: `${taskColWidths.delegated_by}px`, padding: '0.75rem 0.85rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Delegated By</span>
-                    </div>
-                    <ColumnResizer colKey="delegated_by" isResizing={taskResizingCol === 'delegated_by'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
-                  <th style={{ width: `${taskColWidths.assigned_to}px`, padding: '0.75rem 0.85rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Assigned To</span>
-                    </div>
-                    <ColumnResizer colKey="assigned_to" isResizing={taskResizingCol === 'assigned_to'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
-                  <th style={{ width: `${taskColWidths.checkpoints}px`, padding: '0.75rem 0.85rem', textAlign: 'center', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Checkpoints</span>
-                    </div>
-                    <ColumnResizer colKey="checkpoints" isResizing={taskResizingCol === 'checkpoints'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
-                  <th style={{ width: `${taskColWidths.deadline}px`, padding: '0.75rem 0.85rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Due Deadline</span>
-                    </div>
-                    <ColumnResizer colKey="deadline" isResizing={taskResizingCol === 'deadline'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
-                  <th style={{ width: `${taskColWidths.status}px`, padding: '0.75rem 0.85rem', textAlign: 'center', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Status</span>
-                    </div>
-                    <ColumnResizer colKey="status" isResizing={taskResizingCol === 'status'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
-                  <th style={{ width: `${taskColWidths.rating}px`, padding: '0.75rem 0.85rem', textAlign: 'center', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Rating</span>
-                    </div>
-                    <ColumnResizer colKey="rating" isResizing={taskResizingCol === 'rating'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
-                  <th style={{ width: `${taskColWidths.actions}px`, padding: '0.75rem 0.85rem', textAlign: 'right', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.75rem' }}>Actions</span>
-                    </div>
-                    <ColumnResizer colKey="actions" isResizing={taskResizingCol === 'actions'} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
-                  </th>
+          <div
+            ref={setTaskTableViewport}
+            data-delegation-task-table
+            role="region"
+            aria-label="Scrollable delegation tasks"
+            tabIndex={0}
+            style={{ width: '100%', minWidth: 0, maxHeight: 'clamp(240px, calc(100dvh - 310px), 560px)', overflow: 'auto' }}
+          >
+            <MobileTableView id="Delegation/DelegationTaskModule-2" hideToggle view={viewMode}><table style={{ width: '100%', minWidth: getTaskTotalWidth(), tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+              <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #f8fafc)' }}>
+                <tr style={{ borderBottom: '1.5px solid #e2e8f0', color: 'var(--text-secondary, #475569)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  {DELEGATION_TASK_COLUMNS.map(({ key, label, align }) => (
+                    <th
+                      key={key}
+                      scope="col"
+                      style={{
+                        width: taskColWidths[key],
+                        padding: '0.75rem 0.85rem',
+                        textAlign: align,
+                        position: 'sticky',
+                        top: 0,
+                        zIndex: 10,
+                        backgroundColor: 'var(--bg-surface, #f8fafc)',
+                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
+                        overflow: key === 'actions' ? 'clip' : undefined,
+                        boxSizing: 'border-box',
+                        verticalAlign: 'middle'
+                      }}
+                    >
+                      <span style={{ display: 'block', paddingRight: '8px', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.25 }}>{label}</span>
+                      <ColumnResizer colKey={key} isResizing={taskResizingCol === key} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {filteredTasks.map(task => {
+                {tablePageTasks.map(task => {
                   const prio = getDelegationPriorityMeta(task.priority);
                   const catMeta = getDelegationCategoryMeta(task.category, customCategories);
                   const deadlineBadge = formatDeadlineBadge(task.deadline, task.status);
@@ -3171,8 +3308,8 @@ export default function DelegationTaskModule({
                       </td>
 
                       {/* Actions */}
-                      <td style={{ width: `${taskColWidths.actions}px`, padding: '0.85rem 1rem', textAlign: 'right', whiteSpace: 'nowrap', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
+                      <td style={{ width: `${taskColWidths.actions}px`, padding: '0.85rem 0.45rem', textAlign: 'right', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
                           {/* Assignee Actions */}
                           {isAssignedToMe && task.status === 'PENDING' && (
                             <button
@@ -3261,6 +3398,13 @@ export default function DelegationTaskModule({
               </tbody>
             </table></MobileTableView>
           </div>
+          <StandardTablePagination
+            currentPage={currentTaskPage}
+            totalRecords={filteredTasks.length}
+            pageSize={taskPageSize}
+            onPageChange={setTaskPage}
+            onPageSizeChange={setTaskPageSize}
+          />
         </div>
       )}
 

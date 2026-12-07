@@ -112,12 +112,18 @@ export async function upsertPartyOrderSchedule(scheduleData, tenantId = DEFAULT_
     if (payload.is_active !== false && payload.assigned_caller_id) {
       try {
         const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
         await triggerPushAlert({
           userIds: [payload.assigned_caller_id],
           tenantId: effectiveTenantId,
           title: '📞 Order Calling Assigned',
           body: `Frequency: ${payload.frequency_type} • Next Due: ${payload.next_due_date}`,
-          url: '/channel_ops?tab=order_followup',
+          url: buildNotificationUrl('/channel_ops', {
+            tab: 'order_followup',
+            partyId: payload.party_id || '',
+            q: scheduleData.party_name || '',
+            filter: 'callback'
+          }),
           tag: `order-sched-${payload.party_id}`,
           data: { type: 'order_schedule_assigned', partyId: String(payload.party_id || '') }
         });
@@ -411,6 +417,7 @@ export async function saveOrderFollowupAndRecur(followupData, tenantId = DEFAULT
   if (isOrder && generatedOrderNo) {
     try {
       const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
       const notifyIds = await resolveApproverUserIds({ tenantId: effectiveTenantId, department: 'LOGISTICS_DISPATCH' });
       if (notifyIds.length > 0) {
         await triggerPushAlert({
@@ -418,15 +425,20 @@ export async function saveOrderFollowupAndRecur(followupData, tenantId = DEFAULT
           tenantId: effectiveTenantId,
           title: `📦 New Order Punched: #${generatedOrderNo}`,
           body: `By ${callPayload.assigned_caller_name} • Qty: ${followupData.qty || 1}`,
-          url: '/channel_ops?tab=order_pipeline',
+          url: buildNotificationUrl('/channel_ops', {
+            tab: 'order_pipeline',
+            stage: 'S01',
+            q: generatedOrderNo
+          }),
           tag: `order-punched-${generatedOrderNo}`,
-          data: { type: 'order_punched', orderNo: String(generatedOrderNo) }
+          data: { type: 'order_punched', orderNo: String(generatedOrderNo), stage: 'S01' }
         });
       }
     } catch (_) {}
   } else if (followupData.call_status === 'RESCHEDULED' && validRescheduledTime && (candidateCallerId || callPayload.assigned_caller_name)) {
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
       const istCallback = new Date(validRescheduledTime).toLocaleString('en-IN', {
         timeZone: 'Asia/Kolkata',
         dateStyle: 'short',
@@ -438,7 +450,12 @@ export async function saveOrderFollowupAndRecur(followupData, tenantId = DEFAULT
         tenantId: effectiveTenantId,
         title: `🔁 Order Callback Scheduled`,
         body: `Callback scheduled for ${istCallback} IST`,
-        url: '/channel_ops?tab=order_followup',
+        url: buildNotificationUrl('/channel_ops', {
+          tab: 'order_followup',
+          partyId: followupData.party_id || '',
+          q: followupData.party_name || '',
+          filter: 'callback'
+        }),
         tag: `order-cb-sched-${savedFollowup?.id || Date.now()}`,
         data: { type: 'order_callback_scheduled', partyId: String(followupData.party_id || '') }
       });
@@ -1208,6 +1225,7 @@ export async function savePostDeliveryFeedback(feedbackData, tenantId = DEFAULT_
       if (linkedTicketId) {
         try {
           const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+          const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
           const dept = feedbackData.has_transit_damage_shortage ? 'LOGISTICS_DISPATCH' : 'QUALITY_ASSURANCE';
           const notifyIds = await resolveApproverUserIds({ tenantId: effectiveTenantId, department: dept });
           if (notifyIds.length > 0) {
@@ -1216,9 +1234,15 @@ export async function savePostDeliveryFeedback(feedbackData, tenantId = DEFAULT_
               tenantId: effectiveTenantId,
               title: `🚨 Auto-Complaint from Feedback: #${ticketNo}`,
               body: `Order #${feedbackData.order_number || feedbackData.order_id} • Rating: ${feedbackData.overall_satisfaction}/5`,
-              url: '/channel_ops?tab=complaints',
+              url: buildNotificationUrl('/channel_ops', {
+                tab: 'complaints',
+                stage: 'C01',
+                complaintId: linkedTicketId,
+                ticket: ticketNo,
+                filter: 'open'
+              }),
               tag: `feedback-cmp-${linkedTicketId}`,
-              data: { type: 'feedback_auto_complaint', complaintId: String(linkedTicketId) }
+              data: { type: 'feedback_auto_complaint', complaintId: String(linkedTicketId), stage: 'C01' }
             });
           }
         } catch (_) {}
@@ -2150,20 +2174,28 @@ export async function createComplaintTicketDirect(complaintData, tenantId = DEFA
 
     try {
       const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
       let targetUserIds = complaintData.assigned_employee_id ? [complaintData.assigned_employee_id] : [];
       const targetNames = complaintData.assigned_employee_name ? [complaintData.assigned_employee_name] : [];
       if (!targetUserIds.length && !targetNames.length) {
         targetUserIds = await resolveApproverUserIds({ tenantId: effectiveTenantId, department: complaintData.assigned_department || '' });
       }
+      const createdTicketNo = data?.ticket_number || ticketNo;
       await triggerPushAlert({
         userIds: targetUserIds,
         names: targetNames,
         tenantId: effectiveTenantId,
-        title: `🛠️ New Complaint Logged: #${data?.ticket_number || ticketNo}`,
+        title: `🛠️ New Complaint Logged: #${createdTicketNo}`,
         body: `${complaintData.customer_name || 'Customer'} • ${complaintData.category || 'Support'} (${complaintData.priority || 'MEDIUM'})`,
-        url: '/channel_ops?tab=complaints',
+        url: buildNotificationUrl('/channel_ops', {
+          tab: 'complaints',
+          stage: 'C01',
+          complaintId: data?.id || '',
+          ticket: createdTicketNo,
+          filter: 'open'
+        }),
         tag: `complaint-new-${data?.id}`,
-        data: { type: 'complaint_created', complaintId: String(data?.id || '') }
+        data: { type: 'complaint_created', complaintId: String(data?.id || ''), stage: 'C01' }
       });
     } catch (_) {}
 
@@ -2296,6 +2328,7 @@ export async function advanceComplaintTicketStage(ticketId, stagePayload, tenant
     if (updateErr) throw updateErr;
 
     // Automatically create a Field Task for the Deputed Service Engineer (C03)
+    let createdFieldTaskCode = '';
     if (targetStage.id === 'C03' && formState.technician_id) {
       try {
         let partyName = currentTicket.customer_name || 'Customer';
@@ -2315,6 +2348,7 @@ export async function advanceComplaintTicketStage(ticketId, stagePayload, tenant
         }
 
         const taskCode = `TSK-${Math.floor(10000 + Math.random() * 90000)}`;
+        createdFieldTaskCode = taskCode;
         const scheduledTime = formState.scheduled_visit_date
           ? `${formState.scheduled_visit_date}T10:00:00.000+05:30`
           : nowIso;
@@ -2360,12 +2394,17 @@ export async function advanceComplaintTicketStage(ticketId, stagePayload, tenant
     if (targetStage.id === 'C03' && formState.technician_id) {
       try {
         const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
         await triggerPushAlert({
           userIds: [formState.technician_id],
           tenantId: effectiveTenantId,
           title: `🔧 Service Visit Assigned: #${currentTicket?.ticket_number || ticketId}`,
           body: `${currentTicket?.customer_name || 'Customer'} • Date: ${formState.scheduled_visit_date || 'Immediate'}`,
-          url: '/field_force',
+          url: buildNotificationUrl('/field_force', {
+            tab: 'task_manager',
+            complaintId: ticketId,
+            q: createdFieldTaskCode || currentTicket?.ticket_number || ''
+          }),
           tag: `complaint-c03-${ticketId}`,
           data: { type: 'complaint_technician_assigned', complaintId: String(ticketId) }
         });
@@ -2373,6 +2412,7 @@ export async function advanceComplaintTicketStage(ticketId, stagePayload, tenant
     } else if (['C02', 'C04', 'C05', 'C06'].includes(targetStage.id)) {
       try {
         const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
         let notifyIds = currentTicket?.assigned_employee_id ? [currentTicket.assigned_employee_id] : [];
         const notifyNames = currentTicket?.assigned_employee_name ? [currentTicket.assigned_employee_name] : [];
         if (!notifyIds.length && !notifyNames.length) {
@@ -2384,7 +2424,13 @@ export async function advanceComplaintTicketStage(ticketId, stagePayload, tenant
           tenantId: effectiveTenantId,
           title: `🛠️ Complaint #${currentTicket?.ticket_number || ticketId} ➔ ${targetStage.id}`,
           body: `${targetStage.name || targetStage.id} • By ${executedBy}`,
-          url: '/channel_ops?tab=complaints',
+          url: buildNotificationUrl('/channel_ops', {
+            tab: 'complaints',
+            stage: targetStage.id,
+            complaintId: ticketId,
+            ticket: currentTicket?.ticket_number || '',
+            filter: 'open'
+          }),
           tag: `complaint-stage-${ticketId}-${targetStage.id}`,
           data: { type: 'complaint_stage_updated', complaintId: String(ticketId), stageId: String(targetStage.id) }
         });

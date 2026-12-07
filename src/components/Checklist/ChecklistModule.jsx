@@ -41,6 +41,7 @@ import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSele
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import { createClient } from '@/utils/supabase/client';
 import { enqueueOfflineAction, canPerformOfflineAction, saveChecklistsLocally, getLocalChecklists, getPendingQueue } from '@/utils/offlineSync';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 
 const DEFAULT_MY_CHECKLIST_COL_WIDTHS = {
@@ -1129,6 +1130,31 @@ export default function ChecklistModule({
       attemptOpenSlot(pendingSlotRef.current);
     }
   }, [liveDashboardChecklists, dashboardChecklists, attemptOpenSlot]);
+
+  // Opt-in notification deep-link filter & slot opener
+  useEffect(() => {
+    return subscribeModuleDeepLink('checklist', (payload) => {
+      if (!payload) return;
+      const targetTab = payload.tab || 'my_checklists';
+      setActiveTab(targetTab);
+      if (dashboardDate !== todayDateStr) {
+        setDashboardDate(todayDateStr);
+      }
+      const f = String(payload.filter || '').toLowerCase();
+      if (f === 'overdue') {
+        setDashboardStatusFilter('LATE_ALLOWED');
+      } else if (f === 'pending') {
+        setDashboardStatusFilter('OPEN_NOW');
+      }
+      if (payload.templateId) {
+        pendingSlotRef.current = { templateId: payload.templateId, periodKey: payload.periodKey || '' };
+        const opened = attemptOpenSlot(pendingSlotRef.current);
+        if (!opened) {
+          loadEmployeeDashboard(todayDateStr, false);
+        }
+      }
+    });
+  }, [dashboardDate, todayDateStr, attemptOpenSlot]);
 
   const handleResponseChange = (itemId, val) => {
     setExecResponses(prev => ({

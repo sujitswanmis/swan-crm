@@ -65,8 +65,10 @@ import {
   getAllAttendanceLocalCachesForScope,
   getAttendanceSyncMeta,
   saveAttendanceSyncMeta,
+  invalidateAttendanceCachePrefixes,
   clearAttendanceScopeCaches
 } from '@/utils/attendanceLocalCache';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import LiveFieldTrackingMap from './LiveFieldTrackingMap';
 
 const ALL_ATTENDANCE_TABS = [
@@ -222,7 +224,8 @@ const LEAVE_TABLE_MIN_WIDTHS = Object.fromEntries(LEAVE_TABLE_COLUMNS.map(column
 const LEAVE_STICKY_HEADER = { position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' };
 
 export function LeaveApplicationsTable({ records = [], loading = false, error = null, onRefresh,
-  teamView = false, scope = '', filterKey = '', processing = false, onDecision, onCancel = null, hideRefresh = false }) {
+  teamView = false, scope = '', filterKey = '', processing = false, onDecision, onCancel = null, hideRefresh = false,
+  viewMode = null, onViewModeChange = null, hideViewToggle = false }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
   const [pageSize, setPageSize] = useState(() => {
@@ -235,7 +238,9 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
     return 25;
   });
   const tableId = teamView ? 'hod_leave_applications_table' : 'my_leave_applications_table';
-  const [leaveViewMode, setLeaveViewMode] = useTableViewPreference(tableId);
+  const [internalLeaveViewMode, setInternalLeaveViewMode] = useTableViewPreference(tableId);
+  const leaveViewMode = viewMode || internalLeaveViewMode;
+  const setLeaveViewMode = onViewModeChange || setInternalLeaveViewMode;
   const [pageState, setPageState] = useState({ key: '', page: 1 });
   const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
     teamView ? 'hod_leave_application_columns_v1' : 'my_leave_application_columns_v1', LEAVE_TABLE_WIDTHS, LEAVE_TABLE_MIN_WIDTHS
@@ -288,14 +293,18 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
         <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>{teamView ? 'Team Leave Applications' : 'My Leave Applications'}</h3>
         <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Track and manage submitted leave applications and approval statuses</p>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-        {!hideRefresh && onRefresh && (
-          <button type="button" className="btn-action-secondary" onClick={onRefresh} disabled={loading || processing} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600 }}>
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh History
-          </button>
-        )}
-        <TableViewToggle view={leaveViewMode} onChange={setLeaveViewMode} style={{ marginLeft: 0 }} />
-      </div>
+      {((!hideRefresh && onRefresh) || !hideViewToggle) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
+          {!hideRefresh && onRefresh && (
+            <button type="button" className="btn-action-secondary" onClick={onRefresh} disabled={loading || processing} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600 }}>
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh History
+            </button>
+          )}
+          {!hideViewToggle && (
+            <TableViewToggle view={leaveViewMode} onChange={setLeaveViewMode} style={{ marginLeft: 0 }} />
+          )}
+        </div>
+      )}
     </div>
     {!teamView && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', background: 'var(--bg-primary)', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
       <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
@@ -468,8 +477,34 @@ export default function AttendanceModule({
     if (!attCacheScopeKey || !subKey || data === undefined) return;
     const fullKey = `${attCacheScopeKey}::${subKey}`;
     const nowIso = new Date().toISOString();
-    attCacheMapRef.current.set(fullKey, { cacheKey: fullKey, scopeKey: attCacheScopeKey, data, syncedAt: nowIso, updatedAt: Date.now() });
-    void saveAttendanceLocalCache(fullKey, attCacheScopeKey, data, nowIso);
+    const todayIst = getTodayDateString();
+    attCacheMapRef.current.set(fullKey, {
+      cacheKey: fullKey,
+      scopeKey: attCacheScopeKey,
+      data,
+      syncedAt: nowIso,
+      computedDate: todayIst,
+      updatedAt: Date.now()
+    });
+    void saveAttendanceLocalCache(fullKey, attCacheScopeKey, data, nowIso, todayIst);
+  }, [attCacheScopeKey]);
+
+  const evictCacheByPrefixes = useCallback(async (prefixes = []) => {
+    if (!attCacheScopeKey || !Array.isArray(prefixes) || prefixes.length === 0) return;
+    const fullPrefixes = prefixes.filter(Boolean).map((p) => `${attCacheScopeKey}::${p}`);
+    if (fullPrefixes.length === 0) return;
+    for (const key of Array.from(attCacheMapRef.current.keys())) {
+      if (fullPrefixes.some((fp) => key.startsWith(fp))) {
+        attCacheMapRef.current.delete(key);
+      }
+    }
+    if (prefixes.some((p) => p.startsWith('team_master'))) {
+      lastTeamMasterParamsRef.current = '';
+    }
+    if (prefixes.some((p) => p.startsWith('team_matrix'))) {
+      lastFetchedParamsRef.current = '';
+    }
+    await invalidateAttendanceCachePrefixes(attCacheScopeKey, prefixes);
   }, [attCacheScopeKey]);
 
   const readScopedCacheEntry = useCallback(async (subKey) => {
@@ -864,6 +899,42 @@ export default function AttendanceModule({
     }
   }, [initialSubTab, visibleTabs, activeTab, onSubTabChange]);
 
+  // Opt-in notification deep-link filter listener
+  useEffect(() => {
+    return subscribeModuleDeepLink('attendance', (payload) => {
+      if (!payload) return;
+      const requested = String(payload.tab || '').toLowerCase();
+      let mappedTab = requested;
+      if (requested === 'approvals') mappedTab = 'hod_approvals';
+      else if (requested === 'leaves') mappedTab = 'my_leaves';
+
+      const targetTab = visibleTabs.some((t) => t.id === mappedTab)
+        ? mappedTab
+        : (visibleTabs.some((t) => t.id === 'my_attendance') ? 'my_attendance' : (visibleTabs[0]?.id || 'my_attendance'));
+
+      setActiveTab(targetTab);
+      if (onSubTabChange && targetTab !== initialSubTab) {
+        onSubTabChange(targetTab);
+      }
+
+      const f = String(payload.filter || '').toLowerCase();
+      if (targetTab === 'hod_approvals') {
+        if (f === 'leave' || f === 'leaves') {
+          setHodApprovalSubTab('leaves');
+          setHodLeaveFilter('PENDING');
+          if (payload.q) setHodLeaveSearch(String(payload.q));
+        } else if (f === 'regularization' || f === 'missing_punch') {
+          setHodApprovalSubTab('regularization');
+          setHodStatusFilter('PENDING');
+          if (payload.q) setHodSearchQuery(String(payload.q));
+        } else if (payload.q) {
+          setHodLeaveSearch(String(payload.q));
+          setHodSearchQuery(String(payload.q));
+        }
+      }
+    });
+  }, [visibleTabs, initialSubTab, onSubTabChange]);
+
   const handleTabSelect = (tab) => {
     if (!visibleTabs.some(t => t.id === tab)) return;
     setActiveTab(tab);
@@ -935,7 +1006,9 @@ export default function AttendanceModule({
   // Table vs Tiles responsive view preferences for attendance screens
   const [monthlyViewMode, setMonthlyViewMode] = useTableViewPreference('Attendance/AttendanceModule-1');
   const [regularizationViewMode, setRegularizationViewMode] = useTableViewPreference('Attendance/AttendanceModule-2');
+  const [myLeaveViewMode, setMyLeaveViewMode] = useTableViewPreference('my_leave_applications_table');
   const [hodViewMode, setHodViewMode] = useTableViewPreference('Attendance/AttendanceModule-3');
+  const [hodLeaveViewMode, setHodLeaveViewMode] = useTableViewPreference('hod_leave_applications_table');
   const [teamViewMode, setTeamViewMode] = useTableViewPreference('Attendance/AttendanceModule-4');
   const [shiftViewMode, setShiftViewMode] = useTableViewPreference('Attendance/AttendanceModule-ShiftsMaster');
   const [leavePolicyViewMode, setLeavePolicyViewMode] = useTableViewPreference('Attendance/AttendanceModule-LeavePoliciesMaster');
@@ -2038,9 +2111,9 @@ export default function AttendanceModule({
   const [teamSearchQuery, setTeamSearchQuery] = useState('');
   const [attendanceFilterMode, setAttendanceFilterMode] = useState('ALL'); // 'ALL' | 'ACTIVE_PUNCH_ONLY' | 'NO_PUNCH_ONLY'
 
-  // Monthly Matrix State
-  const [matrixMonth, setMatrixMonth] = useState(new Date().getMonth() + 1);
-  const [matrixYear, setMatrixYear] = useState(new Date().getFullYear());
+  // Monthly Matrix State (initialized strictly from IST date)
+  const [matrixMonth, setMatrixMonth] = useState(() => parseInt(getTodayDateString().split('-')[1], 10) || (new Date().getMonth() + 1));
+  const [matrixYear, setMatrixYear] = useState(() => parseInt(getTodayDateString().split('-')[0], 10) || new Date().getFullYear());
   const [matrixPeriodType, setMatrixPeriodType] = useState('FULL_MONTH'); // 'FULL_MONTH' | 'FIRST_HALF' | 'SECOND_HALF' | 'TILL_TODAY' | 'CUSTOM_DAYS'
   const [matrixCustomStartDay, setMatrixCustomStartDay] = useState(1);
   const [matrixCustomEndDay, setMatrixCustomEndDay] = useState(15);
@@ -2266,9 +2339,11 @@ export default function AttendanceModule({
   const fetchHistory = async (silent = false, force = false) => {
     if (!userEmail) return;
     const cacheKey = `history|${historyYear}|${historyMonth}`;
+    const histMonthKey = `${historyYear}-${String(historyMonth).padStart(2, '0')}`;
+    const isPastMonth = histMonthKey < attendanceDate.slice(0, 7);
     if (!force && !attDirtyKeysRef.current.has('history')) {
       const cached = await readScopedCacheEntry(cacheKey);
-      if (cached?.data) {
+      if (cached?.data && (cached.computedDate === attendanceDate || isPastMonth)) {
         setHistoryRecords(cached.data.records || []);
         setHistorySummary(cached.data.summary || {});
         if (cached.data.summary?.shortLeaveUsage) {
@@ -2289,7 +2364,7 @@ export default function AttendanceModule({
           setShortLeaveUsage(sum.shortLeaveUsage);
         }
         attDirtyKeysRef.current.delete('history');
-        persistScopedCache(cacheKey, { records: recs, summary: sum });
+        persistScopedCache(cacheKey, { records: recs, summary: sum, computedDate: attendanceDate });
       }
     } catch (e) {
       console.error(e);
@@ -2362,26 +2437,36 @@ export default function AttendanceModule({
     }
   };
 
-  // 7. Load Team Master Attendance (Single Date or Range via Quick Date Presets) - Fast LocalDB + Deduplicated
-  const fetchTeamMaster = async (force = false) => {
+  // 7. Load Team Master Attendance (Single Date or Range via Quick Date Presets) - Fast LocalDB + Same-Day Auto-Revalidation
+  const fetchTeamMaster = async (force = false, background = false) => {
     if (!isHodOrManager) return;
-    const currentParamsKey = `${effectiveTenantId}_${userCompany}_${teamStartDate}_${teamEndDate}_${teamMasterDepartment}_${adminCompanyFilter}`;
+    const currentParamsKey = `${effectiveTenantId}_${userCompany}_${teamStartDate}_${teamEndDate}_${teamMasterDepartment}_${adminCompanyFilter}_${attendanceDate}`;
     const cacheKey = `team_master|${teamStartDate}|${teamEndDate}|${teamMasterDepartment}`;
     const isDirty = attDirtyKeysRef.current.has('team_master');
-    if (!force && !isDirty && lastTeamMasterParamsRef.current === currentParamsKey && teamMasterData?.records?.length > 0) {
+    const includesTodayOrFuture = !teamEndDate || teamEndDate >= attendanceDate;
+    const isCacheFresh = (entry) => Boolean(
+      entry?.data && Array.isArray(entry.data.records) && (
+        (entry.computedDate || entry.data.computedDate) === attendanceDate || !includesTodayOrFuture
+      )
+    );
+    if (!force && !isDirty && lastTeamMasterParamsRef.current === currentParamsKey && teamMasterData?.records?.length > 0 && (!includesTodayOrFuture || teamMasterData?.computedDate === attendanceDate)) {
       return;
     }
     if (!force && !isDirty) {
       const cached = await readScopedCacheEntry(cacheKey);
-      if (cached?.data && Array.isArray(cached.data.records)) {
+      if (isCacheFresh(cached)) {
         setTeamMasterData(cached.data);
         lastTeamMasterParamsRef.current = currentParamsKey;
+        const ageMs = Date.now() - (cached.updatedAt || cached.savedAt || 0);
+        if (includesTodayOrFuture && ageMs > 45000 && !teamMasterInFlightRef.current) {
+          void fetchTeamMaster(true, true);
+        }
         return;
       }
     }
     if (teamMasterInFlightRef.current) return;
     teamMasterInFlightRef.current = true;
-    if (!teamMasterData?.records?.length) setLoadingTeamMaster(true);
+    if (!background && !teamMasterData?.records?.length) setLoadingTeamMaster(true);
     try {
       const res = await getTeamAttendanceMaster({
         date: teamStartDate,
@@ -2397,7 +2482,8 @@ export default function AttendanceModule({
           records: res.records || [],
           roster: res.roster || [],
           summary: res.summary || {},
-          isRange: res.isRange
+          isRange: res.isRange,
+          computedDate: attendanceDate
         };
         setTeamMasterData(nextData);
         lastTeamMasterParamsRef.current = currentParamsKey;
@@ -2408,29 +2494,40 @@ export default function AttendanceModule({
       console.error(e);
     } finally {
       teamMasterInFlightRef.current = false;
-      setLoadingTeamMaster(false);
+      if (!background) setLoadingTeamMaster(false);
     }
   };
 
-  // Fetch Team Monthly Matrix - Fast LocalDB Cache & In-Flight Guard (0ms on refresh)
-  const fetchTeamMonthlyMatrix = async (force = false) => {
-    const currentParamsKey = `${effectiveTenantId}_${userCompany}_${matrixYear}_${matrixMonth}_${teamMasterDepartment}_${matrixPeriodType}_${matrixCustomStartDay}_${matrixCustomEndDay}_${adjustLeavesInReport}_${adminCompanyFilter}`;
+  // Fetch Team Monthly Matrix - Fast LocalDB Cache + Same-Day Integrity & Background Revalidation
+  const fetchTeamMonthlyMatrix = async (force = false, background = false) => {
+    const currentParamsKey = `${effectiveTenantId}_${userCompany}_${matrixYear}_${matrixMonth}_${teamMasterDepartment}_${matrixPeriodType}_${matrixCustomStartDay}_${matrixCustomEndDay}_${adjustLeavesInReport}_${adminCompanyFilter}_${attendanceDate}`;
     const cacheKey = `team_matrix|${matrixYear}|${matrixMonth}|${teamMasterDepartment}|${matrixPeriodType}|${matrixCustomStartDay}|${matrixCustomEndDay}|${adjustLeavesInReport}`;
     const isDirty = attDirtyKeysRef.current.has('team_matrix');
-    if (!force && !isDirty && lastFetchedParamsRef.current === currentParamsKey && monthlyMatrixData?.rows?.length > 0) {
+    const matrixMonthKey = `${matrixYear}-${String(matrixMonth).padStart(2, '0')}`;
+    const isCurrentOrFutureMonth = matrixMonthKey >= attendanceDate.slice(0, 7);
+    const isMatrixFresh = (entry) => Boolean(
+      entry?.data && Array.isArray(entry.data.rows) && (
+        (entry.computedDate || entry.data.computedDate) === attendanceDate || !isCurrentOrFutureMonth
+      )
+    );
+    if (!force && !isDirty && lastFetchedParamsRef.current === currentParamsKey && monthlyMatrixData?.rows?.length > 0 && (!isCurrentOrFutureMonth || monthlyMatrixData?.computedDate === attendanceDate)) {
       return;
     }
     if (!force && !isDirty) {
       const cached = await readScopedCacheEntry(cacheKey);
-      if (cached?.data && Array.isArray(cached.data.rows)) {
+      if (isMatrixFresh(cached)) {
         setMonthlyMatrixData(cached.data);
         lastFetchedParamsRef.current = currentParamsKey;
+        const ageMs = Date.now() - (cached.updatedAt || cached.savedAt || 0);
+        if (isCurrentOrFutureMonth && ageMs > 45000 && !matrixInFlightRef.current) {
+          void fetchTeamMonthlyMatrix(true, true);
+        }
         return;
       }
     }
     if (matrixInFlightRef.current) return;
     matrixInFlightRef.current = true;
-    if (!monthlyMatrixData?.rows?.length) setLoadingMonthlyMatrix(true);
+    if (!background && !monthlyMatrixData?.rows?.length) setLoadingMonthlyMatrix(true);
     try {
       const res = await getTeamMonthlyMatrix({
         year: matrixYear,
@@ -2445,16 +2542,17 @@ export default function AttendanceModule({
         branchScope: activeBranchScope
       });
       if (res.success) {
-        setMonthlyMatrixData(res);
+        const stamped = res.computedDate ? res : { ...res, computedDate: attendanceDate };
+        setMonthlyMatrixData(stamped);
         lastFetchedParamsRef.current = currentParamsKey;
         attDirtyKeysRef.current.delete('team_matrix');
-        persistScopedCache(cacheKey, res);
+        persistScopedCache(cacheKey, stamped);
       }
     } catch (err) {
       console.error("Fetch Monthly Matrix Error:", err);
     } finally {
       matrixInFlightRef.current = false;
-      setLoadingMonthlyMatrix(false);
+      if (!background) setLoadingMonthlyMatrix(false);
     }
   };
 
@@ -2725,7 +2823,9 @@ export default function AttendanceModule({
       lastFetchedParamsRef.current = '';
     }
 
-    const histSnap = getAttendanceFastSnapshot(`${attCacheScopeKey}::history|${historyYear}|${historyMonth}`)?.data;
+    const histRaw = getAttendanceFastSnapshot(`${attCacheScopeKey}::history|${historyYear}|${historyMonth}`);
+    const histMonthKey = `${historyYear}-${String(historyMonth).padStart(2, '0')}`;
+    const histSnap = (histRaw?.data && ((histRaw.computedDate || histRaw.data?.computedDate) === attendanceDate || histMonthKey < attendanceDate.slice(0, 7))) ? histRaw.data : null;
     if (histSnap) {
       setHistoryRecords(histSnap.records || []);
       setHistorySummary(histSnap.summary || {});
@@ -2762,19 +2862,22 @@ export default function AttendanceModule({
       else if (isScopeSwitch) setHodLeaveRequests([]);
 
       const tmKey = `${attCacheScopeKey}::team_master|${teamStartDate}|${teamEndDate}|${teamMasterDepartment}`;
-      const tmSnap = getAttendanceFastSnapshot(tmKey)?.data;
-      if (tmSnap && Array.isArray(tmSnap.records)) setTeamMasterData(tmSnap);
+      const tmRaw = getAttendanceFastSnapshot(tmKey);
+      const tmSnap = (tmRaw?.data && Array.isArray(tmRaw.data.records) && ((tmRaw.computedDate || tmRaw.data.computedDate) === attendanceDate || (teamEndDate && teamEndDate < attendanceDate))) ? tmRaw.data : null;
+      if (tmSnap) setTeamMasterData(tmSnap);
 
       const mxKey = `${attCacheScopeKey}::team_matrix|${matrixYear}|${matrixMonth}|${teamMasterDepartment}|${matrixPeriodType}|${matrixCustomStartDay}|${matrixCustomEndDay}|${adjustLeavesInReport}`;
-      const mxSnap = getAttendanceFastSnapshot(mxKey)?.data;
-      if (mxSnap && Array.isArray(mxSnap.rows)) setMonthlyMatrixData(mxSnap);
+      const mxRaw = getAttendanceFastSnapshot(mxKey);
+      const mxMonthKey = `${matrixYear}-${String(matrixMonth).padStart(2, '0')}`;
+      const mxSnap = (mxRaw?.data && Array.isArray(mxRaw.data.rows) && ((mxRaw.computedDate || mxRaw.data.computedDate) === attendanceDate || mxMonthKey < attendanceDate.slice(0, 7))) ? mxRaw.data : null;
+      if (mxSnap) setMonthlyMatrixData(mxSnap);
 
       const lrKey = `${attCacheScopeKey}::team_leave_report|${matrixYear}|${leaveReportDept}`;
       const lrSnap = getAttendanceFastSnapshot(lrKey)?.data;
       if (lrSnap) setTeamLeaveReportData(lrSnap);
       else if (isScopeSwitch) setTeamLeaveReportData(null);
     }
-  }, [attCacheScopeKey, userEmail]);
+  }, [attCacheScopeKey, userEmail, attendanceDate]);
 
   attendanceSilentRefreshRef.current = () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -2790,6 +2893,7 @@ export default function AttendanceModule({
     attDirtyKeysRef.current.add('team_master');
     attDirtyKeysRef.current.add('team_matrix');
     attDirtyKeysRef.current.add('team_leave_report');
+    void evictCacheByPrefixes(['history|', 'team_master|', 'team_matrix|', 'team_leave_report|']);
 
     fetchMyRequests(true, true);
     fetchTodayAttendance(true, true);
@@ -2803,11 +2907,11 @@ export default function AttendanceModule({
       lastFetchedParamsRef.current = '';
       if (activeTab === 'team_report') {
         if (teamReportView === 'DAILY') {
-          fetchTeamMaster(true);
+          fetchTeamMaster(true, true);
         } else if (teamReportView === 'LEAVE_LEDGER') {
           fetchTeamLeaveReport(true);
         } else {
-          fetchTeamMonthlyMatrix(true);
+          fetchTeamMonthlyMatrix(true, true);
         }
       }
     }
@@ -2849,8 +2953,10 @@ export default function AttendanceModule({
             attCacheMapRef.current.set(k, v);
           }
 
+          const isSameDayMeta = meta?.date === attendanceDate;
           const histEntry = idbMap.get(`${attCacheScopeKey}::history|${historyYear}|${historyMonth}`);
-          if (histEntry?.data) {
+          const hMonthKey = `${historyYear}-${String(historyMonth).padStart(2, '0')}`;
+          if (histEntry?.data && ((histEntry.computedDate || histEntry.data?.computedDate) === attendanceDate || hMonthKey < attendanceDate.slice(0, 7))) {
             setHistoryRecords(histEntry.data.records || []);
             setHistorySummary(histEntry.data.summary || {});
             if (histEntry.data.summary?.shortLeaveUsage) setShortLeaveUsage(histEntry.data.summary.shortLeaveUsage);
@@ -2881,15 +2987,14 @@ export default function AttendanceModule({
             if (Array.isArray(hodLeaveEntry?.data)) setHodLeaveRequests(hodLeaveEntry.data);
 
             const tmEntry = idbMap.get(`${attCacheScopeKey}::team_master|${teamStartDate}|${teamEndDate}|${teamMasterDepartment}`);
-            if (tmEntry?.data && Array.isArray(tmEntry.data.records)) {
+            if (tmEntry?.data && Array.isArray(tmEntry.data.records) && isSameDayMeta && ((tmEntry.computedDate || tmEntry.data.computedDate) === attendanceDate || (teamEndDate && teamEndDate < attendanceDate))) {
               setTeamMasterData(tmEntry.data);
-              lastTeamMasterParamsRef.current = `${effectiveTenantId}_${userCompany}_${teamStartDate}_${teamEndDate}_${teamMasterDepartment}_${adminCompanyFilter}`;
             }
 
             const mxEntry = idbMap.get(`${attCacheScopeKey}::team_matrix|${matrixYear}|${matrixMonth}|${teamMasterDepartment}|${matrixPeriodType}|${matrixCustomStartDay}|${matrixCustomEndDay}|${adjustLeavesInReport}`);
-            if (mxEntry?.data && Array.isArray(mxEntry.data.rows)) {
+            const mxMonthKey = `${matrixYear}-${String(matrixMonth).padStart(2, '0')}`;
+            if (mxEntry?.data && Array.isArray(mxEntry.data.rows) && isSameDayMeta && ((mxEntry.computedDate || mxEntry.data.computedDate) === attendanceDate || mxMonthKey < attendanceDate.slice(0, 7))) {
               setMonthlyMatrixData(mxEntry.data);
-              lastFetchedParamsRef.current = `${effectiveTenantId}_${userCompany}_${matrixYear}_${matrixMonth}_${teamMasterDepartment}_${matrixPeriodType}_${matrixCustomStartDay}_${matrixCustomEndDay}_${adjustLeavesInReport}_${adminCompanyFilter}`;
             }
 
             const lrEntry = idbMap.get(`${attCacheScopeKey}::team_leave_report|${matrixYear}|${leaveReportDept}`);
@@ -2915,28 +3020,41 @@ export default function AttendanceModule({
           });
 
           if (digest?.success && !digest.requiresFullSync) {
-            const nextMeta = { ...meta, syncedAt: digest.serverNow };
-            await saveAttendanceSyncMeta(attCacheScopeKey, nextMeta);
-            setAttLastSyncedAt(digest.serverNow);
-
             if (!digest.hasChanges) {
-              // Ensure todayRecord exists if somehow absent from localStorage
+              const nextMeta = { ...meta, syncedAt: digest.serverNow };
+              await saveAttendanceSyncMeta(attCacheScopeKey, nextMeta);
+              setAttLastSyncedAt(digest.serverNow);
               if (!todayRecordRef.current) {
                 void fetchTodayAttendance(true, true);
+              }
+              if (isHodOrManager && activeTab === 'team_report') {
+                if (teamReportView === 'DAILY' && teamMasterData?.computedDate !== attendanceDate && (!teamEndDate || teamEndDate >= attendanceDate)) {
+                  await fetchTeamMaster(true, true);
+                } else if (
+                  (teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET')
+                  && `${matrixYear}-${String(matrixMonth).padStart(2, '0')}` >= attendanceDate.slice(0, 7)
+                  && monthlyMatrixData?.computedDate !== attendanceDate
+                ) {
+                  await fetchTeamMonthlyMatrix(true, true);
+                }
               }
               setAttSyncStatus('synced');
               return;
             }
 
-            // Selectively refresh ONLY sections that changed in delta
+            // Permanently evict changed cache prefixes in IndexedDB + localStorage BEFORE advancing syncedAt
+            // so inactive tabs (e.g. Monthly Matrix) NEVER serve stale data after tab switch or F5 reload
+            const prefixesToEvict = [];
             const tasks = [];
             if (digest.hasRegularizationChanges) {
+              prefixesToEvict.push('my_requests', 'hod_requests');
               attDirtyKeysRef.current.add('my_requests');
               attDirtyKeysRef.current.add('hod_requests');
               tasks.push(fetchMyRequests(true, true));
               if (isHodOrManager) tasks.push(fetchHodRequests(false, true, true));
             }
             if (digest.hasAttendanceChanges) {
+              prefixesToEvict.push('history|', 'team_master|', 'team_matrix|');
               attDirtyKeysRef.current.add('history');
               attDirtyKeysRef.current.add('team_master');
               attDirtyKeysRef.current.add('team_matrix');
@@ -2945,11 +3063,12 @@ export default function AttendanceModule({
               tasks.push(fetchTodayAttendance(true, true));
               tasks.push(fetchHistory(true, true));
               if (isHodOrManager && activeTab === 'team_report') {
-                if (teamReportView === 'DAILY') tasks.push(fetchTeamMaster(true));
-                else if (teamReportView !== 'LEAVE_LEDGER') tasks.push(fetchTeamMonthlyMatrix(true));
+                if (teamReportView === 'DAILY') tasks.push(fetchTeamMaster(true, true));
+                else if (teamReportView !== 'LEAVE_LEDGER') tasks.push(fetchTeamMonthlyMatrix(true, true));
               }
             }
             if (digest.hasLeaveChanges) {
+              prefixesToEvict.push('my_leaves', 'leave_balance', 'hod_leaves', 'team_leave_report|', 'team_matrix|');
               attDirtyKeysRef.current.add('my_leaves');
               attDirtyKeysRef.current.add('leave_balance');
               attDirtyKeysRef.current.add('hod_leaves');
@@ -2963,17 +3082,34 @@ export default function AttendanceModule({
                 if (activeTab === 'team_report' && teamReportView === 'LEAVE_LEDGER') {
                   tasks.push(fetchTeamLeaveReport(true));
                 } else if (activeTab === 'team_report' && teamReportView !== 'DAILY') {
-                  tasks.push(fetchTeamMonthlyMatrix(true));
+                  tasks.push(fetchTeamMonthlyMatrix(true, true));
                 }
               }
             }
 
+            if (prefixesToEvict.length > 0) {
+              await evictCacheByPrefixes(Array.from(new Set(prefixesToEvict)));
+            }
             if (tasks.length > 0) await Promise.all(tasks);
+
+            const nextMeta = { ...meta, syncedAt: digest.serverNow };
+            await saveAttendanceSyncMeta(attCacheScopeKey, nextMeta);
+            setAttLastSyncedAt(digest.serverNow);
             setAttSyncStatus('synced');
             return;
           }
         }
       }
+
+      // FULL SYNC MODE (Cold Start / Day Rollover / Empty Cache / > 24h Reconcile / Manual Force Resync)
+      // Always permanently evict date-sensitive report caches across IndexedDB & localStorage so stale previous-day data never lingers
+      await evictCacheByPrefixes(['history|', 'team_master|', 'team_matrix|', 'team_leave_report|']);
+      attDirtyKeysRef.current.add('history');
+      attDirtyKeysRef.current.add('team_master');
+      attDirtyKeysRef.current.add('team_matrix');
+      attDirtyKeysRef.current.add('team_leave_report');
+      lastTeamMasterParamsRef.current = '';
+      lastFetchedParamsRef.current = '';
 
       // FULL SYNC MODE (Cold Start / Empty Cache / > 24h Reconcile / Manual Force Resync)
       const syncNow = new Date().toISOString();
@@ -3015,18 +3151,19 @@ export default function AttendanceModule({
     historyYear, historyMonth, initialCompany, leaveHistoryScope, attendanceDate,
     teamStartDate, teamEndDate, teamMasterDepartment, matrixYear, matrixMonth,
     matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay, adjustLeavesInReport,
-    leaveReportDept, adminCompanyFilter, activeTab, teamReportView, fetchMyLeaves, fetchTodayAttendance
+    leaveReportDept, adminCompanyFilter, activeTab, teamReportView, fetchMyLeaves, fetchTodayAttendance,
+    evictCacheByPrefixes
   ]);
 
   useEffect(() => {
     attDeltaSyncFnRef.current = runAttendanceDeltaSync;
   }, [runAttendanceDeltaSync]);
 
-  // Initial Load & on workspace/user change (LocalDB + Delta Sync)
+  // Initial Load & on workspace/user/date change (LocalDB + Delta Sync)
   useEffect(() => {
     if (!userEmail) return;
     void runAttendanceDeltaSync({ forceFull: false, silent: false });
-  }, [userEmail, attCacheScopeKey]);
+  }, [userEmail, attCacheScopeKey, attendanceDate]);
 
   // Monthly history year/month selector change -> LocalDB first, network only if not cached
   useEffect(() => {
@@ -3055,7 +3192,7 @@ export default function AttendanceModule({
         void fetchTeamMonthlyMatrix(false);
       }
     }
-  }, [activeTab, teamReportView, teamDatePreset, teamStartDate, teamEndDate, teamMasterDepartment, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay, effectiveTenantId, userCompany, adjustLeavesInReport, leaveReportDept, adminCompanyFilter, effectiveBranchAccess?.scope]);
+  }, [activeTab, teamReportView, teamDatePreset, teamStartDate, teamEndDate, teamMasterDepartment, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay, effectiveTenantId, userCompany, adjustLeavesInReport, leaveReportDept, adminCompanyFilter, effectiveBranchAccess?.scope, attendanceDate]);
 
   const emitAttendanceRealtimeSync = useCallback((actionType, details = {}) => {
     const payload = {
@@ -4918,107 +5055,202 @@ export default function AttendanceModule({
       {/* Top Header & Sub-Navigation */}
       <div style={{
         display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '1rem',
+        flexDirection: 'column',
+        gap: '0.75rem',
         marginBottom: '1.25rem',
         borderBottom: '1px solid var(--border-light)',
         paddingBottom: '0.85rem'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{
-            width: '42px',
-            height: '42px',
-            borderRadius: '12px',
-            background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#fff',
-            boxShadow: '0 4px 10px rgba(59, 130, 246, 0.3)'
-          }}>
-            <Clock size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <h1 style={{ fontSize: '1.35rem', fontWeight: 700, margin: 0, lineHeight: 1.2 }}>Smart Attendance & Regularization</h1>
-              <span style={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                padding: '2px 8px',
-                borderRadius: '6px',
-                background: 'rgba(59, 130, 246, 0.1)',
-                color: 'var(--primary, #2563eb)',
-                border: '1px solid rgba(59, 130, 246, 0.25)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px'
-              }}>
-                🏢 Workspace: {resolvedWorkspaceCompany || userCompany || 'New Swan Group'} ({resolvedTenantCode})
-              </span>
-              <button
-                type="button"
-                onClick={(e) => void runAttendanceDeltaSync({ forceFull: Boolean(e.shiftKey), silent: false })}
-                title={
-                  attSyncStatus === 'offline'
-                    ? 'Offline Mode: Serving Attendance from Local DB (IndexedDB)'
-                    : attSyncStatus === 'syncing'
-                      ? 'Delta Sync in progress: Checking changed attendance records...'
-                      : `Local DB (IndexedDB) Active${attLastSyncedAt ? ` • Last synced: ${formatTimeIST(attLastSyncedAt)} IST` : ''}\nClick: Instant Delta Sync • Shift+Click: Full Resync`
-                }
-                style={{
-                  fontSize: '0.72rem',
+        {/* Row 1: Title + Workspace + Local DB (Left) & Unified Top Refresh + Table/Tiles Layout Toggle (Right) */}
+        <div style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.85rem',
+          width: '100%'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+            <div style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '11px',
+              background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#fff',
+              flexShrink: 0,
+              boxShadow: '0 4px 10px rgba(59, 130, 246, 0.3)'
+            }}>
+              <Clock size={21} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h1 style={{ fontSize: '1.3rem', fontWeight: 700, margin: 0, lineHeight: 1.2 }}>Smart Attendance & Regularization</h1>
+                <span style={{
+                  fontSize: '0.74rem',
                   fontWeight: 600,
                   padding: '2px 8px',
                   borderRadius: '6px',
-                  cursor: 'pointer',
+                  background: 'rgba(59, 130, 246, 0.1)',
+                  color: 'var(--primary, #2563eb)',
+                  border: '1px solid rgba(59, 130, 246, 0.25)',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  background: attSyncStatus === 'syncing'
-                    ? 'rgba(59, 130, 246, 0.08)'
-                    : attSyncStatus === 'offline'
-                      ? 'rgba(245, 158, 11, 0.12)'
-                      : 'rgba(16, 185, 129, 0.08)',
-                  color: attSyncStatus === 'syncing'
-                    ? '#2563eb'
-                    : attSyncStatus === 'offline'
-                      ? '#b45309'
-                      : '#059669',
-                  border: attSyncStatus === 'syncing'
-                    ? '1px solid rgba(59, 130, 246, 0.25)'
-                    : attSyncStatus === 'offline'
-                      ? '1px solid rgba(245, 158, 11, 0.3)'
-                      : '1px solid rgba(16, 185, 129, 0.25)'
-                }}
-              >
-                {attSyncStatus === 'syncing' ? (
-                  <>
-                    <RefreshCw size={11} className="animate-spin" />
-                    <span>Delta Syncing…</span>
-                  </>
-                ) : attSyncStatus === 'offline' ? (
-                  <>
-                    <Database size={11} />
-                    <span>Local DB (Offline)</span>
-                  </>
-                ) : (
-                  <>
-                    <Database size={11} />
-                    <span>Local DB Active</span>
-                  </>
-                )}
-              </button>
+                  gap: '4px'
+                }}>
+                  🏢 Workspace: {resolvedWorkspaceCompany || userCompany || 'New Swan Group'} ({resolvedTenantCode})
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => void runAttendanceDeltaSync({ forceFull: Boolean(e.shiftKey), silent: false })}
+                  title={
+                    attSyncStatus === 'offline'
+                      ? 'Offline Mode: Serving Attendance from Local DB (IndexedDB)'
+                      : attSyncStatus === 'syncing'
+                        ? 'Delta Sync in progress: Checking changed attendance records...'
+                        : `Local DB (IndexedDB) Active${attLastSyncedAt ? ` • Last synced: ${formatTimeIST(attLastSyncedAt)} IST` : ''}\nClick: Instant Delta Sync • Shift+Click: Full Resync`
+                  }
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    background: attSyncStatus === 'syncing'
+                      ? 'rgba(59, 130, 246, 0.08)'
+                      : attSyncStatus === 'offline'
+                        ? 'rgba(245, 158, 11, 0.12)'
+                        : 'rgba(16, 185, 129, 0.08)',
+                    color: attSyncStatus === 'syncing'
+                      ? '#2563eb'
+                      : attSyncStatus === 'offline'
+                        ? '#b45309'
+                        : '#059669',
+                    border: attSyncStatus === 'syncing'
+                      ? '1px solid rgba(59, 130, 246, 0.25)'
+                      : attSyncStatus === 'offline'
+                        ? '1px solid rgba(245, 158, 11, 0.3)'
+                        : '1px solid rgba(16, 185, 129, 0.25)'
+                  }}
+                >
+                  {attSyncStatus === 'syncing' ? (
+                    <>
+                      <RefreshCw size={11} className="animate-spin" />
+                      <span>Delta Syncing…</span>
+                    </>
+                  ) : attSyncStatus === 'offline' ? (
+                    <>
+                      <Database size={11} />
+                      <span>Local DB (Offline)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Database size={11} />
+                      <span>Local DB Active</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
+                Daily 1-Time Punch In & Out • Missing Punch Applications • HOD Approvals & Auto Update
+              </p>
             </div>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
-              Daily 1-Time Punch In & Out • Missing Punch Applications • HOD Approvals & Auto Update
-            </p>
           </div>
+
+          {/* Unified Top-Right Refresh & Layout Toggle Controls (Consistent across all Attendance tabs) */}
+          {(() => {
+            let layoutConfig = null;
+            if (activeTab === 'monthly_logs') layoutConfig = { view: monthlyViewMode, onChange: setMonthlyViewMode };
+            else if (activeTab === 'regularization') layoutConfig = { view: regularizationViewMode, onChange: setRegularizationViewMode };
+            else if (activeTab === 'my_leaves') layoutConfig = { view: myLeaveViewMode, onChange: setMyLeaveViewMode };
+            else if (activeTab === 'hod_approvals') {
+              layoutConfig = hodApprovalSubTab === 'leaves'
+                ? { view: hodLeaveViewMode, onChange: setHodLeaveViewMode }
+                : { view: hodViewMode, onChange: setHodViewMode };
+            }
+            else if (activeTab === 'team_report') layoutConfig = { view: teamViewMode, onChange: setTeamViewMode };
+            else if (activeTab === 'shift_rules') layoutConfig = { view: shiftViewMode, onChange: setShiftViewMode };
+            else if (activeTab === 'leave_policy') layoutConfig = { view: leavePolicyViewMode, onChange: setLeavePolicyViewMode };
+            else if (activeTab === 'geofencing' && geofenceSettings.geofence_locations.length > 0) {
+              layoutConfig = { view: geofenceViewMode, onChange: setGeofenceViewMode };
+            }
+
+            const isRefreshing =
+              activeTab === 'my_attendance' ? (loadingToday || attSyncStatus === 'syncing')
+              : activeTab === 'monthly_logs' ? loadingHistory
+              : activeTab === 'regularization' ? loadingMyRequests
+              : activeTab === 'my_leaves' ? (myLeaveState.loading || loadingLeaveBalance)
+              : activeTab === 'hod_approvals' ? (hodApprovalSubTab === 'leaves' ? loadingHodLeaves : loadingHodRequests)
+              : activeTab === 'team_report' ? (teamReportView === 'DAILY' ? loadingTeamMaster : (teamReportView === 'LEAVE_LEDGER' ? loadingLeaveReport : loadingMonthlyMatrix))
+              : activeTab === 'shift_rules' ? loadingShiftPolicy
+              : activeTab === 'leave_policy' ? (loadingAllLeavePolicies || loadingCompanyLeavePolicy)
+              : loadingShiftPolicy;
+
+            const handleTopRefresh = () => {
+              if (activeTab === 'my_attendance') {
+                void fetchTodayAttendance(true, false);
+                void runAttendanceDeltaSync({ forceFull: false, silent: false });
+              } else if (activeTab === 'monthly_logs') {
+                void fetchHistory(false, true);
+              } else if (activeTab === 'regularization') {
+                void fetchMyRequests(false, true);
+              } else if (activeTab === 'my_leaves') {
+                void fetchMyLeaves(false, true);
+                void fetchLeaveBalance(false, true);
+              } else if (activeTab === 'hod_approvals') {
+                if (hodApprovalSubTab === 'leaves') void fetchHodLeaves(false, true);
+                else void fetchHodRequests(true, false, true);
+              } else if (activeTab === 'team_report') {
+                if (teamReportView === 'DAILY') void fetchTeamMaster(true);
+                else if (teamReportView === 'LEAVE_LEDGER') void fetchTeamLeaveReport(true);
+                else void fetchTeamMonthlyMatrix(true);
+              } else if (activeTab === 'shift_rules' || activeTab === 'geofencing') {
+                void fetchTenantShiftPolicy(selectedShiftPolicyCompany, selectedShiftPolicyBranch, true);
+              } else if (activeTab === 'leave_policy') {
+                void fetchAllTenantLeavePolicies();
+                void fetchLeavePolicyForCompany(selectedLeaveCompany, selectedLeaveBranch);
+              }
+            };
+
+            return (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={handleTopRefresh}
+                  disabled={isRefreshing}
+                  title="Refresh active attendance tab with live server data"
+                  style={{
+                    padding: '0.45rem 0.85rem',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-light)',
+                    background: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    cursor: isRefreshing ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.38rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
+                  }}
+                >
+                  <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} /> Refresh
+                </button>
+                {layoutConfig && (
+                  <TableViewToggle view={layoutConfig.view} onChange={layoutConfig.onChange} style={{ marginLeft: 0 }} />
+                )}
+              </div>
+            );
+          })()}
         </div>
 
-        {/* Navigation Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'var(--bg-surface)', padding: '0.3rem', borderRadius: '10px', border: '1px solid var(--border-light)', flexWrap: 'wrap' }}>
+        {/* Row 2: Single-Line Main Module Navigation Bar */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'var(--bg-surface)', padding: '0.28rem', borderRadius: '10px', border: '1px solid var(--border-light)', flexWrap: 'nowrap', overflowX: 'auto', width: '100%' }}>
           {/* Tab 1: Daily Punch Station */}
           {visibleTabs.some(t => t.id === 'my_attendance') && (
             <button
@@ -5027,19 +5259,21 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'my_attendance' ? 600 : 500,
                 backgroundColor: activeTab === 'my_attendance' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'my_attendance' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <Clock size={15} /> Daily Punch Station
+              <Clock size={14} /> Daily Punch Station
             </button>
           )}
 
@@ -5054,19 +5288,21 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'monthly_logs' ? 600 : 500,
                 backgroundColor: activeTab === 'monthly_logs' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'monthly_logs' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <Calendar size={15} /> My Monthly Attendance
+              <Calendar size={14} /> My Monthly Attendance
             </button>
           )}
 
@@ -5078,21 +5314,23 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'regularization' ? 600 : 500,
                 backgroundColor: activeTab === 'regularization' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'regularization' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <FileText size={15} /> My Missing Punch
+              <FileText size={14} /> My Missing Punch
               {myRequests.length > 0 && (
-                <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '10px', background: activeTab === 'regularization' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)', color: activeTab === 'regularization' ? '#fff' : 'var(--text-secondary)' }}>
+                <span style={{ fontSize: '0.68rem', padding: '0.08rem 0.38rem', borderRadius: '10px', background: activeTab === 'regularization' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)', color: activeTab === 'regularization' ? '#fff' : 'var(--text-secondary)' }}>
                   {myRequests.length}
                 </span>
               )}
@@ -5111,21 +5349,23 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'my_leaves' ? 600 : 500,
                 backgroundColor: activeTab === 'my_leaves' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'my_leaves' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <Calendar size={15} /> My Leaves
+              <Calendar size={14} /> My Leaves
               {myLeaves.filter(l => l.status === 'PENDING').length > 0 && (
-                <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '10px', background: activeTab === 'my_leaves' ? 'rgba(255,255,255,0.25)' : '#fef3c7', color: activeTab === 'my_leaves' ? '#fff' : '#b45309', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.68rem', padding: '0.08rem 0.38rem', borderRadius: '10px', background: activeTab === 'my_leaves' ? 'rgba(255,255,255,0.25)' : '#fef3c7', color: activeTab === 'my_leaves' ? '#fff' : '#b45309', fontWeight: 700 }}>
                   {myLeaves.filter(l => l.status === 'PENDING').length}
                 </span>
               )}
@@ -5140,21 +5380,23 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'hod_approvals' ? 600 : 500,
                 backgroundColor: activeTab === 'hod_approvals' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'hod_approvals' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <ShieldCheck size={15} /> HOD Approvals
+              <ShieldCheck size={14} /> HOD Approvals
               {hodPendingCount > 0 && (
-                <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.45rem', borderRadius: '10px', background: '#ef4444', color: '#ffffff', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.68rem', padding: '0.08rem 0.4rem', borderRadius: '10px', background: '#ef4444', color: '#ffffff', fontWeight: 700 }}>
                   {hodPendingCount}
                 </span>
               )}
@@ -5169,19 +5411,21 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'team_report' ? 600 : 500,
                 backgroundColor: activeTab === 'team_report' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'team_report' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <Users size={15} /> Team Attendance Report
+              <Users size={14} /> Team Attendance Report
             </button>
           )}
 
@@ -5193,19 +5437,21 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'shift_rules' ? 600 : 500,
                 backgroundColor: activeTab === 'shift_rules' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'shift_rules' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <BookOpen size={15} /> Shift Rules
+              <BookOpen size={14} /> Shift Rules
             </button>
           )}
 
@@ -5217,19 +5463,21 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'leave_policy' ? 600 : 500,
                 backgroundColor: activeTab === 'leave_policy' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'leave_policy' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <Award size={15} /> Company Leave Policy
+              <Award size={14} /> Company Leave Policy
             </button>
           )}
 
@@ -5243,19 +5491,21 @@ export default function AttendanceModule({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
+                gap: '0.35rem',
+                padding: '0.4rem 0.68rem',
                 borderRadius: '8px',
                 border: 'none',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.8rem',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 fontWeight: activeTab === 'geofencing' ? 600 : 500,
                 backgroundColor: activeTab === 'geofencing' ? 'var(--accent-color)' : 'transparent',
                 color: activeTab === 'geofencing' ? '#ffffff' : 'var(--text-secondary)',
                 transition: 'all 0.2s'
               }}
             >
-              <MapPin size={15} /> Office Geofencing Policy
+              <MapPin size={14} /> Office Geofencing Policy
             </button>
           )}
         </div>
@@ -6014,25 +6264,6 @@ export default function AttendanceModule({
               >
                 <Calendar size={15} /> Apply Leave
               </button>
-              <button
-                type="button"
-                onClick={() => fetchMyLeaves(false, true)}
-                className="btn-action-secondary"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.6rem 0.9rem',
-                  borderRadius: '10px',
-                  fontSize: '0.86rem',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-surface)',
-                  cursor: 'pointer'
-                }}
-              >
-                <RefreshCw size={14} className={myLeaveState.loading ? 'animate-spin' : ''} />
-                <span>Refresh</span>
-              </button>
             </div>
           </div>
 
@@ -6107,6 +6338,9 @@ export default function AttendanceModule({
             processing={Boolean(cancellingLeaveId)}
             onCancel={handleCancelMyLeave}
             hideRefresh={true}
+            viewMode={myLeaveViewMode}
+            onViewModeChange={setMyLeaveViewMode}
+            hideViewToggle={true}
           />
         </div>
       )}
@@ -6171,29 +6405,6 @@ export default function AttendanceModule({
                     <option key={y} value={y}>{y}</option>
                   ))}
                 </select>
-
-                <button
-                  type="button"
-                  onClick={() => fetchHistory(false, true)}
-                  title="Refresh Data"
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    fontSize: '0.82rem',
-                    fontWeight: 600
-                  }}
-                >
-                  <RefreshCw size={14} className={loadingHistory ? 'animate-spin' : ''} /> Refresh
-                </button>
-
-                <TableViewToggle view={monthlyViewMode} onChange={setMonthlyViewMode} style={{ marginLeft: 0 }} />
               </div>
             </div>
 
@@ -6394,34 +6605,11 @@ export default function AttendanceModule({
           {/* User's Requests Table */}
           <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
             
-            {/* Toolbar with Refresh and View Toggle */}
+            {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>Application Records</h3>
                 <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Track submission history and approval decisions ({myRequests.length} records)</p>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto', flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  onClick={() => fetchMyRequests(false, true)}
-                  disabled={loadingMyRequests}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    cursor: loadingMyRequests ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    fontSize: '0.82rem',
-                    fontWeight: 600
-                  }}
-                >
-                  <RefreshCw size={14} className={loadingMyRequests ? 'animate-spin' : ''} /> Refresh
-                </button>
-                <TableViewToggle view={regularizationViewMode} onChange={setRegularizationViewMode} style={{ marginLeft: 0 }} />
               </div>
             </div>
 
@@ -6555,107 +6743,105 @@ export default function AttendanceModule({
           
           {/* Top Filter Bar */}
           <div className="card" style={{
-            padding: '1.25rem',
+            padding: '1.15rem 1.25rem',
             background: 'var(--bg-surface)',
             borderRadius: '16px',
             border: '1px solid var(--border-light)',
             display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem'
+            flexDirection: 'column',
+            gap: '0.85rem'
           }}>
-            <div>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>HOD Approval Console</h2>
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
-                Review employee regularization requests and leave applications. Approved actions update attendance records automatically.
-              </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem' }}>
+              <div>
+                <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>HOD Approval Console</h2>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
+                  Review employee regularization requests and leave applications. Approved actions update attendance records automatically.
+                </p>
+              </div>
+
+              {/* Compact Inline Sub-Tab Switcher: Regularization Requests vs Leave Applications */}
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                background: 'var(--bg-primary)',
+                padding: '0.28rem',
+                borderRadius: '10px',
+                border: '1px solid var(--border-light)',
+                marginLeft: 'auto',
+                flexShrink: 0
+              }}>
+                <button
+                  type="button"
+                  onClick={() => setHodApprovalSubTab('regularization')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    padding: '0.45rem 0.85rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: hodApprovalSubTab === 'regularization' ? 'var(--accent-color, #2563eb)' : 'transparent',
+                    color: hodApprovalSubTab === 'regularization' ? '#ffffff' : 'var(--text-secondary)',
+                    fontWeight: 700,
+                    fontSize: '0.8rem',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <Clock size={14} />
+                  <span>Punch Regularization Requests</span>
+                  <span style={{
+                    background: hodApprovalSubTab === 'regularization' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)',
+                    color: hodApprovalSubTab === 'regularization' ? '#ffffff' : 'var(--text-secondary)',
+                    padding: '0.08rem 0.42rem',
+                    borderRadius: '8px',
+                    fontSize: '0.7rem',
+                    fontWeight: 800
+                  }}>
+                    {hodCounts.pending}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setHodApprovalSubTab('leaves')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    padding: '0.45rem 0.85rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: hodApprovalSubTab === 'leaves' ? 'var(--accent-color, #2563eb)' : 'transparent',
+                    color: hodApprovalSubTab === 'leaves' ? '#ffffff' : 'var(--text-secondary)',
+                    fontWeight: 700,
+                    fontSize: '0.8rem',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <Calendar size={14} />
+                  <span>🌴 Leave Applications</span>
+                  <span style={{
+                    background: hodApprovalSubTab === 'leaves' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)',
+                    color: hodApprovalSubTab === 'leaves' ? '#ffffff' : 'var(--text-secondary)',
+                    padding: '0.08rem 0.42rem',
+                    borderRadius: '8px',
+                    fontSize: '0.7rem',
+                    fontWeight: 800
+                  }}>
+                    {hodLeaveCounts.pending}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            {/* Top Sub-Tab Switcher: Regularization Requests vs Leave Applications */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              background: 'var(--bg-primary)',
-              padding: '0.3rem',
-              borderRadius: '10px',
-              border: '1px solid var(--border-light)',
-              width: '100%',
-              marginTop: '0.25rem'
-            }}>
-              <button
-                type="button"
-                onClick={() => setHodApprovalSubTab('regularization')}
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                  padding: '0.55rem 0.9rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: hodApprovalSubTab === 'regularization' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                  color: hodApprovalSubTab === 'regularization' ? '#ffffff' : 'var(--text-secondary)',
-                  fontWeight: 700,
-                  fontSize: '0.84rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <Clock size={15} />
-                <span>Punch Regularization Requests</span>
-                <span style={{
-                  background: hodApprovalSubTab === 'regularization' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)',
-                  color: hodApprovalSubTab === 'regularization' ? '#ffffff' : 'var(--text-secondary)',
-                  padding: '0.1rem 0.45rem',
-                  borderRadius: '8px',
-                  fontSize: '0.72rem',
-                  fontWeight: 800
-                }}>
-                  {hodCounts.pending}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setHodApprovalSubTab('leaves')}
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                  padding: '0.55rem 0.9rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: hodApprovalSubTab === 'leaves' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                  color: hodApprovalSubTab === 'leaves' ? '#ffffff' : 'var(--text-secondary)',
-                  fontWeight: 700,
-                  fontSize: '0.84rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <Calendar size={15} />
-                <span>🌴 Leave Applications</span>
-                <span style={{
-                  background: hodApprovalSubTab === 'leaves' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)',
-                  color: hodApprovalSubTab === 'leaves' ? '#ffffff' : 'var(--text-secondary)',
-                  padding: '0.1rem 0.45rem',
-                  borderRadius: '8px',
-                  fontSize: '0.72rem',
-                  fontWeight: 800
-                }}>
-                  {hodLeaveCounts.pending}
-                </span>
-              </button>
-            </div>
-
-            {/* 1. Regularization Filters */}
+            {/* 1. Regularization Filters (1 crisp row — Refresh & Layout Toggle are unified at top header) */}
             {hodApprovalSubTab === 'regularization' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', width: '100%', marginTop: '0.5rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', width: '100%', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
               {/* Search Box (Sabse Aage — matching Team Attendance Report) */}
               <div style={{ position: 'relative' }}>
                 <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
@@ -6822,37 +7008,12 @@ export default function AttendanceModule({
                   </span>
                 </button>
               </div>
-
-              {/* Refresh Button & View Toggle (grouped tightly on the right) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto', flexShrink: 0 }}>
-                <button
-                  type="button"
-                  onClick={() => fetchHodRequests(true, false, true)}
-                  style={{
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    fontSize: '0.82rem',
-                    fontWeight: 600
-                  }}
-                >
-                  <RefreshCw size={14} className={loadingHodRequests ? 'animate-spin' : ''} /> Refresh
-                </button>
-
-                <TableViewToggle view={hodViewMode} onChange={setHodViewMode} style={{ marginLeft: 0 }} />
-              </div>
             </div>
           )}
 
             {/* 2. Leave Applications Filters */}
             {hodApprovalSubTab === 'leaves' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', width: '100%', marginTop: '0.5rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', width: '100%', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
                 {/* Search Box (Sabse Aage — matching Team Attendance Report) */}
                 <div style={{ position: 'relative' }}>
                   <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
@@ -7008,29 +7169,8 @@ export default function AttendanceModule({
                   </button>
                 </div>
 
-                {/* Refresh & Grant CPL Credit grouped tightly on the right */}
+                {/* Grant CPL Credit CTA (Refresh is unified at top header) */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto', flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    onClick={() => fetchHodLeaves(false, true)}
-                    style={{
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      fontSize: '0.82rem',
-                      fontWeight: 600
-                    }}
-                  >
-                    <RefreshCw size={14} className={loadingHodLeaves ? 'animate-spin' : ''} /> Refresh
-                  </button>
-
-                  {/* Grant CPL Credit Button */}
                   <button
                     type="button"
                     onClick={() => setCplGrantModal({ show: true, email: '', empName: '', days: 1.0, reason: '', workDate: getTodayDateString(), validityDays: 60 })}
@@ -7335,7 +7475,8 @@ export default function AttendanceModule({
         <LeaveApplicationsTable teamView records={filteredHodLeaveRequests} loading={loadingHodLeaves}
           error={hodLeavesError} onRefresh={() => fetchHodLeaves(false, true)} scope={leaveHistoryScope}
           filterKey={`${hodLeaveFilter}_${hodLeaveSearch}`} processing={processingLeaveAction}
-          onDecision={(type, request) => setLeaveActionModal({ type, request, remarks: '' })} hideRefresh={true} />
+          onDecision={(type, request) => setLeaveActionModal({ type, request, remarks: '' })} hideRefresh={true}
+          viewMode={hodLeaveViewMode} onViewModeChange={setHodLeaveViewMode} hideViewToggle={true} />
       )}
 
         </div>
@@ -7495,26 +7636,26 @@ export default function AttendanceModule({
               </div>
             </div>
 
-            {/* Filter Controls (Daily / Matrix / Timesheet only — Leave Ledger has its own dedicated toolbar) */}
+            {/* Filter Controls (Daily / Matrix / Timesheet only — Refresh & Layout Toggle are unified at top header) */}
             {teamReportView !== 'LEAVE_LEDGER' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', flex: '1 1 auto', minWidth: 0 }}>
                 <div style={{ position: 'relative' }}>
-                  <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                  <Search size={14} style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
                   <input
                     type="text"
                     placeholder="Search Emp ID, name..."
                     value={teamSearchQuery}
                     onChange={(e) => setTeamSearchQuery(e.target.value)}
                     style={{
-                      padding: '0.45rem 0.75rem 0.45rem 2rem',
+                      padding: '0.42rem 0.65rem 0.42rem 1.85rem',
                       borderRadius: '8px',
                       border: '1px solid var(--border-light)',
                       background: 'var(--bg-primary)',
                       color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
+                      fontSize: '0.8rem',
                       outline: 'none',
-                      width: '190px'
+                      width: '165px'
                     }}
                   />
                 </div>
@@ -7640,19 +7781,20 @@ export default function AttendanceModule({
                         display: 'flex',
                         alignItems: 'center',
                         gap: '0.35rem',
-                        padding: '0.4rem 0.75rem',
+                        padding: '0.4rem 0.65rem',
                         borderRadius: '8px',
                         border: '1px solid ' + (adjustLeavesInReport ? '#86efac' : 'var(--border-light)'),
                         background: adjustLeavesInReport ? '#f0fdf4' : 'var(--bg-primary)',
                         color: adjustLeavesInReport ? '#166534' : 'var(--text-secondary)',
                         fontSize: '0.76rem',
                         fontWeight: 700,
+                        whiteSpace: 'nowrap',
                         cursor: 'pointer'
                       }}
                       title="Toggle whether approved employee leaves count as Paid working days in Salary"
                     >
                       <Calendar size={13} />
-                      <span>Leaves in Salary: <strong>{adjustLeavesInReport ? '🟢 Adjusted (Paid)' : '⚪ Raw Attendance'}</strong></span>
+                      <span>Leaves: <strong>{adjustLeavesInReport ? '🟢 Paid Adjusted' : '⚪ Raw'}</strong></span>
                     </button>
                   </>
                 )}
@@ -7767,27 +7909,8 @@ export default function AttendanceModule({
                 )}
               </div>
 
-              {/* Action Buttons: Always anchored cleanly on the right across Daily, Matrix & Timesheet */}
+              {/* Action Buttons: Always anchored cleanly on the right (Refresh & Layout Toggle are unified at top header) */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  onClick={() => teamReportView === 'DAILY' ? fetchTeamMaster(true) : (teamReportView === 'LEAVE_LEDGER' ? fetchTeamLeaveReport(true) : fetchTeamMonthlyMatrix(true))}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    fontSize: '0.82rem'
-                  }}
-                >
-                  <RefreshCw size={14} className={(loadingTeamMaster || loadingMonthlyMatrix || loadingLeaveReport) ? 'animate-spin' : ''} /> Refresh
-                </button>
-
                 <button
                   type="button"
                   onClick={
@@ -7842,8 +7965,6 @@ export default function AttendanceModule({
                     <Plus size={14} /> Add Manual Attendance
                   </button>
                 )}
-
-                <TableViewToggle view={teamViewMode} onChange={setTeamViewMode} style={{ marginLeft: 0 }} />
               </div>
               </div>
             )}
@@ -8156,27 +8277,8 @@ export default function AttendanceModule({
                   </div>
                 </div>
 
-                {/* Refresh & CSV Export Actions (always right-aligned) */}
+                {/* CSV Export Actions (always right-aligned; Refresh & Layout Toggle are unified at top header) */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    onClick={() => fetchTeamLeaveReport(true)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <RefreshCw size={13} className={loadingLeaveReport ? 'animate-spin' : ''} /> Refresh
-                  </button>
                   <button
                     type="button"
                     onClick={handleExportLeaveRosterCSV}
@@ -8235,7 +8337,6 @@ export default function AttendanceModule({
                     <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                       Total: {teamLeaveReportData?.roster?.length || 0} employees
                     </span>
-                    <TableViewToggle view={teamViewMode} onChange={setTeamViewMode} style={{ marginLeft: 0 }} />
                   </div>
                 </div>
 
@@ -8368,7 +8469,6 @@ export default function AttendanceModule({
                     <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                       Total requests: {teamLeaveReportData?.history?.length || 0}
                     </span>
-                    <TableViewToggle view={teamViewMode} onChange={setTeamViewMode} style={{ marginLeft: 0 }} />
                   </div>
                 </div>
 
@@ -9553,7 +9653,6 @@ export default function AttendanceModule({
                     <Plus size={15} /> Add / Manage Shifts
                   </button>
                 )}
-                <TableViewToggle view={shiftViewMode} onChange={setShiftViewMode} style={{ marginLeft: 0 }} />
               </div>
             </div>
 
@@ -10664,35 +10763,6 @@ export default function AttendanceModule({
                       </p>
                     </div>
                   </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        fetchAllTenantLeavePolicies();
-                        fetchLeavePolicyForCompany(selectedLeaveCompany);
-                      }}
-                      disabled={loadingAllLeavePolicies}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        padding: '0.4rem 0.75rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-secondary)',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        cursor: loadingAllLeavePolicies ? 'not-allowed' : 'pointer'
-                      }}
-                      title="Refresh Policies"
-                    >
-                      <RefreshCw size={13} className={loadingAllLeavePolicies ? 'spin' : ''} />
-                      Refresh
-                    </button>
-                    <TableViewToggle view={leavePolicyViewMode} onChange={setLeavePolicyViewMode} style={{ marginLeft: 0 }} />
-                  </div>
                 </div>
 
                 <div style={{ overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '10px' }}>
@@ -11321,9 +11391,6 @@ export default function AttendanceModule({
                   >
                     <Plus size={15} /> Add Office Campus
                   </button>
-                )}
-                {geofenceSettings.geofence_locations.length > 0 && (
-                  <TableViewToggle view={geofenceViewMode} onChange={setGeofenceViewMode} style={{ marginLeft: 0 }} />
                 )}
               </div>
             </div>

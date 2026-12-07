@@ -35,6 +35,18 @@ function ensureUuid(id) {
   return crypto.randomUUID();
 }
 
+async function fetchAllPaginatedRows(buildQuery, pageSize = 1000) {
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await buildQuery().range(offset, offset + pageSize - 1);
+    if (error) return { data: rows, error };
+    if (!Array.isArray(data) || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}
+
 function cleanAttendanceRecordForDb(rec, tenantId = DEFAULT_TENANT_ID) {
   // Normalize status for database constraint compliance
   // Postgres check constraint allows: ('PRESENT', 'HALF_DAY', 'LATE', 'MISSED_PUNCH', 'REGULARIZED', 'ABSENT', 'ON_LEAVE')
@@ -2342,8 +2354,11 @@ export async function applyMissingAttendance({
 
   try {
     const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+    const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
+    const regTenantId = newRequest.tenant_id || tenantId || '';
     const approverIds = await resolveApproverUserIds({
       assignedHodEmail: newRequest.assigned_hod_email,
+      tenantId: regTenantId,
       company: newRequest.company,
       department: newRequest.department,
       excludeEmail: cleanEmail
@@ -2351,9 +2366,16 @@ export async function applyMissingAttendance({
     if (approverIds.length > 0) {
       await triggerPushAlert({
         userIds: approverIds,
+        tenantId: regTenantId || null,
+        company: newRequest.company || null,
         title: `🕒 Regularization Request: ${newRequest.emp_name}`,
         body: `${attendanceDate} (${requestType}) • Reason: ${reasonType}`,
-        url: '/attendance',
+        url: buildNotificationUrl('/attendance', {
+          tab: 'approvals',
+          filter: 'regularization',
+          requestId: newRequest.id,
+          q: newRequest.emp_name || ''
+        }),
         tag: `reg-req-${newRequest.id}`,
         data: { type: 'attendance_regularization_applied', requestId: String(newRequest.id) }
       });
@@ -2743,12 +2765,18 @@ export async function approveRegularizationRequest({
 
   try {
     const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+    const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
+    const regTenantId = request.tenant_id || tenantId || '';
     await triggerPushAlert({
       userIds: request.user_id ? [request.user_id] : [],
       emails: request.email ? [request.email] : [],
+      tenantId: regTenantId || null,
       title: `✅ Regularization Approved (${request.attendance_date})`,
       body: `Approved by ${request.action_by_name}${actionRemarks ? ` • ${actionRemarks}` : ''}`,
-      url: '/attendance',
+      url: buildNotificationUrl('/attendance', {
+        tab: 'regularization',
+        requestId: request.id
+      }),
       tag: `reg-approved-${request.id}`,
       data: { type: 'attendance_regularization_approved', requestId: String(request.id) }
     });
@@ -2845,12 +2873,18 @@ export async function rejectRegularizationRequest({
 
   try {
     const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+    const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
+    const regTenantId = request.tenant_id || tenantId || '';
     await triggerPushAlert({
       userIds: request.user_id ? [request.user_id] : [],
       emails: request.email ? [request.email] : [],
+      tenantId: regTenantId || null,
       title: `❌ Regularization Rejected (${request.attendance_date})`,
       body: `Reason: ${actionRemarks}`,
-      url: '/attendance',
+      url: buildNotificationUrl('/attendance', {
+        tab: 'regularization',
+        requestId: request.id
+      }),
       tag: `reg-rejected-${request.id}`,
       data: { type: 'attendance_regularization_rejected', requestId: String(request.id) }
     });
@@ -3280,9 +3314,12 @@ export async function getTeamAttendanceMaster({
     const { matchesUserBranchMembership } = (branchScope && typeof branchScope === 'object')
       ? await import('@/utils/branchAccess')
       : { matchesUserBranchMembership: null };
-    const { data: usersData, error: uErr } = await adminClient
-      .from('user_roles')
-      .select('user_id, emp_name, email, emp_id, emp_department, emp_designation, module_access, created_at, is_approved, role, company');
+    const { data: usersData, error: uErr } = await fetchAllPaginatedRows(() =>
+      adminClient
+        .from('user_roles')
+        .select('user_id, emp_name, email, emp_id, emp_department, emp_designation, module_access, created_at, is_approved, role, company')
+        .order('user_id', { ascending: true })
+    );
     if (!uErr && Array.isArray(usersData)) {
       const filteredUsers = usersData.filter(u => matchesEmployeeBranchFilter(u, company, branchScope, matchesUserBranchMembership));
 
@@ -3314,22 +3351,24 @@ export async function getTeamAttendanceMaster({
   const approvedUserIds = new Set(allUsers.map(u => u.user_id).filter(Boolean));
 
   try {
-    let query = adminClient
-      .from('attendance_records')
-      .select('*')
-      .eq('tenant_id', tenantId);
+    const { data, error } = await fetchAllPaginatedRows(() => {
+      let q = adminClient
+        .from('attendance_records')
+        .select('*')
+        .eq('tenant_id', tenantId);
 
-    if (isRange) {
-      query = query.gte('attendance_date', effectiveStart).lte('attendance_date', effectiveEnd);
-    } else {
-      query = query.eq('attendance_date', effectiveStart);
-    }
+      if (isRange) {
+        q = q.gte('attendance_date', effectiveStart).lte('attendance_date', effectiveEnd);
+      } else {
+        q = q.eq('attendance_date', effectiveStart);
+      }
 
-    if (department && department !== 'All') {
-      query = query.eq('department', department);
-    }
+      if (department && department !== 'All') {
+        q = q.eq('department', department);
+      }
 
-    const { data, error } = await query;
+      return q.order('id', { ascending: true });
+    });
     if (!error && data && data.length > 0) {
       // Keep records only for approved team members
       dbRecords = data.filter(r => {
@@ -3742,9 +3781,12 @@ export async function getTeamMonthlyMatrix({
     const { matchesUserBranchMembership } = (branchScope && typeof branchScope === 'object')
       ? await import('@/utils/branchAccess')
       : { matchesUserBranchMembership: null };
-    const { data: usersData, error: uErr } = await adminClient
-      .from('user_roles')
-      .select('user_id, emp_name, email, emp_id, emp_department, module_access, created_at, is_approved, role, company, salary_amount');
+    const { data: usersData, error: uErr } = await fetchAllPaginatedRows(() =>
+      adminClient
+        .from('user_roles')
+        .select('user_id, emp_name, email, emp_id, emp_department, module_access, created_at, is_approved, role, company, salary_amount')
+        .order('user_id', { ascending: true })
+    );
     if (!uErr && Array.isArray(usersData)) {
       const filteredUsers = usersData.filter(u => matchesEmployeeBranchFilter(u, company, branchScope, matchesUserBranchMembership));
 
@@ -3782,12 +3824,15 @@ export async function getTeamMonthlyMatrix({
 
   let allRecords = [];
   try {
-    const { data, error } = await adminClient
-      .from('attendance_records')
-      .select('*')
-      .eq('tenant_id', effectiveTenantId)
-      .gte('attendance_date', queryStartDateStr)
-      .lte('attendance_date', endDateStr);
+    const { data, error } = await fetchAllPaginatedRows(() =>
+      adminClient
+        .from('attendance_records')
+        .select('*')
+        .eq('tenant_id', effectiveTenantId)
+        .gte('attendance_date', queryStartDateStr)
+        .lte('attendance_date', endDateStr)
+        .order('id', { ascending: true })
+    );
 
     if (!error && data && data.length > 0) {
       allRecords = data.filter(r => {
@@ -4281,6 +4326,7 @@ export async function getTeamMonthlyMatrix({
 
   return {
     success: true,
+    computedDate: todayStr,
     year: targetYear,
     month: targetMonth,
     daysInMonth,
@@ -4720,17 +4766,28 @@ export async function applyEmployeeLeave({
     } catch {}
     try {
       const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
+      const leaveTenantId = request.tenant_id || context.tenantId || '';
+      const leaveCompany = userCompany || context.actor?.company || '';
       const approverIds = await resolveApproverUserIds({
-        company: userCompany || context.actor.company,
+        tenantId: leaveTenantId,
+        company: leaveCompany,
         department: request.department,
         excludeEmail: context.email
       });
       if (approverIds.length > 0) {
         await triggerPushAlert({
           userIds: approverIds,
+          tenantId: leaveTenantId || null,
+          company: leaveCompany || null,
           title: `🏖️ Leave Application: ${request.emp_name}`,
           body: `${totalDays} day(s) ${type} (${fromDate} to ${endDate}) • ${cleanReason.slice(0, 80)}`,
-          url: '/attendance',
+          url: buildNotificationUrl('/attendance', {
+            tab: 'approvals',
+            filter: 'leave',
+            requestId: request.id,
+            q: request.emp_name || ''
+          }),
           tag: `leave-req-${request.id}`,
           data: { type: 'leave_applied', requestId: String(request.id) }
         });
@@ -4743,6 +4800,7 @@ export async function applyEmployeeLeave({
       try {
         const { resolveApproverUserIds } = await import('@/utils/fcmPushSender');
         const approverIds = await resolveApproverUserIds({
+          tenantId: request.tenant_id || context.tenantId || '',
           company: userCompany || context.actor?.company,
           department: request.department,
           excludeEmail: context.email
@@ -4863,14 +4921,19 @@ async function processLeaveDecision({ requestId, tenantId = null, userCompany = 
     } catch {}
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
       await triggerPushAlert({
         userIds: request.user_id ? [request.user_id] : [],
         emails: request.email ? [request.email] : [],
+        tenantId: request.tenant_id || context.tenantId || null,
         title: status === 'APPROVED'
           ? `✅ Leave Approved (${request.from_date})`
           : `❌ Leave Rejected (${request.from_date})`,
         body: `${request.total_days} day(s) ${request.leave_type}${cleanRemarks ? ` • ${cleanRemarks}` : ''}`,
-        url: '/attendance',
+        url: buildNotificationUrl('/attendance', {
+          tab: 'leaves',
+          requestId: request.id
+        }),
         tag: `leave-${status.toLowerCase()}-${request.id}`,
         data: { type: `leave_${status.toLowerCase()}`, requestId: String(request.id) }
       });

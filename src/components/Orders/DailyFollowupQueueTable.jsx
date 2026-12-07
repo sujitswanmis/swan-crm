@@ -22,6 +22,7 @@ import { INDIAN_STATE_DISTRICTS } from '@/config/indianStateDistricts';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
 import StandardTablePagination from '../common/StandardTablePagination';
 import { fetchPartyWorkspaceResource } from '@/utils/partyWorkspaceCache';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { B2B_OPERATIONAL_STATUSES } from '@/components/Party/StageConfigModal';
 
 const resolvePartnerOperationalStatus = (party) => {
@@ -98,6 +99,7 @@ export default function DailyFollowupQueueTable({
   const [ledgerLoaded, setLedgerLoaded] = useState(false);
   const ledgerRequestRef = useRef(0);
   const productRequestRef = useRef(0);
+  const pendingPartyOpenRef = useRef(null);
 
   // Strict IST Date Helper for Ledger
   const todayISTStr = useMemo(() => {
@@ -304,6 +306,48 @@ export default function DailyFollowupQueueTable({
     setUnreachableRetryOption('RETRY_2_HOURS');
     setCallNotes('');
   };
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('order_followup', (payload) => {
+      if (!payload) return;
+      setViewMode('QUEUE');
+      if (payload.q !== undefined) {
+        setSearchTerm(String(payload.q || ''));
+      }
+      const f = String(payload.filter || '').toLowerCase();
+      if (f === 'overdue') {
+        setStatusFilter('OVERDUE');
+      } else if (f === 'due' || f === 'due_today' || f === 'callback') {
+        setStatusFilter('DUE_TODAY');
+      } else if (payload.partyId || payload.q) {
+        setStatusFilter('ALL');
+      }
+      if (payload.partyId || payload.q) {
+        pendingPartyOpenRef.current = {
+          partyId: payload.partyId ? String(payload.partyId) : '',
+          q: String(payload.q || '').trim().toLowerCase()
+        };
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const dl = pendingPartyOpenRef.current;
+    if (!dl || !Array.isArray(queue) || queue.length === 0) return;
+    const matched = queue.find((item) => {
+      const p = item?.party;
+      const pid = String(item?.party_id || p?.id || '');
+      if (dl.partyId && pid === dl.partyId) return true;
+      if (!dl.q || !p) return false;
+      const code = String(p.distributor_code || p.dealer_code || p.party_universal_code || '').toLowerCase();
+      const firm = String(p.firm_name || '').toLowerCase();
+      return (code && code === dl.q) || (firm && firm.includes(dl.q));
+    });
+    if (matched) {
+      pendingPartyOpenRef.current = null;
+      void openCallModal(matched);
+    }
+  }, [queue]);
 
   const qtyInputRefs = useRef([]);
 

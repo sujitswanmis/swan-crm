@@ -4,6 +4,11 @@ import CRMContainer from '@/components/CRMContainer';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { getTenantEntitlements, getTenantSubscription } from '@/app/actions/saasSubscription';
+import {
+  THEME_PREFS_COOKIE_KEY,
+  normalizeThemePreferences,
+  parseThemePrefsCookie,
+} from '@/config/crmTheme';
 
 // Next.js config to ensure this page stays dynamic (always fetches latest data)
 export const dynamic = 'force-dynamic';
@@ -15,11 +20,13 @@ export default async function Home({ params, searchParams }) {
   const viewAsUserId = resolvedSearchParams?.view_as || resolvedSearchParams?.impersonate;
 
   let initialTheme = 'default';
+  let cookieThemePreferences = null;
   let initialSidebarCollapsed = false;
   let initialExpandedCategories = null;
   try {
     const cookieStore = await cookies();
     initialTheme = cookieStore.get('crm-theme')?.value || 'default';
+    cookieThemePreferences = parseThemePrefsCookie(cookieStore.get(THEME_PREFS_COOKIE_KEY)?.value);
     initialSidebarCollapsed = cookieStore.get('crm-sidebar-collapsed')?.value === 'true';
     const rawCategories = cookieStore.get('crm-expanded-categories')?.value;
     if (rawCategories) {
@@ -37,6 +44,16 @@ export default async function Home({ params, searchParams }) {
   if (!user) {
     redirect('/login');
   }
+
+  const dbThemePreferences =
+    user.user_metadata?.crm_theme_preferences && typeof user.user_metadata.crm_theme_preferences === 'object'
+      ? user.user_metadata.crm_theme_preferences
+      : null;
+  const resolvedThemeSource = dbThemePreferences || cookieThemePreferences || null;
+  const initialThemePreferences = resolvedThemeSource
+    ? normalizeThemePreferences(resolvedThemeSource, initialTheme)
+    : null;
+  const resolvedInitialTheme = initialThemePreferences?.preset || initialTheme;
 
   // 2. Get user role and permissions using admin client to bypass any RLS misconfigurations
   const { createClient: createSupabaseClient } = require('@supabase/supabase-js');
@@ -185,7 +202,8 @@ export default async function Home({ params, searchParams }) {
           impersonatedUser={isImpersonating ? effectiveRoleData : null}
           initialRoute={Array.isArray(route) ? route.join('/') : (route || '')}
           initialSearchParams={resolvedSearchParams}
-          initialTheme={initialTheme}
+          initialTheme={isImpersonating ? initialTheme : resolvedInitialTheme}
+          initialThemePreferences={isImpersonating ? null : initialThemePreferences}
           initialSidebarCollapsed={initialSidebarCollapsed}
           initialExpandedCategories={initialExpandedCategories}
           tenantId={userTenantId}

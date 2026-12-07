@@ -35,7 +35,9 @@ export async function submitPortfolioInquiry(formData) {
       } else {
         try {
           const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+          const { buildNotificationUrl, mapLeadStatusToStageCode } = await import('@/utils/notificationDeepLink');
           const inquiryTenantId = data?.[0]?.tenant_id || 'TNT00001';
+          const stageCode = mapLeadStatusToStageCode(data?.[0]?.status || 'NEW');
           const adminIds = await resolveApproverUserIds({ tenantId: inquiryTenantId, company: 'SuPuja Creations' });
           if (adminIds.length > 0) {
             await triggerPushAlert({
@@ -44,9 +46,13 @@ export async function submitPortfolioInquiry(formData) {
               company: 'SuPuja Creations',
               title: `🌐 New Portfolio Inquiry: ${payload.company || payload.name}`,
               body: `${payload.name} (${payload.phone}) • ${payload.service_required}`,
-              url: '/leads',
+              url: buildNotificationUrl('/leads', {
+                stage: stageCode,
+                leadId: data?.[0]?.id || '',
+                q: payload.phone || payload.company || payload.name || ''
+              }),
               tag: `portfolio-inquiry-${data?.[0]?.id || Date.now()}`,
-              data: { type: 'portfolio_inquiry', leadId: String(data?.[0]?.id || '') }
+              data: { type: 'portfolio_inquiry', leadId: String(data?.[0]?.id || ''), stage: stageCode }
             });
           }
         } catch {}

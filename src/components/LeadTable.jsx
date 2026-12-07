@@ -38,6 +38,7 @@ import {
   upsertSingleWorkSessionCache,
   upsertSingleFieldAssignmentCache
 } from '@/utils/leadMetaLocalDb';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import './LeadTable.css';
 
 const LeadFormModal = dynamic(() => import('./LeadFormModal'));
@@ -1954,6 +1955,51 @@ export default function LeadTable({
     }
     return [];
   });
+
+  const pendingDeepLinkLeadRef = useRef(null);
+
+  const openMatchedDeepLinkLead = useCallback((dl) => {
+    if (!dl || !Array.isArray(data) || data.length === 0) return false;
+    const targetId = dl.leadId ? String(dl.leadId) : '';
+    const qClean = (dl.q || '').trim().toLowerCase();
+    const matched = data.find((l) => {
+      if (targetId && String(l.id) === targetId) return true;
+      if (!qClean) return false;
+      return String(l.lead_ref_id || '').trim().toLowerCase() === qClean ||
+        String(l.phone || '').trim().toLowerCase() === qClean;
+    });
+    if (matched) {
+      openLeadProfile(processLeads([matched], teamMembers)[0] || matched, 'history');
+      pendingDeepLinkLeadRef.current = null;
+      return true;
+    }
+    return false;
+  }, [data, teamMembers, openLeadProfile]);
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('leads', (payload) => {
+      if (!payload) return;
+      if (payload.q) {
+        setGlobalFilter(String(payload.q));
+      } else if (payload.filter === 'followup' || payload.filter === 'today_followup') {
+        const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+        setColumnFilters((prev) => {
+          const others = Array.isArray(prev) ? prev.filter((f) => f.id !== 'next_follow_up_date') : [];
+          return [...others, { id: 'next_follow_up_date', value: todayIst }];
+        });
+      }
+      if (payload.leadId || payload.q) {
+        pendingDeepLinkLeadRef.current = { leadId: payload.leadId || '', q: payload.q || '' };
+        openMatchedDeepLinkLead(pendingDeepLinkLeadRef.current);
+      }
+    });
+  }, [openMatchedDeepLinkLead]);
+
+  useEffect(() => {
+    if (pendingDeepLinkLeadRef.current && data && data.length > 0) {
+      openMatchedDeepLinkLead(pendingDeepLinkLeadRef.current);
+    }
+  }, [data, openMatchedDeepLinkLead]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

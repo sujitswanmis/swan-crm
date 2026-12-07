@@ -6,6 +6,7 @@ import { getDesignations } from '@/app/actions/designation';
 import { getEmployeesMaster } from '@/app/actions/employee';
 import { getWorkflowDefinitions, createWorkflowDefinition, addWorkflowStage, deleteWorkflowDefinition, restoreWorkflowDefinition, mapStageField, purgeWorkflowDefinition, getWorkflowInstances, startWorkflowInstance, advanceWorkflowInstance, setWorkflowPlanningMode, importWorkflowDefinition, reorderWorkflowStages, updateWorkflowStageField } from '@/app/actions/workflowEngine';
 import { CRMTabs } from '@/components/common/CRMDesignSystem';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { formatBranchStandard } from '@/utils/branchAccess';
 import { tatHours, formatWorkflowIST, workflowVariance } from '@/utils/workflowTiming.mjs';
@@ -383,6 +384,8 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
   // Live Workflow Instance Execution State
   const [liveInstances, setLiveInstances] = useState([]);
+  const [trackerSearch, setTrackerSearch] = useState('');
+  const [highlightedInstanceId, setHighlightedInstanceId] = useState('');
   const [liveLaunchWf, setLiveLaunchWf] = useState(null);
   const [liveForm, setLiveForm] = useState({ reference_no: '', customer_name: '', notes: '' });
 
@@ -391,6 +394,23 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
       setWorkflowFilter(initialSubTab);
     }
   }, [initialSubTab]);
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('workplace', (payload) => {
+      if (!payload) return;
+      const targetTab = ['active', 'tracker', 'trash'].includes(payload.tab) ? payload.tab : 'tracker';
+      setWorkflowFilter(targetTab);
+      if (typeof onSubTabChange === 'function') {
+        onSubTabChange(targetTab);
+      }
+      if (payload.q !== undefined) {
+        setTrackerSearch(String(payload.q || ''));
+      }
+      if (payload.instanceId) {
+        setHighlightedInstanceId(String(payload.instanceId));
+      }
+    });
+  }, []);
 
   const handleFilterChange = (filter) => {
     setWorkflowFilter(filter);
@@ -880,12 +900,22 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {liveInstances.map(inst => {
+                {liveInstances
+                  .filter((inst) => {
+                    if (highlightedInstanceId && String(inst.id) === String(highlightedInstanceId)) return true;
+                    const qClean = trackerSearch.trim().toLowerCase();
+                    if (!qClean) return true;
+                    return String(inst.reference_no || '').toLowerCase().includes(qClean) ||
+                      String(inst.customer_name || '').toLowerCase().includes(qClean) ||
+                      String(inst.workflow_name || '').toLowerCase().includes(qClean);
+                  })
+                  .map(inst => {
                   const progressPct = Math.round((inst.history.filter(s => s.status === 'COMPLETED').length / (inst.total_stages || 1)) * 100);
                   const isDone = inst.status === 'COMPLETED';
+                  const isHighlighted = Boolean(highlightedInstanceId && String(inst.id) === String(highlightedInstanceId));
 
                   return (
-                    <div key={inst.id} style={{ background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '10px', padding: '1rem' }}>
+                    <div key={inst.id} style={{ background: 'var(--bg-primary, #f8fafc)', border: isHighlighted ? '2px solid #ef4444' : '1px solid var(--border-light, #e2e8f0)', borderRadius: '10px', padding: '1rem' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
                         <div>
                           <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.4rem', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.15)', color: 'var(--accent-color, #2563eb)' }}>{inst.category}</span>

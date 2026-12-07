@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Package, Truck, CheckCircle2, Clock, AlertTriangle, Search, Filter,
   RefreshCw, ChevronRight, FileText, ExternalLink, Calendar, MapPin,
@@ -16,6 +16,7 @@ import OrderRevisionModal from './modals/OrderRevisionModal';
 import CancelOrderModal from './modals/CancelOrderModal';
 import StageActionModal from './modals/StageActionModal';
 import OrderStageHistoryModal from './modals/OrderStageHistoryModal';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 
 // Master 13 Stages Baseline Fallback
 const DEFAULT_13_STAGES = [
@@ -335,6 +336,37 @@ export default function OrderDeliveryPipeline({
   const [modifyingOrder, setModifyingOrder] = useState(null);
   const [cancellingOrder, setCancellingOrder] = useState(null);
   const [historyOrder, setHistoryOrder] = useState(null);
+  const pendingOrderOpenRef = useRef(null);
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('order_pipeline', (payload) => {
+      if (!payload) return;
+      setPipelineDatePreset('all');
+      setPipelineStartDate('');
+      setPipelineEndDate('');
+      if (payload.stage) {
+        setStageFilter(String(payload.stage).toUpperCase());
+      }
+      const orderTerm = String(payload.orderNo || payload.q || '').trim();
+      if (orderTerm) {
+        setSearchTerm(orderTerm);
+        pendingOrderOpenRef.current = { orderNo: orderTerm.toLowerCase() };
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const dl = pendingOrderOpenRef.current;
+    if (!dl || !Array.isArray(orders) || orders.length === 0) return;
+    const matched = orders.find((o) => {
+      const num = String(o.order_number || '').trim().toLowerCase();
+      return num && (num === dl.orderNo || num.includes(dl.orderNo));
+    });
+    if (matched) {
+      pendingOrderOpenRef.current = null;
+      setHistoryOrder(matched);
+    }
+  }, [orders]);
   const [stageActionState, setStageActionState] = useState({
     isOpen: false,
     order: null,

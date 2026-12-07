@@ -1,7 +1,7 @@
 'use client';
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { 
   Plus, Briefcase, Users, Search, ChevronRight, UserPlus, Filter, RefreshCw, Calendar, 
@@ -21,6 +21,7 @@ import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSelect';
 import { formatBranchStandard } from '@/utils/branchAccess';
 import { showSyncToast } from '@/utils/offlineSync';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { submitRecruiterChange, useRecruiterLists } from '@/utils/recruiterLocalDb';
 import { getRecruiterPipelineConfig } from '@/app/actions/recruiterConfig';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
@@ -1141,6 +1142,7 @@ export default function RecruiterDashboard({
   
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState('');
+  const pendingDeepLinkRef = useRef(null);
   const [selectedPositionFilter, setSelectedPositionFilter] = useState('All');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('All');
   const [selectedRecruiterFilter, setSelectedRecruiterFilter] = useState('All');
@@ -1187,13 +1189,68 @@ export default function RecruiterDashboard({
 
   // Reset stage-specific filters and pagination when switching active stage
   useEffect(() => {
+    const dl = pendingDeepLinkRef.current;
+    const keepDeepLinkSearch = Boolean(dl && (!dl.stage || dl.stage === selectedStage || selectedStage === 'all_stages'));
     setSelectedStatusFilter('All');
     setSelectedAllStagesPillFilter('All');
-    setSearchTerm('');
+    setSearchTerm(keepDeepLinkSearch ? (dl.q || '') : '');
     setSelectedPositionFilter('All');
     setSelectedRecruiterFilter('All');
     setCurrentPage(1);
   }, [selectedStage]);
+
+  // Opt-in notification deep-link listener for exact S00-S12 stage + search + auto-open profile/position
+  useEffect(() => {
+    return subscribeModuleDeepLink('recruiter', (payload) => {
+      if (!payload) return;
+      pendingDeepLinkRef.current = { ...payload, openHandled: false };
+      if (payload.stage && onSelectStage && payload.stage !== selectedStage && canAccessStage(payload.stage)) {
+        onSelectStage(payload.stage);
+      }
+      if (payload.q) {
+        setSearchTerm(String(payload.q));
+      }
+    });
+  }, [selectedStage, onSelectStage]);
+
+  useEffect(() => {
+    const dl = pendingDeepLinkRef.current;
+    if (!dl || dl.openHandled) return;
+    const cid = dl.candidateId ? String(dl.candidateId) : '';
+    const pid = dl.positionId ? String(dl.positionId) : '';
+    const qClean = (dl.q || '').trim().toLowerCase();
+
+    if (cid || qClean) {
+      const candMatch = (candidates || []).find((c) => {
+        if (cid && String(c.id) === cid) return true;
+        if (!qClean) return false;
+        return String(c.candidate_code || '').trim().toLowerCase() === qClean ||
+          String(c.name || '').trim().toLowerCase() === qClean ||
+          String(c.phone || '').trim().toLowerCase() === qClean;
+      });
+      if (candMatch) {
+        dl.openHandled = true;
+        setSelectedCandidate(candMatch);
+        setCandidateProfileInitialView('details');
+        setIsProfileOpen(true);
+        return;
+      }
+    }
+
+    if (pid || qClean) {
+      const posMatch = (positions || []).find((p) => {
+        if (pid && String(p.id) === pid) return true;
+        if (!qClean) return false;
+        const posCode = p.id ? `pos-${String(p.id).substring(0, 8).toLowerCase()}` : '';
+        return posCode === qClean || String(p.title || '').trim().toLowerCase() === qClean;
+      });
+      if (posMatch) {
+        dl.openHandled = true;
+        setSelectedPositionForDetails(posMatch);
+        setIsPositionDetailsOpen(true);
+      }
+    }
+  }, [candidates, positions, selectedStage]);
 
   // Automatic Page Reset: Whenever user searches or alters filters, reset to page 1
   useEffect(() => {

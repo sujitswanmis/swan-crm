@@ -231,6 +231,7 @@ export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_I
 
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
       const istDue = basePayload.deadline
         ? new Date(basePayload.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
         : '';
@@ -242,9 +243,15 @@ export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_I
         emails: basePayload.assigned_to_email ? [basePayload.assigned_to_email] : [],
         names: basePayload.assigned_to_name ? [basePayload.assigned_to_name] : [],
         excludeEmails: !isSelfAssigned && basePayload.delegated_by_email ? [basePayload.delegated_by_email] : [],
+        tenantId,
         title: `🎯 New Task Assigned (${assignedCode}): ${basePayload.title}`,
         body: `By ${basePayload.delegated_by_name} • ${priorityMeta.icon} ${priorityMeta.label}${istDue ? ` • Due: ${istDue}` : ''}`,
-        url: '/delegation',
+        url: buildNotificationUrl('/delegation', {
+          tab: 'to_me',
+          taskId: id,
+          q: assignedCode,
+          filter: 'pending'
+        }),
         tag: `delegation-new-${id}`,
         data: { type: 'delegation_assigned', taskId: String(id), taskCode: assignedCode }
       });
@@ -313,8 +320,9 @@ export async function getDelegatedTasks({
       query = query.ilike('delegated_by_email', emailClean);
     }
 
-    if (status && status !== 'ALL') {
-      query = query.eq('status', status.toUpperCase());
+    const upperStatusFilter = status ? String(status).trim().toUpperCase() : 'ALL';
+    if (upperStatusFilter && upperStatusFilter !== 'ALL' && upperStatusFilter !== 'OVERDUE') {
+      query = query.eq('status', upperStatusFilter);
     }
 
     if (priority && priority !== 'ALL') {
@@ -353,6 +361,10 @@ export async function getDelegatedTasks({
         is_overdue: isOverdue
       };
     });
+
+    if (upperStatusFilter === 'OVERDUE') {
+      tasks = tasks.filter(t => t.is_overdue);
+    }
 
     // Client-side text search filter
     if (search && search.trim()) {
@@ -433,6 +445,7 @@ export async function updateTaskStatus({
 
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
       const upperStatus = status.toUpperCase();
       if (['SUBMITTED', 'COMPLETED', 'IN_PROGRESS'].includes(upperStatus)) {
         const isSelfActor =
@@ -448,9 +461,14 @@ export async function updateTaskStatus({
           emails: data?.delegated_by_email ? [data.delegated_by_email] : [],
           names: data?.delegated_by_name ? [data.delegated_by_name] : [],
           excludeEmails: !isSelfActor && user?.email ? [user.email] : [],
+          tenantId,
           title: statusTitle,
           body: `${user?.name || data?.assigned_to_name || 'Assignee'} updated status to ${upperStatus}.`,
-          url: '/delegation',
+          url: buildNotificationUrl('/delegation', {
+            tab: 'by_me',
+            taskId,
+            q: data?.task_code || ''
+          }),
           tag: `delegation-status-${taskId}-${upperStatus.toLowerCase()}`,
           data: { type: `delegation_${upperStatus.toLowerCase()}`, taskId: String(taskId) }
         });
@@ -547,6 +565,7 @@ export async function verifyAndCompleteTask({
 
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
       const isSelfVerify =
         Boolean(data?.assigned_to_email && user?.email) &&
         String(data.assigned_to_email).trim().toLowerCase() === String(user.email).trim().toLowerCase();
@@ -555,9 +574,14 @@ export async function verifyAndCompleteTask({
         emails: data?.assigned_to_email ? [data.assigned_to_email] : [],
         names: data?.assigned_to_name ? [data.assigned_to_name] : [],
         excludeEmails: !isSelfVerify && user?.email ? [user.email] : [],
+        tenantId,
         title: `🌟 Task Verified (${rating}★): ${data?.title || 'Task'}`,
         body: feedbackRemarks ? `${feedbackRemarks}` : 'Delegator ne aapka task approve kar diya hai.',
-        url: '/delegation',
+        url: buildNotificationUrl('/delegation', {
+          tab: 'to_me',
+          taskId,
+          q: data?.task_code || ''
+        }),
         tag: `delegation-verified-${taskId}`,
         data: { type: 'delegation_verified', taskId: String(taskId) }
       });
@@ -645,6 +669,7 @@ export async function reopenTask({
 
     try {
       const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
       const isSelfReopen =
         Boolean(data?.assigned_to_email && user?.email) &&
         String(data.assigned_to_email).trim().toLowerCase() === String(user.email).trim().toLowerCase();
@@ -653,9 +678,15 @@ export async function reopenTask({
         emails: data?.assigned_to_email ? [data.assigned_to_email] : [],
         names: data?.assigned_to_name ? [data.assigned_to_name] : [],
         excludeEmails: !isSelfReopen && user?.email ? [user.email] : [],
+        tenantId,
         title: `🔄 Task Reopened: ${data?.title || 'Task'}`,
         body: remarks ? `Reason: ${remarks}` : 'Delegator ne task reopen kiya hai.',
-        url: '/delegation',
+        url: buildNotificationUrl('/delegation', {
+          tab: 'to_me',
+          taskId,
+          q: data?.task_code || '',
+          filter: 'pending'
+        }),
         tag: `delegation-reopen-${taskId}`,
         data: { type: 'delegation_reopened', taskId: String(taskId) }
       });
@@ -713,22 +744,66 @@ export async function addTaskComment({
       const resolvedTenantId = await resolveDbTenantUuid(tenantId);
       const { data: taskRow } = await adminClient
         .from('delegation_tasks')
-        .select('title, assigned_to_id, assigned_to_email, delegated_by_id, delegated_by_email')
+        .select('title, task_code, assigned_to_id, assigned_to_email, delegated_by_id, delegated_by_email')
         .eq('id', taskId)
         .eq('tenant_id', resolvedTenantId)
         .maybeSingle();
       if (taskRow) {
         const { triggerPushAlert } = await import('@/utils/fcmPushSender');
-        await triggerPushAlert({
-          userIds: [taskRow.assigned_to_id, taskRow.delegated_by_id].filter(Boolean),
-          emails: [taskRow.assigned_to_email, taskRow.delegated_by_email].filter(Boolean),
-          excludeEmails: user?.email ? [user.email] : [],
-          title: `💬 Task Comment: ${taskRow.title || 'Delegation'}`,
-          body: `${user?.name || 'Team Member'}: ${String(comment || '').slice(0, 140)}`,
-          url: '/delegation',
-          tag: `delegation-comment-${taskId}`,
-          data: { type: 'delegation_comment', taskId: String(taskId) }
-        });
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
+        const senderEmail = String(user?.email || '').trim().toLowerCase();
+        const senderId = String(user?.id || '').trim();
+        const isSenderAssignee = Boolean(
+          (senderId && taskRow.assigned_to_id && senderId === String(taskRow.assigned_to_id))
+          || (senderEmail && taskRow.assigned_to_email && senderEmail === String(taskRow.assigned_to_email).trim().toLowerCase())
+        );
+        const isSenderDelegator = Boolean(
+          (senderId && taskRow.delegated_by_id && senderId === String(taskRow.delegated_by_id))
+          || (senderEmail && taskRow.delegated_by_email && senderEmail === String(taskRow.delegated_by_email).trim().toLowerCase())
+        );
+        const excludeEmails = senderEmail ? [senderEmail] : [];
+        const excludeUserIds = senderId ? [senderId] : [];
+        const msgTitle = `💬 Task Comment: ${taskRow.title || 'Delegation'}`;
+        const msgBody = `${user?.name || 'Team Member'}: ${String(comment || '').slice(0, 140)}`;
+
+        if (!isSenderAssignee && (taskRow.assigned_to_id || taskRow.assigned_to_email)) {
+          await triggerPushAlert({
+            userIds: taskRow.assigned_to_id ? [taskRow.assigned_to_id] : [],
+            emails: taskRow.assigned_to_email ? [taskRow.assigned_to_email] : [],
+            excludeUserIds,
+            excludeEmails,
+            tenantId: resolvedTenantId,
+            title: msgTitle,
+            body: msgBody,
+            url: buildNotificationUrl('/delegation', {
+              tab: 'to_me',
+              taskId,
+              q: taskRow.task_code || '',
+              openChat: '1'
+            }),
+            tag: `delegation-comment-${taskId}`,
+            data: { type: 'delegation_comment', taskId: String(taskId), openChat: '1' }
+          });
+        }
+        if (!isSenderDelegator && (taskRow.delegated_by_id || taskRow.delegated_by_email)) {
+          await triggerPushAlert({
+            userIds: taskRow.delegated_by_id ? [taskRow.delegated_by_id] : [],
+            emails: taskRow.delegated_by_email ? [taskRow.delegated_by_email] : [],
+            excludeUserIds,
+            excludeEmails,
+            tenantId: resolvedTenantId,
+            title: msgTitle,
+            body: msgBody,
+            url: buildNotificationUrl('/delegation', {
+              tab: 'by_me',
+              taskId,
+              q: taskRow.task_code || '',
+              openChat: '1'
+            }),
+            tag: `delegation-comment-${taskId}`,
+            data: { type: 'delegation_comment', taskId: String(taskId), openChat: '1' }
+          });
+        }
       }
     } catch (_) {}
 

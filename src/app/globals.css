@@ -1368,6 +1368,15 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.sidebar:not(.collapsed) .sidebar-sticky-home.scrolled .nav-item {
+  width: auto !important;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0.3rem 0.45rem !important;
+  gap: 0.4rem !important;
+}
+
 .sidebar-submenu-popover {
   position: fixed;
   z-index: 10000;

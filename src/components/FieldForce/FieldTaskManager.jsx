@@ -36,6 +36,7 @@ import {
   mergeFieldTasksDelta,
 } from '@/utils/fieldTasksLocalCache';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import tileStyles from '@/components/common/MobileTableView.module.css';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import ColumnSelectorModal from '@/components/TableControls/ColumnSelectorModal';
@@ -463,6 +464,7 @@ export default function FieldTaskManager({
 
   // View / Edit Modals
   const [viewingTask, setViewingTask] = useState(null);
+  const pendingFieldTaskRef = useRef(null);
   const [editingTask, setEditingTask] = useState(null);
   const [editExecId, setEditExecId] = useState('');
   const [editPurpose, setEditPurpose] = useState('');
@@ -539,6 +541,43 @@ export default function FieldTaskManager({
     if (fastTasksSnap && Array.isArray(fastTasksSnap.tasks)) return fastTasksSnap.tasks;
     return [];
   }, [syncState, idbTasksState, fastTasksSnap, scopeKey]);
+
+  useEffect(() => {
+    return subscribeModuleDeepLink('field_force', (payload) => {
+      if (!payload) return;
+      setDatePreset('all');
+      setDateFrom('');
+      setDateTo('');
+      setStatusFilter('ALL');
+      if (payload.q !== undefined) {
+        setSearchTerm(String(payload.q || ''));
+      }
+      if (payload.taskId || payload.complaintId || payload.q) {
+        pendingFieldTaskRef.current = {
+          taskId: payload.taskId ? String(payload.taskId) : '',
+          complaintId: payload.complaintId ? String(payload.complaintId) : '',
+          q: String(payload.q || '').trim().toLowerCase()
+        };
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const dl = pendingFieldTaskRef.current;
+    if (!dl || !Array.isArray(tasks) || tasks.length === 0) return;
+    const matched = tasks.find((t) => {
+      if (dl.taskId && String(t.id) === dl.taskId) return true;
+      if (dl.complaintId && String(t.complaint_id || '') === dl.complaintId) return true;
+      if (dl.q && (String(t.task_code || '').trim().toLowerCase() === dl.q || String(t.party_name || '').trim().toLowerCase() === dl.q)) {
+        return true;
+      }
+      return false;
+    });
+    if (matched) {
+      pendingFieldTaskRef.current = null;
+      setViewingTask(matched);
+    }
+  }, [tasks]);
 
   const forms = useMemo(() => {
     if (metaSyncState.scopeKey === metaScopeKey && Array.isArray(metaSyncState.forms)) return metaSyncState.forms;

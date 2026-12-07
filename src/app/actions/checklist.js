@@ -249,12 +249,18 @@ export async function saveChecklistTemplate(templateData, tenantId = DEFAULT_TEN
           }
         }
         if (targetUserIds.length > 0 || targetEmails.length > 0) {
+          const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
           await triggerPushAlert({
             userIds: targetUserIds,
             emails: targetEmails,
+            tenantId,
             title: `📋 New Checklist Assigned: ${payload.title}`,
             body: `Frequency: ${payload.frequency} • Due: ${payload.due_time} IST`,
-            url: '/checklist',
+            url: buildNotificationUrl('/checklist', {
+              tab: 'my_checklists',
+              templateId: id,
+              filter: 'pending'
+            }),
             tag: `checklist-assign-${id}`,
             data: { type: 'checklist_assigned', templateId: String(id) }
           });

@@ -2,9 +2,19 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { getEmployeeChecklistDashboard } from './checklist';
+import { buildNotificationUrl } from '@/utils/notificationDeepLink';
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const DEFAULT_RECRUITER_STAGE_TAT_HOURS = {
+  S00: 24, S01: 48, S02: 24, S03: 48, S04: 24, S05: 48,
+  S06: 24, S07: 24, S08: 24, S09: 48, S10: 48, S11: 24, S12: 720
+};
+const DEFAULT_ORDER_STAGE_TAT_HOURS = {
+  S01: 4, S02: 8, S03: 24, S04: 24, S05: 24, S06: 24,
+  S07: 48, S08: 24, S09: 12, S10: 24, S11: 12, S12: 72
+};
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -37,6 +47,9 @@ export async function getUserPendingAlerts({
     broadcastAlerts: [],
     taskPlannerAlerts: [],
     orderDeskAlerts: [],
+    attendanceApprovals: [],
+    orderPipelineAlerts: [],
+    workflowSlaAlerts: [],
     checkedAt: new Date().toISOString()
   };
   if (!emailClean) {
@@ -51,6 +64,9 @@ export async function getUserPendingAlerts({
   let broadcastAlerts = [];
   let taskPlannerAlerts = [];
   let orderDeskAlerts = [];
+  let attendanceApprovals = [];
+  let orderPipelineAlerts = [];
+  let workflowSlaAlerts = [];
 
   let currentUserId = null;
   let uRow = null;
@@ -177,69 +193,153 @@ export async function getUserPendingAlerts({
     console.warn('Error fetching user checklist alerts:', err.message);
   }
 
-  // 3. Fetch recruiter alerts (Scheduled interviews & Joining due today in IST, tenant & role isolated)
+  // 3. Fetch recruiter alerts (S00-S01 positions SLA + S02-S12 candidates interviews, joining & stage TAT SLA)
   try {
     const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-    const { data: candidates, error: candErr } = await adminClient
-      .from('recruitment_candidates')
-      .select('id, tenant_id, tenant_code, company, candidate_code, name, phone, email, current_stage, candidate_status, interviewer_name, joining_date, joining_details, position_id, recruitment_positions(title)')
-      .neq('current_stage', 'S09')
-      .limit(60);
+    const nowMs = Date.now();
+    const terminalCandRegex = /\b(?:reject(?:ed)?|fail(?:ed)?|drop(?:ped)?|declin(?:ed|e)|withdrawn|no[\s-]*show|not joined|handover completed|confirmed \(good\)|resigned)\b/i;
 
-    if (!candErr && Array.isArray(candidates)) {
-      recruiterAlerts = candidates
-        .filter(c => {
-          const sameTenant = c.tenant_id
-            ? String(c.tenant_id) === String(effectiveTenantId)
-            : Boolean(effectiveTenantCode && String(c.tenant_code || '').trim().toUpperCase() === effectiveTenantCode);
-          if (!sameTenant) return false;
+    const [{ data: positions }, { data: candidates, error: candErr }] = await Promise.all([
+      adminClient
+        .from('recruitment_positions')
+        .select('id, tenant_id, tenant_code, branch_code, title, department, status, recruiter_assigned, created_at, deadline_date')
+        .in('status', ['S00', 'S01'])
+        .limit(50),
+      adminClient
+        .from('recruitment_candidates')
+        .select('id, tenant_id, tenant_code, candidate_code, name, phone, email, current_stage, candidate_status, interviewer_name, joining_date, actual_joining_date, joining_details, created_at, updated_at, position_id, recruitment_positions(title, recruiter_assigned)')
+        .limit(100)
+    ]);
 
-          if (!isHrUser) {
-            const ivLower = String(c.interviewer_name || '').trim().toLowerCase();
-            if (!ivLower) return false;
-            const matchesMe = ivLower === emailClean
-              || (empNameLower && ivLower === empNameLower)
-              || (empNameStripped && (ivLower === empNameStripped || empNameStripped.startsWith(`${ivLower} `)));
-            if (!matchesMe) return false;
-          }
+    const matchesSameTenant = (row) => (
+      row?.tenant_id
+        ? String(row.tenant_id) === String(effectiveTenantId)
+        : Boolean(effectiveTenantCode && String(row?.tenant_code || '').trim().toUpperCase() === effectiveTenantCode)
+    );
+    const matchesRecruiterPerson = (val) => {
+      const clean = String(val || '').trim().toLowerCase();
+      if (!clean) return false;
+      return clean === emailClean
+        || (empNameLower && clean === empNameLower)
+        || (empNameStripped && (clean === empNameStripped || empNameStripped.startsWith(`${clean} `) || clean.includes(empNameStripped)));
+    };
 
-          let interviewDateStr = '';
-          if (c.joining_details) {
-            try {
-              const jd = typeof c.joining_details === 'string' ? JSON.parse(c.joining_details) : c.joining_details;
-              interviewDateStr = jd?.interview_date ? String(jd.interview_date).substring(0, 10) : '';
-            } catch {}
-          }
-          const joiningDateStr = c.joining_date ? String(c.joining_date).substring(0, 10) : '';
-          const isInterviewToday = Boolean(interviewDateStr && interviewDateStr === todayIST);
-          const isJoiningTodayOrDue = Boolean(joiningDateStr && joiningDateStr <= todayIST && c.current_stage !== 'S09');
-          return isInterviewToday || isJoiningTodayOrDue;
+    const collectedRecruiter = [];
+
+    // 3A. Position Stages S00 & S01 (Planned vs Actual SLA)
+    for (const pos of positions || []) {
+      if (!matchesSameTenant(pos)) continue;
+      if (!isHrUser && !matchesRecruiterPerson(pos.recruiter_assigned)) continue;
+
+      const stageCode = String(pos.status || 'S00').toUpperCase();
+      const tatHours = DEFAULT_RECRUITER_STAGE_TAT_HOURS[stageCode] || 24;
+      const anchorMs = pos.created_at ? new Date(pos.created_at).getTime() : 0;
+      const explicitDeadlineMs = pos.deadline_date ? new Date(pos.deadline_date).getTime() : 0;
+      const plannedMs = explicitDeadlineMs > 0 ? explicitDeadlineMs : (anchorMs ? anchorMs + tatHours * 3600000 : 0);
+      if (!plannedMs) continue;
+
+      const isDelayed = nowMs >= plannedMs;
+      const warnWindowMs = Math.min(4 * 3600000, tatHours * 0.25 * 3600000);
+      const isWarn = !isDelayed && (plannedMs - nowMs) <= warnWindowMs;
+      if (!isDelayed && !isWarn) continue;
+
+      collectedRecruiter.push({
+        id: `pos_${pos.id}`,
+        position_id: pos.id,
+        candidate_code: `POS-${String(pos.id).substring(0, 8).toUpperCase()}`,
+        name: pos.title || 'Open Position',
+        position_title: `${pos.department || 'HR'} • ${stageCode}`,
+        type: isDelayed ? 'sla_breached' : 'sla_warning',
+        is_delayed: isDelayed,
+        title: isDelayed
+          ? `🔴 ${stageCode} SLA Delayed: ${pos.title || 'Position'}`
+          : `⏳ ${stageCode} SLA Due Soon: ${pos.title || 'Position'}`,
+        subtitle: `${pos.department || 'HR'} • Planned TAT ${tatHours}h`,
+        scheduled_date: pos.deadline_date || pos.created_at,
+        interviewer_name: pos.recruiter_assigned || 'Assigned Recruiter',
+        current_stage: stageCode,
+        url: buildNotificationUrl('/recruiter', {
+          stage: stageCode,
+          positionId: pos.id,
+          q: pos.title || '',
+          filter: isDelayed ? 'delayed' : 'pending'
         })
-        .map(c => {
-          let interviewDateStr = '';
-          if (c.joining_details) {
-            try {
-              const jd = typeof c.joining_details === 'string' ? JSON.parse(c.joining_details) : c.joining_details;
-              interviewDateStr = jd?.interview_date ? String(jd.interview_date).substring(0, 10) : '';
-            } catch {}
-          }
-          const joiningDateStr = c.joining_date ? String(c.joining_date).substring(0, 10) : '';
-          const isJoining = Boolean(joiningDateStr && joiningDateStr <= todayIST && c.current_stage !== 'S09');
-          return {
-            id: c.id,
-            candidate_code: c.candidate_code || 'CAND',
-            name: c.name || 'Candidate',
-            phone: c.phone || '',
-            position_title: c.recruitment_positions?.title || 'Open Position',
-            type: isJoining ? 'joining' : 'interview',
-            title: isJoining ? `🎉 Joining Due: ${c.name}` : `👥 Interview Due: ${c.name}`,
-            subtitle: `${c.recruitment_positions?.title || 'Candidate'} (${c.candidate_status || c.current_stage || 'Stage'})`,
-            scheduled_date: isJoining ? c.joining_date : (interviewDateStr || c.joining_date),
-            interviewer_name: c.interviewer_name || 'Assigned Interviewer',
-            current_stage: c.current_stage
-          };
-        });
+      });
     }
+
+    // 3B. Candidate Stages S02-S12 (Interviews, Joining Due & Stage Planned vs Actual SLA)
+    if (!candErr && Array.isArray(candidates)) {
+      for (const c of candidates) {
+        if (!matchesSameTenant(c)) continue;
+        const statusStr = String(c.candidate_status || '').trim();
+        if (terminalCandRegex.test(statusStr)) continue;
+
+        if (!isHrUser) {
+          const matchesMe = matchesRecruiterPerson(c.interviewer_name)
+            || matchesRecruiterPerson(c.recruitment_positions?.recruiter_assigned);
+          if (!matchesMe) continue;
+        }
+
+        const stageCode = String(c.current_stage || 'S02').toUpperCase();
+        const stageNum = parseInt(stageCode.replace(/\D/g, ''), 10) || 2;
+        const tatHours = DEFAULT_RECRUITER_STAGE_TAT_HOURS[stageCode] || 24;
+
+        let interviewDateStr = '';
+        if (c.joining_details) {
+          try {
+            const jd = typeof c.joining_details === 'string' ? JSON.parse(c.joining_details) : c.joining_details;
+            interviewDateStr = jd?.interview_date ? String(jd.interview_date).substring(0, 10) : '';
+          } catch {}
+        }
+        const joiningDateStr = c.joining_date ? String(c.joining_date).substring(0, 10) : '';
+        const isInterviewToday = Boolean(interviewDateStr && interviewDateStr === todayIST);
+        const isJoiningTodayOrDue = Boolean(joiningDateStr && joiningDateStr <= todayIST && !c.actual_joining_date && stageNum <= 9);
+
+        const anchorIso = c.updated_at || c.created_at;
+        const anchorMs = anchorIso ? new Date(anchorIso).getTime() : 0;
+        const plannedMs = anchorMs ? anchorMs + tatHours * 3600000 : 0;
+        const isStageDelayed = Boolean(plannedMs && nowMs >= plannedMs && stageNum < 12);
+        const warnWindowMs = Math.min(4 * 3600000, tatHours * 0.25 * 3600000);
+        const isStageWarn = Boolean(!isStageDelayed && plannedMs && (plannedMs - nowMs) <= warnWindowMs && stageNum < 12);
+
+        if (!isInterviewToday && !isJoiningTodayOrDue && !isStageDelayed && !isStageWarn) continue;
+
+        const alertType = isJoiningTodayOrDue
+          ? 'joining'
+          : isInterviewToday
+            ? 'interview'
+            : (isStageDelayed ? 'sla_breached' : 'sla_warning');
+
+        collectedRecruiter.push({
+          id: c.id,
+          candidate_code: c.candidate_code || 'CAND',
+          name: c.name || 'Candidate',
+          phone: c.phone || '',
+          position_title: c.recruitment_positions?.title || 'Open Position',
+          type: alertType,
+          is_delayed: isStageDelayed,
+          title: isJoiningTodayOrDue
+            ? `🎉 Joining Due (${stageCode}): ${c.name}`
+            : isInterviewToday
+              ? `👥 Interview Due (${stageCode}): ${c.name}`
+              : isStageDelayed
+                ? `🔴 ${stageCode} SLA Delayed: ${c.name}`
+                : `⏳ ${stageCode} SLA Due Soon: ${c.name}`,
+          subtitle: `${c.recruitment_positions?.title || 'Candidate'} • ${statusStr || stageCode} (TAT ${tatHours}h)`,
+          scheduled_date: isJoiningTodayOrDue ? c.joining_date : (interviewDateStr || c.updated_at || c.created_at),
+          interviewer_name: c.interviewer_name || c.recruitment_positions?.recruiter_assigned || 'Recruiter',
+          current_stage: stageCode,
+          url: buildNotificationUrl('/recruiter', {
+            stage: stageCode,
+            candidateId: c.id,
+            q: c.candidate_code || c.name || c.phone || '',
+            filter: isStageDelayed ? 'delayed' : 'pending'
+          })
+        });
+      }
+    }
+
+    recruiterAlerts = collectedRecruiter.slice(0, 30);
   } catch (err) {
     console.warn('Error fetching recruiter alerts:', err.message);
   }
@@ -446,6 +546,245 @@ export async function getUserPendingAlerts({
     console.warn('Error fetching order desk alerts:', err.message);
   }
 
+  // 8. Fetch pending HOD / Admin Attendance Approvals (Leaves + Missing Punch Regularizations)
+  try {
+    const canHodApprovals = isTenantAdmin
+      || resolvedRole.includes('hod')
+      || resolvedRole.includes('manager')
+      || resolvedRole.includes('hr')
+      || uRow?.module_access?.attendance?.sub_items?.hod_approvals?.view === true;
+
+    let subordinateEmails = null;
+    if (!isTenantAdmin) {
+      try {
+        const { data: teamRows } = await adminClient
+          .from('user_roles')
+          .select('email, reporting_manager_email, primary_hod_email, hod_email')
+          .eq('tenant_id', effectiveTenantId);
+        const matches = new Set();
+        for (const tr of teamRows || []) {
+          const mgrMatch = [tr.reporting_manager_email, tr.primary_hod_email, tr.hod_email]
+            .some((v) => String(v || '').trim().toLowerCase() === emailClean);
+          if (mgrMatch && tr.email) {
+            matches.add(String(tr.email).trim().toLowerCase());
+          }
+        }
+        if (matches.size > 0) subordinateEmails = matches;
+      } catch {}
+    }
+
+    if (canHodApprovals || subordinateEmails) {
+      const [{ data: regRows }, { data: leaveRows }] = await Promise.all([
+        adminClient
+          .from('attendance_regularization_requests')
+          .select('id, tenant_id, email, emp_name, attendance_date, request_type, reason_type, status, assigned_hod_email, assigned_hod_name, created_at')
+          .eq('tenant_id', effectiveTenantId)
+          .eq('status', 'PENDING')
+          .order('created_at', { ascending: false })
+          .limit(25),
+        adminClient
+          .from('employee_leaves')
+          .select('id, tenant_id, email, emp_name, leave_type, from_date, to_date, total_days, reason, status, applied_at')
+          .eq('tenant_id', effectiveTenantId)
+          .eq('status', 'PENDING')
+          .order('applied_at', { ascending: false })
+          .limit(25)
+      ]);
+
+      const mergedApprovals = [];
+      for (const r of regRows || []) {
+        const rEmail = String(r.email || '').trim().toLowerCase();
+        if (rEmail && rEmail === emailClean) continue;
+        if (!isTenantAdmin) {
+          const directHod = String(r.assigned_hod_email || '').trim().toLowerCase() === emailClean;
+          const hodNameMatch = Boolean(empNameStripped && String(r.assigned_hod_name || '').trim().toLowerCase().includes(empNameStripped));
+          const isSub = Boolean(subordinateEmails && rEmail && subordinateEmails.has(rEmail));
+          if (!directHod && !hodNameMatch && !isSub) continue;
+        }
+        mergedApprovals.push({
+          id: `reg_${r.id}`,
+          request_id: r.id,
+          type: 'regularization',
+          emp_name: r.emp_name || r.email?.split('@')[0] || 'Employee',
+          email: r.email || '',
+          date_label: r.attendance_date || '',
+          title: `⏱️ Missing Punch: ${r.emp_name || r.email?.split('@')[0] || 'Employee'}`,
+          subtitle: `${r.request_type || 'Punch Correction'} • ${r.attendance_date || ''}${r.reason_type ? ` (${r.reason_type})` : ''}`,
+          created_at: r.created_at,
+          url: buildNotificationUrl('/attendance', {
+            tab: 'approvals',
+            filter: 'regularization',
+            requestId: r.id,
+            q: r.emp_name || r.email || ''
+          })
+        });
+      }
+
+      for (const lv of leaveRows || []) {
+        const lvEmail = String(lv.email || '').trim().toLowerCase();
+        if (lvEmail && lvEmail === emailClean) continue;
+        if (!isTenantAdmin) {
+          const isSub = Boolean(subordinateEmails && lvEmail && subordinateEmails.has(lvEmail));
+          const hrLeaveRole = resolvedRole.includes('hr') || uRow?.module_access?.attendance?.sub_items?.hod_approvals?.view === true;
+          if (!isSub && !hrLeaveRole) continue;
+        }
+        mergedApprovals.push({
+          id: `leave_${lv.id}`,
+          request_id: lv.id,
+          type: 'leave',
+          emp_name: lv.emp_name || lv.email?.split('@')[0] || 'Employee',
+          email: lv.email || '',
+          date_label: lv.from_date === lv.to_date ? lv.from_date : `${lv.from_date || ''} → ${lv.to_date || ''}`,
+          title: `🏖️ Leave Request (${lv.leave_type || 'Leave'}): ${lv.emp_name || lv.email?.split('@')[0] || 'Employee'}`,
+          subtitle: `${lv.total_days || 1} day(s) • ${lv.from_date || ''}${lv.to_date && lv.to_date !== lv.from_date ? ` to ${lv.to_date}` : ''}`,
+          created_at: lv.applied_at,
+          url: buildNotificationUrl('/attendance', {
+            tab: 'approvals',
+            filter: 'leave',
+            requestId: lv.id,
+            q: lv.emp_name || lv.email || ''
+          })
+        });
+      }
+
+      attendanceApprovals = mergedApprovals.slice(0, 25);
+    }
+  } catch (err) {
+    console.warn('Error fetching attendance approvals alerts:', err.message);
+  }
+
+  // 9. Fetch Order Pipeline S01-S12 Stage SLA alerts (tenant & ops isolated)
+  try {
+    const canOrderPipeline = isTenantAdmin
+      || isOpsUser
+      || uRow?.module_access?.channel_ops?.sub_items?.order_pipeline?.view === true;
+    if (canOrderPipeline) {
+      const nowMs = Date.now();
+      const { data: activeOrders } = await adminClient
+        .from('sales_orders')
+        .select('id, tenant_id, order_number, party_id, order_status, delivery_status, stage_history, created_at, updated_at')
+        .eq('tenant_id', effectiveTenantId)
+        .not('delivery_status', 'in', '("DELIVERED","S13","CANCELLED")')
+        .not('order_status', 'in', '("CANCELLED","DELIVERED")')
+        .limit(50);
+
+      const collectedOrders = [];
+      for (const ord of activeOrders || []) {
+        const hist = Array.isArray(ord.stage_history) ? ord.stage_history : [];
+        const latestHist = hist.length > 0 ? hist[hist.length - 1] : null;
+        const rawStage = String(ord.delivery_status || latestHist?.stage_id || 'S01').toUpperCase();
+        const stageMatch = rawStage.match(/^(S\d{2})/);
+        const stageId = stageMatch ? stageMatch[1] : 'S01';
+        if (stageId === 'S13') continue;
+
+        const tatHours = DEFAULT_ORDER_STAGE_TAT_HOURS[stageId] || 24;
+        const plannedTs = latestHist?.planned_timestamp ? new Date(latestHist.planned_timestamp).getTime() : 0;
+        const anchorIso = latestHist?.executed_at || ord.updated_at || ord.created_at;
+        const anchorMs = anchorIso ? new Date(anchorIso).getTime() : 0;
+        const plannedMs = plannedTs > 0 ? plannedTs : (anchorMs ? anchorMs + tatHours * 3600000 : 0);
+        if (!plannedMs) continue;
+
+        const isBreached = nowMs >= plannedMs;
+        const warnMs = Math.min(2 * 3600000, tatHours * 0.25 * 3600000);
+        const isWarn = !isBreached && (plannedMs - nowMs) <= warnMs;
+        if (!isBreached && !isWarn) continue;
+
+        collectedOrders.push({
+          id: ord.id,
+          order_number: ord.order_number || 'ORDER',
+          stage_id: stageId,
+          is_breached: isBreached,
+          sla_deadline: new Date(plannedMs).toISOString(),
+          title: isBreached
+            ? `🚨 Order ${stageId} SLA Breached: #${ord.order_number}`
+            : `⏳ Order ${stageId} SLA Due Soon: #${ord.order_number}`,
+          subtitle: `Stage ${stageId} • Planned TAT ${tatHours}h`,
+          url: buildNotificationUrl('/channel_ops', {
+            tab: 'order_pipeline',
+            stage: stageId,
+            orderNo: ord.order_number || '',
+            q: ord.order_number || '',
+            filter: isBreached ? 'sla_breached' : 'sla_due'
+          })
+        });
+      }
+      orderPipelineAlerts = collectedOrders.slice(0, 25);
+    }
+  } catch (err) {
+    console.warn('Error fetching order pipeline SLA alerts:', err.message);
+  }
+
+  // 10. Fetch Custom Workflow Stage SLA alerts (workflow_instances + stage_instances)
+  try {
+    const nowMs = Date.now();
+    const { data: instances } = await adminClient
+      .from('workflow_instances')
+      .select('id, tenant_id, instance_code, current_stage_id, instance_status, s00_context_json, started_at, stage_instances(*)')
+      .eq('tenant_id', effectiveTenantId)
+      .in('instance_status', ['ACTIVE', 'IN_PROGRESS', 'RUNNING'])
+      .limit(40);
+
+    const collectedWorkflows = [];
+    for (const inst of instances || []) {
+      const ctxJson = inst.s00_context_json || {};
+      const snapshot = Array.isArray(ctxJson.workflow_snapshot) ? ctxJson.workflow_snapshot : [];
+      const runs = Array.isArray(inst.stage_instances) ? inst.stage_instances : [];
+      const currentStageId = inst.current_stage_id;
+      const stageDef = snapshot.find((s) => s.id === currentStageId) || {};
+      const stageRun = runs.find((r) => r.stage_id === currentStageId && r.status !== 'COMPLETED') || null;
+
+      if (!isTenantAdmin) {
+        const assigneeId = String(stageRun?.assigned_employee_id || stageDef?.assigned_employee_id || '').trim().toLowerCase();
+        const startedBy = String(ctxJson.started_by || '').trim().toLowerCase();
+        const isMine = Boolean(
+          (currentUserId && assigneeId === String(currentUserId).toLowerCase()) ||
+          assigneeId === emailClean ||
+          (startedBy && (startedBy === emailClean || (currentUserId && startedBy === String(currentUserId).toLowerCase())))
+        );
+        if (!isMine) continue;
+      }
+
+      const tatHours = Number(stageRun?.planned_tat_hours || stageDef?.planned_tat_hours || 0);
+      const explicitPlannedMs = stageRun?.planned_at
+        ? new Date(stageRun.planned_at).getTime()
+        : (stageRun?.planned_deadline ? new Date(stageRun.planned_deadline).getTime() : 0);
+      const stageStartIso = stageRun?.started_at || stageRun?.created_at || inst.started_at;
+      const stageStartMs = stageStartIso ? new Date(stageStartIso).getTime() : 0;
+      const plannedMs = explicitPlannedMs > 0
+        ? explicitPlannedMs
+        : (tatHours > 0 && stageStartMs ? stageStartMs + tatHours * 3600000 : 0);
+      if (!plannedMs) continue;
+
+      const isBreached = nowMs >= plannedMs;
+      const warnMs = Math.min(2 * 3600000, Math.max(1, tatHours) * 0.25 * 3600000);
+      const isWarn = !isBreached && (plannedMs - nowMs) <= warnMs;
+      if (!isBreached && !isWarn) continue;
+
+      const stageLabel = stageDef?.stage_name || stageDef?.name || currentStageId || 'Stage';
+      collectedWorkflows.push({
+        id: inst.id,
+        instance_code: inst.instance_code || ctxJson.reference_no || 'WF',
+        workflow_name: ctxJson.workflow_name || stageLabel,
+        stage_name: stageLabel,
+        is_breached: isBreached,
+        planned_end: new Date(plannedMs).toISOString(),
+        title: isBreached
+          ? `🚨 Workflow SLA Overdue: ${inst.instance_code || stageLabel}`
+          : `⏳ Workflow SLA Due Soon: ${inst.instance_code || stageLabel}`,
+        subtitle: `${stageLabel}${ctxJson.customer_name ? ` • ${ctxJson.customer_name}` : ''}`,
+        url: buildNotificationUrl('/workplace', {
+          tab: 'tracker',
+          instanceId: inst.id,
+          q: inst.instance_code || ctxJson.reference_no || '',
+          filter: isBreached ? 'overdue' : 'pending'
+        })
+      });
+    }
+    workflowSlaAlerts = collectedWorkflows.slice(0, 20);
+  } catch (err) {
+    console.warn('Error fetching workflow SLA alerts:', err.message);
+  }
+
   return {
     success: true,
     delegationTasks,
@@ -455,6 +794,9 @@ export async function getUserPendingAlerts({
     broadcastAlerts,
     taskPlannerAlerts,
     orderDeskAlerts,
+    attendanceApprovals,
+    orderPipelineAlerts,
+    workflowSlaAlerts,
     checkedAt: new Date().toISOString()
   };
 }
@@ -469,6 +811,7 @@ export async function notifyAssignedLead({
   company = '',
   name = '',
   phone = '',
+  status = '',
   assignedTo = '',
   assignedBy = ''
 } = {}) {
@@ -477,32 +820,42 @@ export async function notifyAssignedLead({
     if (!cleanTarget) return { success: true, sent: 0, reason: 'Unassigned lead' };
     let resolvedTenantId = String(tenantId || '').trim();
     let resolvedCompany = '';
-    if (!resolvedTenantId && leadId) {
+    let resolvedStatus = String(status || '').trim();
+    if ((!resolvedTenantId || !resolvedStatus) && leadId) {
       try {
         const adminClient = getAdminClient();
         const { data: leadRow } = await adminClient
           .from('leads')
-          .select('tenant_id, our_company')
+          .select('tenant_id, our_company, status')
           .eq('id', leadId)
           .maybeSingle();
-        resolvedTenantId = String(leadRow?.tenant_id || '').trim();
+        if (!resolvedTenantId) resolvedTenantId = String(leadRow?.tenant_id || '').trim();
         resolvedCompany = String(leadRow?.our_company || '').trim();
+        if (!resolvedStatus) resolvedStatus = String(leadRow?.status || '').trim();
       } catch {}
     }
     const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+    const { buildNotificationUrl, mapLeadStatusToStageCode } = await import('@/utils/notificationDeepLink');
     const leadTitle = String(company || name || leadRefId || 'Lead').trim();
+    const stageCode = mapLeadStatusToStageCode(resolvedStatus);
     return await triggerPushAlert({
       userIds: [cleanTarget],
       tenantId: resolvedTenantId || null,
       company: resolvedCompany || null,
-      title: `🎯 New Lead Assigned: ${leadTitle}`,
+      title: `🎯 New Lead Assigned (${stageCode}): ${leadTitle}`,
       body: `${assignedBy ? `By ${assignedBy} • ` : ''}${phone ? `📞 ${phone}` : 'Tap to view lead details'}`,
-      url: '/leads',
+      url: buildNotificationUrl('/leads', {
+        stage: stageCode,
+        leadId: leadId || '',
+        q: leadRefId || phone || company || name || '',
+        filter: 'followup'
+      }),
       tag: `lead-assign-${leadId || Date.now()}`,
       data: {
         type: 'lead_assigned',
         leadId: String(leadId || ''),
-        leadRefId: String(leadRefId || '')
+        leadRefId: String(leadRefId || ''),
+        stage: stageCode
       }
     });
   } catch (err) {

@@ -1090,13 +1090,14 @@ export default function ThemeConfig({
   const savedKey = JSON.stringify(saved);
   const [edit, setEdit] = useState(null);
   const [feedback, setFeedback] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const draft = edit?.preferences ?? saved;
   const palette = resolveThemePalette(draft);
   const invalidColors = THEME_COLOR_FIELDS.filter(({ key }) => key in draft.colors && !HEX_COLOR.test(draft.colors[key]));
   const hasChanges = invalidColors.length > 0 || JSON.stringify(normalizeThemePreferences(draft)) !== savedKey;
   const lowContrast = getThemeContrastIssues(palette);
   const needsContrastFix = draft.applyAcrossCrm && lowContrast.length > 0;
-  const canSave = canEdit && hasChanges && invalidColors.length === 0 && !needsContrastFix;
+  const canSave = canEdit && hasChanges && invalidColors.length === 0 && !needsContrastFix && !isSaving;
   const hasOverrides = Object.keys(draft.colors).length > 0;
 
   const previewPreferences = (() => {
@@ -1133,16 +1134,27 @@ export default function ThemeConfig({
     updateDraft({ ...draft, preset, colors });
   };
 
-  const save = (event) => {
+  const save = async (event) => {
     event.preventDefault();
-    if (!canSave) return;
+    if (!canSave || typeof onSaveTheme !== 'function') return;
 
+    setIsSaving(true);
     try {
-      const persisted = onSaveTheme(normalizeThemePreferences(draft));
+      const result = await onSaveTheme(normalizeThemePreferences(draft));
+      const serverOk = typeof result === 'object' ? result?.serverPersisted === true : false;
+      const localOk = typeof result === 'object' ? result?.localPersisted === true : Boolean(result);
       setEdit(null);
-      setFeedback(persisted ? 'Theme saved and applied.' : 'Theme applied for this tab. Your browser could not save the preference for next time.');
+      if (serverOk) {
+        setFeedback('Theme saved and applied across all sessions.');
+      } else if (localOk) {
+        setFeedback('Theme saved and applied in this browser.');
+      } else {
+        setFeedback('Theme applied for this tab. Your browser could not save the preference for next time.');
+      }
     } catch {
       setFeedback('Theme could not be applied. Your changes are still available in the preview.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -1154,7 +1166,7 @@ export default function ThemeConfig({
         </span>
         <div>
           <h1 id="theme-config-heading" style={{ margin: '0 0 .2rem', fontSize: '1.4rem' }}>Theme Config</h1>
-          <p style={descriptionStyle}>Choose how the CRM looks in this browser.</p>
+          <p style={descriptionStyle}>Choose how the CRM looks across your sessions.</p>
         </div>
       </header>
 
@@ -1219,16 +1231,28 @@ export default function ThemeConfig({
           )}
 
           {canEdit ? (
-            <>
+            <div
+              style={{
+                position: 'sticky',
+                bottom: 0,
+                zIndex: 5,
+                display: 'grid',
+                gap: '.45rem',
+                background: 'var(--bg-surface)',
+                paddingTop: '.75rem',
+                paddingBottom: '.25rem',
+                borderTop: '1px solid var(--border-light)',
+              }}
+            >
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
-                <button type="submit" disabled={!canSave} style={{ ...buttonStyle, background: appliedPalette.accent, color: appliedPalette.onAccent, opacity: canSave ? 1 : .55 }}><Save aria-hidden="true" size={16} /> Save &amp; Apply</button>
-                <button type="button" onClick={() => updateDraft({ ...draft, colors: {} })} disabled={!hasOverrides} style={buttonStyle}><RotateCcw aria-hidden="true" size={16} /> Reset to Preset</button>
-                {hasChanges && <button type="button" onClick={() => { setEdit(null); setFeedback(''); }} style={buttonStyle}>Discard Changes</button>}
+                <button type="submit" disabled={!canSave} style={{ ...buttonStyle, background: appliedPalette.accent, color: appliedPalette.onAccent, opacity: canSave ? 1 : .55 }}><Save aria-hidden="true" size={16} /> {isSaving ? 'Saving…' : 'Save & Apply'}</button>
+                <button type="button" onClick={() => updateDraft({ ...draft, colors: {} })} disabled={!hasOverrides || isSaving} style={buttonStyle}><RotateCcw aria-hidden="true" size={16} /> Reset to Preset</button>
+                {hasChanges && <button type="button" onClick={() => { setEdit(null); setFeedback(''); }} disabled={isSaving} style={buttonStyle}>Discard Changes</button>}
               </div>
               <span role="status" style={{ ...descriptionStyle, minHeight: '1.3rem' }}>
-                {feedback || (hasChanges && edit?.source !== savedKey ? 'The applied theme changed while you were editing. Save your draft to use it.' : hasChanges ? 'Unsaved changes' : '')}
+                {feedback || (hasChanges && edit?.source !== savedKey ? 'The applied theme changed while you were editing. Save your draft to use it.' : hasChanges ? 'Unsaved changes — click Save & Apply to keep them.' : '')}
               </span>
-            </>
+            </div>
           ) : <p style={descriptionStyle}>You can preview the current theme. Editing requires Theme Config edit access.</p>}
         </form>
 

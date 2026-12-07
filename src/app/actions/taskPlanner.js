@@ -158,13 +158,21 @@ export async function createTaskPlannerItem(itemData, tenantId) {
     if (payload.status !== 'COMPLETED' && (payload.employee_id || payload.employee_email || payload.employee_name)) {
       try {
         const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
         await triggerPushAlert({
           userIds: payload.employee_id ? [payload.employee_id] : [],
           emails: payload.employee_email ? [payload.employee_email] : [],
           names: payload.employee_name ? [payload.employee_name] : [],
+          tenantId: dbTenantId,
           title: `🗓️ Task Planned: ${payload.title}`,
           body: `Date: ${payload.planned_date}${payload.time_slot_start ? ` • ${payload.time_slot_start}` : ''}`,
-          url: '/task_planner',
+          url: buildNotificationUrl('/task_planner', {
+            tab: 'day',
+            date: payload.planned_date,
+            itemId: id,
+            q: payload.title || '',
+            filter: 'pending'
+          }),
           tag: `planner-new-${id}`,
           data: { type: 'task_planner_created', itemId: String(id) }
         });
@@ -338,13 +346,21 @@ export async function updateTaskPlannerItem(id, updates, tenantId) {
     ) {
       try {
         const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
         await triggerPushAlert({
           userIds: data.employee_id ? [data.employee_id] : [],
           emails: data.employee_email ? [data.employee_email] : [],
           names: data.employee_name ? [data.employee_name] : [],
+          tenantId: data.tenant_id || tenantId || null,
           title: `🗓️ Task Updated: ${data.title}`,
           body: `Date: ${data.planned_date}${data.time_slot_start ? ` • ${data.time_slot_start}` : ''}`,
-          url: '/task_planner',
+          url: buildNotificationUrl('/task_planner', {
+            tab: 'day',
+            date: data.planned_date,
+            itemId: id,
+            q: data.title || '',
+            filter: 'pending'
+          }),
           tag: `planner-upd-${id}`,
           data: { type: 'task_planner_updated', itemId: String(id) }
         });
@@ -405,13 +421,21 @@ export async function carryForwardTask(id, targetDate, tenantId) {
     if (data?.employee_id || data?.employee_email || data?.employee_name) {
       try {
         const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
         await triggerPushAlert({
           userIds: data.employee_id ? [data.employee_id] : [],
           emails: data.employee_email ? [data.employee_email] : [],
           names: data.employee_name ? [data.employee_name] : [],
+          tenantId: dbTenantId,
           title: `⏩ Task Carried Forward: ${data?.title || 'Planner Task'}`,
           body: `Moved to ${targetDate} (Carry #${nextCount})`,
-          url: '/task_planner',
+          url: buildNotificationUrl('/task_planner', {
+            tab: 'day',
+            date: targetDate,
+            itemId: id,
+            q: data?.title || '',
+            filter: 'pending'
+          }),
           tag: `planner-cf-${id}`,
           data: { type: 'task_planner_carried_forward', itemId: String(id), targetDate: String(targetDate || '') }
         });

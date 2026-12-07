@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Calendar, Clock, CheckCircle2, AlertCircle, Plus, Search, Filter,
   RefreshCw, User, Users, ArrowRight, Star, Check, X, ShieldCheck,
@@ -45,6 +45,7 @@ import {
 } from '@/utils/taskPlannerLocalDb';
 
 import { enqueueOfflineAction, syncPendingQueue } from '@/utils/offlineSync';
+import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { filterVisibleSubTabs } from '@/utils/permissionUtils';
 
 import TaskPlannerDashboardView from './TaskPlannerDashboardView';
@@ -85,6 +86,8 @@ export default function TaskPlannerModule({
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const deepLinkDateRef = useRef('');
+  const pendingItemIdRef = useRef('');
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -192,10 +195,11 @@ export default function TaskPlannerModule({
     }
   }, [plannerTabs, activeTab, handleTabChange]);
 
-  // Initialize today's date in IST
+  // Initialize today's date in IST (skip if deep-link already applied a target date)
   useEffect(() => {
     async function initDate() {
       const today = await getTodayISTDate();
+      if (deepLinkDateRef.current) return;
       setCurrentDate(today);
       setStartDate(today);
       setEndDate(today);
@@ -203,6 +207,38 @@ export default function TaskPlannerModule({
     }
     initDate();
   }, []);
+
+  // Opt-in notification deep-link auto-filter
+  useEffect(() => {
+    return subscribeModuleDeepLink('task_planner', (payload) => {
+      if (!payload) return;
+      if (payload.tab) handleTabChange(payload.tab);
+      if (payload.date && /^\d{4}-\d{2}-\d{2}$/.test(String(payload.date))) {
+        deepLinkDateRef.current = payload.date;
+        setCurrentDate(payload.date);
+        setStartDate(payload.date);
+        setEndDate(payload.date);
+        setDatePreset('custom');
+      }
+      if (payload.q !== undefined) {
+        setSearchQuery(String(payload.q || ''));
+      }
+      if (payload.itemId) {
+        pendingItemIdRef.current = String(payload.itemId);
+      }
+    });
+  }, [handleTabChange]);
+
+  useEffect(() => {
+    const targetId = pendingItemIdRef.current;
+    if (!targetId || !Array.isArray(tasks) || tasks.length === 0) return;
+    const matched = tasks.find((t) => String(t.id) === targetId);
+    if (matched) {
+      pendingItemIdRef.current = '';
+      setTaskToEdit(matched);
+      setIsModalOpen(true);
+    }
+  }, [tasks]);
 
   const isWeekView = activeTab === 'week';
 

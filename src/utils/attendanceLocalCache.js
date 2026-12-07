@@ -91,10 +91,10 @@ export function getAttendanceFastSnapshot(cacheKey) {
   }
 }
 
-export function saveAttendanceFastSnapshot(cacheKey, data) {
+export function saveAttendanceFastSnapshot(cacheKey, data, computedDate = null) {
   if (typeof window === 'undefined' || !cacheKey || data === undefined) return;
   try {
-    const payload = JSON.stringify({ data, savedAt: Date.now() });
+    const payload = JSON.stringify({ data, savedAt: Date.now(), computedDate });
     if (payload.length > MAX_FAST_JSON_CHARS) return;
     try {
       window.localStorage.setItem(`${FAST_SNAPSHOT_PREFIX}${cacheKey}`, payload);
@@ -148,9 +148,9 @@ export async function getAttendanceLocalCache(cacheKey) {
   }
 }
 
-export async function saveAttendanceLocalCache(cacheKey, scopeKey, data, syncedAt = null) {
+export async function saveAttendanceLocalCache(cacheKey, scopeKey, data, syncedAt = null, computedDate = null) {
   if (!cacheKey || !scopeKey || data === undefined) return false;
-  saveAttendanceFastSnapshot(cacheKey, data);
+  saveAttendanceFastSnapshot(cacheKey, data, computedDate);
   try {
     const db = await openAttendanceDB();
     if (!db) return false;
@@ -162,6 +162,7 @@ export async function saveAttendanceLocalCache(cacheKey, scopeKey, data, syncedA
           scopeKey,
           data,
           syncedAt: syncedAt || new Date().toISOString(),
+          computedDate,
           updatedAt: Date.now()
         });
         tx.oncomplete = () => resolve(true);
@@ -240,6 +241,56 @@ export async function saveAttendanceSyncMeta(scopeKey, meta) {
       try {
         const tx = db.transaction(STORE_META, 'readwrite');
         tx.objectStore(STORE_META).put(record);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function invalidateAttendanceCachePrefixes(scopeKey, prefixes = []) {
+  if (!scopeKey || !Array.isArray(prefixes) || prefixes.length === 0) return false;
+  const fullPrefixes = prefixes.filter(Boolean).map((p) => `${scopeKey}::${p}`);
+  if (fullPrefixes.length === 0) return false;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const lsKeys = Object.keys(window.localStorage);
+      for (const lsKey of lsKeys) {
+        if (!lsKey.startsWith(FAST_SNAPSHOT_PREFIX)) continue;
+        const rawCacheKey = lsKey.slice(FAST_SNAPSHOT_PREFIX.length);
+        if (fullPrefixes.some((fp) => rawCacheKey.startsWith(fp))) {
+          try { window.localStorage.removeItem(lsKey); } catch {}
+        }
+      }
+    } catch {}
+  }
+
+  try {
+    const db = await openAttendanceDB();
+    if (!db) return true;
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE_CACHES, 'readwrite');
+        const cachesStore = tx.objectStore(STORE_CACHES);
+        const cursorReq = cachesStore.indexNames.contains('scopeKey')
+          ? cachesStore.index('scopeKey').openCursor(scopeKey)
+          : cachesStore.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const val = cursor.value;
+          const key = val?.cacheKey || '';
+          if (val?.scopeKey === scopeKey && fullPrefixes.some((fp) => key.startsWith(fp))) {
+            cursor.delete();
+          }
+          cursor.continue();
+        };
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
         tx.onabort = () => resolve(false);

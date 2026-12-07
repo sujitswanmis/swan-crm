@@ -165,8 +165,10 @@ export async function POST(request) {
     // 7. Non-blocking Mobile / Desktop Push Alert for New Inbound Lead
     try {
       const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl, mapLeadStatusToStageCode } = await import('@/utils/notificationDeepLink');
       const leadTenantId = newLead.tenant_id || '00000000-0000-0000-0000-000000000001';
       const leadCompany = newLead.our_company || '';
+      const stageCode = mapLeadStatusToStageCode(newLead.status || 'NEW');
       const targetUserIds = newLead.assigned_to
         ? [newLead.assigned_to]
         : await resolveApproverUserIds({ tenantId: leadTenantId, company: leadCompany });
@@ -175,11 +177,15 @@ export async function POST(request) {
           userIds: targetUserIds,
           tenantId: leadTenantId,
           company: leadCompany,
-          title: `📥 New Inbound Lead: ${company || name || 'Website Visitor'}`,
+          title: `📥 New Inbound Lead (${stageCode}): ${company || name || 'Website Visitor'}`,
           body: `Source: ${source || 'Webhook'}${normalizedPhone || rawPhone ? ` • 📞 ${normalizedPhone || rawPhone}` : ''}`,
-          url: '/leads',
+          url: buildNotificationUrl('/leads', {
+            stage: stageCode,
+            leadId: newLead.id,
+            q: leadRefId || normalizedPhone || rawPhone || company || name || ''
+          }),
           tag: `lead-webhook-${newLead.id}`,
-          data: { type: 'lead_webhook_created', leadId: String(newLead.id), leadRefId: String(leadRefId) }
+          data: { type: 'lead_webhook_created', leadId: String(newLead.id), leadRefId: String(leadRefId), stage: stageCode }
         });
       }
     } catch {}

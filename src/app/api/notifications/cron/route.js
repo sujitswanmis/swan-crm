@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
@@ -7,6 +9,7 @@ import {
   finalizeNotificationEventLog,
   resolveApproverUserIds
 } from '@/utils/fcmPushSender';
+import { buildNotificationUrl, mapLeadStatusToStageCode } from '@/utils/notificationDeepLink';
 import {
   getCurrentPeriodKey,
   calculateDelayStatus,
@@ -23,6 +26,43 @@ export const maxDuration = 60;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INACTIVE_STATUSES = new Set(['resigned', 'inactive', 'trash', 'draft', 'deleted', 'terminated', 'hold', 'suspended']);
+
+const DEFAULT_RECRUITER_STAGE_TAT_HOURS = {
+  S00: 24, S01: 48, S02: 24, S03: 48, S04: 24, S05: 48,
+  S06: 24, S07: 24, S08: 24, S09: 48, S10: 48, S11: 24, S12: 720
+};
+const DEFAULT_COMPLAINT_STAGE_TAT_HOURS = { C01: 4, C02: 12, C03: 8, C04: 24, C05: 4 };
+const DEFAULT_ORDER_STAGE_TAT_HOURS = {
+  S01: 4, S02: 8, S03: 24, S04: 24, S05: 24, S06: 24,
+  S07: 48, S08: 24, S09: 12, S10: 24, S11: 12, S12: 72
+};
+
+async function readJsonConfigSafe(filename) {
+  try {
+    const filePath = path.join(process.cwd(), 'src', 'config', filename);
+    const raw = await fs.readFile(/*turbopackIgnore: true*/ filePath, 'utf8');
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function getPipelineStageConfig(configJson, tenantCode, branchCode, stageId, defaultTat = 24) {
+  const code = String(tenantCode || 'TNT00002').trim() || 'TNT00002';
+  const branch = String(branchCode || '').trim();
+  const scopeObj = configJson?.[code]?.[branch] || configJson?.[code]?.['All Branches'] || configJson?.TNT00002?.['All Branches'] || {};
+  const stages = Array.isArray(scopeObj?.stages) ? scopeObj.stages : [];
+  const matched = stages.find((s) => String(s?.id || '').toUpperCase() === String(stageId || '').toUpperCase()) || null;
+  const tat = Number(matched?.tat_hours);
+  return {
+    name: matched?.name || stageId,
+    department: matched?.department || '',
+    assigned_emp_id: matched?.assigned_emp_id || '',
+    assigned_emp_name: matched?.assigned_emp_name || '',
+    tat_hours: Number.isFinite(tat) && tat > 0 ? tat : defaultTat
+  };
+}
 
 async function isAuthorizedRequest(request) {
   const cronSecret = String(process.env.CRON_SECRET || '').trim().replace(/^['"]|['"]$/g, '');
@@ -103,25 +143,42 @@ async function runNotificationCronSweep() {
     delegationSent: 0,
     taskPlannerSent: 0,
     orderDeskSent: 0,
+    orderPipelineSlaSent: 0,
+    workflowSlaSent: 0,
     fieldTaskSent: 0
   };
 
-  // 1. Load active users, tenants, and active push token / desktop app owners once
-  const [usersRes, tenantsRes, tokensRes, desktopHealthRes] = await Promise.all([
+  // 1. Load active users, tenants, stage configs, and active push token / desktop app owners once
+  const [
+    usersRes,
+    tenantsRes,
+    tokensRes,
+    desktopHealthRes,
+    recruiterCfgJson,
+    orderCfgJson,
+    complaintCfgJson
+  ] = await Promise.all([
     admin.from('user_roles').select('user_id, email, emp_name, role, emp_department, department, company, tenant_id, emp_status, module_access'),
     admin.from('tenants').select('id, tenant_code, name'),
     admin.from('user_push_tokens').select('user_id').eq('is_active', true),
-    admin.from('employee_device_health').select('user_id, platform, last_checked_at').in('platform', ['Windows App', 'macOS App', 'iOS App'])
+    admin.from('employee_device_health').select('user_id, platform, last_checked_at').in('platform', ['Windows App', 'macOS App', 'iOS App']),
+    readJsonConfigSafe('recruiter_pipeline_config.json'),
+    readJsonConfigSafe('order_pipeline_config.json'),
+    readJsonConfigSafe('complaint_pipeline_config.json')
   ]);
 
+  const tenantCodeById = new Map();
   const tenantLookup = new Map();
   for (const tn of tenantsRes.data || []) {
     const tId = String(tn?.id || '').trim();
     if (!UUID_REGEX.test(tId)) continue;
     tenantLookup.set(tId.toLowerCase(), tId);
-    const tCode = String(tn?.tenant_code || '').trim().toLowerCase();
+    const tCode = String(tn?.tenant_code || '').trim();
     const tName = String(tn?.name || '').trim().toLowerCase();
-    if (tCode) tenantLookup.set(tCode, tId);
+    if (tCode) {
+      tenantCodeById.set(tId, tCode.toUpperCase());
+      tenantLookup.set(tCode.toLowerCase(), tId);
+    }
     if (tName) tenantLookup.set(tName, tId);
   }
 
@@ -314,7 +371,7 @@ async function runNotificationCronSweep() {
         const r = await sendFcmPushToUsers(punchInTargets, {
           title: '⏰ Shift Punch In Reminder',
           body: 'Aapki shift shuru hone wali hai. Kripya samay par Punch In karein!',
-          url: '/attendance',
+          url: '/attendance?tab=my_attendance',
           tag: `att-in-${todayIST}`,
           data: { type: 'attendance_punch_in_reminder' }
         });
@@ -325,7 +382,7 @@ async function runNotificationCronSweep() {
         const r = await sendFcmPushToUsers(punchOutTargets, {
           title: '⏰ Shift Punch Out Reminder',
           body: 'Aapka shift samay pura ho chuka hai. Kripya Punch Out karna na bhoolein!',
-          url: '/attendance',
+          url: '/attendance?tab=my_attendance',
           tag: `att-out-${todayIST}`,
           data: { type: 'attendance_punch_out_reminder' }
         });
@@ -474,10 +531,16 @@ async function runNotificationCronSweep() {
         }
 
         if (initialUserIds.length) {
+          const checkDueUrl = buildNotificationUrl('/checklist', {
+            tab: 'my_checklists',
+            templateId: tmpl.id,
+            periodKey: slot.periodKey,
+            filter: 'pending'
+          });
           const r = await sendFcmPushToUsers(initialUserIds, {
             title: `📋 Checklist Due: ${tmpl.title}`,
             body: `${slot.label} • Due by ${slot.dueTime} IST`,
-            url: '/checklist',
+            url: checkDueUrl,
             tag: `checklist-${tmpl.id}-${slot.periodKey}`,
             data: { type: 'checklist_due', templateId: String(tmpl.id), periodKey: slot.periodKey }
           });
@@ -490,10 +553,16 @@ async function runNotificationCronSweep() {
         const onlyEscalationEntries = overdueUserIds.filter((entry) => !initialUserIds.includes(entry.uid));
         if (onlyEscalationEntries.length) {
           const onlyEscalationUsers = onlyEscalationEntries.map((entry) => entry.uid);
+          const checkOverdueUrl = buildNotificationUrl('/checklist', {
+            tab: 'my_checklists',
+            templateId: tmpl.id,
+            periodKey: slot.periodKey,
+            filter: 'overdue'
+          });
           const r2 = await sendFcmPushToUsers(onlyEscalationUsers, {
             title: `⚠️ Checklist Pending / Overdue: ${tmpl.title}`,
             body: `${slot.label} (${slot.dueTime} IST cutoff) abhi submit nahi hua hai.`,
-            url: '/checklist',
+            url: checkOverdueUrl,
             tag: `checklist-overdue-${tmpl.id}-${slot.periodKey}`,
             data: { type: 'checklist_overdue', templateId: String(tmpl.id), periodKey: slot.periodKey }
           });
@@ -521,7 +590,7 @@ async function runNotificationCronSweep() {
 
     const closedKeywords = ['converted', 'closed', 'order received', 'won', 'lost', 'dropped', 'junk'];
     const unreachedDueLeadsByTenant = new Map();
-    const overdueAssigneeCounts = new Map();
+    const overdueAssigneeInfo = new Map();
 
     for (const lead of dueLeads || []) {
       const stLower = String(lead.status || '').trim().toLowerCase();
@@ -534,10 +603,20 @@ async function runNotificationCronSweep() {
       if (!leadTenantId) continue;
 
       const targetUid = resolveSingleUserId(lead.assigned_to, leadTenantId);
+      const leadStageCode = mapLeadStatusToStageCode(lead.status);
 
       if (leadDateIST < todayIST) {
         if (targetUid && tokenOwnerIds.has(targetUid)) {
-          overdueAssigneeCounts.set(targetUid, (overdueAssigneeCounts.get(targetUid) || 0) + 1);
+          if (!overdueAssigneeInfo.has(targetUid)) {
+            overdueAssigneeInfo.set(targetUid, {
+              count: 0,
+              firstStage: leadStageCode,
+              stages: new Set()
+            });
+          }
+          const entry = overdueAssigneeInfo.get(targetUid);
+          entry.count += 1;
+          entry.stages.add(leadStageCode);
         }
         continue;
       }
@@ -562,12 +641,18 @@ async function runNotificationCronSweep() {
         hour: '2-digit',
         minute: '2-digit'
       });
+      const leadUrl = buildNotificationUrl('/leads', {
+        stage: leadStageCode,
+        leadId: lead.id,
+        q: lead.lead_ref_id || lead.phone || lead.company || lead.name || '',
+        filter: 'followup'
+      });
       const r = await sendFcmPushToUsers([targetUid], {
-        title: `📞 Follow-up Due: ${lead.company || lead.name || 'Lead'}`,
+        title: `📞 Follow-up Due (${leadStageCode}): ${lead.company || lead.name || 'Lead'}`,
         body: `Time: ${dueTimeStr} IST${lead.phone ? ` • ${lead.phone}` : ''}`,
-        url: '/leads',
+        url: leadUrl,
         tag: `lead-fu-${lead.id}`,
-        data: { type: 'lead_followup_due', leadId: String(lead.id) }
+        data: { type: 'lead_followup_due', leadId: String(lead.id), stage: leadStageCode }
       });
       stats.followUpSent += Number(r?.sent || 0);
       await finalizeNotificationEventLog(eventKey, r);
@@ -578,11 +663,18 @@ async function runNotificationCronSweep() {
       for (const [tId, tenantLeads] of unreachedDueLeadsByTenant.entries()) {
         const tenantAdmins = getTenantAdmins(tId);
         if (!tenantLeads.length || !tenantAdmins.length) continue;
+        const stagesSet = new Set(tenantLeads.map((l) => mapLeadStatusToStageCode(l.status)));
+        const firstStage = mapLeadStatusToStageCode(tenantLeads[0]?.status);
         const topNames = tenantLeads
           .slice(0, 2)
           .map((l) => l.company || l.name || l.lead_ref_id || 'Lead')
           .join(', ');
         const suffix = tenantLeads.length > 2 ? ` +${tenantLeads.length - 2} more` : '';
+        const digestUrl = buildNotificationUrl('/leads', {
+          stage: firstStage,
+          multiStage: stagesSet.size > 1 ? '1' : '0',
+          filter: 'followup_due'
+        });
         for (const adminUid of tenantAdmins) {
           const digestKey = `lead_fu_digest:${tId}:${todayIST}_${slotTag}:${adminUid}`;
           const ok = await claimNotificationEventKey(digestKey, {
@@ -595,9 +687,9 @@ async function runNotificationCronSweep() {
           const r = await sendFcmPushToUsers([adminUid], {
             title: `📞 ${tenantLeads.length} Team Follow-up(s) Due Today`,
             body: `${topNames}${suffix} — open Bell/Leads to review pending calls.`,
-            url: '/leads',
+            url: digestUrl,
             tag: `lead-digest-${tId}-${todayIST}-${slotTag}`,
-            data: { type: 'lead_followup_digest', count: String(tenantLeads.length) }
+            data: { type: 'lead_followup_digest', count: String(tenantLeads.length), stage: firstStage }
           });
           stats.followUpSent += Number(r?.sent || 0);
           await finalizeNotificationEventLog(digestKey, r);
@@ -605,8 +697,9 @@ async function runNotificationCronSweep() {
       }
     }
 
-    if (overdueAssigneeCounts.size > 0 && nowMinutes >= 570 && nowMinutes <= 1200) {
-      for (const [uid, count] of overdueAssigneeCounts.entries()) {
+    if (overdueAssigneeInfo.size > 0 && nowMinutes >= 570 && nowMinutes <= 1200) {
+      for (const [uid, info] of overdueAssigneeInfo.entries()) {
+        const count = info.count;
         const overdueKey = `lead_overdue_daily:${todayIST}:${uid}`;
         const ok = await claimNotificationEventKey(overdueKey, {
           module: 'leads',
@@ -615,12 +708,17 @@ async function runNotificationCronSweep() {
         });
         if (!ok) continue;
 
+        const overdueUrl = buildNotificationUrl('/leads', {
+          stage: info.firstStage,
+          multiStage: info.stages.size > 1 ? '1' : '0',
+          filter: 'followup_overdue'
+        });
         const r = await sendFcmPushToUsers([uid], {
           title: `📞 ${count} Overdue Lead Follow-up(s) Pending`,
           body: `Aapki ${count} purani follow-up call(s) pending hain — Leads open karke update karein.`,
-          url: '/leads',
+          url: overdueUrl,
           tag: `lead-overdue-${todayIST}`,
-          data: { type: 'lead_overdue_daily', count: String(count) }
+          data: { type: 'lead_overdue_daily', count: String(count), stage: info.firstStage }
         });
         stats.followUpSent += Number(r?.sent || 0);
         await finalizeNotificationEventLog(overdueKey, r);
@@ -630,25 +728,32 @@ async function runNotificationCronSweep() {
     console.warn('[notifications/cron] Lead follow-up sweep warning:', err?.message);
   }
 
-  // 5. Complaint SLA Breaches & Open Action Tickets (IST Daytime 09:00-20:30 + Tenant Admin/HOD Fallback)
+  // 5. Complaint SLA Approaching Warning + SLA Breaches & Open Action Tickets (IST Daytime 09:00-20:30)
   try {
     if (nowMinutes >= 540 && nowMinutes <= 1230) {
       const nowMs = now.getTime();
       const { data: tickets } = await admin
         .from('party_complaints')
-        .select('id, tenant_id, ticket_number, category, sla_deadline, sla_breached, assigned_employee_id, assigned_employee_name, assigned_department, technician_name, customer_name, stage_id, ticket_status, party:party_master(firm_name)')
+        .select('id, tenant_id, ticket_number, category, sla_deadline, sla_breached, assigned_employee_id, assigned_employee_name, assigned_department, technician_name, customer_name, stage_id, ticket_status, created_at, party:party_master(firm_name)')
         .neq('ticket_status', 'RESOLVED_CLOSED')
         .neq('ticket_status', 'REJECTED')
         .neq('stage_id', 'C06')
-        .limit(50);
+        .limit(60);
 
       for (const t of tickets || []) {
         const cmpTenantId = resolveRecordTenantId(t);
         if (!cmpTenantId) continue;
 
-        const deadlineMs = t.sla_deadline ? new Date(t.sla_deadline).getTime() : null;
+        const stageCode = String(t.stage_id || 'C01').toUpperCase();
+        const cmpTenantCode = tenantCodeById.get(cmpTenantId) || 'TNT00002';
+        const cmpStageCfg = getPipelineStageConfig(complaintCfgJson, cmpTenantCode, '', stageCode, DEFAULT_COMPLAINT_STAGE_TAT_HOURS[stageCode] || 12);
+        const createdMs = t.created_at ? new Date(t.created_at).getTime() : 0;
+        const fallbackDeadlineMs = createdMs ? (createdMs + cmpStageCfg.tat_hours * 3600000) : null;
+        const deadlineMs = t.sla_deadline ? new Date(t.sla_deadline).getTime() : fallbackDeadlineMs;
+
         const isBreached = Boolean(t.sla_breached || (deadlineMs && deadlineMs <= nowMs));
-        if (!isBreached && t.stage_id !== 'C01' && t.stage_id !== 'C02') continue;
+        const isApproaching = !isBreached && Boolean(deadlineMs && deadlineMs > nowMs && (deadlineMs - nowMs) <= 2 * 60 * 60 * 1000);
+        if (!isBreached && !isApproaching && stageCode !== 'C01' && stageCode !== 'C02') continue;
 
         const primaryUid = resolveSingleUserId(t.assigned_employee_id || t.assigned_employee_name || t.technician_name, cmpTenantId);
         let targetUids = [];
@@ -661,8 +766,15 @@ async function runNotificationCronSweep() {
         }
         if (!targetUids.length) continue;
 
-        const kindKey = isBreached ? 'sla' : (t.stage_id || 'open');
+        const kindKey = isBreached ? 'sla' : isApproaching ? 'sla_warn' : stageCode;
         const partyTitle = t.party?.firm_name || t.customer_name || 'Customer';
+        const complaintUrl = buildNotificationUrl('/channel_ops', {
+          tab: 'complaints',
+          stage: stageCode,
+          complaintId: t.id,
+          ticket: t.ticket_number || '',
+          filter: isBreached ? 'sla_breached' : 'open'
+        });
 
         for (const uid of targetUids) {
           const eventKey = `cmp_alert:${t.id}:${kindKey}:${todayIST}:${uid}`;
@@ -676,11 +788,15 @@ async function runNotificationCronSweep() {
           const r = await sendFcmPushToUsers([uid], {
             title: isBreached
               ? `🚨 Complaint SLA Breached: #${t.ticket_number}`
-              : `🛠️ Complaint Action Needed: #${t.ticket_number}`,
-            body: `${partyTitle} • ${t.category || 'Support Ticket'} (${t.stage_id || 'OPEN'})`,
-            url: '/channel_ops?tab=complaints',
+              : isApproaching
+                ? `⏳ Complaint SLA Approaching: #${t.ticket_number}`
+                : `🛠️ Complaint Action Needed: #${t.ticket_number}`,
+            body: isApproaching
+              ? `${partyTitle} • SLA deadline paas hai — time par action lein (${stageCode})`
+              : `${partyTitle} • ${t.category || 'Support Ticket'} (${stageCode})`,
+            url: complaintUrl,
             tag: `complaint-alert-${t.id}`,
-            data: { type: isBreached ? 'complaint_sla_breach' : 'complaint_action', complaintId: String(t.id) }
+            data: { type: isBreached ? 'complaint_sla_breach' : isApproaching ? 'complaint_sla_warn' : 'complaint_action', complaintId: String(t.id), stage: stageCode }
           });
           stats.complaintSlaSent += Number(r?.sent || 0);
           await finalizeNotificationEventLog(eventKey, r);
@@ -691,18 +807,89 @@ async function runNotificationCronSweep() {
     console.warn('[notifications/cron] Complaints sweep warning:', err?.message);
   }
 
-  // 6. Recruiter Interviews & Joining Due Today (IST Work Hours 09:00-20:00 + Tenant HR/Admin Fallback)
+  // 6. Recruiter Pipeline: ALL Stages S00-S12 (Planned vs Actual SLA Warning/Delayed + Interviews + Joining Due)
   try {
     if (nowMinutes >= 540 && nowMinutes <= 1200) {
-      const { data: candidates } = await admin
-        .from('recruitment_candidates')
-        .select('id, tenant_id, tenant_code, company, name, phone, current_stage, interviewer_name, joining_date, joining_details, recruitment_positions(title)')
-        .neq('current_stage', 'S09')
-        .limit(60);
+      const nowMs = now.getTime();
+      const [{ data: positions }, { data: candidates }] = await Promise.all([
+        admin
+          .from('recruitment_positions')
+          .select('id, tenant_id, tenant_code, branch_code, company, title, department, status, recruiter_assigned, created_at, deadline_date')
+          .in('status', ['S00', 'S01'])
+          .limit(80),
+        admin
+          .from('recruitment_candidates')
+          .select('id, tenant_id, tenant_code, branch_code, company, candidate_code, name, phone, current_stage, candidate_status, interviewer_name, joining_date, actual_joining_date, joining_details, created_at, updated_at, recruitment_positions(title, recruiter_assigned)')
+          .limit(150)
+      ]);
+
+      // 6A. Position Stages S00 & S01 (Planned vs Actual SLA)
+      for (const pos of positions || []) {
+        const posTenantId = resolveRecordTenantId(pos);
+        if (!posTenantId) continue;
+
+        const stageCode = String(pos.status || 'S00').toUpperCase();
+        const tCode = pos.tenant_code || tenantCodeById.get(posTenantId) || 'TNT00002';
+        const cfg = getPipelineStageConfig(recruiterCfgJson, tCode, pos.branch_code, stageCode, DEFAULT_RECRUITER_STAGE_TAT_HOURS[stageCode] || 24);
+        const anchorMs = pos.created_at ? new Date(pos.created_at).getTime() : 0;
+        const explicitDeadlineMs = pos.deadline_date ? new Date(pos.deadline_date).getTime() : 0;
+        const plannedMs = explicitDeadlineMs > 0 ? explicitDeadlineMs : (anchorMs ? anchorMs + cfg.tat_hours * 3600000 : 0);
+        if (!plannedMs) continue;
+
+        const isDelayed = nowMs >= plannedMs;
+        const warnWindowMs = Math.min(4 * 3600000, cfg.tat_hours * 0.25 * 3600000);
+        const isWarn = !isDelayed && (plannedMs - nowMs) <= warnWindowMs;
+        if (!isDelayed && !isWarn) continue;
+
+        const assignedUid = resolveSingleUserId(pos.recruiter_assigned, posTenantId);
+        const recipients = assignedUid && tokenOwnerIds.has(assignedUid)
+          ? [assignedUid]
+          : getTenantHrOrAdmins(posTenantId);
+        if (!recipients.length) continue;
+
+        const posUrl = buildNotificationUrl('/recruiter', {
+          stage: stageCode,
+          positionId: pos.id,
+          q: pos.title || '',
+          filter: isDelayed ? 'delayed' : 'pending'
+        });
+
+        for (const uid of recipients) {
+          const eventKey = `recruiter_pos:${pos.id}:${stageCode}:${isDelayed ? 'delayed' : 'warn'}:${todayIST}:${uid}`;
+          const ok = await claimNotificationEventKey(eventKey, {
+            module: 'recruiter',
+            userId: uid,
+            title: pos.title || stageCode
+          });
+          if (!ok) continue;
+
+          const r = await sendFcmPushToUsers([uid], {
+            title: isDelayed
+              ? `🔴 Recruiter ${stageCode} SLA Delayed: ${pos.title || 'Position'}`
+              : `⏳ Recruiter ${stageCode} SLA Due Soon: ${pos.title || 'Position'}`,
+            body: `${pos.department || 'HR'} • Planned TAT ${cfg.tat_hours}h — action pending.`,
+            url: posUrl,
+            tag: `recruiter-pos-${pos.id}-${stageCode}`,
+            data: { type: isDelayed ? 'recruiter_pos_delayed' : 'recruiter_pos_warn', positionId: String(pos.id), stage: stageCode }
+          });
+          stats.recruiterSent += Number(r?.sent || 0);
+          await finalizeNotificationEventLog(eventKey, r);
+        }
+      }
+
+      // 6B. Candidate Stages S02-S12 (Interview Today + Joining Due + Every Stage Planned vs Actual SLA)
+      const terminalCandRegex = /\b(?:reject(?:ed)?|fail(?:ed)?|drop(?:ped)?|declin(?:ed|e)|withdrawn|no[\s-]*show|not joined|handover completed|confirmed \(good\)|resigned)\b/i;
 
       for (const c of candidates || []) {
         const candTenantId = resolveRecordTenantId(c);
         if (!candTenantId) continue;
+
+        const statusStr = String(c.candidate_status || '').trim();
+        if (terminalCandRegex.test(statusStr)) continue;
+
+        const stageCode = String(c.current_stage || 'S02').toUpperCase();
+        const tCode = c.tenant_code || tenantCodeById.get(candTenantId) || 'TNT00002';
+        const cfg = getPipelineStageConfig(recruiterCfgJson, tCode, c.branch_code, stageCode, DEFAULT_RECRUITER_STAGE_TAT_HOURS[stageCode] || 24);
 
         let interviewDate = '';
         if (c.joining_details) {
@@ -712,11 +899,23 @@ async function runNotificationCronSweep() {
           } catch {}
         }
         const joiningDate = c.joining_date ? String(c.joining_date).slice(0, 10) : '';
+        const stageNum = parseInt(stageCode.replace(/\D/g, ''), 10) || 2;
         const isInterviewToday = interviewDate === todayIST;
-        const isJoiningDue = Boolean(joiningDate && joiningDate <= todayIST);
-        if (!isInterviewToday && !isJoiningDue) continue;
+        const isJoiningDue = Boolean(joiningDate && joiningDate <= todayIST && !c.actual_joining_date && stageNum <= 9);
 
-        const primaryUid = resolveSingleUserId(c.interviewer_name, candTenantId);
+        const anchorIso = c.updated_at || c.created_at;
+        const anchorMs = anchorIso ? new Date(anchorIso).getTime() : 0;
+        const plannedMs = anchorMs ? anchorMs + cfg.tat_hours * 3600000 : 0;
+        const isStageDelayed = Boolean(plannedMs && nowMs >= plannedMs && stageNum < 12);
+        const warnWindowMs = Math.min(4 * 3600000, cfg.tat_hours * 0.25 * 3600000);
+        const isStageWarn = Boolean(!isStageDelayed && plannedMs && (plannedMs - nowMs) <= warnWindowMs && stageNum < 12);
+
+        if (!isInterviewToday && !isJoiningDue && !isStageDelayed && !isStageWarn) continue;
+
+        const primaryUid = resolveSingleUserId(
+          c.interviewer_name || c.recruitment_positions?.recruiter_assigned,
+          candTenantId
+        );
         const recipientSet = new Set();
         if (primaryUid && tokenOwnerIds.has(primaryUid)) {
           recipientSet.add(primaryUid);
@@ -729,21 +928,45 @@ async function runNotificationCronSweep() {
         const recipients = [...recipientSet];
         if (!recipients.length) continue;
 
+        const reasonTag = isJoiningDue
+          ? 'join'
+          : isInterviewToday
+            ? 'iv'
+            : (isStageDelayed ? `${stageCode}_delayed` : `${stageCode}_warn`);
+        const candUrl = buildNotificationUrl('/recruiter', {
+          stage: stageCode,
+          candidateId: c.id,
+          q: c.candidate_code || c.name || c.phone || '',
+          filter: isStageDelayed ? 'delayed' : 'pending'
+        });
+
         for (const uid of recipients) {
-          const eventKey = `recruiter:${c.id}:${todayIST}:${uid}`;
+          const eventKey = `recruiter:${c.id}:${reasonTag}:${todayIST}:${uid}`;
           const ok = await claimNotificationEventKey(eventKey, {
             module: 'recruiter',
             userId: uid,
-            title: c.name
+            title: `${c.name} (${stageCode})`
           });
           if (!ok) continue;
 
+          const title = isJoiningDue
+            ? `🎉 Joining Due (${stageCode}): ${c.name}`
+            : isInterviewToday
+              ? `👥 Interview Today (${stageCode}): ${c.name}`
+              : isStageDelayed
+                ? `🔴 Recruiter ${stageCode} SLA Delayed: ${c.name}`
+                : `⏳ Recruiter ${stageCode} SLA Due Soon: ${c.name}`;
+
           const r = await sendFcmPushToUsers([uid], {
-            title: isJoiningDue ? `🎉 Joining Due: ${c.name}` : `👥 Interview Today: ${c.name}`,
-            body: `${c.recruitment_positions?.title || 'Open Role'}${c.phone ? ` • ${c.phone}` : ''}`,
-            url: '/recruiter',
-            tag: `recruiter-${c.id}`,
-            data: { type: isJoiningDue ? 'recruiter_joining' : 'recruiter_interview', candidateId: String(c.id) }
+            title,
+            body: `${c.recruitment_positions?.title || 'Role'} • ${statusStr || stageCode} (Planned TAT ${cfg.tat_hours}h)`,
+            url: candUrl,
+            tag: `recruiter-${c.id}-${stageCode}`,
+            data: {
+              type: isJoiningDue ? 'recruiter_joining' : isInterviewToday ? 'recruiter_interview' : 'recruiter_stage_sla',
+              candidateId: String(c.id),
+              stage: stageCode
+            }
           });
           stats.recruiterSent += Number(r?.sent || 0);
           await finalizeNotificationEventLog(eventKey, r);
@@ -788,6 +1011,12 @@ async function runNotificationCronSweep() {
           hour: '2-digit',
           minute: '2-digit'
         });
+        const delUrl = buildNotificationUrl('/delegation', {
+          tab: 'to_me',
+          taskId: t.id,
+          q: t.task_code || '',
+          filter: isOverdue ? 'overdue' : 'pending'
+        });
 
         for (const uid of recipients) {
           const eventKey = `delegation_${isOverdue ? 'overdue' : 'due'}:${t.id}:${todayIST}:${uid}`;
@@ -803,7 +1032,7 @@ async function runNotificationCronSweep() {
               ? `⏰ Task Overdue (${t.task_code || 'Task'}): ${t.title}`
               : `🎯 Task Due Soon (${t.task_code || 'Task'}): ${t.title}`,
             body: `By ${t.delegated_by_name || 'Delegator'} • Deadline: ${dueStr} IST`,
-            url: '/delegation',
+            url: delUrl,
             tag: `delegation-${isOverdue ? 'overdue' : 'due'}-${t.id}`,
             data: { type: isOverdue ? 'delegation_overdue' : 'delegation_due', taskId: String(t.id) }
           });
@@ -850,12 +1079,19 @@ async function runNotificationCronSweep() {
         });
         if (!ok) continue;
 
+        const tpUrl = buildNotificationUrl('/task_planner', {
+          tab: 'day',
+          date: item.planned_date || todayIST,
+          itemId: item.id,
+          q: item.title || '',
+          filter: isOverdue ? 'overdue' : 'pending'
+        });
         const r = await sendFcmPushToUsers([uid], {
           title: isOverdue
             ? `⏰ Pending Planner Task: ${item.title}`
             : `🗓️ Planner Task Due: ${item.title}`,
           body: `Planned: ${item.planned_date}${item.time_slot_start ? ` (${item.time_slot_start})` : ''} • Status: ${item.status}`,
-          url: '/task_planner',
+          url: tpUrl,
           tag: `planner-${item.id}-${todayIST}`,
           data: { type: isOverdue ? 'task_planner_overdue' : 'task_planner_due', itemId: String(item.id) }
         });
@@ -923,6 +1159,12 @@ async function runNotificationCronSweep() {
         const cbTimeStr = cb.rescheduled_time
           ? new Date(cb.rescheduled_time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
           : '';
+        const cbUrl = buildNotificationUrl('/channel_ops', {
+          tab: 'order_followup',
+          partyId: cb.party_id || '',
+          q: firmName,
+          filter: 'callback'
+        });
 
         for (const uid of recipients) {
           const eventKey = `order_cb:${cb.id}:${todayIST}:${uid}`;
@@ -936,7 +1178,7 @@ async function runNotificationCronSweep() {
           const r = await sendFcmPushToUsers([uid], {
             title: `📞 Order Callback Due: ${firmName}`,
             body: `${cb.call_status}${cbTimeStr ? ` • Callback: ${cbTimeStr} IST` : ''}${partyInfo?.primary_mobile ? ` • ${partyInfo.primary_mobile}` : ''}`,
-            url: '/channel_ops?tab=order_followup',
+            url: cbUrl,
             tag: `order-cb-${cb.id}`,
             data: { type: 'order_callback_due', partyId: String(cb.party_id || ''), followupId: String(cb.id) }
           });
@@ -997,11 +1239,15 @@ async function runNotificationCronSweep() {
             .map((sc) => partyMap.get(sc.party_id)?.firm_name || 'Partner')
             .join(', ');
           const more = list.length > 2 ? ` +${list.length - 2} more` : '';
+          const queueUrl = buildNotificationUrl('/channel_ops', {
+            tab: 'order_followup',
+            filter: 'due_today'
+          });
 
           const r = await sendFcmPushToUsers([uid], {
             title: `📦 ${list.length} Order Desk Call(s) Due Today`,
             body: `${topFirms}${more} — pending in Daily Order Follow-ups.`,
-            url: '/channel_ops?tab=order_followup',
+            url: queueUrl,
             tag: `order-queue-${todayIST}-${slotTag}`,
             data: { type: 'order_queue_due', count: String(list.length) }
           });
@@ -1037,6 +1283,13 @@ async function runNotificationCronSweep() {
           : (isOverdue ? getTenantAdmins(ftTenantId) : []);
         if (!recipients.length) continue;
 
+        const fieldUrl = buildNotificationUrl('/field_force', {
+          tab: 'task_manager',
+          taskId: ft.id,
+          q: ft.task_code || ft.party_name || '',
+          filter: isOverdue ? 'overdue' : 'pending'
+        });
+
         for (const uid of recipients) {
           const eventKey = `field_task:${ft.id}:${todayIST}:${uid}`;
           const ok = await claimNotificationEventKey(eventKey, {
@@ -1051,7 +1304,7 @@ async function runNotificationCronSweep() {
               ? `📍 Overdue Field Visit (${ft.task_code || 'Visit'}): ${ft.party_name || ft.task_type}`
               : `📍 Field Visit Due (${ft.task_code || 'Visit'}): ${ft.party_name || ft.task_type}`,
             body: `${ft.task_type || 'Field Task'}${ft.party_phone ? ` • ${ft.party_phone}` : ''}`,
-            url: '/field_force',
+            url: fieldUrl,
             tag: `field-task-${ft.id}`,
             data: { type: 'field_visit_due', taskId: String(ft.id) }
           });
@@ -1062,6 +1315,163 @@ async function runNotificationCronSweep() {
     }
   } catch (err) {
     console.warn('[notifications/cron] Field Tasks sweep warning:', err?.message);
+  }
+
+  // 11. Order Pipeline Stage TAT / SLA Sweep (S01-S12 active orders, IST Daytime 09:00-20:30)
+  try {
+    if (nowMinutes >= 540 && nowMinutes <= 1230) {
+      const nowMs = now.getTime();
+      const { data: activeOrders } = await admin
+        .from('sales_orders')
+        .select('id, tenant_id, order_number, party_id, order_status, delivery_status, stage_history, created_at, updated_at')
+        .not('delivery_status', 'in', '("DELIVERED","S13","CANCELLED")')
+        .not('order_status', 'in', '("CANCELLED","DELIVERED")')
+        .limit(100);
+
+      for (const ord of activeOrders || []) {
+        const ordTenantId = resolveRecordTenantId(ord);
+        if (!ordTenantId) continue;
+
+        const hist = Array.isArray(ord.stage_history) ? ord.stage_history : [];
+        const latestHist = hist.length > 0 ? hist[hist.length - 1] : null;
+        const rawStage = String(ord.delivery_status || latestHist?.stage_id || 'S01').toUpperCase();
+        const stageMatch = rawStage.match(/^(S\d{2})/);
+        const stageId = stageMatch ? stageMatch[1] : (rawStage === 'PUNCHED' ? 'S01' : 'S01');
+        if (stageId === 'S13') continue;
+
+        const ordTenantCode = tenantCodeById.get(ordTenantId) || 'TNT00002';
+        const cfg = getPipelineStageConfig(orderCfgJson, ordTenantCode, '', stageId, DEFAULT_ORDER_STAGE_TAT_HOURS[stageId] || 24);
+        const plannedTs = latestHist?.planned_timestamp ? new Date(latestHist.planned_timestamp).getTime() : 0;
+        const anchorIso = latestHist?.executed_at || ord.updated_at || ord.created_at;
+        const anchorMs = anchorIso ? new Date(anchorIso).getTime() : 0;
+        const plannedMs = plannedTs > 0 ? plannedTs : (anchorMs ? anchorMs + cfg.tat_hours * 3600000 : 0);
+        if (!plannedMs) continue;
+
+        const isBreached = nowMs >= plannedMs;
+        const warnMs = Math.min(2 * 3600000, cfg.tat_hours * 0.25 * 3600000);
+        const isWarn = !isBreached && (plannedMs - nowMs) <= warnMs;
+        if (!isBreached && !isWarn) continue;
+
+        const directUid = resolveSingleUserId(cfg.assigned_emp_id || cfg.assigned_emp_name, ordTenantId);
+        let recipients = directUid && tokenOwnerIds.has(directUid) ? [directUid] : [];
+        if (!recipients.length && cfg.department) {
+          const deptUsers = await resolveApproverUserIds({ tenantId: ordTenantId, department: cfg.department });
+          recipients = deptUsers.filter((uid) => tokenOwnerIds.has(uid));
+        }
+        if (!recipients.length) recipients = getTenantAdmins(ordTenantId);
+        if (!recipients.length) continue;
+
+        const ordUrl = buildNotificationUrl('/channel_ops', {
+          tab: 'order_pipeline',
+          stage: stageId,
+          q: ord.order_number || '',
+          filter: isBreached ? 'sla_breached' : 'sla_due'
+        });
+
+        for (const uid of recipients) {
+          const eventKey = `order_pipe_sla:${ord.id}:${stageId}:${isBreached ? 'breach' : 'warn'}:${todayIST}:${uid}`;
+          const ok = await claimNotificationEventKey(eventKey, {
+            module: 'order_pipeline',
+            userId: uid,
+            title: `${ord.order_number || 'Order'} (${stageId})`
+          });
+          if (!ok) continue;
+
+          const r = await sendFcmPushToUsers([uid], {
+            title: isBreached
+              ? `🚨 Order ${stageId} SLA Breached: #${ord.order_number}`
+              : `⏳ Order ${stageId} SLA Due Soon: #${ord.order_number}`,
+            body: `${cfg.name} • Planned TAT ${cfg.tat_hours}h — time par update karein.`,
+            url: ordUrl,
+            tag: `order-pipe-${ord.id}-${stageId}`,
+            data: { type: isBreached ? 'order_stage_sla_breach' : 'order_stage_sla_warn', orderNo: String(ord.order_number || ''), stage: stageId }
+          });
+          stats.orderPipelineSlaSent += Number(r?.sent || 0);
+          await finalizeNotificationEventLog(eventKey, r);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[notifications/cron] Order Pipeline SLA sweep warning:', err?.message);
+  }
+
+  // 12. Custom Workflows Stage SLA Sweep (workflow_instances + stage_instances, IST Daytime 09:00-20:30)
+  try {
+    if (nowMinutes >= 540 && nowMinutes <= 1230) {
+      const nowMs = now.getTime();
+      const { data: instances } = await admin
+        .from('workflow_instances')
+        .select('id, tenant_id, instance_code, current_stage_id, instance_status, s00_context_json, started_at, stage_instances(*)')
+        .in('instance_status', ['ACTIVE', 'IN_PROGRESS', 'RUNNING'])
+        .limit(60);
+
+      for (const inst of instances || []) {
+        const wfTenantId = resolveRecordTenantId(inst);
+        if (!wfTenantId) continue;
+
+        const ctxJson = inst.s00_context_json || {};
+        const snapshot = Array.isArray(ctxJson.workflow_snapshot) ? ctxJson.workflow_snapshot : [];
+        const runs = Array.isArray(inst.stage_instances) ? inst.stage_instances : [];
+        const currentStageId = inst.current_stage_id;
+        const stageDef = snapshot.find((s) => s.id === currentStageId) || {};
+        const stageRun = runs.find((r) => r.stage_id === currentStageId && r.status !== 'COMPLETED') || null;
+
+        const tatHours = Number(stageRun?.planned_tat_hours || stageDef?.planned_tat_hours || 0);
+        const explicitPlannedMs = stageRun?.planned_at
+          ? new Date(stageRun.planned_at).getTime()
+          : (stageRun?.planned_deadline ? new Date(stageRun.planned_deadline).getTime() : 0);
+        const stageStartIso = stageRun?.started_at || stageRun?.created_at || inst.started_at;
+        const stageStartMs = stageStartIso ? new Date(stageStartIso).getTime() : 0;
+        const plannedMs = explicitPlannedMs > 0
+          ? explicitPlannedMs
+          : (tatHours > 0 && stageStartMs ? stageStartMs + tatHours * 3600000 : 0);
+        if (!plannedMs) continue;
+
+        const isBreached = nowMs >= plannedMs;
+        const warnMs = Math.min(2 * 3600000, Math.max(1, tatHours) * 0.25 * 3600000);
+        const isWarn = !isBreached && (plannedMs - nowMs) <= warnMs;
+        if (!isBreached && !isWarn) continue;
+
+        const candidateAssignee = stageRun?.assigned_employee_id || stageDef?.assigned_employee_id || ctxJson.started_by || '';
+        const assignedUid = resolveSingleUserId(candidateAssignee, wfTenantId);
+        const recipients = assignedUid && tokenOwnerIds.has(assignedUid)
+          ? [assignedUid]
+          : getTenantAdmins(wfTenantId);
+        if (!recipients.length) continue;
+
+        const wfUrl = buildNotificationUrl('/workplace', {
+          tab: 'tracker',
+          instanceId: inst.id,
+          q: inst.instance_code || ctxJson.reference_no || '',
+          filter: isBreached ? 'overdue' : 'pending'
+        });
+        const stageLabel = stageDef?.stage_name || stageDef?.name || currentStageId || 'Stage';
+
+        for (const uid of recipients) {
+          const eventKey = `wf_sla:${inst.id}:${currentStageId || 'curr'}:${isBreached ? 'breach' : 'warn'}:${todayIST}:${uid}`;
+          const ok = await claimNotificationEventKey(eventKey, {
+            module: 'workplace',
+            userId: uid,
+            title: `${inst.instance_code || 'Workflow'} (${stageLabel})`
+          });
+          if (!ok) continue;
+
+          const r = await sendFcmPushToUsers([uid], {
+            title: isBreached
+              ? `🚨 Workflow SLA Overdue: ${inst.instance_code || stageLabel}`
+              : `⏳ Workflow SLA Due Soon: ${inst.instance_code || stageLabel}`,
+            body: `${stageLabel}${ctxJson.customer_name ? ` • ${ctxJson.customer_name}` : ''} — time par complete karein.`,
+            url: wfUrl,
+            tag: `wf-sla-${inst.id}`,
+            data: { type: isBreached ? 'workflow_sla_breach' : 'workflow_sla_warn', instanceId: String(inst.id), stageId: String(currentStageId || '') }
+          });
+          stats.workflowSlaSent += Number(r?.sent || 0);
+          await finalizeNotificationEventLog(eventKey, r);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[notifications/cron] Workflow SLA sweep warning:', err?.message);
   }
 
   return { success: true, ...stats };

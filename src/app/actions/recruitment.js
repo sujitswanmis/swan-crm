@@ -891,8 +891,10 @@ async function writeCandidate(candForm, userName, writer = null) {
         const hasInterviewOrJoining = Boolean(candForm.interviewer_name || candForm.joining_date || candForm.joining_details);
         if (hasInterviewOrJoining && (res.data?.interviewer_name || userName)) {
           const { resolveApproverUserIds, triggerPushAlert } = await import('@/utils/fcmPushSender');
+          const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
           const posTitle = res.data?.recruitment_positions?.title || 'Candidate';
           const candName = res.data?.name || 'Applicant';
+          const candStage = res.data?.current_stage || 'S02';
           const candTenantId = res.data?.tenant_id || res.data?.tenant_code || res.data?.company || '';
           const candCompany = res.data?.company || '';
           const hrFallbackIds = await resolveApproverUserIds({ tenantId: candTenantId, company: candCompany, department: 'HR' });
@@ -904,10 +906,14 @@ async function writeCandidate(candForm, userName, writer = null) {
             title: candForm.joining_date
               ? `🎉 Joining Scheduled: ${candName}`
               : `👥 Interview Scheduled: ${candName}`,
-            body: `${posTitle} • Status: ${res.data?.candidate_status || res.data?.current_stage || 'Updated'}`,
-            url: '/recruiter',
+            body: `${posTitle} • Status: ${res.data?.candidate_status || candStage || 'Updated'}`,
+            url: buildNotificationUrl('/recruiter', {
+              stage: candStage,
+              candidateId: candForm.id,
+              q: res.data?.candidate_code || candName
+            }),
             tag: `recruiter-${candForm.id}`,
-            data: { type: 'recruiter_update', candidateId: String(candForm.id) }
+            data: { type: 'recruiter_update', candidateId: String(candForm.id), stage: candStage }
           });
         }
       } catch (_) {}
