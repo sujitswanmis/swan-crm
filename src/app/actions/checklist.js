@@ -25,6 +25,20 @@ const HOLIDAYS_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'company_ho
 
 const holidaysCache = new Map();
 
+/**
+ * Normalize template completion mode cleanly while preserving 'INDIVIDUAL' default
+ * for all existing templates and employees.
+ */
+const resolveCompletionMode = (tmpl = {}, scheduleMeta = {}) => {
+  const raw = String(
+    tmpl?.completion_mode ||
+    scheduleMeta?.completion_mode ||
+    tmpl?.schedule_config?.completion_mode ||
+    'INDIVIDUAL'
+  ).trim().toUpperCase();
+  return raw === 'ANY_ONE' ? 'ANY_ONE' : 'INDIVIDUAL';
+};
+
 const getAdminClient = () => {
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -108,6 +122,8 @@ export async function getChecklistTemplates(filter = {}, tenantId = DEFAULT_TENA
           ? Boolean(scheduleMeta.allow_delayed_submission)
           : (t.schedule_config?.allow_delayed_submission !== undefined ? Boolean(t.schedule_config.allow_delayed_submission) : false));
 
+      const completionMode = resolveCompletionMode(t, scheduleMeta);
+
       const scheduleConfig = {
         daily_repetition_count: repCount,
         daily_slots: dailySlots,
@@ -120,6 +136,7 @@ export async function getChecklistTemplates(filter = {}, tenantId = DEFAULT_TENA
         include_holidays: includeHolidays,
         buffer_minutes: bufferMinutes,
         allow_delayed_submission: allowDelayedSubmission,
+        completion_mode: completionMode,
         status: status.toUpperCase()
       };
 
@@ -138,6 +155,7 @@ export async function getChecklistTemplates(filter = {}, tenantId = DEFAULT_TENA
         include_holidays: includeHolidays,
         buffer_minutes: bufferMinutes,
         allow_delayed_submission: allowDelayedSubmission,
+        completion_mode: completionMode,
         schedule_config: scheduleConfig
       };
     });
@@ -174,6 +192,9 @@ export async function saveChecklistTemplate(templateData, tenantId = DEFAULT_TEN
     const includeHolidays = templateData.include_holidays !== undefined ? Boolean(templateData.include_holidays) : false;
     const bufferMinutes = parseInt(templateData.buffer_minutes, 10) || 20;
     const allowDelayedSubmission = Boolean(templateData.allow_delayed_submission);
+    const completionMode = (templateData.assignment_mode === 'SINGLE')
+      ? 'INDIVIDUAL'
+      : resolveCompletionMode(templateData);
 
     const { userDescription } = parseTemplateDescription(templateData.description);
     const scheduleConfig = {
@@ -188,6 +209,7 @@ export async function saveChecklistTemplate(templateData, tenantId = DEFAULT_TEN
       include_holidays: includeHolidays,
       buffer_minutes: bufferMinutes,
       allow_delayed_submission: allowDelayedSubmission,
+      completion_mode: completionMode,
       status: resolvedStatus
     };
 
@@ -280,6 +302,7 @@ export async function saveChecklistTemplate(templateData, tenantId = DEFAULT_TEN
         day_of_month: dayOfMonth,
         include_sundays: includeSundays,
         include_holidays: includeHolidays,
+        completion_mode: completionMode,
         schedule_config: scheduleConfig
       }
     };
@@ -437,6 +460,8 @@ export async function getEmployeeChecklistDashboard({
           ? Boolean(scheduleMeta.allow_delayed_submission)
           : (tmpl.schedule_config?.allow_delayed_submission !== undefined ? Boolean(tmpl.schedule_config.allow_delayed_submission) : false));
 
+      const completionMode = resolveCompletionMode(tmpl, scheduleMeta);
+
       const scheduleConfig = {
         daily_repetition_count: repCount,
         daily_slots: dailySlots,
@@ -445,7 +470,8 @@ export async function getEmployeeChecklistDashboard({
         include_sundays: includeSundays,
         include_holidays: includeHolidays,
         buffer_minutes: bufferMinutes,
-        allow_delayed_submission: allowDelayedSubmission
+        allow_delayed_submission: allowDelayedSubmission,
+        completion_mode: completionMode
       };
 
       return {
@@ -459,6 +485,7 @@ export async function getEmployeeChecklistDashboard({
         include_holidays: includeHolidays,
         buffer_minutes: bufferMinutes,
         allow_delayed_submission: allowDelayedSubmission,
+        completion_mode: completionMode,
         schedule_config: scheduleConfig
       };
     });
@@ -500,6 +527,10 @@ export async function getEmployeeChecklistDashboard({
 
     // 2. Fetch existing submissions for these templates in the current period
     const templateIds = filteredTemplates.map(t => t.id);
+    const sharedTemplateIdSet = new Set(
+      filteredTemplates.filter(t => t.completion_mode === 'ANY_ONE').map(t => t.id)
+    );
+    const hasSharedTemplates = sharedTemplateIdSet.size > 0;
 
     let subQuery = adminClient
       .from('checklist_submissions')
@@ -507,7 +538,9 @@ export async function getEmployeeChecklistDashboard({
       .eq('tenant_id', tenantId)
       .in('template_id', templateIds);
 
-    if (emailClean) {
+    // Only restrict SQL query to current user's email when NO shared ANY_ONE templates exist;
+    // when mixed, filter INDIVIDUAL submissions strictly to current user in memory to keep them private.
+    if (emailClean && !hasSharedTemplates) {
       subQuery = subQuery.eq('employee_email', emailClean);
     }
 
@@ -546,11 +579,35 @@ export async function getEmployeeChecklistDashboard({
     if (subErr) throw subErr;
 
     const submissionMap = new Map();
+    const sharedCandidatesMap = new Map();
+
     (submissions || []).forEach(sub => {
       const key = `${sub.template_id}_${sub.period_key}`;
-      if (!submissionMap.has(key)) {
-        submissionMap.set(key, sub);
+      const subEmail = String(sub.employee_email || '').trim().toLowerCase();
+
+      if (sharedTemplateIdSet.has(sub.template_id)) {
+        if (!sharedCandidatesMap.has(key)) {
+          sharedCandidatesMap.set(key, { ownCompleted: null, anyCompleted: null, ownPartial: null });
+        }
+        const bucket = sharedCandidatesMap.get(key);
+        if (emailClean && subEmail === emailClean) {
+          if (sub.status === 'COMPLETED' && !bucket.ownCompleted) bucket.ownCompleted = sub;
+          else if (sub.status !== 'COMPLETED' && !bucket.ownPartial) bucket.ownPartial = sub;
+        } else if (sub.status === 'COMPLETED' && !bucket.anyCompleted) {
+          bucket.anyCompleted = sub;
+        }
+      } else {
+        // Strict privacy isolation for INDIVIDUAL checklists
+        if (emailClean && subEmail !== emailClean) return;
+        if (!submissionMap.has(key)) {
+          submissionMap.set(key, sub);
+        }
       }
+    });
+
+    sharedCandidatesMap.forEach((bucket, key) => {
+      const chosen = bucket.ownCompleted || bucket.anyCompleted || bucket.ownPartial || null;
+      if (chosen) submissionMap.set(key, chosen);
     });
 
     // 3. Expand templates (e.g. Daily Multi-Slots) and merge with submission state
@@ -582,6 +639,15 @@ export async function getEmployeeChecklistDashboard({
             const isDone = sub && sub.status === 'COMPLETED';
             const status = isDone ? 'COMPLETED' : stats.completedCount > 0 ? 'PARTIAL' : 'PENDING';
             const slotDueTime = slot.due_time || tmpl.due_time || '18:00';
+            const completedByEmail = isDone ? String(sub.employee_email || '').trim().toLowerCase() : null;
+            const completedByName = isDone ? (sub.employee_name || completedByEmail) : null;
+            const isCompletedByTeammate = Boolean(
+              tmpl.completion_mode === 'ANY_ONE' &&
+              isDone &&
+              emailClean &&
+              completedByEmail &&
+              completedByEmail !== emailClean
+            );
 
             const delayInfo = calculateDelayStatus({
               frequency: 'DAILY',
@@ -610,6 +676,10 @@ export async function getEmployeeChecklistDashboard({
               totalSlots: dailySlots.length,
               currentPeriodKey: slotPeriodKey,
               submission: sub,
+              completion_mode: tmpl.completion_mode,
+              completedByEmail,
+              completedByName,
+              isCompletedByTeammate,
               items,
               responses,
               stats,
@@ -630,6 +700,15 @@ export async function getEmployeeChecklistDashboard({
       const stats = calculateChecklistCompletion(items, responses);
       const isDone = sub && sub.status === 'COMPLETED';
       const status = isDone ? 'COMPLETED' : stats.completedCount > 0 ? 'PARTIAL' : 'PENDING';
+      const completedByEmail = isDone ? String(sub.employee_email || '').trim().toLowerCase() : null;
+      const completedByName = isDone ? (sub.employee_name || completedByEmail) : null;
+      const isCompletedByTeammate = Boolean(
+        tmpl.completion_mode === 'ANY_ONE' &&
+        isDone &&
+        emailClean &&
+        completedByEmail &&
+        completedByEmail !== emailClean
+      );
 
       const delayInfo = calculateDelayStatus({
         frequency: tmpl.frequency,
@@ -653,6 +732,10 @@ export async function getEmployeeChecklistDashboard({
         },
         currentPeriodKey: currentKey,
         submission: sub,
+        completion_mode: tmpl.completion_mode,
+        completedByEmail,
+        completedByName,
+        isCompletedByTeammate,
         items,
         responses,
         stats,
@@ -717,6 +800,33 @@ export async function submitChecklistResponse(submissionData, tenantId = DEFAULT
         : (scheduleMeta.allow_delayed_submission !== undefined
           ? Boolean(scheduleMeta.allow_delayed_submission)
           : (tmplDoc.schedule_config?.allow_delayed_submission !== undefined ? Boolean(tmplDoc.schedule_config.allow_delayed_submission) : false));
+      const completionMode = resolveCompletionMode(tmplDoc, scheduleMeta);
+      const resolvedPeriodKey = period_key || getCurrentPeriodKey(tmplDoc.frequency || frequency);
+
+      // Shared pool guard: prevent duplicate completion if a teammate already completed this ANY_ONE slot
+      if (completionMode === 'ANY_ONE') {
+        const { data: existingTeamDone } = await adminClient
+          .from('checklist_submissions')
+          .select('id, employee_name, employee_email, submitted_at')
+          .eq('tenant_id', tenantId)
+          .eq('template_id', template_id)
+          .eq('period_key', resolvedPeriodKey)
+          .eq('status', 'COMPLETED')
+          .neq('employee_email', emailClean)
+          .order('submitted_at', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        if (existingTeamDone) {
+          const doneBy = existingTeamDone.employee_name || existingTeamDone.employee_email || 'a teammate';
+          return {
+            success: false,
+            alreadyCompletedByTeam: true,
+            completedBy: doneBy,
+            error: `✅ Already completed by ${doneBy}! Shared group checklist is already marked complete for this slot.`
+          };
+        }
+      }
 
       let slotDueTime = tmplDoc.due_time || '18:00';
       if (period_key && period_key.includes('_S')) {
@@ -899,9 +1009,11 @@ export async function getChecklistComplianceReport({
       let mYear = 12;
       let qMonth = 3;
       let hMonth = 6;
+      let completionMode = 'INDIVIDUAL';
 
       if (tmpl) {
         const { scheduleMeta } = parseTemplateDescription(tmpl.description);
+        completionMode = resolveCompletionMode(tmpl, scheduleMeta);
         bufferMins = parseInt(tmpl.buffer_minutes || scheduleMeta.buffer_minutes || 20, 10);
         allowDelayed = tmpl.allow_delayed_submission !== undefined
           ? Boolean(tmpl.allow_delayed_submission)
@@ -938,6 +1050,7 @@ export async function getChecklistComplianceReport({
 
       return {
         ...sub,
+        completion_mode: completionMode,
         delayInfo
       };
     });

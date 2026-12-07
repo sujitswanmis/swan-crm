@@ -413,9 +413,13 @@ async function runNotificationCronSweep() {
     ]);
 
     const completedMap = new Set();
+    const sharedCompletedMap = new Set();
     for (const s of subs || []) {
-      if (s?.status === 'COMPLETED' && s.template_id && s.period_key && s.employee_email) {
-        completedMap.add(`${s.template_id}::${s.period_key}::${String(s.employee_email).trim().toLowerCase()}`);
+      if (s?.status === 'COMPLETED' && s.template_id && s.period_key) {
+        sharedCompletedMap.add(`${s.template_id}::${s.period_key}`);
+        if (s.employee_email) {
+          completedMap.add(`${s.template_id}::${s.period_key}::${String(s.employee_email).trim().toLowerCase()}`);
+        }
       }
     }
 
@@ -424,6 +428,7 @@ async function runNotificationCronSweep() {
 
     for (const tmpl of rawTemplates || []) {
       const { scheduleMeta } = parseTemplateDescription(tmpl.description);
+      const completionMode = String(tmpl.completion_mode || scheduleMeta.completion_mode || 'INDIVIDUAL').trim().toUpperCase();
       const includeSundays = tmpl.include_sundays !== undefined ? Boolean(tmpl.include_sundays) : (scheduleMeta.include_sundays !== false);
       const includeHolidays = tmpl.include_holidays !== undefined ? Boolean(tmpl.include_holidays) : Boolean(scheduleMeta.include_holidays);
       if (isSunday && !includeSundays) continue;
@@ -484,6 +489,11 @@ async function runNotificationCronSweep() {
         });
 
         if (delayInfo.isBeforeStart || delayInfo.isExpired || delayInfo.canExecute === false) continue;
+
+        // Shared pool mode: if any teammate has already completed this slot, skip due/overdue notifications for everyone
+        if (completionMode === 'ANY_ONE' && sharedCompletedMap.has(`${tmpl.id}::${slot.periodKey}`)) {
+          continue;
+        }
 
         const tmplTenantId = resolveRecordTenantId(tmpl);
         if (!tmplTenantId) continue;

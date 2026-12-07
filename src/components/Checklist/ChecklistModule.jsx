@@ -447,6 +447,26 @@ export default function ChecklistModule({
 
     const userEmailClean = (userEmail || '').toLowerCase().trim();
 
+    // Shared Pool ('ANY_ONE') template tracking maps
+    const sharedTemplateIds = new Set(
+      (templates || [])
+        .filter(t => t.is_active !== false && String(t.completion_mode || t.schedule_config?.completion_mode || 'INDIVIDUAL').toUpperCase() === 'ANY_ONE')
+        .map(t => t.id)
+    );
+    const sharedCompletedPeriodsByTemplate = new Map();
+    filteredLogs.forEach(l => {
+      if (l.status !== 'COMPLETED' || !l.template_id) return;
+      if (!sharedTemplateIds.has(l.template_id)) return;
+      if (!sharedCompletedPeriodsByTemplate.has(l.template_id)) {
+        sharedCompletedPeriodsByTemplate.set(l.template_id, new Map());
+      }
+      const pMap = sharedCompletedPeriodsByTemplate.get(l.template_id);
+      const pKey = l.period_key || String(l.id);
+      if (!pMap.has(pKey)) {
+        pMap.set(pKey, l);
+      }
+    });
+
     // Calculate number of active calendar days in selected date range for scaling template slots
     let daysCount = 1;
     if (dashboardDatePreset !== 'all' && dashboardStartDate && dashboardEndDate) {
@@ -501,7 +521,23 @@ export default function ChecklistModule({
       const rawEmails = (t.assigned_employee_email || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
       const isAssigned = t.assigned_type === 'ALL' || rawEmails.includes(userEmailClean);
       if (isAssigned) {
-        myAssignedSlots += getTemplateSlotsForPeriod(t);
+        const periodSlots = getTemplateSlotsForPeriod(t);
+        if (sharedTemplateIds.has(t.id)) {
+          const teamCompletedMap = sharedCompletedPeriodsByTemplate.get(t.id);
+          let coveredByTeammate = 0;
+          if (teamCompletedMap) {
+            teamCompletedMap.forEach((log) => {
+              if ((log.employee_email || '').toLowerCase().trim() !== userEmailClean) {
+                coveredByTeammate += 1;
+              }
+            });
+          }
+          const userOwnCompletedForTmpl = myLogs.filter(l => l.template_id === t.id && l.status === 'COMPLETED').length;
+          const remainingRequired = Math.max(0, periodSlots - coveredByTeammate);
+          myAssignedSlots += Math.max(userOwnCompletedForTmpl, remainingRequired);
+        } else {
+          myAssignedSlots += periodSlots;
+        }
       }
     });
 
@@ -588,8 +624,13 @@ export default function ChecklistModule({
           name: cleanName,
           department: dept,
           assigned: 0,
+          sharedUnclaimedMissed: 0,
           completedOnTime: 0,
           completedLate: 0,
+          completedIndividual: 0,
+          completedShared: 0,
+          onTimeIndividual: 0,
+          lateIndividual: 0,
           completed: 0,
           isFromMaster: true
         });
@@ -600,24 +641,38 @@ export default function ChecklistModule({
           name: cleanName,
           department: dept,
           assigned: 0,
+          sharedUnclaimedMissed: 0,
           completedOnTime: 0,
           completedLate: 0,
+          completedIndividual: 0,
+          completedShared: 0,
+          onTimeIndividual: 0,
+          lateIndividual: 0,
           completed: 0,
           isFromMaster: true
         });
       }
     });
 
+    const sharedTemplatesList = [];
+
     // Calculate assigned slots per employee from active templates
     (templates || []).filter(t => t.is_active !== false).forEach(t => {
       const rawEmails = (t.assigned_employee_email || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
       const periodSlots = getTemplateSlotsForPeriod(t);
       const tDept = (t.department && t.department.toLowerCase() !== 'all') ? t.department : '';
+      const isSharedAnyOne = sharedTemplateIds.has(t.id);
+
+      if (isSharedAnyOne) {
+        sharedTemplatesList.push(t);
+      }
 
       if (t.assigned_type === 'ALL') {
-        empMap.forEach((val) => {
-          val.assigned += periodSlots;
-        });
+        if (!isSharedAnyOne) {
+          empMap.forEach((val) => {
+            val.assigned += periodSlots;
+          });
+        }
       } else {
         rawEmails.forEach((e) => {
           const matchedP = findEmployeeRecord(e);
@@ -632,8 +687,13 @@ export default function ChecklistModule({
               name: name,
               department: dept,
               assigned: 0,
+              sharedUnclaimedMissed: 0,
               completedOnTime: 0,
               completedLate: 0,
+              completedIndividual: 0,
+              completedShared: 0,
+              onTimeIndividual: 0,
+              lateIndividual: 0,
               completed: 0,
               isFromMaster: Boolean(matchedP)
             });
@@ -646,7 +706,9 @@ export default function ChecklistModule({
               existing.department = dept;
             }
           }
-          empMap.get(e).assigned += periodSlots;
+          if (!isSharedAnyOne) {
+            empMap.get(e).assigned += periodSlots;
+          }
         });
       }
     });
@@ -671,8 +733,13 @@ export default function ChecklistModule({
           name: resolvedName,
           department: resolvedDept,
           assigned: 0,
+          sharedUnclaimedMissed: 0,
           completedOnTime: 0,
           completedLate: 0,
+          completedIndividual: 0,
+          completedShared: 0,
+          onTimeIndividual: 0,
+          lateIndividual: 0,
           completed: 0,
           isFromMaster: Boolean(matchedP)
         });
@@ -686,37 +753,111 @@ export default function ChecklistModule({
         }
       }
       if (l.status === 'COMPLETED') {
+        const targetEmp = empMap.get(eEmail);
         const isLate = Boolean(l.delayInfo?.isDelayed);
+        const isSharedLog = sharedTemplateIds.has(l.template_id);
+
         if (isLate) {
-          empMap.get(eEmail).completedLate += 1;
+          targetEmp.completedLate += 1;
+          if (!isSharedLog) targetEmp.lateIndividual += 1;
         } else {
-          empMap.get(eEmail).completedOnTime += 1;
+          targetEmp.completedOnTime += 1;
+          if (!isSharedLog) targetEmp.onTimeIndividual += 1;
         }
-        empMap.get(eEmail).completed += 1;
+        if (isSharedLog) targetEmp.completedShared += 1;
+        else targetEmp.completedIndividual += 1;
+        targetEmp.completed += 1;
+      }
+    });
+
+    // Evaluate shared ANY_ONE templates cleanly: 1 pool slot count per template period (no N-times inflation)
+    const teamEmailSet = dashboardScope === 'MY_TEAM'
+      ? new Set([...myReportingTeam.map(m => (m.email || '').toLowerCase().trim()), userEmailClean].filter(Boolean))
+      : null;
+
+    let sharedCompanyAssigned = 0;
+    let sharedCompanyOnTime = 0;
+    let sharedCompanyLate = 0;
+    let sharedCompanyCompleted = 0;
+    const sharedDeptMap = new Map();
+
+    sharedTemplatesList.forEach(t => {
+      let tDept = (t.department && t.department.toLowerCase() !== 'all') ? t.department : 'General';
+      if (!tDept.trim()) tDept = 'General';
+      if (dashboardDeptFilter !== 'ALL' && tDept.toLowerCase() !== dashboardDeptFilter.toLowerCase()) return;
+
+      const rawEmails = (t.assigned_employee_email || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+      if (teamEmailSet && t.assigned_type !== 'ALL') {
+        const hasTeamMember = rawEmails.some(e => teamEmailSet.has(e));
+        if (!hasTeamMember) return;
+      }
+
+      const periodSlots = getTemplateSlotsForPeriod(t);
+      const periodDoneMap = new Map();
+      companyScopeLogs.forEach(l => {
+        if (l.template_id === t.id && l.status === 'COMPLETED') {
+          const pk = l.period_key || String(l.id);
+          if (!periodDoneMap.has(pk)) periodDoneMap.set(pk, l);
+        }
+      });
+
+      const doneLogs = Array.from(periodDoneMap.values());
+      const doneCount = doneLogs.length;
+      const onTimeCount = doneLogs.filter(l => !l.delayInfo?.isDelayed).length;
+      const lateCount = doneLogs.filter(l => Boolean(l.delayInfo?.isDelayed)).length;
+      const effectiveAssigned = Math.max(periodSlots, doneCount);
+      const unclaimedMissed = Math.max(0, effectiveAssigned - doneCount);
+
+      sharedCompanyAssigned += effectiveAssigned;
+      sharedCompanyOnTime += onTimeCount;
+      sharedCompanyLate += lateCount;
+      sharedCompanyCompleted += doneCount;
+
+      if (!sharedDeptMap.has(tDept)) {
+        sharedDeptMap.set(tDept, { totalAssigned: 0, totalCompleted: 0 });
+      }
+      const dEntry = sharedDeptMap.get(tDept);
+      dEntry.totalAssigned += effectiveAssigned;
+      dEntry.totalCompleted += doneCount;
+
+      // Only if NOBODY in the assigned pool completed the shared slots, flag accountable master staff in Leaderboard
+      if (unclaimedMissed > 0) {
+        if (t.assigned_type === 'ALL') {
+          empMap.forEach((val) => {
+            if (val.isFromMaster) val.sharedUnclaimedMissed += unclaimedMissed;
+          });
+        } else {
+          rawEmails.forEach((e) => {
+            const val = empMap.get(e);
+            if (val && val.isFromMaster) val.sharedUnclaimedMissed += unclaimedMissed;
+          });
+        }
       }
     });
 
     // Compute company totals and individual compliance rates
-    let totalCompanyAssigned = 0;
-    let totalCompanyOnTime = 0;
-    let totalCompanyLate = 0;
-    let totalCompanyCompleted = 0;
+    let totalCompanyAssigned = sharedCompanyAssigned;
+    let totalCompanyOnTime = sharedCompanyOnTime;
+    let totalCompanyLate = sharedCompanyLate;
+    let totalCompanyCompleted = sharedCompanyCompleted;
 
     let leaderboard = Array.from(empMap.values())
       .filter(emp => {
         // Exclude unverified/resigned accounts that have 0 submissions in this period
         if (emp.completed === 0 && !emp.isFromMaster) return false;
-        return emp.assigned > 0 || emp.completed > 0;
+        return emp.assigned > 0 || emp.sharedUnclaimedMissed > 0 || emp.completed > 0;
       })
       .map(emp => {
-        const assigned = Math.max(emp.assigned, emp.completed);
+        const assignedIndividual = Math.max(emp.assigned, emp.completedIndividual);
+        const assigned = assignedIndividual + emp.completedShared + emp.sharedUnclaimedMissed;
         const missed = Math.max(0, assigned - emp.completed);
         const complianceRate = assigned > 0 ? Math.round((emp.completed / assigned) * 100) : (emp.completed > 0 ? 100 : 0);
 
-        totalCompanyAssigned += assigned;
-        totalCompanyOnTime += emp.completedOnTime;
-        totalCompanyLate += emp.completedLate;
-        totalCompanyCompleted += emp.completed;
+        // Company totals combine per-employee INDIVIDUAL stats + 1x deduplicated ANY_ONE pool stats
+        totalCompanyAssigned += assignedIndividual;
+        totalCompanyOnTime += emp.onTimeIndividual;
+        totalCompanyLate += emp.lateIndividual;
+        totalCompanyCompleted += emp.completedIndividual;
 
         let rating = 'STAR';
         if (complianceRate >= 90) rating = 'STAR';
@@ -725,6 +866,7 @@ export default function ChecklistModule({
 
         return {
           ...emp,
+          assignedIndividual,
           assigned,
           missed,
           complianceRate,
@@ -749,8 +891,16 @@ export default function ChecklistModule({
         deptGroup.set(dept, { name: dept, totalAssigned: 0, totalCompleted: 0 });
       }
       const entry = deptGroup.get(dept);
-      entry.totalAssigned += emp.assigned;
-      entry.totalCompleted += emp.completed;
+      entry.totalAssigned += emp.assignedIndividual;
+      entry.totalCompleted += emp.completedIndividual;
+    });
+    sharedDeptMap.forEach((sDept, deptName) => {
+      if (!deptGroup.has(deptName)) {
+        deptGroup.set(deptName, { name: deptName, totalAssigned: 0, totalCompleted: 0 });
+      }
+      const entry = deptGroup.get(deptName);
+      entry.totalAssigned += sDept.totalAssigned;
+      entry.totalCompleted += sDept.totalCompleted;
     });
 
     const departmentStats = Array.from(deptGroup.values())
@@ -840,6 +990,7 @@ export default function ChecklistModule({
     category: 'OPERATIONS',
     assignment_mode: 'SINGLE',
     assigned_type: 'EMPLOYEE',
+    completion_mode: 'INDIVIDUAL',
     assigned_employee_email: '',
     assigned_employee_name: '',
     due_time: '18:00',
@@ -1294,6 +1445,10 @@ export default function ChecklistModule({
 
         // Silent background sync - no screen flicker or reload
         loadEmployeeDashboard(dashboardDate, true);
+      } else if (res.alreadyCompletedByTeam) {
+        showNotification(res.error || 'Already completed by a teammate!', false);
+        setExecutingChecklist(null);
+        loadEmployeeDashboard(dashboardDate, true);
       } else {
         const errMsg = res.error || 'Failed to submit checklist';
         setExecutionError(errMsg);
@@ -1367,6 +1522,7 @@ export default function ChecklistModule({
       category: 'OPERATIONS',
       assignment_mode: 'SINGLE',
       assigned_type: 'EMPLOYEE',
+      completion_mode: 'INDIVIDUAL',
       assigned_employee_email: userEmail || '',
       assigned_employee_name: userName || '',
       daily_repetition_count: 1,
@@ -1418,6 +1574,7 @@ export default function ChecklistModule({
     const includeHolidays = tmpl.include_holidays !== undefined ? (tmpl.include_holidays === true || tmpl.include_holidays === 'true') : (scheduleConfig.include_holidays !== undefined ? (scheduleConfig.include_holidays === true || scheduleConfig.include_holidays === 'true') : false);
     const bufferMinutes = parseInt(tmpl.buffer_minutes || scheduleConfig.buffer_minutes, 10) || 20;
     const allowDelayedSubmission = tmpl.allow_delayed_submission !== undefined ? Boolean(tmpl.allow_delayed_submission) : Boolean(scheduleConfig.allow_delayed_submission);
+    const completionMode = String(tmpl.completion_mode || scheduleConfig.completion_mode || 'INDIVIDUAL').toUpperCase() === 'ANY_ONE' ? 'ANY_ONE' : 'INDIVIDUAL';
 
     setTemplateForm({
       id: tmpl.id,
@@ -1428,6 +1585,7 @@ export default function ChecklistModule({
       category: tmpl.category || 'OPERATIONS',
       assignment_mode: assignmentMode,
       assigned_type: tmpl.assigned_type || 'EMPLOYEE',
+      completion_mode: assignmentMode === 'SINGLE' ? 'INDIVIDUAL' : completionMode,
       assigned_employee_email: tmpl.assigned_employee_email || '',
       assigned_employee_name: tmpl.assigned_employee_name || '',
       daily_repetition_count: repCount,
@@ -1509,6 +1667,7 @@ export default function ChecklistModule({
     const includeHolidays = tmpl.include_holidays !== undefined ? (tmpl.include_holidays === true || tmpl.include_holidays === 'true') : (scheduleConfig.include_holidays !== undefined ? (scheduleConfig.include_holidays === true || scheduleConfig.include_holidays === 'true') : false);
     const bufferMinutes = parseInt(tmpl.buffer_minutes || scheduleConfig.buffer_minutes, 10) || 20;
     const allowDelayedSubmission = tmpl.allow_delayed_submission !== undefined ? Boolean(tmpl.allow_delayed_submission) : Boolean(scheduleConfig.allow_delayed_submission);
+    const completionMode = String(tmpl.completion_mode || scheduleConfig.completion_mode || 'INDIVIDUAL').toUpperCase() === 'ANY_ONE' ? 'ANY_ONE' : 'INDIVIDUAL';
 
     setTemplateForm({
       title: `${tmpl.title} (Copy)`,
@@ -1518,6 +1677,7 @@ export default function ChecklistModule({
       category: tmpl.category || 'OPERATIONS',
       assignment_mode: assignmentMode,
       assigned_type: tmpl.assigned_type || 'EMPLOYEE',
+      completion_mode: assignmentMode === 'SINGLE' ? 'INDIVIDUAL' : completionMode,
       assigned_employee_email: tmpl.assigned_employee_email || '',
       assigned_employee_name: tmpl.assigned_employee_name || '',
       daily_repetition_count: repCount,
@@ -3295,6 +3455,19 @@ export default function ChecklistModule({
                             }}>
                               {freqMeta.icon} {tmpl.frequency}
                             </span>
+                            {(tmpl.completion_mode === 'ANY_ONE' || item.completion_mode === 'ANY_ONE') && (
+                              <span style={{
+                                background: '#ccfbf1',
+                                color: '#0f766e',
+                                border: '1px solid #99f6e4',
+                                padding: '0.2rem 0.5rem',
+                                borderRadius: '6px',
+                                fontSize: '0.7rem',
+                                fontWeight: 800
+                              }} title="Assigned logon me se koi bhi 1 complete karega to sabke liye complete ho jayegi">
+                                🤝 Any 1 Completes
+                              </span>
+                            )}
                             <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
                               {tmpl.department}
                             </span>
@@ -3312,7 +3485,9 @@ export default function ChecklistModule({
                                 fontSize: '0.75rem',
                                 fontWeight: 700
                               }}>
-                                {isDelayedCompleted ? `⚠️ Done (${delayInfo.delayText || 'Delayed'})` : '✓ Completed (On Time)'}
+                                {item.isCompletedByTeammate
+                                  ? (isDelayedCompleted ? `⚠️ Done by ${item.completedByName}` : `✓ Completed by ${item.completedByName}`)
+                                  : (isDelayedCompleted ? `⚠️ Done (${delayInfo.delayText || 'Delayed'})` : '✓ Completed (On Time)')}
                               </span>
                             ) : isLocked ? (
                               <span style={{
@@ -3473,7 +3648,7 @@ export default function ChecklistModule({
                         >
                           {isCompleted ? (
                             <>
-                              <Lock size={16} /> View Submitted Checklist (Locked)
+                              <Lock size={16} /> {item.isCompletedByTeammate ? `View Completed by ${item.completedByName} (Locked)` : 'View Submitted Checklist (Locked)'}
                             </>
                           ) : isLocked ? (
                             <>
@@ -3594,6 +3769,20 @@ export default function ChecklistModule({
                                 }}>
                                   {freqMeta.icon} {tmpl.frequency}
                                 </span>
+                                {(tmpl.completion_mode === 'ANY_ONE' || item.completion_mode === 'ANY_ONE') && (
+                                  <span style={{
+                                    background: '#ccfbf1',
+                                    color: '#0f766e',
+                                    border: '1px solid #99f6e4',
+                                    padding: '0.15rem 0.4rem',
+                                    borderRadius: '5px',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 800,
+                                    whiteSpace: 'nowrap'
+                                  }}>
+                                    🤝 Any 1 Completes
+                                  </span>
+                                )}
                                 <span style={{ fontSize: '0.78rem', color: '#64748b', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>{tmpl.department}</span>
                               </div>
                             </td>
@@ -3659,6 +3848,11 @@ export default function ChecklistModule({
                                   }}>
                                     {isDelayedCompleted ? `⚠️ Done (Delayed)` : '✓ Completed (On Time)'}
                                   </span>
+                                  {item.isCompletedByTeammate && item.completedByName && (
+                                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0f766e' }}>
+                                      🤝 by {item.completedByName}
+                                    </span>
+                                  )}
                                 </div>
                               ) : isLocked ? (
                                 <span style={{
@@ -3774,7 +3968,7 @@ export default function ChecklistModule({
                               >
                                 {isCompleted ? (
                                   <>
-                                    <Lock size={13} /> View (Locked)
+                                    <Lock size={13} /> {item.isCompletedByTeammate ? `View (${item.completedByName})` : 'View (Locked)'}
                                   </>
                                 ) : isLocked ? (
                                   <>
@@ -4058,6 +4252,11 @@ export default function ChecklistModule({
                               {Boolean(tmpl.allow_delayed_submission || tmpl.schedule_config?.allow_delayed_submission) && (
                                 <span style={{ fontSize: '0.68rem', background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }}>
                                   ⚠️ Delay OK
+                                </span>
+                              )}
+                              {String(tmpl.completion_mode || tmpl.schedule_config?.completion_mode || '').toUpperCase() === 'ANY_ONE' && (
+                                <span style={{ fontSize: '0.68rem', background: '#ccfbf1', color: '#0f766e', border: '1px solid #99f6e4', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }} title="Any 1 employee from assigned group completes for everyone">
+                                  🤝 Any 1 Completes
                                 </span>
                               )}
                             </div>
@@ -4668,18 +4867,32 @@ export default function ChecklistModule({
                         </td>
                         <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary, #0f172a)', wordBreak: 'break-word', lineHeight: 1.3 }}>{log.template_title}</div>
-                          <span style={{
-                            fontSize: '0.72rem',
-                            color: '#0284c7',
-                            background: '#e0f2fe',
-                            padding: '0.15rem 0.45rem',
-                            borderRadius: '4px',
-                            fontWeight: 700,
-                            display: 'inline-block',
-                            marginTop: '0.2rem'
-                          }}>
-                            {log.frequency}
-                          </span>
+                          <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.2rem' }}>
+                            <span style={{
+                              fontSize: '0.72rem',
+                              color: '#0284c7',
+                              background: '#e0f2fe',
+                              padding: '0.15rem 0.45rem',
+                              borderRadius: '4px',
+                              fontWeight: 700,
+                              display: 'inline-block'
+                            }}>
+                              {log.frequency}
+                            </span>
+                            {log.completion_mode === 'ANY_ONE' && (
+                              <span style={{
+                                fontSize: '0.68rem',
+                                color: '#0f766e',
+                                background: '#ccfbf1',
+                                border: '1px solid #99f6e4',
+                                padding: '0.12rem 0.4rem',
+                                borderRadius: '4px',
+                                fontWeight: 700
+                              }}>
+                                🤝 Shared (Any 1)
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
                           {humanPeriod}
@@ -4886,7 +5099,12 @@ export default function ChecklistModule({
                     }}>
                       <Lock size={18} style={{ flexShrink: 0 }} />
                       <div>
-                        <strong>🔒 Checklist Submitted & Locked:</strong> This checklist was submitted on{' '}
+                        <strong>
+                          {executingChecklist.isCompletedByTeammate
+                            ? `🤝 Shared Team Checklist Completed by ${executingChecklist.completedByName}:`
+                            : '🔒 Checklist Submitted & Locked:'}
+                        </strong>{' '}
+                        This checklist was submitted on{' '}
                         <strong>{executingChecklist.submission?.submitted_at ? new Date(executingChecklist.submission.submitted_at).toLocaleString('en-IN') : 'Completed'}</strong>.
                         It is locked in View-Only mode and cannot be edited.
                       </div>
@@ -6039,6 +6257,7 @@ export default function ChecklistModule({
                         ...prev,
                         assignment_mode: 'SINGLE',
                         assigned_type: 'EMPLOYEE',
+                        completion_mode: 'INDIVIDUAL',
                         assigned_employee_email: (prev.assigned_employee_email || '').split(',')[0] || userEmail || ''
                       }))}
                       style={{
@@ -6141,16 +6360,67 @@ export default function ChecklistModule({
                         }));
                       }}
                     />
-                    <div style={{ fontSize: '0.75rem', color: '#2563eb', marginTop: '4px' }}>
-                      🔒 <strong>Private & Isolated:</strong> Each selected employee gets their own private checklist instance. They cannot see other employees' responses.
-                    </div>
                   </div>
                 )}
 
                 {templateForm.assignment_mode === 'ALL' && (
                   <div style={{ padding: '0.6rem 0.85rem', background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '8px', fontSize: '0.85rem', color: '#6d28d9', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <span>🏢</span>
-                    <span><strong>Company-Wide Assignment:</strong> Every employee in the company will receive their own individual checklist card. Responses remain strictly private to each employee.</span>
+                    <span><strong>Company-Wide Assignment:</strong> Every employee in the company is included in this checklist schedule.</span>
+                  </div>
+                )}
+
+                {(templateForm.assignment_mode === 'MULTI' || templateForm.assignment_mode === 'ALL') && (
+                  <div style={{
+                    background: templateForm.completion_mode === 'ANY_ONE' ? '#f0fdfa' : '#eff6ff',
+                    border: templateForm.completion_mode === 'ANY_ONE' ? '1.5px solid #5eead4' : '1px solid #bfdbfe',
+                    borderRadius: '8px',
+                    padding: '0.75rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem'
+                  }}>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: templateForm.completion_mode === 'ANY_ONE' ? '#0f766e' : '#1e40af', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <span>🎯 Completion Rule (Group me kaise complete ho?)</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => setTemplateForm(prev => ({ ...prev, completion_mode: 'INDIVIDUAL' }))}
+                        style={{
+                          textAlign: 'left',
+                          padding: '0.55rem 0.75rem',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          border: templateForm.completion_mode !== 'ANY_ONE' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                          background: templateForm.completion_mode !== 'ANY_ONE' ? '#ffffff' : 'rgba(255,255,255,0.7)',
+                          color: templateForm.completion_mode !== 'ANY_ONE' ? '#1e3a8a' : '#475569'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.8rem', fontWeight: 800 }}>🔒 Everyone Separately (Default)</div>
+                        <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.15rem' }}>
+                          Har selected employee ko apni-apni checklist alag se submit karni hogi.
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTemplateForm(prev => ({ ...prev, completion_mode: 'ANY_ONE' }))}
+                        style={{
+                          textAlign: 'left',
+                          padding: '0.55rem 0.75rem',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          border: templateForm.completion_mode === 'ANY_ONE' ? '2px solid #0d9488' : '1px solid #cbd5e1',
+                          background: templateForm.completion_mode === 'ANY_ONE' ? '#ffffff' : 'rgba(255,255,255,0.7)',
+                          color: templateForm.completion_mode === 'ANY_ONE' ? '#134e4a' : '#475569'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.8rem', fontWeight: 800 }}>🤝 Anyone Completes = Done for All</div>
+                        <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.15rem' }}>
+                          Assigned logon me se koi 1 bhi complete karega to sabke liye complete ho jayegi.
+                        </div>
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

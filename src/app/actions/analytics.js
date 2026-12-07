@@ -409,14 +409,20 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
 
       // Expand slot definitions
       const templateSlots = [];
+      const sharedTemplateIds = new Set();
       tmpls.forEach(t => {
         let dailySlots = [];
+        let completionMode = 'INDIVIDUAL';
         if (t.description) {
           const m = t.description.match(/<!--__SWAN_SCHEDULE_META__(.*?)__END_META__-->/s);
           if (m && m[1]) {
             try {
               const meta = JSON.parse(m[1]);
               if (Array.isArray(meta.daily_slots) && meta.daily_slots.length > 0) dailySlots = meta.daily_slots;
+              if (String(meta.completion_mode || '').trim().toUpperCase() === 'ANY_ONE') {
+                completionMode = 'ANY_ONE';
+                sharedTemplateIds.add(t.id);
+              }
             } catch {}
           }
         }
@@ -437,19 +443,32 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
             department: t.department || 'General',
             assigned_type: t.assigned_type || 'ALL',
             assigned_employee_email: t.assigned_employee_email || '',
+            completion_mode: completionMode,
             due_time: dueTime,
             status: subs.some(sub => sub.template_id === t.id) ? 'COMPLETED' : 'PENDING'
           });
         });
       });
 
-      const totalCompletedSubs = subs.filter(s => s.status === 'COMPLETED').length;
+      const sharedDoneSeen = new Set();
+      const totalCompletedSubs = subs.filter(s => {
+        if (s.status !== 'COMPLETED') return false;
+        if (sharedTemplateIds.has(s.template_id)) {
+          const key = `${s.template_id}::${s.period_key || s.id}`;
+          if (sharedDoneSeen.has(key)) return false;
+          sharedDoneSeen.add(key);
+        }
+        return true;
+      }).length;
       const totalSlots = templateSlots.length;
       
       // Calculate realistic total expected slots based on template assignment scopes
       let expectedTotalSubs = 0;
       templateSlots.forEach(slot => {
-        if (slot.assigned_type === 'SPECIFIC' && slot.assigned_employee_email) {
+        if (slot.completion_mode === 'ANY_ONE') {
+          // Shared team pool slot: expected 1 completion per slot regardless of team size
+          expectedTotalSubs += 1;
+        } else if (slot.assigned_type === 'SPECIFIC' && slot.assigned_employee_email) {
           const count = slot.assigned_employee_email.split(',').filter(Boolean).length;
           expectedTotalSubs += Math.max(1, count);
         } else {

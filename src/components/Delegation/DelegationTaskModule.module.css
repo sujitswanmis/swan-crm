@@ -175,17 +175,20 @@
   color: var(--delegation-muted);
 }
 
-:is(.filterBar, .leaderboardControls) .searchField input[type] {
+:is(.filterBar, .leaderboardControls) .searchField input[type],
+:is(.filterBar, .leaderboardControls) .searchField input[type]:focus,
+:is(.filterBar, .leaderboardControls) .searchField input[type]:focus-visible {
   inline-size: 100%;
   min-inline-size: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
   color: var(--delegation-ink);
   font: inherit;
-  outline: none;
-  box-shadow: none;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .dateField,
@@ -251,8 +254,8 @@
 }
 
 .navigation :focus-visible,
-.filterBar :focus-visible,
-.leaderboardControls :focus-visible,
+.filterBar :focus-visible:not(.searchField input),
+.leaderboardControls :focus-visible:not(.searchField input),
 .searchField:focus-within {
   outline: 2px solid var(--delegation-accent-ink);
   outline-offset: 2px;

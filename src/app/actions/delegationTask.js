@@ -296,13 +296,20 @@ export async function getDelegatedTasks({
   status = 'ALL',
   priority = 'ALL',
   search = '',
-  tenantId = null
+  tenantId = null,
+  since = null,
+  includeActiveIds = false
 } = {}) {
   const isAllTenants = String(tenantId || '').toUpperCase() === 'ALL';
   const resolvedTenantUuid = isAllTenants ? null : await resolveDbTenantUuid(tenantId || DEFAULT_TENANT_ID);
   const adminClient = getAdminClient();
   const emailClean = (userEmail || '').trim().toLowerCase();
   const teamEmailsClean = (teamMemberEmails || []).map(e => (e || '').trim().toLowerCase()).filter(Boolean);
+  const parsedSince = since ? Date.parse(since) : NaN;
+  const deltaIso = Number.isFinite(parsedSince)
+    ? new Date(Math.max(0, parsedSince - 2 * 60 * 1000)).toISOString()
+    : null;
+  const serverCursor = new Date().toISOString();
 
   try {
     let query = adminClient
@@ -310,14 +317,21 @@ export async function getDelegatedTasks({
       .select('*')
       .order('deadline', { ascending: true });
 
+    let idQuery = (deltaIso && includeActiveIds)
+      ? adminClient.from('delegation_tasks').select('id')
+      : null;
+
     if (!isAllTenants && resolvedTenantUuid) {
       query = query.eq('tenant_id', resolvedTenantUuid);
+      if (idQuery) idQuery = idQuery.eq('tenant_id', resolvedTenantUuid);
     }
 
     if (viewType === 'to_me' && emailClean) {
       query = query.ilike('assigned_to_email', emailClean);
+      if (idQuery) idQuery = idQuery.ilike('assigned_to_email', emailClean);
     } else if (viewType === 'by_me' && emailClean) {
       query = query.ilike('delegated_by_email', emailClean);
+      if (idQuery) idQuery = idQuery.ilike('delegated_by_email', emailClean);
     }
 
     const upperStatusFilter = status ? String(status).trim().toUpperCase() : 'ALL';
@@ -329,10 +343,23 @@ export async function getDelegatedTasks({
       query = query.in('priority', getDelegationPriorityFilterValues(priority));
     }
 
-    const { data, error } = await query;
+    if (deltaIso) {
+      query = query.or(`updated_at.gte.${deltaIso},created_at.gte.${deltaIso}`);
+    }
+
+    const [{ data, error }, idResult] = await Promise.all([
+      query,
+      idQuery ? idQuery : Promise.resolve({ data: null, error: null })
+    ]);
     if (error) throw error;
+    if (idResult?.error) {
+      console.warn('Delta ID check failed, skipping prune:', idResult.error.message);
+    }
 
     let tasks = data || [];
+    const allIds = Array.isArray(idResult?.data)
+      ? idResult.data.map(r => String(r.id))
+      : null;
 
     // If viewing team tasks specifically (for Primary/Secondary reporting managers and HODs)
     if (viewType === 'team' && teamEmailsClean.length > 0) {
@@ -349,11 +376,11 @@ export async function getDelegatedTasks({
       return 'TNT00002';
     };
 
-    // Calculate overdue status dynamically
+    // Calculate overdue status dynamically (exclude completed, cancelled, and already-submitted tasks)
     const now = new Date();
     tasks = tasks.map(t => {
-      const isPastDeadline = new Date(t.deadline) < now;
-      const isClosed = ['COMPLETED', 'CANCELLED'].includes(t.status);
+      const isPastDeadline = t.deadline ? new Date(t.deadline) < now : false;
+      const isClosed = ['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase());
       const isOverdue = !isClosed && isPastDeadline;
       return {
         ...t,
@@ -378,10 +405,16 @@ export async function getDelegatedTasks({
       );
     }
 
-    return { success: true, data: tasks };
+    return {
+      success: true,
+      data: tasks,
+      isDelta: Boolean(deltaIso),
+      allIds,
+      serverCursor
+    };
   } catch (err) {
     console.warn('Error fetching delegation tasks from Supabase:', err.message);
-    return { success: true, data: [] };
+    return { success: true, data: [], isDelta: false, allIds: null, serverCursor };
   }
 }
 
@@ -502,7 +535,9 @@ export async function updateTaskStatus({
             task_title: data?.title || '',
             task_code: data?.task_code || String(taskId),
             stage: delegationStage,
-            due_date: data?.due_date || '',
+            due_date: data?.deadline
+              ? new Date(data.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
+              : '',
             delegated_by: data?.delegated_by_name || user?.name || ''
           }
         });
@@ -526,9 +561,25 @@ export async function verifyAndCompleteTask({
   tenantId = await resolveDbTenantUuid(tenantId);
   const adminClient = getAdminClient();
   try {
+    const { data: existing, error: fetchErr } = await adminClient
+      .from('delegation_tasks')
+      .select('id, status, title, task_code')
+      .eq('id', taskId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+    if (!existing) {
+      return { success: false, error: 'Task not found.' };
+    }
+    if (['COMPLETED', 'CANCELLED'].includes(String(existing.status || '').toUpperCase())) {
+      return { success: false, error: `Task is already ${String(existing.status).toLowerCase()}.`, alreadyClosed: true };
+    }
+
+    const parsedRating = Math.min(5, Math.max(1, parseInt(rating, 10) || 5));
     const updatePayload = {
       status: 'COMPLETED',
-      rating: parseInt(rating, 10) || 5,
+      rating: parsedRating,
       feedback_remarks: feedbackRemarks,
       completed_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
@@ -549,8 +600,8 @@ export async function verifyAndCompleteTask({
       actorName: user.name || 'Delegator',
       actorEmail: user.email || '',
       activityType: 'VERIFIED',
-      message: `Task approved and closed with ${rating}★ rating. Feedback: "${feedbackRemarks || 'Excellent work'}"`,
-      metadata: { rating, feedbackRemarks },
+      message: `Task approved and closed with ${parsedRating}★ rating. Feedback: "${feedbackRemarks || 'Excellent work'}"`,
+      metadata: { rating: parsedRating, feedbackRemarks },
       tenantId
     });
 
@@ -628,6 +679,21 @@ export async function reopenTask({
   tenantId = await resolveDbTenantUuid(tenantId);
   const adminClient = getAdminClient();
   try {
+    const { data: existing, error: fetchErr } = await adminClient
+      .from('delegation_tasks')
+      .select('id, status')
+      .eq('id', taskId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+    if (!existing) {
+      return { success: false, error: 'Task not found.' };
+    }
+    if (String(existing.status || '').toUpperCase() === 'CANCELLED') {
+      return { success: false, error: 'Cancelled tasks cannot be reopened.' };
+    }
+
     const updatePayload = {
       status: 'REOPENED',
       feedback_remarks: remarks,
@@ -653,7 +719,7 @@ export async function reopenTask({
       actorName: user.name || 'Delegator',
       actorEmail: user.email || '',
       activityType: 'REOPENED',
-      message: `Task reopened by delegator. Reason: "${remarks}". ${newDeadline ? `New Deadline: ${new Date(newDeadline).toLocaleString('en-IN')}` : ''}`,
+      message: `Task reopened by delegator. Reason: "${remarks}". ${newDeadline ? `New Deadline: ${new Date(newDeadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST` : ''}`,
       metadata: { remarks, newDeadline },
       tenantId
     });
@@ -896,12 +962,12 @@ export async function getDelegationAnalytics(userEmail = '', tenantId = DEFAULT_
       assignedInProgress: myAssigned.filter(t => t.status === 'IN_PROGRESS').length,
       assignedSubmitted: myAssigned.filter(t => t.status === 'SUBMITTED').length,
       assignedCompleted: myAssigned.filter(t => t.status === 'COMPLETED').length,
-      assignedOverdue: myAssigned.filter(t => !['COMPLETED', 'CANCELLED'].includes(t.status) && new Date(t.deadline) < now).length,
+      assignedOverdue: myAssigned.filter(t => !['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) && t.deadline && new Date(t.deadline) < now).length,
 
       delegatedTotal: myDelegated.length,
       delegatedPendingReview: myDelegated.filter(t => t.status === 'SUBMITTED').length,
       delegatedCompleted: myDelegated.filter(t => t.status === 'COMPLETED').length,
-      delegatedOverdue: myDelegated.filter(t => !['COMPLETED', 'CANCELLED'].includes(t.status) && new Date(t.deadline) < now).length,
+      delegatedOverdue: myDelegated.filter(t => !['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) && t.deadline && new Date(t.deadline) < now).length,
     };
 
     return { success: true, stats };
@@ -1001,5 +1067,376 @@ export async function addTenantCustomDelegationCategory(
   } catch (err) {
     console.warn('Error saving custom delegation category:', err.message);
     return { success: false, error: err.message };
+  }
+}
+
+// ==========================================
+// 6. TASK LIFECYCLE: EDIT, REASSIGN, CANCEL, REMIND & ATTACHMENTS
+// ==========================================
+
+export async function updateDelegationTaskDetails({
+  taskId,
+  updates = {},
+  user = {},
+  tenantId = DEFAULT_TENANT_ID
+}) {
+  tenantId = await resolveDbTenantUuid(tenantId);
+  const adminClient = getAdminClient();
+  try {
+    const { data: existing, error: fetchErr } = await adminClient
+      .from('delegation_tasks')
+      .select('*')
+      .eq('id', taskId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+    if (!existing) return { success: false, error: 'Task not found.' };
+    if (['COMPLETED', 'CANCELLED'].includes(String(existing.status || '').toUpperCase())) {
+      return { success: false, error: `Cannot edit a ${String(existing.status).toLowerCase()} task.` };
+    }
+
+    const cleanTitle = typeof updates.title === 'string' ? updates.title.trim() : existing.title;
+    if (!cleanTitle) {
+      return { success: false, error: 'Task title cannot be empty.' };
+    }
+
+    const nextPriority = updates.priority ? normalizeDelegationPriority(updates.priority) : existing.priority;
+    const nextCategory = typeof updates.category === 'string' && updates.category.trim()
+      ? updates.category.trim()
+      : existing.category;
+    const nextAssignedEmail = typeof updates.assigned_to_email === 'string' && updates.assigned_to_email.trim()
+      ? updates.assigned_to_email.trim().toLowerCase()
+      : (existing.assigned_to_email || '').trim().toLowerCase();
+    const nextAssignedName = typeof updates.assigned_to_name === 'string' && updates.assigned_to_name.trim()
+      ? updates.assigned_to_name.trim()
+      : existing.assigned_to_name;
+    const nextAssignedDept = typeof updates.assigned_to_department === 'string' && updates.assigned_to_department.trim()
+      ? updates.assigned_to_department.trim()
+      : (existing.assigned_to_department || 'General');
+    const nextDeadline = updates.deadline || existing.deadline;
+    const nextSubtasks = Array.isArray(updates.subtasks) ? updates.subtasks : existing.subtasks;
+    const nextAttachments = Array.isArray(updates.attachments) ? updates.attachments : existing.attachments;
+
+    const updatePayload = {
+      title: cleanTitle,
+      description: typeof updates.description === 'string' ? updates.description : existing.description,
+      priority: nextPriority,
+      category: nextCategory || DEFAULT_DELEGATION_CATEGORY,
+      assigned_to_id: updates.assigned_to_id !== undefined ? (updates.assigned_to_id || null) : existing.assigned_to_id,
+      assigned_to_name: nextAssignedName,
+      assigned_to_email: nextAssignedEmail,
+      assigned_to_department: nextAssignedDept,
+      deadline: nextDeadline,
+      subtasks: nextSubtasks,
+      attachments: nextAttachments,
+      updated_at: new Date().toISOString()
+    };
+
+    const { data, error } = await adminClient
+      .from('delegation_tasks')
+      .update(updatePayload)
+      .eq('id', taskId)
+      .eq('tenant_id', tenantId)
+      .select()
+      .single();
+
+    if (error) {
+      if (isDelegationPriorityConstraintError(error)) {
+        throw new Error(
+          'Priority P1-P5 database setup pending: Please apply migrations/63_delegation_priority_p1_p5_and_task_code_seq.sql in Supabase SQL Editor.'
+        );
+      }
+      throw error;
+    }
+
+    if (nextCategory && !ALL_DELEGATION_CATEGORIES.some(c => c.toLowerCase() === nextCategory.toLowerCase())) {
+      try {
+        await addTenantCustomDelegationCategory({
+          categoryName: nextCategory,
+          createdByName: user?.name || existing.delegated_by_name,
+          createdByEmail: user?.email || existing.delegated_by_email
+        }, tenantId);
+      } catch (_) {}
+    }
+
+    const oldAssigneeEmail = String(existing.assigned_to_email || '').trim().toLowerCase();
+    const isReassigned = Boolean(nextAssignedEmail && nextAssignedEmail !== oldAssigneeEmail);
+    const changedParts = [];
+    if (cleanTitle !== existing.title) changedParts.push('title');
+    if (nextPriority !== existing.priority) changedParts.push(`priority → ${getDelegationPriorityMeta(nextPriority).label}`);
+    if (nextCategory !== existing.category) changedParts.push(`category → ${nextCategory}`);
+    if (nextDeadline !== existing.deadline) {
+      changedParts.push(`deadline → ${new Date(nextDeadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })} IST`);
+    }
+    if (isReassigned) {
+      changedParts.push(`reassigned to ${nextAssignedName}`);
+    }
+
+    await logTaskActivity({
+      taskId,
+      actorName: user?.name || 'Delegator',
+      actorEmail: user?.email || '',
+      activityType: isReassigned ? 'REASSIGNED' : 'UPDATED',
+      message: changedParts.length > 0
+        ? `Task updated (${changedParts.join(', ')}).`
+        : 'Task details & checkpoints updated.',
+      metadata: { isReassigned, previousAssignee: existing.assigned_to_email, nextAssignee: nextAssignedEmail },
+      tenantId
+    });
+
+    try {
+      await logAuditAction({
+        action: isReassigned ? 'Reassign Delegation Task' : 'Edit Delegation Task',
+        target: `${isReassigned ? 'Reassigned' : 'Updated'} delegation "${cleanTitle}" (${data?.task_code || ''})`,
+        userEmail: user?.email,
+        userName: user?.name
+      });
+    } catch (_) {}
+
+    if (isReassigned && nextAssignedEmail) {
+      try {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
+        const prioMeta = getDelegationPriorityMeta(nextPriority);
+        await triggerPushAlert({
+          userIds: updatePayload.assigned_to_id ? [updatePayload.assigned_to_id] : [],
+          emails: [nextAssignedEmail],
+          names: nextAssignedName ? [nextAssignedName] : [],
+          excludeEmails: user?.email && String(user.email).trim().toLowerCase() !== nextAssignedEmail ? [user.email] : [],
+          tenantId,
+          title: `🔁 Task Reassigned (${data?.task_code || ''}): ${cleanTitle}`,
+          body: `By ${user?.name || existing.delegated_by_name} • ${prioMeta.icon} ${prioMeta.label}`,
+          url: buildNotificationUrl('/delegation', {
+            tab: 'to_me',
+            taskId,
+            q: data?.task_code || ''
+          }),
+          tag: `delegation-reassign-${taskId}`,
+          data: { type: 'delegation_reassigned', taskId: String(taskId) }
+        });
+      } catch (_) {}
+    }
+
+    return { success: true, data };
+  } catch (err) {
+    console.error('Error updating delegation task details:', err.message);
+    return { success: false, error: err.message };
+  }
+}
+
+export async function cancelDelegationTask({
+  taskId,
+  reason = '',
+  user = {},
+  tenantId = DEFAULT_TENANT_ID
+}) {
+  tenantId = await resolveDbTenantUuid(tenantId);
+  const adminClient = getAdminClient();
+  try {
+    const { data: existing, error: fetchErr } = await adminClient
+      .from('delegation_tasks')
+      .select('*')
+      .eq('id', taskId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+    if (!existing) return { success: false, error: 'Task not found.' };
+    if (['COMPLETED', 'CANCELLED'].includes(String(existing.status || '').toUpperCase())) {
+      return { success: false, error: `Task is already ${String(existing.status).toLowerCase()}.` };
+    }
+
+    const cleanReason = String(reason || '').trim() || 'Cancelled by delegator';
+    const { data, error } = await adminClient
+      .from('delegation_tasks')
+      .update({
+        status: 'CANCELLED',
+        feedback_remarks: cleanReason,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', taskId)
+      .eq('tenant_id', tenantId)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    await logTaskActivity({
+      taskId,
+      actorName: user?.name || 'Delegator',
+      actorEmail: user?.email || '',
+      activityType: 'CANCELLED',
+      message: `Task cancelled. Reason: "${cleanReason}"`,
+      metadata: { reason: cleanReason },
+      tenantId
+    });
+
+    try {
+      await logAuditAction({
+        action: 'Cancel Delegation Task',
+        target: `Cancelled delegation "${data?.title || taskId}" (${data?.task_code || ''})`,
+        userEmail: user?.email,
+        userName: user?.name
+      });
+    } catch (_) {}
+
+    try {
+      if (data?.assigned_to_email) {
+        const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+        const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
+        const isSelf = user?.email && String(data.assigned_to_email).trim().toLowerCase() === String(user.email).trim().toLowerCase();
+        await triggerPushAlert({
+          userIds: data?.assigned_to_id ? [data.assigned_to_id] : [],
+          emails: [data.assigned_to_email],
+          names: data?.assigned_to_name ? [data.assigned_to_name] : [],
+          excludeEmails: !isSelf && user?.email ? [user.email] : [],
+          tenantId,
+          title: `🚫 Task Cancelled (${data?.task_code || ''}): ${data?.title || 'Task'}`,
+          body: cleanReason,
+          url: buildNotificationUrl('/delegation', {
+            tab: 'to_me',
+            taskId,
+            q: data?.task_code || ''
+          }),
+          tag: `delegation-cancel-${taskId}`,
+          data: { type: 'delegation_cancelled', taskId: String(taskId) }
+        });
+      }
+    } catch (_) {}
+
+    return { success: true, data };
+  } catch (err) {
+    console.error('Error cancelling delegation task:', err.message);
+    return { success: false, error: err.message };
+  }
+}
+
+export async function sendDelegationReminder({
+  taskId,
+  customNote = '',
+  user = {},
+  tenantId = DEFAULT_TENANT_ID
+}) {
+  tenantId = await resolveDbTenantUuid(tenantId);
+  const adminClient = getAdminClient();
+  try {
+    const { data: taskRow, error: fetchErr } = await adminClient
+      .from('delegation_tasks')
+      .select('*')
+      .eq('id', taskId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+    if (!taskRow) return { success: false, error: 'Task not found.' };
+    if (['COMPLETED', 'CANCELLED'].includes(String(taskRow.status || '').toUpperCase())) {
+      return { success: false, error: 'Cannot send reminder for a closed task.' };
+    }
+    if (!taskRow.assigned_to_email) {
+      return { success: false, error: 'No assignee email found on this task.' };
+    }
+
+    const istDue = taskRow.deadline
+      ? new Date(taskRow.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
+      : '';
+    const noteClean = String(customNote || '').trim();
+
+    await logTaskActivity({
+      taskId,
+      actorName: user?.name || 'Delegator',
+      actorEmail: user?.email || '',
+      activityType: 'REMINDER',
+      message: noteClean ? `🔔 Reminder sent: "${noteClean}"` : `🔔 Reminder sent to ${taskRow.assigned_to_name || taskRow.assigned_to_email}.`,
+      metadata: { customNote: noteClean },
+      tenantId
+    });
+
+    try {
+      const { triggerPushAlert } = await import('@/utils/fcmPushSender');
+      const { buildNotificationUrl } = await import('@/utils/notificationDeepLink');
+      const isSelf = user?.email && String(taskRow.assigned_to_email).trim().toLowerCase() === String(user.email).trim().toLowerCase();
+      await triggerPushAlert({
+        userIds: taskRow.assigned_to_id ? [taskRow.assigned_to_id] : [],
+        emails: [taskRow.assigned_to_email],
+        names: taskRow.assigned_to_name ? [taskRow.assigned_to_name] : [],
+        excludeEmails: !isSelf && user?.email ? [user.email] : [],
+        tenantId,
+        title: `⏰ Task Reminder (${taskRow.task_code || ''}): ${taskRow.title}`,
+        body: noteClean || `From ${user?.name || taskRow.delegated_by_name || 'Delegator'}${istDue ? ` • Due ${istDue} IST` : ''}`,
+        url: buildNotificationUrl('/delegation', {
+          tab: 'to_me',
+          taskId,
+          q: taskRow.task_code || ''
+        }),
+        tag: `delegation-reminder-${taskId}`,
+        data: { type: 'delegation_reminder', taskId: String(taskId) }
+      });
+    } catch (_) {}
+
+    return { success: true };
+  } catch (err) {
+    console.error('Error sending delegation reminder:', err.message);
+    return { success: false, error: err.message };
+  }
+}
+
+export async function uploadDelegationAttachment({
+  fileName = 'file',
+  contentType = 'application/octet-stream',
+  base64Data = '',
+  folder = 'proofs',
+  tenantId = DEFAULT_TENANT_ID
+}) {
+  const resolvedTenant = await resolveDbTenantUuid(tenantId);
+  const adminClient = getAdminClient();
+  const BUCKET = 'delegation_files';
+  const MAX_BYTES = 8 * 1024 * 1024; // 8 MB safe limit
+
+  try {
+    const rawB64 = String(base64Data || '').replace(/^data:[^;]+;base64,/, '');
+    if (!rawB64) {
+      return { success: false, error: 'Empty file payload.' };
+    }
+    const buffer = Buffer.from(rawB64, 'base64');
+    if (buffer.byteLength === 0) {
+      return { success: false, error: 'Invalid empty file.' };
+    }
+    if (buffer.byteLength > MAX_BYTES) {
+      return { success: false, error: 'File exceeds 8 MB upload limit.' };
+    }
+
+    const { data: buckets } = await adminClient.storage.listBuckets();
+    if (!Array.isArray(buckets) || !buckets.some(b => b.name === BUCKET)) {
+      await adminClient.storage.createBucket(BUCKET, {
+        public: true,
+        fileSizeLimit: MAX_BYTES
+      }).catch(() => {});
+    }
+
+    const safeFolder = String(folder || 'proofs').replace(/[^a-z0-9_-]/gi, '') || 'proofs';
+    const safeName = String(fileName || 'file').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'file';
+    const storagePath = `${resolvedTenant}/${safeFolder}/${crypto.randomUUID()}_${safeName}`;
+
+    const { error: uploadErr } = await adminClient.storage
+      .from(BUCKET)
+      .upload(storagePath, buffer, {
+        contentType: contentType || 'application/octet-stream',
+        upsert: false
+      });
+
+    if (uploadErr) throw uploadErr;
+
+    const { data: urlData } = adminClient.storage.from(BUCKET).getPublicUrl(storagePath);
+    return {
+      success: true,
+      url: urlData?.publicUrl || '',
+      name: safeName,
+      contentType: contentType || 'application/octet-stream',
+      size: buffer.byteLength
+    };
+  } catch (err) {
+    console.error('Error uploading delegation attachment:', err.message);
+    return { success: false, error: err.message || 'Upload failed' };
   }
 }

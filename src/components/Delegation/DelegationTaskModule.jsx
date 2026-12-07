@@ -4,14 +4,16 @@ import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/comp
 import tileStyles from '@/components/common/MobileTableView.module.css';
 import styles from './DelegationTaskModule.module.css';
 import { useCRMPageSize, useCRMResizableTable } from '@/components/common/CRMDesignSystem';
+import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
-  Clock, Calendar, AlertTriangle, CheckCircle2, AlertCircle, Plus,
+  Clock, AlertTriangle, CheckCircle2, AlertCircle, Plus,
   Search, Filter, RefreshCw, User, Users, ArrowRight, MessageSquare,
   Star, Check, X, ShieldCheck, ChevronRight, ChevronDown, Send,
   FileText, ExternalLink, Flame, Sparkles, Award, CornerDownRight, RotateCcw,
-  BarChart3, TrendingUp, Layers, CheckCircle, LayoutDashboard, Inbox
+  BarChart3, TrendingUp, Layers, CheckCircle, LayoutDashboard, Inbox,
+  Download, Bell, Edit3, Ban, Upload, Paperclip
 } from 'lucide-react';
 import {
   createDelegationTask,
@@ -23,7 +25,11 @@ import {
   getTaskActivities,
   getDelegationAnalytics,
   getTenantCustomDelegationCategories,
-  addTenantCustomDelegationCategory
+  addTenantCustomDelegationCategory,
+  updateDelegationTaskDetails,
+  cancelDelegationTask,
+  sendDelegationReminder,
+  uploadDelegationAttachment
 } from '@/app/actions/delegationTask';
 import { getEmployeesMaster } from '@/app/actions/employee';
 import { getReportingTeam } from '@/utils/reportingHierarchy';
@@ -50,42 +56,146 @@ import {
 } from '@/config/delegationCategories';
 
 const DELEGATION_DEFAULT_COL_WIDTHS = {
-  task: 270,
-  category: 130,
-  delegated_by: 150,
-  assigned_to: 150,
-  checkpoints: 120,
-  deadline: 150,
-  status: 130,
-  rating: 110,
-  actions: 110
+  delegation_id: 152,
+  task_details: 192,
+  delegated_by: 118,
+  assigned_to: 118,
+  checkpoints: 96,
+  deadline: 122,
+  status_rating: 105,
+  actions: 115
 };
 
 const DELEGATION_MIN_COL_WIDTHS = {
-  task: 160,
-  category: 90,
-  delegated_by: 100,
-  assigned_to: 100,
-  checkpoints: 90,
-  deadline: 110,
-  status: 90,
-  rating: 80,
-  actions: 90
+  delegation_id: 125,
+  task_details: 145,
+  delegated_by: 95,
+  assigned_to: 95,
+  checkpoints: 92,
+  deadline: 105,
+  status_rating: 90,
+  actions: 100
 };
 
 const DELEGATION_TASK_COLUMNS = [
-  { key: 'task', label: 'Task & Priority' },
-  { key: 'category', label: 'Category' },
+  { key: 'delegation_id', label: 'Delegation ID & Priority' },
+  { key: 'task_details', label: 'Task Name & Details' },
   { key: 'delegated_by', label: 'Delegated By' },
   { key: 'assigned_to', label: 'Assigned To' },
   { key: 'checkpoints', label: 'Checkpoints', align: 'center' },
   { key: 'deadline', label: 'Due Deadline' },
-  { key: 'status', label: 'Status', align: 'center' },
-  { key: 'rating', label: 'Rating', align: 'center' },
+  { key: 'status_rating', label: 'Status & Rating', align: 'center' },
   { key: 'actions', label: 'Actions', align: 'right' }
 ];
 
 const DELEGATION_LEADERBOARD_ID = 'Delegation/DelegationTaskModule-1';
+
+const LEGACY_DELEGATION_CATEGORY_LABELS = {
+  OPERATIONS: 'Operations & Daily Execution',
+  ACCOUNTS: 'Accounts, Tax & Reconciliation',
+  HR: 'HR, Hiring & Onboarding',
+  IT: 'IT, Software & Systems',
+  SALES: 'Client Follow-up & Account Mgmt'
+};
+
+const formatDelegationCategoryLabel = (rawCategory) => {
+  const trimmed = String(rawCategory || '').trim();
+  if (!trimmed) return DEFAULT_DELEGATION_CATEGORY;
+  return LEGACY_DELEGATION_CATEGORY_LABELS[trimmed.toUpperCase()] || trimmed;
+};
+
+const resolveDelegationDateRange = (preset, customStart = '', customEnd = '') => {
+  const now = new Date();
+  const todayStr = istDateFormatter.format(now);
+  if (preset === 'tomorrow') {
+    const tomStr = istDateFormatter.format(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+    return { startDate: tomStr, endDate: tomStr, label: 'Tomorrow', fullLabel: `Tomorrow (${tomStr})` };
+  }
+  if (preset === 'upcoming') {
+    const tomStr = istDateFormatter.format(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+    return { startDate: tomStr, endDate: 'Onwards', label: 'Upcoming', fullLabel: `Upcoming (After ${todayStr})` };
+  }
+  if (preset === 'last_30_days') {
+    const start30 = istDateFormatter.format(new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000));
+    return { startDate: start30, endDate: todayStr, label: 'Last 30 Days', fullLabel: `Last 30 Days (${start30} → ${todayStr})` };
+  }
+  return computeDateRange(preset, customStart, customEnd);
+};
+
+const buildDelegationDatePresetOptions = () => {
+  const today = resolveDelegationDateRange('today');
+  const tomorrow = resolveDelegationDateRange('tomorrow');
+  const upcoming = resolveDelegationDateRange('upcoming');
+  const yesterday = resolveDelegationDateRange('yesterday');
+  const thisWeek = resolveDelegationDateRange('this_week');
+  const lastWeek = resolveDelegationDateRange('last_week');
+  const thisMonth = resolveDelegationDateRange('this_month');
+  const lastMonth = resolveDelegationDateRange('last_month');
+  const last30 = resolveDelegationDateRange('last_30_days');
+  return [
+    { id: 'all', label: 'All Time', sub: 'Complete history' },
+    { id: 'today', label: 'Today', sub: today.startDate },
+    { id: 'tomorrow', label: 'Tomorrow', sub: tomorrow.startDate },
+    { id: 'upcoming', label: 'Upcoming', sub: `From ${upcoming.startDate} onwards` },
+    { id: 'yesterday', label: 'Yesterday', sub: yesterday.startDate },
+    { id: 'this_week', label: 'This Week', sub: `${thisWeek.startDate} → Today` },
+    { id: 'last_week', label: 'Last Week', sub: `${lastWeek.startDate} → ${lastWeek.endDate}` },
+    { id: 'this_month', label: 'This Month', sub: `${thisMonth.startDate} → Today` },
+    { id: 'last_month', label: 'Last Month', sub: `${lastMonth.startDate} → ${lastMonth.endDate}` },
+    { id: 'last_30_days', label: 'Last 30 Days', sub: `${last30.startDate} → ${last30.endDate}` }
+  ];
+};
+
+const matchesDelegationDateFilter = (task, preset, customStart = '', customEnd = '') => {
+  if (!task || !preset || preset === 'all') return true;
+  const todayStr = getISTDateKey(new Date());
+  const createdKey = getISTDateKey(task.created_at);
+  const deadlineKey = getISTDateKey(task.deadline);
+  const startKey = getISTDateKey(task.start_date);
+
+  if (preset === 'today') {
+    return createdKey === todayStr || deadlineKey === todayStr || startKey === todayStr;
+  }
+  if (preset === 'tomorrow') {
+    const tomStr = getISTDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000));
+    return deadlineKey === tomStr || startKey === tomStr;
+  }
+  if (preset === 'upcoming') {
+    return (Boolean(deadlineKey) && deadlineKey > todayStr) || (Boolean(startKey) && startKey > todayStr);
+  }
+  if (preset === 'yesterday') {
+    const yestStr = getISTDateKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
+    return createdKey === yestStr || deadlineKey === yestStr || startKey === yestStr;
+  }
+
+  const { startDate, endDate } = resolveDelegationDateRange(preset, customStart, customEnd);
+  const refKey = createdKey || deadlineKey || startKey;
+  if (!refKey) return false;
+  if (startDate && refKey < startDate) return false;
+  if (endDate && endDate !== 'Onwards' && refKey > endDate) return false;
+  return true;
+};
+
+const mergeDelegationDelta = (existingList = [], deltaList = [], activeIds = null) => {
+  const byId = new Map();
+  const allowedSet = Array.isArray(activeIds) ? new Set(activeIds.map(String)) : null;
+  for (const item of Array.isArray(existingList) ? existingList : []) {
+    if (!item?.id) continue;
+    const idStr = String(item.id);
+    const isPendingSync = String(item.task_code || '') === 'PENDING-SYNC';
+    if (allowedSet && !isPendingSync && !allowedSet.has(idStr)) continue;
+    byId.set(idStr, item);
+  }
+  for (const updated of Array.isArray(deltaList) ? deltaList : []) {
+    if (!updated?.id) continue;
+    byId.set(String(updated.id), updated);
+  }
+  return [...byId.values()].sort((a, b) => {
+    const da = a?.deadline ? new Date(a.deadline).getTime() : Number.MAX_SAFE_INTEGER;
+    const db = b?.deadline ? new Date(b.deadline).getTime() : Number.MAX_SAFE_INTEGER;
+    return da - db;
+  });
+};
 
 function DelegationScopePicker({ label, options, value, onChange, showLabel = false }) {
   if (options.length === 1 && options[0].value === value) {
@@ -114,26 +224,6 @@ function DelegationScopePicker({ label, options, value, onChange, showLabel = fa
         ))}
       </div>
     </div>
-  );
-}
-
-function DelegationDateSelect({ value, onChange }) {
-  return (
-    <label className={styles.dateField}>
-      <Calendar size={14} aria-hidden="true" />
-      <span className={styles.fieldLabel}>Quick Date</span>
-      <select className={styles.field} value={value} onChange={event => onChange(event.target.value)}>
-        <option value="all">All Time</option>
-        <option value="today">Today</option>
-        <option value="tomorrow">Tomorrow</option>
-        <option value="upcoming">Upcoming</option>
-        <option value="this_week">This Week</option>
-        <option value="this_month">This Month</option>
-        <option value="last_30_days">Last 30 Days</option>
-        <option value="yesterday">Yesterday</option>
-        <option value="custom">Custom</option>
-      </select>
-    </label>
   );
 }
 
@@ -397,11 +487,84 @@ const istDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
 });
 
+const istTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+
+const istDateTimeFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hour12: true
+});
+
 const getISTDateKey = (value) => {
   if (!value) return '';
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const date = value instanceof Date ? value : new Date(value);
   return isNaN(date.getTime()) ? '' : istDateFormatter.format(date);
+};
+
+const getISTTimeInput = (value) => {
+  if (!value) return '18:00';
+  const date = value instanceof Date ? value : new Date(value);
+  if (isNaN(date.getTime())) return '18:00';
+  const parts = istTimeFormatter.format(date).split(':');
+  if (parts.length !== 2) return '18:00';
+  return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}`;
+};
+
+const formatISTDateTime = (value) => {
+  if (!value) return '-';
+  const date = value instanceof Date ? value : new Date(value);
+  return isNaN(date.getTime()) ? '-' : `${istDateTimeFormatter.format(date)} IST`;
+};
+
+const normalizeSafeHttpUrl = (raw) => {
+  const str = String(raw || '').trim();
+  if (!str) return null;
+  try {
+    const parsed = new URL(str);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const readFileAsBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const result = String(reader.result || '');
+    const commaIdx = result.indexOf(',');
+    resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+  };
+  reader.onerror = () => reject(new Error('Failed to read selected file'));
+  reader.readAsDataURL(file);
+});
+
+const escapeCsvCell = (value) => {
+  let str = String(value ?? '').replace(/\r\n|\r|\n/g, ' ');
+  if (/^[=+\-@\t]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+};
+
+const downloadCsvFile = (filename, headers, rows) => {
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map(escapeCsvCell).join(','))
+  ];
+  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 const isValidUUID = (str) => {
@@ -448,6 +611,7 @@ export default function DelegationTaskModule({
   const [allDashboardTasks, setAllDashboardTasks] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
@@ -530,6 +694,13 @@ export default function DelegationTaskModule({
   const canAccessTeamBoard = isManager || isReportingManager || moduleAccess?.delegation?.sub_items?.all?.view === true;
 
   const [drawerTask, setDrawerTask] = useState(null);
+  const currentDrawerTask = useMemo(() => {
+    if (!drawerTask) return null;
+    const idStr = String(drawerTask.id);
+    return tasks.find(t => String(t.id) === idStr)
+      || allDashboardTasks.find(t => String(t.id) === idStr)
+      || drawerTask;
+  }, [drawerTask, tasks, allDashboardTasks]);
   const [activities, setActivities] = useState([]);
   const [newComment, setNewComment] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
@@ -630,6 +801,9 @@ export default function DelegationTaskModule({
 
   // Modals & Drawers
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [savingTask, setSavingTask] = useState(false);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [createForm, setCreateForm] = useState(() => ({
     title: '',
     description: '',
@@ -640,13 +814,16 @@ export default function DelegationTaskModule({
     assigned_to_department: 'General',
     deadlineDate: getISTDateKey(new Date(new Date().getTime() + 24 * 60 * 60 * 1000)),
     deadlineTime: '18:00',
-    subtasks: [{ id: 'st_1', title: '', completed: false }]
+    subtasks: [{ id: 'st_1', title: '', completed: false }],
+    attachments: []
   }));
 
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
   const [submittingTask, setSubmittingTask] = useState(null);
   const [submissionNotes, setSubmissionNotes] = useState('');
   const [submissionProof, setSubmissionProof] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
 
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [verifyingTask, setVerifyingTask] = useState(null);
@@ -654,6 +831,12 @@ export default function DelegationTaskModule({
   const [feedbackRemarks, setFeedbackRemarks] = useState('');
   const [reopenDeadlineDate, setReopenDeadlineDate] = useState('');
   const [reopenDeadlineTime, setReopenDeadlineTime] = useState('18:00');
+  const [reviewActionBusy, setReviewActionBusy] = useState(false);
+
+  const [remindingTaskId, setRemindingTaskId] = useState(null);
+  const [cancelModalTask, setCancelModalTask] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancellingTaskId, setCancellingTaskId] = useState(null);
 
   // Drilldown Tasks Modal (Popup on metric count click)
   const [drilldownModal, setDrilldownModal] = useState({
@@ -670,9 +853,16 @@ export default function DelegationTaskModule({
     const cached = await getLocalDelegationTasks(userEmail);
     const queue = await getPendingQueue();
     const email = String(userEmail || '').trim().toLowerCase();
-    const tasksById = new Map((cached || []).map((task) => [String(task.id), task]));
+    const tenantStr = String(effectiveTenantId || '');
+    const tenantCached = (cached || []).filter((task) => {
+      const tid = task?.tenant_id || task?.tenantId;
+      return !tid || String(tid) === tenantStr;
+    });
+    const tasksById = new Map(tenantCached.map((task) => [String(task.id), task]));
     for (const entry of [...queue].sort((a, b) => a.timestamp - b.timestamp)) {
       const payload = entry?.payload || {};
+      const payloadTid = payload.tenantId || payload.tenant_id;
+      if (payloadTid && String(payloadTid) !== tenantStr) continue;
       if (entry?.entityType === 'delegation_task' &&
           String(payload.delegated_by_email || '').trim().toLowerCase() === email) {
         tasksById.set(String(payload.id), payload);
@@ -688,7 +878,7 @@ export default function DelegationTaskModule({
       }
     }
     return [...tasksById.values()];
-  }, [userEmail]);
+  }, [userEmail, effectiveTenantId]);
 
   const loadTasksReqRef = useRef(0);
   const tasksRef = useRef(tasks);
@@ -731,9 +921,9 @@ export default function DelegationTaskModule({
 
       const taskStatus = String(t.status || '').trim().toUpperCase();
       if (upperStatus === 'OVERDUE') {
-        const isClosed = taskStatus === 'COMPLETED' || taskStatus === 'CANCELLED';
+        const isClosed = ['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(taskStatus);
         const isPastDeadline = t.deadline ? new Date(t.deadline).getTime() < nowMs : false;
-        if (isClosed || (!t.is_overdue && !isPastDeadline)) return false;
+        if (isClosed || !isPastDeadline) return false;
       } else if (upperStatus !== 'ALL' && taskStatus !== upperStatus) {
         return false;
       }
@@ -767,134 +957,31 @@ export default function DelegationTaskModule({
   }, [tasks, allDashboardTasks, activeTab, filterTasksForCurrentTab]);
 
   const loadEmployees = useCallback(async () => {
+    const cacheKey = `delegation_employees_cache_${effectiveTenantId}`;
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(cacheKey) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setEmployeesList((prev) => (prev.length > 0 ? prev : parsed));
+        }
+      }
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     try {
       const emps = await getEmployeesMaster(effectiveTenantId, userCompany);
-      setEmployeesList(Array.isArray(emps) ? emps : []);
+      if (Array.isArray(emps)) {
+        setEmployeesList(emps);
+        try { window.localStorage.setItem(cacheKey, JSON.stringify(emps)); } catch (_) {}
+      }
     } catch (e) {
       console.warn('Could not load employees master:', e.message);
     }
   }, [effectiveTenantId, userCompany]);
 
-  const loadTasks = useCallback(async ({ forceRefreshAll = false } = {}) => {
-    const reqId = ++loadTasksReqRef.current;
-    if (forceRefreshAll) {
-      tabTasksCacheRef.current = {};
-    }
-
-    const scopeKey = `${effectiveTenantId}::${String(userEmail || '').toLowerCase()}::${activeTab}::${activeTab === 'all' ? teamBoardFilter : ''}::${statusFilter}::${priorityFilter}::${searchQuery}`;
-
-    if (activeTab === 'dashboard') {
-      if (allDashboardTasksRef.current.length > 0) {
-        setLoading(false);
-      } else {
-        setLoading(true);
-      }
-    } else if (!forceRefreshAll && Array.isArray(tabTasksCacheRef.current[scopeKey])) {
-      setTasks(tabTasksCacheRef.current[scopeKey]);
-      setLoading(false);
-    } else if (hasFullDashboardSnapshotRef.current && allDashboardTasksRef.current.length > 0) {
-      setTasks(filterTasksForCurrentTab(allDashboardTasksRef.current, activeTab));
-      setLoading(false);
-    } else {
-      setTasks([]);
-      setLoading(true);
-    }
-
-    try {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        const cached = await getOfflineTasks();
-        if (loadTasksReqRef.current !== reqId) return;
-        if (cached.length > 0) {
-          setAllDashboardTasks(cached);
-          setTasks(filterTasksForCurrentTab(cached, activeTab));
-        } else {
-          showNotification('No delegation tasks are cached on this device. Open them once while online.', true);
-        }
-        return;
-      }
-
-      const teamEmails = myReportingTeam.map(e => e.email).filter(Boolean);
-      const isTeamView = activeTab === 'all' && (teamBoardFilter === 'MY_TEAM' || !isAdmin);
-      const needsDashFetch = forceRefreshAll || activeTab === 'dashboard' || !hasFullDashboardSnapshotRef.current;
-      const tabViewType = isTeamView && teamEmails.length > 0 ? 'team' : (activeTab === 'dashboard' ? 'all' : activeTab);
-
-      const [resDash, res] = await Promise.all([
-        needsDashFetch
-          ? getDelegatedTasks({
-              userEmail,
-              viewType: 'all',
-              teamMemberEmails: teamEmails,
-              status: 'ALL',
-              priority: 'ALL',
-              search: '',
-              tenantId: effectiveTenantId
-            })
-          : Promise.resolve(null),
-        activeTab === 'dashboard' && needsDashFetch
-          ? Promise.resolve(null)
-          : getDelegatedTasks({
-              userEmail,
-              viewType: tabViewType,
-              teamMemberEmails: teamEmails,
-              status: statusFilter,
-              priority: priorityFilter,
-              search: searchQuery,
-              tenantId: effectiveTenantId
-            })
-      ]);
-
-      if (loadTasksReqRef.current !== reqId) return;
-
-      if (resDash?.success && Array.isArray(resDash.data)) {
-        hasFullDashboardSnapshotRef.current = true;
-        setAllDashboardTasks(resDash.data);
-        saveDelegationTasksLocally(resDash.data, userEmail);
-        if (activeTab === 'dashboard') {
-          setTasks(resDash.data);
-        }
-      }
-
-      if (res?.success && Array.isArray(res.data)) {
-        tabTasksCacheRef.current[scopeKey] = res.data;
-        setTasks(res.data);
-      } else if (resDash?.success && Array.isArray(resDash.data) && activeTab !== 'dashboard') {
-        const derived = filterTasksForCurrentTab(resDash.data, activeTab);
-        tabTasksCacheRef.current[scopeKey] = derived;
-        setTasks(derived);
-      }
-    } catch (e) {
-      if (loadTasksReqRef.current !== reqId) return;
-      console.warn('Network loadTasks failed, reading offline IndexedDB cache:', e);
-      const cached = await getOfflineTasks();
-      if (loadTasksReqRef.current !== reqId) return;
-      if (cached && cached.length > 0) {
-        setAllDashboardTasks(cached);
-        setTasks(filterTasksForCurrentTab(cached, activeTab));
-      } else {
-        showNotification('Failed to load tasks', true);
-      }
-    } finally {
-      if (loadTasksReqRef.current === reqId) {
-        setLoading(false);
-      }
-    }
-  }, [
-    effectiveTenantId,
-    userEmail,
-    activeTab,
-    teamBoardFilter,
-    statusFilter,
-    priorityFilter,
-    searchQuery,
-    myReportingTeam,
-    isAdmin,
-    filterTasksForCurrentTab,
-    getOfflineTasks,
-    showNotification
-  ]);
-
   const loadAnalytics = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    if (hasFullDashboardSnapshotRef.current || allDashboardTasksRef.current.length > 0) return;
     try {
       const res = await getDelegationAnalytics(userEmail, effectiveTenantId);
       if (res.success) {
@@ -905,27 +992,148 @@ export default function DelegationTaskModule({
     }
   }, [userEmail, effectiveTenantId]);
 
+  const loadTasks = useCallback(async ({ forceRefreshAll = false } = {}) => {
+    const reqId = ++loadTasksReqRef.current;
+    const emailLow = String(userEmail || '').trim().toLowerCase();
+    const cursorKey = `delegation_delta_cursor_${effectiveTenantId}_${emailLow || 'all'}`;
+
+    if (forceRefreshAll) {
+      tabTasksCacheRef.current = {};
+    }
+
+    // 0ms LocalDB Hydration first — never wipe visible data or block with spinner when IndexedDB already has tasks
+    let baseList = allDashboardTasksRef.current;
+    if (baseList.length === 0) {
+      try {
+        const localCached = await getOfflineTasks();
+        if (loadTasksReqRef.current !== reqId) return;
+        if (Array.isArray(localCached) && localCached.length > 0) {
+          baseList = localCached;
+          hasFullDashboardSnapshotRef.current = true;
+          allDashboardTasksRef.current = localCached;
+          setAllDashboardTasks(localCached);
+          setTasks(localCached);
+          setLoading(false);
+        }
+      } catch (_) {}
+    }
+
+    if (baseList.length === 0 && tasksRef.current.length === 0) {
+      setLoading(true);
+    } else {
+      setLoading(false);
+      setSyncing(true);
+    }
+
+    try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (baseList.length === 0) {
+          showNotification('No delegation tasks are cached on this device. Open them once while online.', true);
+        }
+        return;
+      }
+
+      let savedCursor = null;
+      if (!forceRefreshAll && baseList.length > 0 && typeof window !== 'undefined') {
+        try {
+          savedCursor = window.localStorage.getItem(cursorKey);
+        } catch (_) {}
+      }
+
+      const useDelta = Boolean(!forceRefreshAll && baseList.length > 0 && savedCursor);
+      const res = await getDelegatedTasks({
+        userEmail,
+        viewType: 'all',
+        status: 'ALL',
+        priority: 'ALL',
+        search: '',
+        tenantId: effectiveTenantId,
+        since: useDelta ? savedCursor : null,
+        includeActiveIds: useDelta
+      });
+
+      if (loadTasksReqRef.current !== reqId) return;
+
+      if (res?.success && Array.isArray(res.data)) {
+        const finalTasks = res.isDelta
+          ? mergeDelegationDelta(baseList, res.data, res.allIds)
+          : res.data;
+
+        const changedCount = res.data.length;
+        const pruned = res.isDelta && Array.isArray(res.allIds) && finalTasks.length !== baseList.length;
+
+        hasFullDashboardSnapshotRef.current = true;
+        if (!res.isDelta || changedCount > 0 || pruned || allDashboardTasksRef.current.length === 0) {
+          allDashboardTasksRef.current = finalTasks;
+          setAllDashboardTasks(finalTasks);
+          setTasks(finalTasks);
+          saveDelegationTasksLocally(finalTasks, userEmail);
+        }
+
+        if (res.serverCursor && typeof window !== 'undefined') {
+          try { window.localStorage.setItem(cursorKey, res.serverCursor); } catch (_) {}
+        }
+      }
+    } catch (e) {
+      if (loadTasksReqRef.current !== reqId) return;
+      console.warn('Network loadTasks failed, reading offline IndexedDB cache:', e);
+      const cached = await getOfflineTasks();
+      if (loadTasksReqRef.current !== reqId) return;
+      if (cached && cached.length > 0) {
+        hasFullDashboardSnapshotRef.current = true;
+        setAllDashboardTasks(cached);
+        setTasks(cached);
+      } else {
+        void loadAnalytics();
+        showNotification('Failed to load tasks', true);
+      }
+    } finally {
+      if (loadTasksReqRef.current === reqId) {
+        setLoading(false);
+        setSyncing(false);
+      }
+    }
+  }, [
+    effectiveTenantId,
+    userEmail,
+    getOfflineTasks,
+    loadAnalytics,
+    showNotification
+  ]);
+
+  const lastFocusSyncRef = useRef(0);
+  useEffect(() => {
+    const onWindowFocus = () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < 20000) return;
+      lastFocusSyncRef.current = now;
+      void loadTasks();
+    };
+    window.addEventListener('focus', onWindowFocus);
+    return () => window.removeEventListener('focus', onWindowFocus);
+  }, [loadTasks]);
+
   useEffect(() => {
     hasFullDashboardSnapshotRef.current = false;
     tabTasksCacheRef.current = {};
+    allDashboardTasksRef.current = [];
+    tasksRef.current = [];
 
-    // 0ms Instant Offline Hydration from IndexedDB (for active tab preview only — never masquerade as full dashboard snapshot while online)
+    // 0ms Instant LocalDB Hydration from IndexedDB for all tabs
     getOfflineTasks().then((cached) => {
       if (Array.isArray(cached) && cached.length > 0) {
-        if (typeof navigator !== 'undefined' && !navigator.onLine) {
-          setAllDashboardTasks((prev) => (prev.length > 0 ? prev : cached));
-        }
-        setTasks((prev) => (
-          prev.length > 0 ? prev : filterTasksForCurrentTabRef.current(cached, activeTabRef.current)
-        ));
+        hasFullDashboardSnapshotRef.current = true;
+        allDashboardTasksRef.current = cached;
+        setAllDashboardTasks((prev) => (prev.length > 0 ? prev : cached));
+        setTasks((prev) => (prev.length > 0 ? prev : cached));
+        setLoading(false);
       }
     }).catch(() => {});
 
-    if (typeof navigator === 'undefined' || navigator.onLine) {
-      void Promise.resolve().then(() => {
-        loadEmployees();
-      });
-    }
+    void Promise.resolve().then(() => {
+      loadEmployees();
+    });
   }, [effectiveTenantId, userCompany, userEmail, getOfflineTasks, loadEmployees]);
 
   // Load & auto-sync tenant custom categories
@@ -1007,12 +1215,11 @@ export default function DelegationTaskModule({
     void Promise.resolve().then(() => {
       if (!active) return;
       loadTasks();
-      loadAnalytics();
     });
     return () => {
       active = false;
     };
-  }, [loadTasks, loadAnalytics]);
+  }, [loadTasks]);
 
   // Distinct departments extracted from employees & tasks
   const availableDepartments = useMemo(() => {
@@ -1044,55 +1251,18 @@ export default function DelegationTaskModule({
     [customCategories]
   );
 
-  // Authoritative per-tab list filtered by Quick Date Range (zero stale cross-tab merge)
+  const delegationDatePresetOptions = useMemo(() => buildDelegationDatePresetOptions(), []);
+
+  // Authoritative per-tab list filtered by Quick Date Presets (0ms in-memory filtering over full/delta-synced pool)
   const filteredTasks = useMemo(() => {
-    const basePool = activeTab === 'dashboard' ? (allDashboardTasks || []) : (tasks || []);
-    let list = activeTab === 'dashboard'
+    const basePool = (activeTab === 'dashboard' || (allDashboardTasks && allDashboardTasks.length > 0))
+      ? (allDashboardTasks || [])
+      : (tasks || []);
+    const list = activeTab === 'dashboard'
       ? [...basePool]
       : filterTasksForCurrentTab(basePool, activeTab);
-    const now = new Date();
-    const nowMs = now.getTime();
-    const todayStr = getISTDateKey(now);
-
-    if (taskDateRange === 'today') {
-      list = list.filter(t => getISTDateKey(t.created_at) === todayStr || getISTDateKey(t.deadline) === todayStr || getISTDateKey(t.start_date) === todayStr);
-    } else if (taskDateRange === 'tomorrow') {
-      const tom = new Date(nowMs + 24 * 60 * 60 * 1000);
-      const tomStr = getISTDateKey(tom);
-      list = list.filter(t => getISTDateKey(t.deadline) === tomStr || getISTDateKey(t.start_date) === tomStr);
-    } else if (taskDateRange === 'upcoming') {
-      list = list.filter(t => {
-        const dStr = getISTDateKey(t.deadline);
-        const sStr = getISTDateKey(t.start_date);
-        return dStr > todayStr || sStr > todayStr;
-      });
-    } else if (taskDateRange === 'yesterday') {
-      const yest = new Date(nowMs - 24 * 60 * 60 * 1000);
-      const yestStr = getISTDateKey(yest);
-      list = list.filter(t => getISTDateKey(t.created_at) === yestStr || getISTDateKey(t.deadline) === yestStr || getISTDateKey(t.start_date) === yestStr);
-    } else if (taskDateRange === 'this_week') {
-      const startOfWeek = new Date(now);
-      const day = now.getDay();
-      const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-      startOfWeek.setDate(diff);
-      startOfWeek.setHours(0, 0, 0, 0);
-      list = list.filter(t => new Date(t.created_at || t.deadline || t.start_date) >= startOfWeek);
-    } else if (taskDateRange === 'this_month') {
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      list = list.filter(t => new Date(t.created_at || t.deadline || t.start_date) >= startOfMonth);
-    } else if (taskDateRange === 'last_30_days') {
-      const thirtyDaysAgo = new Date(nowMs - 30 * 24 * 60 * 60 * 1000);
-      list = list.filter(t => new Date(t.created_at || t.deadline || t.start_date) >= thirtyDaysAgo);
-    } else if (taskDateRange === 'custom') {
-      if (taskCustomStartDate) {
-        list = list.filter(t => (t.created_at || t.deadline || t.start_date || '').slice(0, 10) >= taskCustomStartDate);
-      }
-      if (taskCustomEndDate) {
-        list = list.filter(t => (t.created_at || t.deadline || t.start_date || '').slice(0, 10) <= taskCustomEndDate);
-      }
-    }
-
-    return list;
+    if (!taskDateRange || taskDateRange === 'all') return list;
+    return list.filter(t => matchesDelegationDateFilter(t, taskDateRange, taskCustomStartDate, taskCustomEndDate));
   }, [tasks, allDashboardTasks, activeTab, filterTasksForCurrentTab, taskDateRange, taskCustomStartDate, taskCustomEndDate]);
 
   const showTaskTable = activeTab !== 'dashboard' && viewMode === 'table' && !loading && filteredTasks.length > 0;
@@ -1105,7 +1275,7 @@ export default function DelegationTaskModule({
     resetColWidth: resetTaskColWidth,
     getTotalTableWidth: getTaskTotalWidth
   } = useCRMResizableTable(
-    'delegation_task_master_col_widths',
+    'delegation_task_master_col_widths_v5',
     DELEGATION_DEFAULT_COL_WIDTHS,
     DELEGATION_MIN_COL_WIDTHS,
     showTaskTable
@@ -1165,7 +1335,7 @@ export default function DelegationTaskModule({
         else if (st === 'REOPENED') reopened += 1;
         else if (st === 'SUBMITTED') submitted += 1;
         else if (st === 'COMPLETED') completed += 1;
-        if (!['COMPLETED', 'CANCELLED'].includes(st) && t.deadline && new Date(t.deadline) < now) {
+        if (!['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(st) && t.deadline && new Date(t.deadline) < now) {
           overdue += 1;
         }
       }
@@ -1309,47 +1479,10 @@ export default function DelegationTaskModule({
       );
     }
 
-    // 2. Date Range Filter
+    // 2. Date Range Filter (Strict IST via shared DateRangePicker presets)
     const now = new Date();
-    const nowMs = now.getTime();
-    const todayStr = getISTDateKey(now);
-
-    if (dashboardTimeRange === 'today') {
-      baseTasks = baseTasks.filter(t => getISTDateKey(t.created_at) === todayStr || getISTDateKey(t.deadline) === todayStr);
-    } else if (dashboardTimeRange === 'tomorrow') {
-      const tom = new Date(nowMs + 24 * 60 * 60 * 1000);
-      const tomStr = getISTDateKey(tom);
-      baseTasks = baseTasks.filter(t => getISTDateKey(t.deadline) === tomStr || getISTDateKey(t.start_date) === tomStr);
-    } else if (dashboardTimeRange === 'upcoming') {
-      baseTasks = baseTasks.filter(t => {
-        const dStr = getISTDateKey(t.deadline);
-        const sStr = getISTDateKey(t.start_date);
-        return dStr > todayStr || sStr > todayStr;
-      });
-    } else if (dashboardTimeRange === 'yesterday') {
-      const yest = new Date(nowMs - 24 * 60 * 60 * 1000);
-      const yestStr = getISTDateKey(yest);
-      baseTasks = baseTasks.filter(t => getISTDateKey(t.created_at) === yestStr || getISTDateKey(t.deadline) === yestStr);
-    } else if (dashboardTimeRange === 'this_week') {
-      const startOfWeek = new Date(now);
-      const day = now.getDay();
-      const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-      startOfWeek.setDate(diff);
-      startOfWeek.setHours(0, 0, 0, 0);
-      baseTasks = baseTasks.filter(t => new Date(t.created_at || t.deadline) >= startOfWeek);
-    } else if (dashboardTimeRange === 'this_month') {
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      baseTasks = baseTasks.filter(t => new Date(t.created_at || t.deadline) >= startOfMonth);
-    } else if (dashboardTimeRange === 'last_30_days') {
-      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      baseTasks = baseTasks.filter(t => new Date(t.created_at || t.deadline) >= thirtyDaysAgo);
-    } else if (dashboardTimeRange === 'custom' && customStartDate && customEndDate) {
-      const s = new Date(`${customStartDate}T00:00:00`);
-      const e = new Date(`${customEndDate}T23:59:59`);
-      baseTasks = baseTasks.filter(t => {
-        const d = new Date(t.created_at || t.deadline);
-        return d >= s && d <= e;
-      });
+    if (dashboardTimeRange && dashboardTimeRange !== 'all') {
+      baseTasks = baseTasks.filter(t => matchesDelegationDateFilter(t, dashboardTimeRange, customStartDate, customEndDate));
     }
 
     // 3. Department & Category Filter
@@ -1369,9 +1502,9 @@ export default function DelegationTaskModule({
     const reopened = baseTasks.filter(t => t.status === 'REOPENED').length;
     const cancelled = baseTasks.filter(t => t.status === 'CANCELLED').length;
 
-    // Overdue Active Tasks
-    const overdueActive = baseTasks.filter(t => 
-      !['COMPLETED', 'CANCELLED'].includes(t.status) && new Date(t.deadline) < now
+    // Overdue Active Tasks (exclude completed, cancelled, and already-submitted awaiting review)
+    const overdueActive = baseTasks.filter(t =>
+      !['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) && t.deadline && new Date(t.deadline) < now
     ).length;
 
     // On-Time vs Late Completion
@@ -1402,7 +1535,7 @@ export default function DelegationTaskModule({
         priorityStats[p].total++;
         if (t.status === 'COMPLETED') priorityStats[p].completed++;
         if (t.status === 'IN_PROGRESS') priorityStats[p].inProgress++;
-        if (!['COMPLETED', 'CANCELLED'].includes(t.status) && new Date(t.deadline) < now) {
+        if (!['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) && t.deadline && new Date(t.deadline) < now) {
           priorityStats[p].overdue++;
         }
       }
@@ -1411,11 +1544,11 @@ export default function DelegationTaskModule({
     // Category Distribution
     const categoryMap = {};
     baseTasks.forEach(t => {
-      const c = t.category || DEFAULT_DELEGATION_CATEGORY;
+      const c = formatDelegationCategoryLabel(t.category);
       if (!categoryMap[c]) categoryMap[c] = { total: 0, completed: 0, overdue: 0 };
       categoryMap[c].total++;
       if (t.status === 'COMPLETED') categoryMap[c].completed++;
-      if (!['COMPLETED', 'CANCELLED'].includes(t.status) && new Date(t.deadline) < now) {
+      if (!['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) && t.deadline && new Date(t.deadline) < now) {
         categoryMap[c].overdue++;
       }
     });
@@ -1477,7 +1610,7 @@ export default function DelegationTaskModule({
           } else if (t.status === 'SUBMITTED') {
             emp.assignedSubmitted++;
           }
-          if (!['COMPLETED', 'CANCELLED'].includes(t.status) && new Date(t.deadline) < now) {
+          if (!['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) && t.deadline && new Date(t.deadline) < now) {
             emp.assignedOverdue++;
           }
         }
@@ -1496,7 +1629,7 @@ export default function DelegationTaskModule({
           } else if (t.status === 'SUBMITTED') {
             delegEmp.delegatedSubmitted++; // Awaiting this delegator's review
           }
-          if (!['COMPLETED', 'CANCELLED'].includes(t.status) && new Date(t.deadline) < now) {
+          if (!['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) && t.deadline && new Date(t.deadline) < now) {
             delegEmp.delegatedOverdue++;
           }
         }
@@ -1578,9 +1711,9 @@ export default function DelegationTaskModule({
     });
 
     // Critical Overdue & High-Priority Action Items
-    const criticalTasks = baseTasks.filter(t => 
-      !['COMPLETED', 'CANCELLED'].includes(t.status) && 
-      (new Date(t.deadline) < now || isHighDelegationPriority(t.priority))
+    const criticalTasks = baseTasks.filter(t =>
+      !['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) &&
+      ((t.deadline && new Date(t.deadline) < now) || isHighDelegationPriority(t.priority))
     ).sort((a, b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 8);
 
     // Recent Submissions Waiting Review
@@ -1633,7 +1766,7 @@ export default function DelegationTaskModule({
     } else if (metricType === 'OVERDUE') {
       title = `Overdue / Delayed Tasks Assigned to ${emp.name}`;
       const now = new Date();
-      filtered = (emp.tasksAssigned || []).filter(t => !['COMPLETED', 'CANCELLED'].includes(t.status) && new Date(t.deadline) < now);
+      filtered = (emp.tasksAssigned || []).filter(t => !['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(String(t.status || '').toUpperCase()) && t.deadline && new Date(t.deadline) < now);
     } else if (metricType === 'DELEGATED_SUBMITTED') {
       title = `Tasks Delegated by ${emp.name} Awaiting Review`;
       filtered = (emp.tasksDelegated || []).filter(t => t.status === 'SUBMITTED');
@@ -1651,14 +1784,12 @@ export default function DelegationTaskModule({
   };
 
   // ==========================================
-  // CREATE TASK HANDLERS
+  // CREATE / EDIT / ATTACHMENT TASK HANDLERS
   // ==========================================
 
   const handleOpenCreateModal = () => {
-    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const yyyy = tomorrow.getFullYear();
-    const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
-    const dd = String(tomorrow.getDate()).padStart(2, '0');
+    setEditingTask(null);
+    const tomorrowKey = getISTDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000));
 
     setCreateForm({
       title: '',
@@ -1668,11 +1799,93 @@ export default function DelegationTaskModule({
       assigned_to_email: '',
       assigned_to_name: '',
       assigned_to_department: 'General',
-      deadlineDate: `${yyyy}-${mm}-${dd}`,
+      deadlineDate: tomorrowKey,
       deadlineTime: '18:00',
-      subtasks: [{ id: `st_${Date.now()}_1`, title: '', completed: false }]
+      subtasks: [{ id: `st_${Date.now()}_1`, title: '', completed: false }],
+      attachments: []
     });
     setCreateModalOpen(true);
+  };
+
+  const handleOpenEditModal = (task) => {
+    if (!task) return;
+    setEditingTask(task);
+    const existingSubtasks = Array.isArray(task.subtasks) && task.subtasks.length > 0
+      ? task.subtasks.map((st, idx) => ({
+          id: st.id || `st_${Date.now()}_${idx}`,
+          title: st.title || '',
+          completed: Boolean(st.completed)
+        }))
+      : [{ id: `st_${Date.now()}_1`, title: '', completed: false }];
+
+    setCreateForm({
+      title: task.title || '',
+      description: task.description || '',
+      priority: task.priority || DEFAULT_DELEGATION_PRIORITY,
+      category: task.category || DEFAULT_DELEGATION_CATEGORY,
+      assigned_to_email: task.assigned_to_email || '',
+      assigned_to_name: task.assigned_to_name || '',
+      assigned_to_department: task.assigned_to_department || 'General',
+      deadlineDate: getISTDateKey(task.deadline) || getISTDateKey(new Date()),
+      deadlineTime: getISTTimeInput(task.deadline),
+      subtasks: existingSubtasks,
+      attachments: Array.isArray(task.attachments) ? task.attachments : []
+    });
+    setCreateModalOpen(true);
+  };
+
+  const handleUploadCreateAttachment = async (event) => {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    event.target.value = '';
+    if (file.size > 8 * 1024 * 1024) {
+      showNotification('File size exceeds 8 MB limit.', true);
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showNotification('File upload requires an active internet connection.', true);
+      return;
+    }
+    setUploadingAttachment(true);
+    try {
+      const base64Data = await readFileAsBase64(file);
+      const res = await uploadDelegationAttachment({
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        base64Data,
+        folder: 'references',
+        tenantId: effectiveTenantId
+      });
+      if (res.success && res.url) {
+        setCreateForm(prev => ({
+          ...prev,
+          attachments: [
+            ...(prev.attachments || []),
+            {
+              name: res.fileName || file.name,
+              url: res.url,
+              size: file.size,
+              type: file.type || 'application/octet-stream',
+              uploadedAt: new Date().toISOString()
+            }
+          ]
+        }));
+        showNotification(`📎 Uploaded "${file.name}"`);
+      } else {
+        showNotification(res.error || 'Failed to upload file', true);
+      }
+    } catch (e) {
+      showNotification(e.message || 'Upload failed', true);
+    } finally {
+      setUploadingAttachment(false);
+    }
+  };
+
+  const handleRemoveCreateAttachment = (idx) => {
+    setCreateForm(prev => ({
+      ...prev,
+      attachments: (prev.attachments || []).filter((_, i) => i !== idx)
+    }));
   };
 
   const handleAddSubtaskInput = () => {
@@ -1698,6 +1911,7 @@ export default function DelegationTaskModule({
   };
 
   const handleSaveNewTask = async () => {
+    if (savingTask) return;
     if (!createForm.title.trim()) {
       showNotification('Please enter task title', true);
       return;
@@ -1711,8 +1925,54 @@ export default function DelegationTaskModule({
       return;
     }
 
-    const deadlineIso = new Date(`${createForm.deadlineDate}T${createForm.deadlineTime || '18:00'}:00+05:30`).toISOString();
+    const parsedDeadline = new Date(`${createForm.deadlineDate}T${createForm.deadlineTime || '18:00'}:00+05:30`);
+    if (isNaN(parsedDeadline.getTime())) {
+      showNotification('Invalid deadline date or time', true);
+      return;
+    }
+    const deadlineIso = parsedDeadline.toISOString();
     const cleanSubtasks = createForm.subtasks.filter(s => s.title && s.title.trim() !== '');
+    const cleanAttachments = Array.isArray(createForm.attachments) ? createForm.attachments : [];
+
+    if (editingTask) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        showNotification('Editing / reassigning a task requires an internet connection.', true);
+        return;
+      }
+      setSavingTask(true);
+      try {
+        const res = await updateDelegationTaskDetails({
+          taskId: editingTask.id,
+          updates: {
+            title: createForm.title,
+            description: createForm.description,
+            priority: createForm.priority,
+            category: createForm.category,
+            assigned_to_name: createForm.assigned_to_name || 'Assignee',
+            assigned_to_email: createForm.assigned_to_email,
+            assigned_to_department: createForm.assigned_to_department,
+            deadline: deadlineIso,
+            subtasks: cleanSubtasks,
+            attachments: cleanAttachments
+          },
+          user: { name: userName, email: userEmail },
+          tenantId: effectiveTenantId
+        });
+        if (res.success) {
+          showNotification(`✏️ Updated ${editingTask.task_code || 'task'} successfully!`);
+          setCreateModalOpen(false);
+          setEditingTask(null);
+          loadTasks();
+        } else {
+          showNotification(res.error || 'Failed to update task', true);
+        }
+      } catch (e) {
+        showNotification(e.message || 'Failed to update task', true);
+      } finally {
+        setSavingTask(false);
+      }
+      return;
+    }
 
     const buildOfflineTask = (offlineTaskId) => ({
       id: offlineTaskId,
@@ -1729,6 +1989,7 @@ export default function DelegationTaskModule({
       assigned_to_department: createForm.assigned_to_department,
       deadline: deadlineIso,
       subtasks: cleanSubtasks,
+      attachments: cleanAttachments,
       status: 'PENDING',
       created_at: new Date().toISOString()
     });
@@ -1756,6 +2017,7 @@ export default function DelegationTaskModule({
       return;
     }
 
+    setSavingTask(true);
     try {
       const res = await createDelegationTask({
         title: createForm.title,
@@ -1768,15 +2030,15 @@ export default function DelegationTaskModule({
         assigned_to_email: createForm.assigned_to_email,
         assigned_to_department: createForm.assigned_to_department,
         deadline: deadlineIso,
-        subtasks: cleanSubtasks
+        subtasks: cleanSubtasks,
+        attachments: cleanAttachments
       }, effectiveTenantId);
 
       if (res.success) {
         const codeLabel = res.data?.task_code ? ` (${res.data.task_code})` : '';
         showNotification(`✅ Task${codeLabel} successfully delegated to ${createForm.assigned_to_name}!`);
         setCreateModalOpen(false);
-        loadTasks({ forceRefreshAll: true });
-        loadAnalytics();
+        loadTasks();
       } else {
         showNotification(res.error || 'Failed to create task', true);
       }
@@ -1801,6 +2063,8 @@ export default function DelegationTaskModule({
       } else {
         showNotification(e.message, true);
       }
+    } finally {
+      setSavingTask(false);
     }
   };
 
@@ -1839,8 +2103,7 @@ export default function DelegationTaskModule({
       });
       if (res.success) {
         showNotification('Task marked as In Progress');
-        loadTasks({ forceRefreshAll: true });
-        loadAnalytics();
+        loadTasks();
       }
     } catch (e) {
       const isNetErr = (typeof navigator !== 'undefined' && !navigator.onLine) ||
@@ -1869,11 +2132,48 @@ export default function DelegationTaskModule({
     setSubmittingTask(task);
     setSubmissionNotes(task.completion_notes || '');
     setSubmissionProof(task.completion_proof || '');
+    setSubmittingReview(false);
+    setUploadingProof(false);
     setSubmitModalOpen(true);
   };
 
+  const handleUploadProofFile = async (event) => {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    event.target.value = '';
+    if (file.size > 8 * 1024 * 1024) {
+      showNotification('Proof file exceeds 8 MB limit.', true);
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showNotification('File upload requires an active internet connection.', true);
+      return;
+    }
+    setUploadingProof(true);
+    try {
+      const base64Data = await readFileAsBase64(file);
+      const res = await uploadDelegationAttachment({
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        base64Data,
+        folder: 'proofs',
+        tenantId: effectiveTenantId
+      });
+      if (res.success && res.url) {
+        setSubmissionProof(res.url);
+        showNotification(`✅ Deliverable proof uploaded: "${file.name}"`);
+      } else {
+        showNotification(res.error || 'Failed to upload proof file', true);
+      }
+    } catch (e) {
+      showNotification(e.message || 'Proof upload failed', true);
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
   const handleSubmitTaskForReview = async () => {
-    if (!submittingTask) return;
+    if (!submittingTask || submittingReview) return;
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       const check = canPerformOfflineAction('delegationStatusUpdate');
@@ -1899,6 +2199,7 @@ export default function DelegationTaskModule({
       return;
     }
 
+    setSubmittingReview(true);
     try {
       const res = await updateTaskStatus({
         taskId: submittingTask.id,
@@ -1912,8 +2213,7 @@ export default function DelegationTaskModule({
       if (res.success) {
         showNotification('✅ Task submitted for Delegator review!');
         setSubmitModalOpen(false);
-        loadTasks({ forceRefreshAll: true });
-        loadAnalytics();
+        loadTasks();
       } else {
         showNotification(res.error || 'Failed to submit task', true);
       }
@@ -1940,6 +2240,8 @@ export default function DelegationTaskModule({
         }
       }
       showNotification(e.message, true);
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
@@ -1971,6 +2273,7 @@ export default function DelegationTaskModule({
     }
 
     try {
+      setTasks(prev => prev.map(t => t.id === task.id ? { ...t, subtasks: updatedSubtasks } : t));
       await updateTaskStatus({
         taskId: task.id,
         status: task.status === 'PENDING' ? 'IN_PROGRESS' : task.status,
@@ -1978,7 +2281,7 @@ export default function DelegationTaskModule({
         user: { name: userName, email: userEmail },
         tenantId: effectiveTenantId
       });
-      loadTasks({ forceRefreshAll: true });
+      loadTasks();
     } catch (e) {
       const isNetErr = (typeof navigator !== 'undefined' && !navigator.onLine) ||
         (e && (e.name === 'TypeError' || /failed to fetch|network\s*error|load\s*failed|fetch failed/i.test(e.message || '')));
@@ -2003,23 +2306,21 @@ export default function DelegationTaskModule({
   };
 
   // ==========================================
-  // DELEGATOR VERIFICATION & REOPEN HANDLERS
+  // DELEGATOR VERIFICATION, LIFECYCLE & EXPORT HANDLERS
   // ==========================================
 
   const handleOpenVerifyModal = (task) => {
     setVerifyingTask(task);
     setRating(5);
     setFeedbackRemarks('');
-    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const yyyy = tomorrow.getFullYear();
-    const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
-    const dd = String(tomorrow.getDate()).padStart(2, '0');
-    setReopenDeadlineDate(`${yyyy}-${mm}-${dd}`);
+    setReopenDeadlineDate(getISTDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000)));
+    setReopenDeadlineTime('18:00');
+    setReviewActionBusy(false);
     setVerifyModalOpen(true);
   };
 
   const handleApproveTask = async () => {
-    if (!verifyingTask) return;
+    if (!verifyingTask || reviewActionBusy) return;
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       const check = canPerformOfflineAction('delegationApproval');
@@ -2029,6 +2330,7 @@ export default function DelegationTaskModule({
       }
     }
 
+    setReviewActionBusy(true);
     try {
       const res = await verifyAndCompleteTask({
         taskId: verifyingTask.id,
@@ -2041,18 +2343,19 @@ export default function DelegationTaskModule({
       if (res.success) {
         showNotification(`🎉 Task approved and closed with ${rating}★!`);
         setVerifyModalOpen(false);
-        loadTasks({ forceRefreshAll: true });
-        loadAnalytics();
+        loadTasks();
       } else {
         showNotification(res.error || 'Failed to verify task', true);
       }
     } catch (e) {
       showNotification(e.message, true);
+    } finally {
+      setReviewActionBusy(false);
     }
   };
 
   const handleReopenTask = async () => {
-    if (!verifyingTask) return;
+    if (!verifyingTask || reviewActionBusy) return;
     if (!feedbackRemarks.trim()) {
       showNotification('Please specify rework notes / reason for reopening', true);
       return;
@@ -2060,9 +2363,15 @@ export default function DelegationTaskModule({
 
     let newDeadline = null;
     if (reopenDeadlineDate) {
-      newDeadline = new Date(`${reopenDeadlineDate}T${reopenDeadlineTime || '18:00'}:00`).toISOString();
+      const parsed = new Date(`${reopenDeadlineDate}T${reopenDeadlineTime || '18:00'}:00+05:30`);
+      if (isNaN(parsed.getTime())) {
+        showNotification('Invalid revision deadline date/time', true);
+        return;
+      }
+      newDeadline = parsed.toISOString();
     }
 
+    setReviewActionBusy(true);
     try {
       const res = await reopenTask({
         taskId: verifyingTask.id,
@@ -2075,14 +2384,166 @@ export default function DelegationTaskModule({
       if (res.success) {
         showNotification('Task reopened with revision instructions');
         setVerifyModalOpen(false);
-        loadTasks({ forceRefreshAll: true });
-        loadAnalytics();
+        loadTasks();
       } else {
         showNotification(res.error || 'Failed to reopen task', true);
       }
     } catch (e) {
       showNotification(e.message, true);
+    } finally {
+      setReviewActionBusy(false);
     }
+  };
+
+  const handleSendReminder = async (task) => {
+    if (!task || remindingTaskId) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showNotification('Sending reminders requires an active internet connection.', true);
+      return;
+    }
+    setRemindingTaskId(String(task.id));
+    try {
+      const res = await sendDelegationReminder({
+        taskId: task.id,
+        user: { name: userName, email: userEmail },
+        tenantId: effectiveTenantId
+      });
+      if (res.success) {
+        showNotification(`🔔 Reminder sent to ${task.assigned_to_name || task.assigned_to_email}!`);
+        if (drawerTask && String(drawerTask.id) === String(task.id)) {
+          const refreshed = await getTaskActivities(task.id, effectiveTenantId);
+          if (refreshed.success) setActivities(refreshed.data || []);
+        }
+      } else {
+        showNotification(res.error || 'Failed to send reminder', true);
+      }
+    } catch (e) {
+      showNotification(e.message || 'Failed to send reminder', true);
+    } finally {
+      setRemindingTaskId(null);
+    }
+  };
+
+  const handleOpenCancelModal = (task) => {
+    setCancelModalTask(task);
+    setCancelReason('');
+  };
+
+  const handleConfirmCancelTask = async () => {
+    if (!cancelModalTask || cancellingTaskId) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showNotification('Cancelling a task requires an active internet connection.', true);
+      return;
+    }
+    setCancellingTaskId(String(cancelModalTask.id));
+    try {
+      const res = await cancelDelegationTask({
+        taskId: cancelModalTask.id,
+        reason: cancelReason,
+        user: { name: userName, email: userEmail },
+        tenantId: effectiveTenantId
+      });
+      if (res.success) {
+        showNotification(`🚫 Task ${cancelModalTask.task_code || ''} cancelled.`);
+        setCancelModalTask(null);
+        setCancelReason('');
+        loadTasks();
+      } else {
+        showNotification(res.error || 'Failed to cancel task', true);
+      }
+    } catch (e) {
+      showNotification(e.message || 'Failed to cancel task', true);
+    } finally {
+      setCancellingTaskId(null);
+    }
+  };
+
+  const handleExportTasksCsv = () => {
+    const list = filteredTasks || [];
+    if (list.length === 0) {
+      showNotification('No tasks match the current filter to export.', true);
+      return;
+    }
+    const headers = [
+      'Task Code', 'Title', 'Description', 'Priority', 'Category', 'Status',
+      'Delegated By', 'Delegated By Email', 'Assigned To', 'Assigned To Email', 'Department',
+      'Created At (IST)', 'Deadline (IST)', 'Completed At (IST)',
+      'Checkpoints Done', 'Checkpoints Total', 'Rating', 'Deliverable Proof', 'Assignee Remarks', 'Feedback Remarks'
+    ];
+    const rows = list.map((t) => {
+      const totalSt = Array.isArray(t.subtasks) ? t.subtasks.length : 0;
+      const doneSt = Array.isArray(t.subtasks) ? t.subtasks.filter(s => s.completed).length : 0;
+      return [
+        t.task_code || '',
+        t.title || '',
+        t.description || '',
+        t.priority || '',
+        t.category || '',
+        t.status || '',
+        t.delegated_by_name || '',
+        t.delegated_by_email || '',
+        t.assigned_to_name || '',
+        t.assigned_to_email || '',
+        t.assigned_to_department || '',
+        formatISTDateTime(t.created_at),
+        formatISTDateTime(t.deadline),
+        formatISTDateTime(t.completed_at),
+        doneSt,
+        totalSt,
+        t.rating || '',
+        t.completion_proof || '',
+        t.completion_notes || '',
+        t.feedback_remarks || ''
+      ];
+    });
+    const dateKey = getISTDateKey(new Date());
+    downloadCsvFile(`delegation-tasks-${activeTab}-${dateKey}.csv`, headers, rows);
+    showNotification(`📥 Exported ${list.length} tasks to CSV.`);
+  };
+
+  const handleExportLeaderboardCsv = () => {
+    const rowsData = (dashboardAnalytics?.leaderboard || []).filter((emp) => {
+      if (leaderboardTier === 'ACTIVE' && !emp.isParticipating) return false;
+      if (leaderboardTier !== 'ALL' && leaderboardTier !== 'ACTIVE' && emp.badge !== leaderboardTier) return false;
+      if (leaderboardSearch) {
+        const q = leaderboardSearch.toLowerCase();
+        return (
+          emp.name.toLowerCase().includes(q) ||
+          emp.email.toLowerCase().includes(q) ||
+          emp.department.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+    if (rowsData.length === 0) {
+      showNotification('No leaderboard records match the current filter.', true);
+      return;
+    }
+    const headers = [
+      'Rank', 'Employee', 'Email', 'Department', 'Assigned (To)', 'Delegated (By)',
+      'In Progress', 'Review Wait', 'Completed', 'Completed On Time', 'Overdue',
+      'Avg Rating', 'Completion Rate %', 'On-Time Rate %', 'Performance Badge'
+    ];
+    const rows = rowsData.map((emp, idx) => [
+      idx + 1,
+      emp.name || '',
+      emp.email || '',
+      emp.department || '',
+      emp.assignedTotal ?? 0,
+      emp.delegatedTotal ?? 0,
+      emp.inProgress ?? 0,
+      emp.submitted ?? 0,
+      emp.completed ?? 0,
+      emp.completedOnTime ?? 0,
+      emp.overdue ?? 0,
+      emp.avgRating ?? '-',
+      emp.completionRate !== null && emp.completionRate !== undefined ? `${emp.completionRate}%` : '-',
+      emp.onTimeRate !== null && emp.onTimeRate !== undefined ? `${emp.onTimeRate}%` : '-',
+      emp.badge || ''
+    ]);
+    const dateKey = getISTDateKey(new Date());
+    downloadCsvFile(`delegation-leaderboard-${dateKey}.csv`, headers, rows);
+    showNotification(`📥 Exported ${rowsData.length} leaderboard records to CSV.`);
   };
 
   // ==========================================
@@ -2114,8 +2575,18 @@ export default function DelegationTaskModule({
 
   // Helper for deadline countdown string
   const formatDeadlineBadge = (deadlineStr, status) => {
-    if (['COMPLETED', 'CANCELLED'].includes(status)) {
-      return { text: 'Closed', color: '#166534', bg: '#dcfce7', isLate: false };
+    const upperSt = String(status || '').trim().toUpperCase();
+    if (upperSt === 'COMPLETED' || upperSt === 'CANCELLED') {
+      return { text: upperSt === 'CANCELLED' ? 'Cancelled' : 'Closed', color: '#166534', bg: '#dcfce7', isLate: false };
+    }
+    if (upperSt === 'SUBMITTED') {
+      const submittedLate = deadlineStr ? new Date(deadlineStr) < new Date() : false;
+      return {
+        text: submittedLate ? '⏳ In Review (After Due)' : '⏳ In Review',
+        color: '#b45309',
+        bg: '#fef3c7',
+        isLate: false
+      };
     }
 
     const now = new Date();
@@ -2194,7 +2665,7 @@ export default function DelegationTaskModule({
         <div className={styles.actions}>
           {!isDashboard && (
             <span role="status" className={styles.taskCount}>
-              {loading ? 'Refreshing…' : `${filteredTasks.length} ${filteredTasks.length === 1 ? 'Task' : 'Tasks'}`}
+              {loading ? 'Loading…' : syncing ? `${filteredTasks.length} ${filteredTasks.length === 1 ? 'Task' : 'Tasks'} · Syncing` : `${filteredTasks.length} ${filteredTasks.length === 1 ? 'Task' : 'Tasks'}`}
             </span>
           )}
           <button type="button" className={`${styles.action} ${styles.primaryAction}`} onClick={handleOpenCreateModal}>
@@ -2203,9 +2674,17 @@ export default function DelegationTaskModule({
           <button
             type="button"
             className={`${styles.action} ${styles.refreshAction}`}
-            onClick={() => { loadTasks({ forceRefreshAll: true }); loadAnalytics(); }}
+            onClick={isDashboard ? handleExportLeaderboardCsv : handleExportTasksCsv}
+            title={isDashboard ? 'Export Leaderboard to CSV' : 'Export Filtered Tasks to CSV'}
           >
-            <RefreshCw size={15} className={loading ? 'spin' : ''} aria-hidden="true" /> Refresh
+            <Download size={15} aria-hidden="true" /> Export CSV
+          </button>
+          <button
+            type="button"
+            className={`${styles.action} ${styles.refreshAction}`}
+            onClick={() => { loadTasks({ forceRefreshAll: true }); loadEmployees(); }}
+          >
+            <RefreshCw size={15} className={(loading || syncing) ? 'spin' : ''} aria-hidden="true" /> Refresh
           </button>
         </div>
       </div>
@@ -2228,7 +2707,21 @@ export default function DelegationTaskModule({
                 isAdmin && { value: 'COMPANY_WIDE', label: 'Entire Company' }
               ].filter(Boolean)}
             />
-            <DelegationDateSelect value={dashboardTimeRange} onChange={setDashboardTimeRange} />
+            <DateRangePicker
+              preset={dashboardTimeRange}
+              startDate={customStartDate}
+              endDate={customEndDate}
+              allowAllTime={true}
+              presetOptions={delegationDatePresetOptions}
+              rangeResolver={resolveDelegationDateRange}
+              title="Filter Dashboard Date Range"
+              style={{ minHeight: '34px', padding: '0.35rem 0.7rem', borderRadius: '7px', fontSize: '0.8125rem' }}
+              onChange={({ preset, startDate, endDate }) => {
+                setDashboardTimeRange(preset);
+                setCustomStartDate(startDate || '');
+                setCustomEndDate(endDate === 'Onwards' ? '' : (endDate || ''));
+              }}
+            />
 
             <select
               aria-label="Department"
@@ -2258,14 +2751,6 @@ export default function DelegationTaskModule({
                 </optgroup>
               )}
             </select>
-
-            {dashboardTimeRange === 'custom' && (
-              <div role="group" aria-label="Custom dashboard date range" className={styles.customDates}>
-                <input type="date" aria-label="Start date" value={customStartDate} onChange={event => setCustomStartDate(event.target.value)} className={styles.field} />
-                <span className={styles.fieldLabel}>to</span>
-                <input type="date" aria-label="End date" value={customEndDate} onChange={event => setCustomEndDate(event.target.value)} className={styles.field} />
-              </div>
-            )}
           </div>
 
           <DelegationMetrics label="Dashboard metrics" metrics={[
@@ -2812,6 +3297,7 @@ export default function DelegationTaskModule({
             <option value="SUBMITTED">Submitted for Review</option>
             <option value="COMPLETED">Completed</option>
             <option value="REOPENED">Reopened</option>
+            <option value="CANCELLED">Cancelled</option>
           </select>
 
           <select
@@ -2826,19 +3312,25 @@ export default function DelegationTaskModule({
             ))}
           </select>
 
-          <DelegationDateSelect value={taskDateRange} onChange={setTaskDateRange} />
+          <DateRangePicker
+            preset={taskDateRange}
+            startDate={taskCustomStartDate}
+            endDate={taskCustomEndDate}
+            allowAllTime={true}
+            presetOptions={delegationDatePresetOptions}
+            rangeResolver={resolveDelegationDateRange}
+            title="Filter Tasks Date Range"
+            style={{ minHeight: '34px', padding: '0.35rem 0.7rem', borderRadius: '7px', fontSize: '0.8125rem' }}
+            onChange={({ preset, startDate, endDate }) => {
+              setTaskDateRange(preset);
+              setTaskCustomStartDate(startDate || '');
+              setTaskCustomEndDate(endDate === 'Onwards' ? '' : (endDate || ''));
+            }}
+          />
 
           <div className={styles.viewToggle}>
             <TableViewToggle view={viewMode} onChange={setViewMode} />
           </div>
-
-          {taskDateRange === 'custom' && (
-            <div role="group" aria-label="Custom task date range" className={styles.customDates}>
-              <input type="date" aria-label="Start date" value={taskCustomStartDate} onChange={event => setTaskCustomStartDate(event.target.value)} className={styles.field} />
-              <span className={styles.fieldLabel}>to</span>
-              <input type="date" aria-label="End date" value={taskCustomEndDate} onChange={event => setTaskCustomEndDate(event.target.value)} className={styles.field} />
-            </div>
-          )}
         </div>
       )}
 
@@ -2933,7 +3425,7 @@ export default function DelegationTaskModule({
                       {prio.icon} {prio.label}
                     </span>
                     <span style={{ fontSize: '0.75rem', background: 'var(--bg-primary, #f1f5f9)', padding: '0.2rem 0.5rem', borderRadius: '4px', color: 'var(--text-secondary, #475569)', fontWeight: 600 }} title={catMeta.domain}>
-                      {catMeta.icon} {task.category}
+                      {catMeta.icon} {formatDelegationCategoryLabel(task.category)}
                     </span>
                   </div>
 
@@ -3007,7 +3499,7 @@ export default function DelegationTaskModule({
                     fontWeight: 700,
                     padding: '0.15rem 0.5rem',
                     borderRadius: '12px',
-                    background: task.status === 'COMPLETED' ? '#22c55e' : task.status === 'SUBMITTED' ? '#f59e0b' : task.status === 'IN_PROGRESS' ? '#3b82f6' : '#94a3b8',
+                    background: task.status === 'COMPLETED' ? '#22c55e' : task.status === 'SUBMITTED' ? '#f59e0b' : task.status === 'IN_PROGRESS' ? '#3b82f6' : task.status === 'REOPENED' ? '#dc2626' : '#64748b',
                     color: '#ffffff'
                   }}>
                     {task.status.replace('_', ' ')}
@@ -3092,6 +3584,64 @@ export default function DelegationTaskModule({
                     </button>
                   )}
 
+                  {(isDelegatedByMe || isAdmin) && activeTab !== 'to_me' && !['COMPLETED', 'CANCELLED'].includes(task.status) && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleSendReminder(task)}
+                        disabled={remindingTaskId === String(task.id)}
+                        title="Send Nudge / Reminder to Assignee"
+                        style={{
+                          background: '#eff6ff',
+                          border: '1px solid #bfdbfe',
+                          color: '#1d4ed8',
+                          padding: '0.55rem 0.65rem',
+                          borderRadius: '6px',
+                          cursor: remindingTaskId === String(task.id) ? 'wait' : 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          opacity: remindingTaskId === String(task.id) ? 0.6 : 1
+                        }}
+                      >
+                        <Bell size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(task)}
+                        title="Edit / Reassign / Extend Deadline"
+                        style={{
+                          background: '#f8fafc',
+                          border: '1px solid #cbd5e1',
+                          color: '#334155',
+                          padding: '0.55rem 0.65rem',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        <Edit3 size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCancelModal(task)}
+                        title="Cancel Task"
+                        style={{
+                          background: '#fef2f2',
+                          border: '1px solid #fecaca',
+                          color: '#dc2626',
+                          padding: '0.55rem 0.65rem',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        <Ban size={15} />
+                      </button>
+                    </>
+                  )}
+
                   {/* Timeline / Activity button */}
                   <button
                     onClick={() => handleOpenDrawer(task)}
@@ -3141,14 +3691,14 @@ export default function DelegationTaskModule({
           >
             <MobileTableView id="Delegation/DelegationTaskModule-2" hideToggle view={viewMode}><table style={{ width: '100%', minWidth: getTaskTotalWidth(), tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
               <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #f8fafc)' }}>
-                <tr style={{ borderBottom: '1.5px solid #e2e8f0', color: 'var(--text-secondary, #475569)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <tr style={{ borderBottom: '1.5px solid #e2e8f0', color: 'var(--text-secondary, #475569)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
                   {DELEGATION_TASK_COLUMNS.map(({ key, label, align }) => (
                     <th
                       key={key}
                       scope="col"
                       style={{
                         width: taskColWidths[key],
-                        padding: '0.75rem 0.85rem',
+                        padding: '0.7rem 0.6rem',
                         textAlign: align,
                         position: 'sticky',
                         top: 0,
@@ -3160,7 +3710,7 @@ export default function DelegationTaskModule({
                         verticalAlign: 'middle'
                       }}
                     >
-                      <span style={{ display: 'block', paddingRight: '8px', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.25 }}>{label}</span>
+                      <span style={{ display: 'block', paddingRight: '6px', whiteSpace: 'normal', overflowWrap: 'break-word', lineHeight: 1.2 }}>{label}</span>
                       <ColumnResizer colKey={key} isResizing={taskResizingCol === key} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
                     </th>
                   ))}
@@ -3188,42 +3738,51 @@ export default function DelegationTaskModule({
                       onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
                       onMouseLeave={(e) => e.currentTarget.style.background = deadlineBadge.isLate && task.status !== 'COMPLETED' ? '#fffbfb' : 'transparent'}
                     >
-                      {/* Task Code, Priority & Title */}
-                      <td style={{ width: `${taskColWidths.task}px`, padding: '0.85rem 1rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
+                      {/* Delegation ID, Priority & Category */}
+                      <td
+                        onClick={() => handleOpenDrawer(task)}
+                        style={{ width: `${taskColWidths.delegation_id}px`, padding: '0.75rem 0.6rem', boxSizing: 'border-box', verticalAlign: 'top', cursor: 'pointer' }}
+                        title="Click to open task details & activity"
+                      >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', alignItems: 'flex-start' }}>
+                          <span style={{ fontSize: '0.78rem', color: '#0f172a', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                            {task.task_code || 'PENDING-SYNC'}
+                          </span>
                           <span style={{
                             background: prio.bg,
                             color: prio.color,
                             padding: '0.12rem 0.45rem',
                             borderRadius: '4px',
-                            fontSize: '0.72rem',
-                            fontWeight: 700
+                            fontSize: '0.71rem',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap'
                           }}>
                             {prio.icon} {prio.label}
                           </span>
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'monospace', fontWeight: 600 }}>
-                            {task.task_code || 'PENDING-SYNC'}
+                          <span style={{ background: '#f1f5f9', padding: '0.15rem 0.42rem', borderRadius: '4px', color: '#475569', fontSize: '0.7rem', fontWeight: 600, display: 'inline-block', wordBreak: 'break-word', lineHeight: 1.25 }} title={catMeta.domain}>
+                            {catMeta.icon} {formatDelegationCategoryLabel(task.category)}
                           </span>
                         </div>
+                      </td>
+
+                      {/* Task Name & Details */}
+                      <td style={{ width: `${taskColWidths.task_details}px`, padding: '0.75rem 0.65rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
                         <div
                           onClick={() => handleOpenDrawer(task)}
-                          style={{ fontWeight: 600, color: '#1e293b', cursor: 'pointer', fontSize: '0.9rem', wordBreak: 'break-word', whiteSpace: 'normal', lineHeight: 1.3 }}
+                          style={{ fontWeight: 600, color: '#1e293b', cursor: 'pointer', fontSize: '0.88rem', wordBreak: 'break-word', whiteSpace: 'normal', lineHeight: 1.3 }}
                           title={task.title}
                         >
                           {task.title}
                         </div>
-                        {task.description && (
-                          <div style={{ fontSize: '0.75rem', color: '#64748b', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, marginTop: '0.2rem' }} title={task.description}>
+                        {task.description ? (
+                          <div style={{ fontSize: '0.74rem', color: '#64748b', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, marginTop: '0.2rem' }} title={task.description}>
                             {task.description}
                           </div>
+                        ) : (
+                          <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+                            No description
+                          </div>
                         )}
-                      </td>
-
-                      {/* Category */}
-                      <td style={{ width: `${taskColWidths.category}px`, padding: '0.85rem 1rem', whiteSpace: 'normal', wordBreak: 'break-word', boxSizing: 'border-box', verticalAlign: 'top' }} title={`${catMeta.domain}: ${task.category}`}>
-                        <span style={{ background: '#f1f5f9', padding: '0.2rem 0.5rem', borderRadius: '4px', color: '#475569', fontSize: '0.75rem', fontWeight: 600, display: 'inline-block' }}>
-                          {catMeta.icon} {task.category}
-                        </span>
                       </td>
 
                       {/* Delegated By */}
@@ -3260,10 +3819,10 @@ export default function DelegationTaskModule({
                       </td>
 
                       {/* Due Deadline */}
-                      <td style={{ width: `${taskColWidths.deadline}px`, padding: '0.85rem 1rem', whiteSpace: 'normal', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                      <td style={{ width: `${taskColWidths.deadline}px`, padding: '0.75rem 0.6rem', whiteSpace: 'normal', boxSizing: 'border-box', verticalAlign: 'top' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                           <span style={{
-                            fontSize: '0.75rem',
+                            fontSize: '0.74rem',
                             background: deadlineBadge.bg,
                             color: deadlineBadge.color,
                             padding: '0.15rem 0.45rem',
@@ -3274,42 +3833,38 @@ export default function DelegationTaskModule({
                           }}>
                             {deadlineBadge.text}
                           </span>
-                          <span style={{ fontSize: '0.72rem', color: '#94a3b8', wordBreak: 'break-word' }}>
-                            {new Date(task.deadline).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          <span style={{ fontSize: '0.7rem', color: '#64748b', wordBreak: 'break-word' }}>
+                            {formatISTDateTime(task.deadline)}
                           </span>
                         </div>
                       </td>
 
-                      {/* Status */}
-                      <td style={{ width: `${taskColWidths.status}px`, padding: '0.85rem 1rem', textAlign: 'center', whiteSpace: 'normal', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <span style={{
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '12px',
-                          display: 'inline-block',
-                          background: task.status === 'COMPLETED' ? '#ecfdf5' : task.status === 'SUBMITTED' ? '#fffbeb' : task.status === 'IN_PROGRESS' ? '#eff6ff' : task.status === 'REOPENED' ? '#fef2f2' : '#f8fafc',
-                          color: task.status === 'COMPLETED' ? '#059669' : task.status === 'SUBMITTED' ? '#d97706' : task.status === 'IN_PROGRESS' ? '#2563eb' : task.status === 'REOPENED' ? '#dc2626' : '#64748b',
-                          border: `1px solid ${task.status === 'COMPLETED' ? '#a7f3d0' : task.status === 'SUBMITTED' ? '#fde68a' : task.status === 'IN_PROGRESS' ? '#bfdbfe' : task.status === 'REOPENED' ? '#fecaca' : '#e2e8f0'}`
-                        }}>
-                          {task.status.replace('_', ' ')}
-                        </span>
-                      </td>
-
-                      {/* Rating */}
-                      <td style={{ width: `${taskColWidths.rating}px`, padding: '0.85rem 1rem', textAlign: 'center', whiteSpace: 'nowrap', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        {task.status === 'COMPLETED' && task.rating ? (
-                          <span style={{ color: '#f59e0b', fontWeight: 700, fontSize: '0.82rem' }}>
-                            {'⭐'.repeat(task.rating)}
+                      {/* Status & Rating */}
+                      <td style={{ width: `${taskColWidths.status_rating}px`, padding: '0.75rem 0.5rem', textAlign: 'center', whiteSpace: 'normal', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.3rem' }}>
+                          <span style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            padding: '0.2rem 0.55rem',
+                            borderRadius: '12px',
+                            display: 'inline-block',
+                            background: task.status === 'COMPLETED' ? '#ecfdf5' : task.status === 'SUBMITTED' ? '#fffbeb' : task.status === 'IN_PROGRESS' ? '#eff6ff' : task.status === 'REOPENED' ? '#fef2f2' : '#f8fafc',
+                            color: task.status === 'COMPLETED' ? '#059669' : task.status === 'SUBMITTED' ? '#d97706' : task.status === 'IN_PROGRESS' ? '#2563eb' : task.status === 'REOPENED' ? '#dc2626' : '#64748b',
+                            border: `1px solid ${task.status === 'COMPLETED' ? '#a7f3d0' : task.status === 'SUBMITTED' ? '#fde68a' : task.status === 'IN_PROGRESS' ? '#bfdbfe' : task.status === 'REOPENED' ? '#fecaca' : '#e2e8f0'}`
+                          }}>
+                            {task.status.replace('_', ' ')}
                           </span>
-                        ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>-</span>
-                        )}
+                          {task.status === 'COMPLETED' && task.rating > 0 && (
+                            <span style={{ color: '#f59e0b', fontWeight: 700, fontSize: '0.78rem', whiteSpace: 'nowrap' }} title={`Rated ${task.rating}/5`}>
+                              {'⭐'.repeat(task.rating)}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Actions */}
-                      <td style={{ width: `${taskColWidths.actions}px`, padding: '0.85rem 0.45rem', textAlign: 'right', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
+                      <td style={{ width: `${taskColWidths.actions}px`, padding: '0.75rem 0.45rem', textAlign: 'right', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.28rem', justifyContent: 'flex-end', alignItems: 'center' }}>
                           {/* Assignee Actions */}
                           {isAssignedToMe && task.status === 'PENDING' && (
                             <button
@@ -3372,6 +3927,64 @@ export default function DelegationTaskModule({
                             </button>
                           )}
 
+                          {(isDelegatedByMe || isAdmin) && activeTab !== 'to_me' && !['COMPLETED', 'CANCELLED'].includes(task.status) && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleSendReminder(task)}
+                                disabled={remindingTaskId === String(task.id)}
+                                title="Send Nudge / Reminder"
+                                style={{
+                                  background: '#eff6ff',
+                                  border: '1px solid #bfdbfe',
+                                  color: '#1d4ed8',
+                                  padding: '0.3rem 0.42rem',
+                                  borderRadius: '6px',
+                                  cursor: remindingTaskId === String(task.id) ? 'wait' : 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  opacity: remindingTaskId === String(task.id) ? 0.6 : 1
+                                }}
+                              >
+                                <Bell size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(task)}
+                                title="Edit / Reassign / Extend Deadline"
+                                style={{
+                                  background: '#f8fafc',
+                                  border: '1px solid #cbd5e1',
+                                  color: '#334155',
+                                  padding: '0.3rem 0.42rem',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center'
+                                }}
+                              >
+                                <Edit3 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCancelModal(task)}
+                                title="Cancel Task"
+                                style={{
+                                  background: '#fef2f2',
+                                  border: '1px solid #fecaca',
+                                  color: '#dc2626',
+                                  padding: '0.3rem 0.42rem',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center'
+                                }}
+                              >
+                                <Ban size={13} />
+                              </button>
+                            </>
+                          )}
+
                           {/* Details / Chat Drawer button */}
                           <button
                             onClick={() => handleOpenDrawer(task)}
@@ -3379,7 +3992,7 @@ export default function DelegationTaskModule({
                               background: '#f1f5f9',
                               border: '1px solid #cbd5e1',
                               color: '#334155',
-                              padding: '0.35rem 0.55rem',
+                              padding: '0.3rem 0.45rem',
                               borderRadius: '6px',
                               cursor: 'pointer',
                               display: 'flex',
@@ -3388,7 +4001,7 @@ export default function DelegationTaskModule({
                             }}
                             title="Discussion & Activity"
                           >
-                            <MessageSquare size={14} />
+                            <MessageSquare size={13} />
                           </button>
                         </div>
                       </td>
@@ -3437,8 +4050,10 @@ export default function DelegationTaskModule({
             boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
           }}>
             <div style={{ padding: '1.25rem 1.5rem', background: '#0f172a', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>Assign New Delegation Task</h3>
-              <button onClick={() => setCreateModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
+              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>
+                {editingTask ? `Edit / Reassign Task (${editingTask.task_code || 'Task'})` : 'Assign New Delegation Task'}
+              </h3>
+              <button onClick={() => { setCreateModalOpen(false); setEditingTask(null); }} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>
@@ -3594,20 +4209,83 @@ export default function DelegationTaskModule({
                   ))}
                 </div>
               </div>
+
+              {/* Reference Attachments */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <label style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                    Reference Files / Documents ({(createForm.attachments || []).length})
+                  </label>
+                  <label
+                    style={{
+                      background: uploadingAttachment ? '#e2e8f0' : '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      color: '#1d4ed8',
+                      padding: '0.3rem 0.7rem',
+                      borderRadius: '6px',
+                      cursor: uploadingAttachment ? 'wait' : 'pointer',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem'
+                    }}
+                  >
+                    <Upload size={13} /> {uploadingAttachment ? 'Uploading…' : 'Attach File (Max 8 MB)'}
+                    <input
+                      type="file"
+                      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                      onChange={handleUploadCreateAttachment}
+                      disabled={uploadingAttachment}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
+                {(createForm.attachments || []).length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    {(createForm.attachments || []).map((att, idx) => {
+                      const safeAttUrl = normalizeSafeHttpUrl(att.url);
+                      return (
+                        <div key={`${att.url || att.name}_${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 0.65rem', borderRadius: '6px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
+                          {safeAttUrl ? (
+                            <a href={safeAttUrl} target="_blank" rel="noreferrer" style={{ color: '#2563eb', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <Paperclip size={13} /> {att.name || 'Attachment'}
+                            </a>
+                          ) : (
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                              <Paperclip size={13} /> {att.name || 'Attachment'}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCreateAttachment(idx)}
+                            style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', flexShrink: 0 }}
+                            title="Remove attachment"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button
-                onClick={() => setCreateModalOpen(false)}
+                onClick={() => { setCreateModalOpen(false); setEditingTask(null); }}
+                disabled={savingTask}
                 style={{ background: 'none', border: '1px solid var(--border-color, #cbd5e1)', padding: '0.55rem 1.25rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveNewTask}
-                style={{ background: '#3b82f6', color: '#ffffff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+                disabled={savingTask || uploadingAttachment}
+                style={{ background: '#3b82f6', color: '#ffffff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: (savingTask || uploadingAttachment) ? 'not-allowed' : 'pointer', fontWeight: 600, opacity: (savingTask || uploadingAttachment) ? 0.65 : 1 }}
               >
-                Assign Task
+                {savingTask ? 'Saving…' : (editingTask ? 'Save Changes' : 'Assign Task')}
               </button>
             </div>
           </div>
@@ -3636,6 +4314,7 @@ export default function DelegationTaskModule({
             borderRadius: '14px',
             width: '100%',
             maxWidth: '550px',
+            maxHeight: '90vh',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
@@ -3648,19 +4327,45 @@ export default function DelegationTaskModule({
               </button>
             </div>
 
-            <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Task Title:</span>
                 <div style={{ fontWeight: 600 }}>{submittingTask.title}</div>
               </div>
 
               <div>
-                <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
-                  Completion Proof / Deliverable Link:
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
+                  <label style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                    Completion Proof / Deliverable Link or File:
+                  </label>
+                  <label
+                    style={{
+                      background: uploadingProof ? '#e2e8f0' : '#ecfdf5',
+                      border: '1px solid #a7f3d0',
+                      color: '#047857',
+                      padding: '0.28rem 0.65rem',
+                      borderRadius: '6px',
+                      cursor: uploadingProof ? 'wait' : 'pointer',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem'
+                    }}
+                  >
+                    <Upload size={13} /> {uploadingProof ? 'Uploading Proof…' : 'Upload File (Max 8 MB)'}
+                    <input
+                      type="file"
+                      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                      onChange={handleUploadProofFile}
+                      disabled={uploadingProof}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
                 <input
                   type="text"
-                  placeholder="Paste Google Drive / Spreadsheet / File / Portal Link..."
+                  placeholder="Paste Drive / Sheet URL or upload proof file above..."
                   value={submissionProof}
                   onChange={(e) => setSubmissionProof(e.target.value)}
                   style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
@@ -3684,15 +4389,17 @@ export default function DelegationTaskModule({
             <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button
                 onClick={() => setSubmitModalOpen(false)}
+                disabled={submittingReview}
                 style={{ background: 'none', border: '1px solid var(--border-color, #cbd5e1)', padding: '0.55rem 1.25rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
               >
                 Cancel
               </button>
               <button
                 onClick={handleSubmitTaskForReview}
-                style={{ background: '#10b981', color: '#ffffff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+                disabled={submittingReview || uploadingProof}
+                style={{ background: '#10b981', color: '#ffffff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: (submittingReview || uploadingProof) ? 'not-allowed' : 'pointer', fontWeight: 600, opacity: (submittingReview || uploadingProof) ? 0.65 : 1 }}
               >
-                Submit for Delegator Approval
+                {submittingReview ? 'Submitting…' : 'Submit for Delegator Approval'}
               </button>
             </div>
           </div>
@@ -3720,110 +4427,199 @@ export default function DelegationTaskModule({
             background: 'var(--card-bg, #ffffff)',
             borderRadius: '14px',
             width: '100%',
-            maxWidth: '550px',
+            maxWidth: '600px',
+            maxHeight: '90vh',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
             boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
           }}>
-            <div style={{ padding: '1.25rem 1.5rem', background: '#1e293b', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>Review & Approve Task</h3>
-              <button onClick={() => setVerifyModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
+            <div style={{ padding: '1.15rem 1.5rem', background: '#1e293b', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontSize: '0.72rem', opacity: 0.75, fontFamily: 'monospace' }}>
+                  {verifyingTask.task_code || 'TASK REVIEW'}
+                </div>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>Review & Approve Task</h3>
+              </div>
+              <button onClick={() => setVerifyModalOpen(false)} disabled={reviewActionBusy} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>
 
-            <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Task:</span>
-                <div style={{ fontWeight: 600 }}>{verifyingTask.title}</div>
-                <div style={{ fontSize: '0.85rem', color: '#3b82f6' }}>Assigned To: {verifyingTask.assigned_to_name}</div>
-              </div>
+            {(() => {
+              const prio = getDelegationPriorityMeta(verifyingTask.priority);
+              const catMeta = getDelegationCategoryMeta(verifyingTask.category, customCategories);
+              const safeProofUrl = normalizeSafeHttpUrl(verifyingTask.completion_proof);
+              const subtasksList = Array.isArray(verifyingTask.subtasks) ? verifyingTask.subtasks : [];
+              const doneCheckpoints = subtasksList.filter(s => s.completed).length;
+              const submittedMs = verifyingTask.completed_at ? new Date(verifyingTask.completed_at).getTime() : NaN;
+              const deadlineMs = verifyingTask.deadline ? new Date(verifyingTask.deadline).getTime() : NaN;
+              const hasTiming = !isNaN(submittedMs) && !isNaN(deadlineMs);
+              const onTimeSubmission = hasTiming ? submittedMs <= deadlineMs : null;
+              const refAttachments = Array.isArray(verifyingTask.attachments) ? verifyingTask.attachments : [];
 
-              {verifyingTask.completion_proof && (
-                <div>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Submitted Deliverable Proof:</span>
-                  <div style={{ background: '#f8fafc', padding: '0.6rem', borderRadius: '6px', fontSize: '0.85rem', wordBreak: 'break-all' }}>
-                    <a href={verifyingTask.completion_proof} target="_blank" rel="noreferrer" style={{ color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <ExternalLink size={14} /> {verifyingTask.completion_proof}
-                    </a>
+              return (
+                <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+                  {/* Full Task Context Summary */}
+                  <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+                      <span style={{ background: prio.bg, color: prio.color, padding: '0.15rem 0.5rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
+                        {prio.icon} {prio.label}
+                      </span>
+                      <span style={{ background: '#ffffff', border: '1px solid #e2e8f0', color: '#475569', padding: '0.15rem 0.5rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 600 }}>
+                        {catMeta.icon} {formatDelegationCategoryLabel(verifyingTask.category)}
+                      </span>
+                      {onTimeSubmission !== null && (
+                        <span style={{
+                          background: onTimeSubmission ? '#dcfce7' : '#fee2e2',
+                          color: onTimeSubmission ? '#166534' : '#991b1b',
+                          padding: '0.15rem 0.5rem',
+                          borderRadius: '4px',
+                          fontSize: '0.72rem',
+                          fontWeight: 700
+                        }}>
+                          {onTimeSubmission ? '✓ Submitted On Time' : '⚠ Submitted Late'}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '1rem', color: '#0f172a' }}>{verifyingTask.title}</div>
+                    <div style={{ fontSize: '0.8rem', color: '#334155', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                      <span><strong>Assigned To:</strong> {verifyingTask.assigned_to_name}</span>
+                      <span><strong>Deadline:</strong> {formatISTDateTime(verifyingTask.deadline)}</span>
+                      {verifyingTask.completed_at && (
+                        <span><strong>Submitted:</strong> {formatISTDateTime(verifyingTask.completed_at)}</span>
+                      )}
+                    </div>
+                    {verifyingTask.description && (
+                      <div style={{ fontSize: '0.8rem', color: '#475569', borderTop: '1px solid #e2e8f0', paddingTop: '0.4rem', marginTop: '0.15rem', whiteSpace: 'pre-wrap' }}>
+                        {verifyingTask.description}
+                      </div>
+                    )}
+                    {subtasksList.length > 0 && (
+                      <div style={{ fontSize: '0.78rem', color: '#475569', borderTop: '1px solid #e2e8f0', paddingTop: '0.4rem' }}>
+                        <strong>Checkpoints:</strong> {doneCheckpoints}/{subtasksList.length} completed
+                      </div>
+                    )}
+                    {refAttachments.length > 0 && (
+                      <div style={{ fontSize: '0.78rem', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', paddingTop: '0.2rem' }}>
+                        <strong>Reference Files:</strong>
+                        {refAttachments.map((att, idx) => {
+                          const url = normalizeSafeHttpUrl(att.url);
+                          return url ? (
+                            <a key={`${url}_${idx}`} href={url} target="_blank" rel="noreferrer" style={{ color: '#2563eb', textDecoration: 'underline' }}>
+                              {att.name || `File #${idx + 1}`}
+                            </a>
+                          ) : null;
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Submitted Deliverable Proof:</span>
+                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '0.6rem', borderRadius: '6px', fontSize: '0.85rem', wordBreak: 'break-all', marginTop: '0.2rem', color: verifyingTask.completion_proof ? 'inherit' : '#94a3b8' }}>
+                      {verifyingTask.completion_proof ? (
+                        safeProofUrl ? (
+                          <a href={safeProofUrl} target="_blank" rel="noreferrer" style={{ color: '#2563eb', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <ExternalLink size={14} /> {safeProofUrl}
+                          </a>
+                        ) : (
+                          <span>{verifyingTask.completion_proof}</span>
+                        )
+                      ) : (
+                        <span>Not attached by assignee.</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Assignee Remarks:</span>
+                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '0.6rem', borderRadius: '6px', fontSize: '0.85rem', marginTop: '0.2rem', whiteSpace: 'pre-wrap' }}>
+                      {verifyingTask.completion_notes || 'No remarks provided.'}
+                    </div>
+                  </div>
+
+                  {/* Star Rating selector */}
+                  <div>
+                    <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                      Rating (Work Quality & Speed):
+                    </label>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      {[1, 2, 3, 4, 5].map(star => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setRating(star)}
+                          disabled={reviewActionBusy}
+                          style={{
+                            background: star <= rating ? '#fef3c7' : '#f1f5f9',
+                            border: star <= rating ? '1px solid #f59e0b' : '1px solid #cbd5e1',
+                            borderRadius: '6px',
+                            padding: '0.4rem 0.75rem',
+                            cursor: 'pointer',
+                            fontSize: '1rem',
+                            color: star <= rating ? '#d97706' : '#94a3b8'
+                          }}
+                        >
+                          ★ {star}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                      Feedback / Rework Instructions:
+                    </label>
+                    <textarea
+                      placeholder="Excellent work / or specify why revision is needed (required for Request Revision)..."
+                      rows={2}
+                      value={feedbackRemarks}
+                      onChange={(e) => setFeedbackRemarks(e.target.value)}
+                      style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
+                    />
+                  </div>
+
+                  {/* Revision Deadline date & time (IST) if reopening */}
+                  <div style={{ background: '#fee2e2', padding: '0.75rem', borderRadius: '8px', border: '1px solid #fca5a5' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#991b1b', display: 'block', marginBottom: '0.35rem' }}>
+                      If requesting revision (Reopening), select revised deadline (IST):
+                    </span>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                      <input
+                        type="date"
+                        aria-label="Revision deadline date"
+                        value={reopenDeadlineDate}
+                        onChange={(e) => setReopenDeadlineDate(e.target.value)}
+                        style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid #f87171', width: '100%' }}
+                      />
+                      <input
+                        type="time"
+                        aria-label="Revision deadline time IST"
+                        value={reopenDeadlineTime}
+                        onChange={(e) => setReopenDeadlineTime(e.target.value)}
+                        style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid #f87171', width: '100%' }}
+                      />
+                    </div>
                   </div>
                 </div>
-              )}
-
-              <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Assignee Remarks:</span>
-                <div style={{ background: '#f8fafc', padding: '0.6rem', borderRadius: '6px', fontSize: '0.85rem' }}>
-                  {verifyingTask.completion_notes || 'No remarks provided.'}
-                </div>
-              </div>
-
-              {/* Star Rating selector */}
-              <div>
-                <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
-                  Rating (Work Quality & Speed):
-                </label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  {[1, 2, 3, 4, 5].map(star => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setRating(star)}
-                      style={{
-                        background: star <= rating ? '#fef3c7' : '#f1f5f9',
-                        border: star <= rating ? '1px solid #f59e0b' : '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        padding: '0.4rem 0.75rem',
-                        cursor: 'pointer',
-                        fontSize: '1rem',
-                        color: star <= rating ? '#d97706' : '#94a3b8'
-                      }}
-                    >
-                      ★ {star}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
-                  Feedback / Rework Instructions:
-                </label>
-                <textarea
-                  placeholder="Excellent work / or specify why revision is needed..."
-                  rows={2}
-                  value={feedbackRemarks}
-                  onChange={(e) => setFeedbackRemarks(e.target.value)}
-                  style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
-                />
-              </div>
-
-              {/* Revision Deadline date if reopening */}
-              <div style={{ background: '#fee2e2', padding: '0.75rem', borderRadius: '8px', border: '1px solid #fca5a5' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#991b1b', display: 'block', marginBottom: '0.35rem' }}>
-                  If requesting revision (Reopening), select new revised deadline:
-                </span>
-                <input
-                  type="date"
-                  value={reopenDeadlineDate}
-                  onChange={(e) => setReopenDeadlineDate(e.target.value)}
-                  style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid #f87171', width: '100%' }}
-                />
-              </div>
-            </div>
+              );
+            })()}
 
             <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button
                 onClick={handleReopenTask}
-                style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '0.55rem 1.25rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                disabled={reviewActionBusy}
+                style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '0.55rem 1.25rem', borderRadius: '8px', cursor: reviewActionBusy ? 'not-allowed' : 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', opacity: reviewActionBusy ? 0.65 : 1 }}
               >
-                <RotateCcw size={15} /> Request Revision
+                <RotateCcw size={15} /> {reviewActionBusy ? 'Processing…' : 'Request Revision'}
               </button>
               <button
                 onClick={handleApproveTask}
-                style={{ background: '#10b981', color: '#fff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                disabled={reviewActionBusy}
+                style={{ background: '#10b981', color: '#fff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: reviewActionBusy ? 'not-allowed' : 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', opacity: reviewActionBusy ? 0.65 : 1 }}
               >
-                <Check size={16} /> Approve & Close Task
+                <Check size={16} /> {reviewActionBusy ? 'Processing…' : 'Approve & Close Task'}
               </button>
             </div>
           </div>
@@ -3831,16 +4627,16 @@ export default function DelegationTaskModule({
       )}
 
       {/* ========================================================================= */}
-      {/* DRAWER: TASK DISCUSSION & ACTIVITY LOG                                    */}
+      {/* DRAWER: TASK DETAILS, CHECKPOINTS & ACTIVITY LOG                          */}
       {/* ========================================================================= */}
-      {drawerTask && (
+      {currentDrawerTask && (
         <div style={{
           position: 'fixed',
           top: 0,
           right: 0,
           bottom: 0,
           width: '100%',
-          maxWidth: '480px',
+          maxWidth: '500px',
           background: 'var(--card-bg, #ffffff)',
           boxShadow: '-4px 0 25px rgba(0,0,0,0.15)',
           zIndex: 9999,
@@ -3849,23 +4645,137 @@ export default function DelegationTaskModule({
           overflow: 'hidden'
         }}>
           {/* Drawer Header */}
-          <div style={{ padding: '1.25rem 1.5rem', background: '#0f172a', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ padding: '1.15rem 1.5rem', background: '#0f172a', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <span style={{ fontSize: '0.75rem', opacity: 0.7, fontFamily: 'monospace' }}>{drawerTask.task_code}</span>
-              <h3 style={{ margin: '0.1rem 0 0', fontSize: '1.1rem', fontWeight: 700 }}>Task Activity & Comments</h3>
+              <span style={{ fontSize: '0.75rem', opacity: 0.75, fontFamily: 'monospace' }}>{currentDrawerTask.task_code || 'TASK'}</span>
+              <h3 style={{ margin: '0.1rem 0 0', fontSize: '1.08rem', fontWeight: 700 }}>Task Details & Activity</h3>
             </div>
             <button onClick={() => setDrawerTask(null)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
               <X size={20} />
             </button>
           </div>
 
-          {/* Task Mini Summary */}
-          <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-            <h4 style={{ margin: '0 0 0.25rem', fontSize: '0.95rem', fontWeight: 600 }}>{drawerTask.title}</h4>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
-              From: {drawerTask.delegated_by_name} • To: {drawerTask.assigned_to_name}
-            </div>
-          </div>
+          {/* Rich Task Summary & Interactive Checkpoints */}
+          {(() => {
+            const prio = getDelegationPriorityMeta(currentDrawerTask.priority);
+            const catMeta = getDelegationCategoryMeta(currentDrawerTask.category, customCategories);
+            const drawerIsAssignee = (currentDrawerTask.assigned_to_email || '').toLowerCase() === (userEmail || '').toLowerCase();
+            const canToggleChecklist = drawerIsAssignee && !['COMPLETED', 'CANCELLED', 'SUBMITTED'].includes(currentDrawerTask.status);
+            const subtasksList = Array.isArray(currentDrawerTask.subtasks) ? currentDrawerTask.subtasks : [];
+            const doneCount = subtasksList.filter(s => s.completed).length;
+            const refAttachments = Array.isArray(currentDrawerTask.attachments) ? currentDrawerTask.attachments : [];
+            const safeProofUrl = normalizeSafeHttpUrl(currentDrawerTask.completion_proof);
+
+            return (
+              <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderBottom: '1px solid var(--border-color, #e2e8f0)', maxHeight: '42vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+                  <span style={{ background: prio.bg, color: prio.color, padding: '0.12rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
+                    {prio.icon} {prio.label}
+                  </span>
+                  <span style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '0.12rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 600 }}>
+                    {catMeta.icon} {currentDrawerTask.category}
+                  </span>
+                  <span style={{
+                    padding: '0.12rem 0.5rem',
+                    borderRadius: '10px',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    background: currentDrawerTask.status === 'COMPLETED' ? '#22c55e' : currentDrawerTask.status === 'SUBMITTED' ? '#f59e0b' : currentDrawerTask.status === 'IN_PROGRESS' ? '#3b82f6' : currentDrawerTask.status === 'CANCELLED' ? '#64748b' : '#94a3b8',
+                    color: '#ffffff'
+                  }}>
+                    {(currentDrawerTask.status || 'PENDING').replace('_', ' ')}
+                  </span>
+                </div>
+
+                <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: '#0f172a' }}>{currentDrawerTask.title}</h4>
+                <div style={{ fontSize: '0.78rem', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+                  <span><strong>From:</strong> {currentDrawerTask.delegated_by_name}</span>
+                  <span>• <strong>To:</strong> {currentDrawerTask.assigned_to_name}</span>
+                  <span>• <strong>Due:</strong> {formatISTDateTime(currentDrawerTask.deadline)}</span>
+                </div>
+
+                {currentDrawerTask.description && (
+                  <div style={{ fontSize: '0.8rem', color: '#334155', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '0.55rem 0.7rem', whiteSpace: 'pre-wrap' }}>
+                    {currentDrawerTask.description}
+                  </div>
+                )}
+
+                {subtasksList.length > 0 && (
+                  <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '0.55rem 0.7rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#334155', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Milestones / Checkpoints</span>
+                      <span>{doneCount}/{subtasksList.length}</span>
+                    </div>
+                    {subtasksList.map((st, idx) => (
+                      <div
+                        key={st.id || idx}
+                        onClick={() => canToggleChecklist && handleToggleSubtaskInList(currentDrawerTask, st.id)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.45rem',
+                          fontSize: '0.8rem',
+                          cursor: canToggleChecklist ? 'pointer' : 'default',
+                          color: st.completed ? '#64748b' : '#0f172a',
+                          textDecoration: st.completed ? 'line-through' : 'none'
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(st.completed)}
+                          readOnly
+                          style={{ cursor: canToggleChecklist ? 'pointer' : 'default' }}
+                        />
+                        <span>{st.title}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {refAttachments.length > 0 && (
+                  <div style={{ fontSize: '0.78rem', color: '#334155', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+                    <strong>Attachments:</strong>
+                    {refAttachments.map((att, idx) => {
+                      const url = normalizeSafeHttpUrl(att.url);
+                      return url ? (
+                        <a key={`${url}_${idx}`} href={url} target="_blank" rel="noreferrer" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', padding: '0.15rem 0.5rem', borderRadius: '4px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <Paperclip size={11} /> {att.name || `File #${idx + 1}`}
+                        </a>
+                      ) : null;
+                    })}
+                  </div>
+                )}
+
+                {currentDrawerTask.completion_proof && (
+                  <div style={{ fontSize: '0.78rem', color: '#334155', wordBreak: 'break-all' }}>
+                    <strong>Submitted Proof: </strong>
+                    {safeProofUrl ? (
+                      <a href={safeProofUrl} target="_blank" rel="noreferrer" style={{ color: '#2563eb' }}>
+                        {safeProofUrl}
+                      </a>
+                    ) : (
+                      <span>{currentDrawerTask.completion_proof}</span>
+                    )}
+                  </div>
+                )}
+
+                {currentDrawerTask.completion_notes && (
+                  <div style={{ fontSize: '0.78rem', color: '#334155' }}>
+                    <strong>Assignee Notes:</strong> {currentDrawerTask.completion_notes}
+                  </div>
+                )}
+
+                {(currentDrawerTask.feedback_remarks || currentDrawerTask.rating > 0) && (
+                  <div style={{ fontSize: '0.78rem', color: '#0f172a', background: '#fef3c7', border: '1px solid #fde68a', padding: '0.45rem 0.65rem', borderRadius: '6px' }}>
+                    {currentDrawerTask.rating > 0 && (
+                      <span style={{ marginRight: '0.4rem' }}>{'⭐'.repeat(currentDrawerTask.rating)}</span>
+                    )}
+                    <strong>Reviewer Feedback:</strong> {currentDrawerTask.feedback_remarks || 'Approved'}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Timeline Stream */}
           <div style={{ flex: 1, padding: '1.25rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -3889,7 +4799,7 @@ export default function DelegationTaskModule({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
                   <span style={{ fontWeight: 600, color: 'var(--text-primary, #1e293b)' }}>{act.actor_name}</span>
-                  <span>{new Date(act.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                  <span>{formatISTDateTime(act.created_at)}</span>
                 </div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-primary, #1e293b)' }}>
                   {act.message}
@@ -4133,6 +5043,87 @@ export default function DelegationTaskModule({
                 }}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 4: CANCEL TASK CONFIRMATION                                         */}
+      {/* ========================================================================= */}
+      {cancelModalTask && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 10000,
+          padding: '1rem'
+        }}>
+          <div style={{
+            background: 'var(--card-bg, #ffffff)',
+            borderRadius: '14px',
+            width: '100%',
+            maxWidth: '460px',
+            maxHeight: '90vh',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
+          }}>
+            <div style={{ padding: '1.1rem 1.4rem', background: '#991b1b', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>Cancel Delegation Task</h3>
+              <button
+                type="button"
+                onClick={() => { setCancelModalTask(null); setCancelReason(''); }}
+                disabled={Boolean(cancellingTaskId)}
+                style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div style={{ padding: '1.25rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.85rem', overflowY: 'auto' }}>
+              <div style={{ fontSize: '0.9rem', color: '#0f172a' }}>
+                Are you sure you want to cancel <strong>{cancelModalTask.task_code || ''}</strong> — <strong>{cancelModalTask.title}</strong>?
+              </div>
+              <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                Cancelled tasks are excluded from active and overdue counts while remaining archived in history.
+              </div>
+              <div>
+                <label style={{ fontWeight: 600, fontSize: '0.82rem', display: 'block', marginBottom: '0.35rem' }}>
+                  Cancellation Reason (optional):
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Requirement dropped / superseded by new task..."
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
+                />
+              </div>
+            </div>
+            <div style={{ padding: '0.9rem 1.4rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+              <button
+                type="button"
+                onClick={() => { setCancelModalTask(null); setCancelReason(''); }}
+                disabled={Boolean(cancellingTaskId)}
+                style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#475569', padding: '0.5rem 1rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+              >
+                Keep Task
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCancelTask}
+                disabled={Boolean(cancellingTaskId)}
+                style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '0.5rem 1.25rem', borderRadius: '8px', cursor: cancellingTaskId ? 'wait' : 'pointer', fontWeight: 600, opacity: cancellingTaskId ? 0.65 : 1 }}
+              >
+                {cancellingTaskId ? 'Cancelling…' : 'Confirm Cancel'}
               </button>
             </div>
           </div>
