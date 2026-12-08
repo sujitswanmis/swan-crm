@@ -8,6 +8,8 @@ import {
   verifyVoiceSessionToken,
   processVoiceTurn,
   synthesizeVoiceAudio,
+  resolveKoyalVoiceId,
+  resolveKoyalLanguage,
 } from '@/lib/aiVoicePipeline';
 
 export const runtime = 'nodejs';
@@ -45,6 +47,51 @@ function wrapMulawAsWav(mulawBuffer, sampleRate = 8000) {
   return Buffer.concat([header, mulawBuffer]);
 }
 
+function mulawByteToLinear(uVal) {
+  const mu = ~uVal & 0xff;
+  const sign = mu & 0x80;
+  const exponent = (mu >> 4) & 0x07;
+  const mantissa = mu & 0x0f;
+  let sample = ((mantissa << 3) + 0x84) << exponent;
+  sample -= 0x84;
+  return sign ? -sample : sample;
+}
+
+function mulawFrameEnergy(buf) {
+  if (!buf || buf.length === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < buf.length; i += 2) {
+    sum += Math.abs(mulawByteToLinear(buf[i]));
+  }
+  return sum / Math.max(1, Math.ceil(buf.length / 2));
+}
+
+async function synthesizeKoyalMulaw8k({ authId, authToken, text, voiceId, language = 'Hindi', pace = 1.0 }) {
+  if (!authId || !authToken || !text) return null;
+  try {
+    const basic = Buffer.from(`${authId}:${authToken}`).toString('base64');
+    const res = await fetch(`https://api.plivo.com/v1/Account/${authId}/TTS/`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        voice_id: resolveKoyalVoiceId(voiceId, language),
+        model_id: 'koyal-v1',
+        language: resolveKoyalLanguage(language),
+        text,
+        pace: Math.min(1.2, Math.max(0.7, Number(pace) || 1.0)),
+        output_format: { container: 'raw', encoding: 'pcm_mulaw', sample_rate: 8000 },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length === 0) return null;
+    return { contentType: 'audio/x-mulaw', sampleRate: 8000, base64: buf.toString('base64') };
+  } catch {
+    return null;
+  }
+}
+
 async function transcribeMulawChunk(mulawBuffer, sttProvider, sttKey, openAiKey, language = 'hi-IN') {
   if (!mulawBuffer || mulawBuffer.length < 1600) return '';
   if (sttProvider === 'deepgram' && sttKey) {
@@ -80,6 +127,8 @@ async function transcribeMulawChunk(mulawBuffer, sttProvider, sttKey, openAiKey,
     const form = new FormData();
     form.append('file', new Blob([wavBuffer], { type: 'audio/wav' }), 'speech.wav');
     form.append('model', 'whisper-1');
+    form.append('language', String(language || 'hi').toLowerCase().startsWith('en') ? 'en' : 'hi');
+    form.append('prompt', 'Swan Agro, dealership, distributorship, distributor, dealer, rotavator, chahiye, haan ji, warehouse, Punjab, Haryana.');
     const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${openAiKey}` },
@@ -133,11 +182,15 @@ export async function GET(req) {
     const sttKey = voiceCfg.stt_api_key || process.env.DEEPGRAM_API_KEY || process.env.SARVAM_API_KEY || '';
     const openAiKey = aiConfig?.openai?.api_key || process.env.OPENAI_API_KEY || '';
 
-    const history = [];
-    const transcriptLines = [];
+    const history = session.greeting ? [{ role: 'assistant', content: session.greeting }] : [];
+    const transcriptLines = session.greeting ? [`AI: ${session.greeting}`] : [];
     let streamId = '';
     let turnIndex = 0;
+    let ringPreBuffer = [];
     let audioChunks = [];
+    let speechActive = false;
+    let silenceFrames = 0;
+    let speechStartedAt = 0;
     let silenceTimer = null;
     let processing = false;
     let closed = false;
@@ -198,22 +251,33 @@ export async function GET(req) {
           ws.send(JSON.stringify({ event: 'clearAudio', streamId }));
         }
 
-        const audio = await synthesizeVoiceAudio({
-          text: result.spokenReply,
-          voiceConfig: {
-            ...voiceCfg,
-            tts_provider: agent.tts_provider || voiceCfg.tts_provider,
-            tts_voice_id: agent.voice_id || voiceCfg.tts_voice_id,
-          },
-          plivoConfig: tel,
-        });
+        const ttsProv = agent.tts_provider || voiceCfg.tts_provider || 'plivo_koyal';
+        const ttsVoice = agent.voice_id || voiceCfg.tts_voice_id || '';
+        const audio = ttsProv === 'plivo_koyal'
+          ? await synthesizeKoyalMulaw8k({
+              authId: tel.authId,
+              authToken: tel.authToken,
+              text: result.spokenReply,
+              voiceId: ttsVoice,
+              language: agent.language || 'Hindi',
+              pace: voiceCfg.tts_pace || 1.0,
+            })
+          : await synthesizeVoiceAudio({
+              text: result.spokenReply,
+              voiceConfig: {
+                ...voiceCfg,
+                tts_provider: ttsProv,
+                tts_voice_id: ttsVoice,
+              },
+              plivoConfig: tel,
+            });
 
         if (audio?.base64 && streamId) {
           ws.send(JSON.stringify({
             event: 'playAudio',
             media: {
               contentType: audio.contentType,
-              sampleRate: 8000,
+              sampleRate: audio.sampleRate || 8000,
               payload: audio.base64,
             },
           }));
@@ -242,10 +306,44 @@ export async function GET(req) {
         if (msg.event === 'start') {
           streamId = msg.start?.streamId || '';
         } else if (msg.event === 'media' && msg.media?.payload) {
-          audioChunks.push(Buffer.from(msg.media.payload, 'base64'));
-          if (silenceTimer) clearTimeout(silenceTimer);
-          silenceTimer = setTimeout(() => { flushUtterance(); }, 850);
+          const frame = Buffer.from(msg.media.payload, 'base64');
+          const energy = mulawFrameEnergy(frame);
+          if (energy > 260) {
+            if (!speechActive) {
+              speechActive = true;
+              speechStartedAt = Date.now();
+              audioChunks.push(...ringPreBuffer);
+              ringPreBuffer = [];
+            }
+            silenceFrames = 0;
+            audioChunks.push(frame);
+          } else if (speechActive) {
+            audioChunks.push(frame);
+            silenceFrames += 1;
+            const elapsedMs = Date.now() - speechStartedAt;
+            // Plivo sends ~50 frames/sec (20ms/frame); 45 frames = ~900ms silence
+            if (silenceFrames >= 45 || elapsedMs >= 6000) {
+              speechActive = false;
+              silenceFrames = 0;
+              if (silenceTimer) clearTimeout(silenceTimer);
+              flushUtterance();
+              return;
+            }
+          } else {
+            ringPreBuffer.push(frame);
+            if (ringPreBuffer.length > 10) ringPreBuffer.shift();
+          }
+
+          if (speechActive) {
+            if (silenceTimer) clearTimeout(silenceTimer);
+            silenceTimer = setTimeout(() => {
+              speechActive = false;
+              silenceFrames = 0;
+              flushUtterance();
+            }, 950);
+          }
         } else if (msg.event === 'stop') {
+          speechActive = false;
           flushUtterance();
         }
       } catch (_) {}

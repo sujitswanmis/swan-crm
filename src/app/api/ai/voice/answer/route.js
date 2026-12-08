@@ -161,18 +161,6 @@ export async function POST(req) {
         .eq('id', callLogId);
     }
 
-    const sessionToken = signVoiceSessionToken({
-      callLogId,
-      campaignId,
-      agentId: agent?.id || null,
-      tenantId: tenant.dbTenantId,
-      company: tenant.companyName,
-      direction,
-      channel: direction === 'incoming' ? 'ai_incoming_calls' : (campaignId ? 'ai_calling_campaigns' : 'ai_outgoing_calls'),
-      callUuid,
-      customer,
-    });
-
     const language = agent?.language || settings?.default_language || 'Hindi';
     const effectiveTtsProvider = agent?.tts_provider || aiConfig?.voice_config?.tts_provider || 'plivo_koyal';
     const effectiveVoiceId = agent?.voice_id || aiConfig?.voice_config?.tts_voice_id || '';
@@ -188,8 +176,31 @@ export async function POST(req) {
         ? `नमस्ते ${customer.name} जी, मैं मीरा बोल रही हूँ New Swan से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`
         : 'नमस्ते! मैं मीरा बोल रही हूँ New Swan AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?');
 
+    if (callLogId) {
+      await supabase
+        .from('ai_call_logs')
+        .update({ transcript: `AI: ${greeting}` })
+        .eq('id', callLogId)
+        .is('transcript', null);
+    }
+
+    const sessionToken = signVoiceSessionToken({
+      callLogId,
+      campaignId,
+      agentId: agent?.id || null,
+      tenantId: tenant.dbTenantId,
+      company: tenant.companyName,
+      direction,
+      channel: direction === 'incoming' ? 'ai_incoming_calls' : (campaignId ? 'ai_calling_campaigns' : 'ai_outgoing_calls'),
+      callUuid,
+      customer,
+      greeting: greeting.slice(0, 250),
+    });
+
     const hasStreamKey = Boolean(
       aiConfig?.voice_config?.stt_api_key ||
+      aiConfig?.openai?.api_key ||
+      process.env.OPENAI_API_KEY ||
       process.env.DEEPGRAM_API_KEY ||
       process.env.SARVAM_API_KEY
     );

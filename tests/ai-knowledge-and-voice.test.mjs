@@ -302,4 +302,9 @@ test('Plivo Koyal neural voice resolves real IDs and generates <Play> audio XML'
     actionUrl: 'https://crm.example.com/api/ai/voice/turn?turn=1',
   });
   assert.match(fallbackXml, /<Speak voice="Polly\.Kajal" language="hi-IN">नमस्ते सर!<\/Speak>/);
+  assert.match(staticXml, /speechEndTimeout="auto"/);
+  assert.match(staticXml, /hints="[^"]*dealership,distributorship/);
+
+  const prompt = buildVoiceSystemPrompt({ hasAuthorizedKnowledge: true, ragAttempted: true });
+  assert.match(prompt, /NEVER repeat your opening greeting/i);
 });
