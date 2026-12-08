@@ -54,7 +54,7 @@ export async function POST(req) {
 
     const { data: settings } = await supabase.from('ai_settings').select('*').limit(1).maybeSingle();
     const transferNumber = agent?.escalation_number || settings?.human_transfer_number || '';
-    const { voiceAttr, languageCode } = resolvePlivoSpeakVoice({
+    const { voiceAttr, languageCode, inputLanguage } = resolvePlivoSpeakVoice({
       ttsProvider: agent?.tts_provider || aiConfig?.voice_config?.tts_provider,
       voiceId: agent?.voice_id || aiConfig?.voice_config?.tts_voice_id,
       language: agent?.language || settings?.default_language || 'Hindi',
@@ -106,6 +106,7 @@ export async function POST(req) {
         speakText: 'Maaf kijiye, main sun nahi paya. Kripya apna sawal dobara bolein.',
         voiceAttr,
         languageCode,
+        inputLanguage,
         actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(token)}&turn=${turnIndex + 1}`,
       });
       return new NextResponse(xml, { headers: { 'Content-Type': 'application/xml' } });
@@ -148,6 +149,7 @@ export async function POST(req) {
       speakText: result.spokenReply,
       voiceAttr,
       languageCode,
+      inputLanguage,
       transferNumber: result.escalated ? transferNumber : '',
       callerId: tel.fromNumber,
       hangup: Boolean(result.hangup || turnIndex >= 12),

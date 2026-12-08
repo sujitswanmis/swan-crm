@@ -109,19 +109,34 @@ CRITICAL SECURITY & ACCURACY RULES:
 7. Optionally append [[OUTCOME:Interested]], [[OUTCOME:Callback]], or [[OUTCOME:Not Interested]] when clear.${knowledgeContext || ''}`;
 }
 
+export const PLIVO_GETINPUT_SUPPORTED_LANGUAGES = new Set([
+  'en-US', 'en-IN', 'en-GB', 'en-AU', 'es-US', 'es-ES', 'fr-FR', 'de-DE', 'it-IT', 'pt-BR', 'ja-JP', 'zh-CN',
+]);
+
+export function resolvePlivoGetInputLanguage(language = 'Hindi') {
+  const raw = String(language || '').trim();
+  if (PLIVO_GETINPUT_SUPPORTED_LANGUAGES.has(raw)) return raw;
+  const lower = raw.toLowerCase();
+  if (lower.includes('en-us') || lower === 'us') return 'en-US';
+  if (lower.includes('en-gb') || lower === 'uk') return 'en-GB';
+  return 'en-IN';
+}
+
 export function resolvePlivoSpeakVoice({ ttsProvider = 'plivo_koyal', voiceId = '', language = 'Hindi' } = {}) {
   const langLower = String(language || 'Hindi').toLowerCase();
-  const langCode = langLower.includes('en') ? 'en-IN' : langLower.includes('punj') ? 'pa-IN' : 'hi-IN';
+  const langCode = langLower.includes('en') ? 'en-IN' : 'hi-IN';
+  const inputLanguage = resolvePlivoGetInputLanguage(language);
 
   if (ttsProvider === 'plivo_koyal' && voiceId && !voiceId.startsWith('Polly.')) {
-    return { voiceAttr: voiceId === 'koyal-default' ? 'Polly.Aditi' : voiceId, languageCode: langCode, isKoyal: true };
+    return { voiceAttr: voiceId === 'koyal-default' ? 'Polly.Aditi' : voiceId, languageCode: langCode, inputLanguage, isKoyal: true };
   }
   if (voiceId && voiceId.startsWith('Polly.')) {
-    return { voiceAttr: voiceId, languageCode: langCode, isKoyal: false };
+    return { voiceAttr: voiceId, languageCode: langCode, inputLanguage, isKoyal: false };
   }
   return {
     voiceAttr: langCode === 'en-IN' ? 'Polly.Raveena' : 'Polly.Aditi',
     languageCode: langCode,
+    inputLanguage,
     isKoyal: false,
   };
 }
@@ -137,7 +152,7 @@ export function buildPlivoStreamAnswerXml({
   const parts = ['<?xml version="1.0" encoding="UTF-8"?>', '<Response>'];
   if (recordCallbackUrl) {
     parts.push(
-      `  <Record action="${escapeXml(recordCallbackUrl)}" startOnDialAnswer="true" redirect="false" maxLength="900" fileFormat="mp3" />`
+      `  <Record action="${escapeXml(recordCallbackUrl)}" recordSession="true" redirect="false" maxLength="900" fileFormat="mp3" />`
     );
   }
   if (greetingText) {
@@ -158,16 +173,18 @@ export function buildPlivoTurnXml({
   playAudioUrl = '',
   voiceAttr = 'Polly.Aditi',
   languageCode = 'hi-IN',
+  inputLanguage = '',
   actionUrl = '',
   transferNumber = '',
   callerId = '',
   hangup = false,
   recordCallbackUrl = '',
 } = {}) {
+  const safeInputLang = resolvePlivoGetInputLanguage(inputLanguage || languageCode);
   const parts = ['<?xml version="1.0" encoding="UTF-8"?>', '<Response>'];
   if (recordCallbackUrl) {
     parts.push(
-      `  <Record action="${escapeXml(recordCallbackUrl)}" startOnDialAnswer="true" redirect="false" maxLength="900" fileFormat="mp3" />`
+      `  <Record action="${escapeXml(recordCallbackUrl)}" recordSession="true" redirect="false" maxLength="900" fileFormat="mp3" />`
     );
   }
 
@@ -194,7 +211,7 @@ export function buildPlivoTurnXml({
   }
 
   parts.push(
-    `  <GetInput action="${escapeXml(actionUrl)}" method="POST" inputType="speech" language="${escapeXml(languageCode)}" speechEndTimeout="2" executionTimeout="18" profanityFilter="false">`
+    `  <GetInput action="${escapeXml(actionUrl)}" method="POST" inputType="speech" language="${escapeXml(safeInputLang)}" speechEndTimeout="2" executionTimeout="18" profanityFilter="false">`
   );
   if (playAudioUrl) {
     parts.push(`    <Play>${escapeXml(playAudioUrl)}</Play>`);

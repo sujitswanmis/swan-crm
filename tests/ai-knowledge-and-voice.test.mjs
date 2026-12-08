@@ -12,6 +12,7 @@ import {
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
   buildVoiceSystemPrompt,
+  resolvePlivoSpeakVoice,
 } from '../src/lib/aiVoiceHelpers.js';
 
 const SWAN_TENANT = {
@@ -233,4 +234,27 @@ test('Plivo WebSocket stream XML and turn XML generate safe valid XML', () => {
 
   const prompt = buildVoiceSystemPrompt({ hasAuthorizedKnowledge: false, ragAttempted: true });
   assert.match(prompt, /\[\[ESCALATE:no_approved_knowledge\]\]/);
+});
+
+test('Plivo GetInput always uses supported en-IN/en-US ASR language while Speak uses hi-IN', () => {
+  const hindi = resolvePlivoSpeakVoice({ language: 'Hindi' });
+  assert.equal(hindi.languageCode, 'hi-IN');
+  assert.equal(hindi.inputLanguage, 'en-IN');
+
+  const punjabi = resolvePlivoSpeakVoice({ language: 'Punjabi' });
+  assert.notEqual(punjabi.languageCode, 'pa-IN');
+  assert.equal(punjabi.inputLanguage, 'en-IN');
+
+  const xml = buildPlivoTurnXml({
+    speakText: 'Namaste ji',
+    voiceAttr: hindi.voiceAttr,
+    languageCode: hindi.languageCode,
+    inputLanguage: hindi.inputLanguage,
+    actionUrl: 'https://example.com/turn?turn=1',
+    recordCallbackUrl: 'https://example.com/rec',
+  });
+  assert.match(xml, /<GetInput[^>]*language="en-IN"/);
+  assert.doesNotMatch(xml, /<GetInput[^>]*language="hi-IN"/);
+  assert.match(xml, /<Speak[^>]*language="hi-IN"/);
+  assert.match(xml, /recordSession="true"/);
 });

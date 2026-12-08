@@ -38,6 +38,29 @@ export async function POST(req) {
       });
     }
 
+    const eventName = String(form.Event || form.event || '').toLowerCase();
+    const callStatusParam = String(form.CallStatus || form.call_status || '').toLowerCase();
+    if (eventName === 'hangup' || callStatusParam === 'completed') {
+      if (tokenData?.callLogId || form.CallUUID) {
+        const supabase = getAdmin();
+        const durationSec = Number.parseInt(form.Duration || form.BillDuration || '0', 10) || 0;
+        const updates = {
+          call_status: 'completed',
+          ...(durationSec > 0 ? { duration_seconds: durationSec } : {}),
+          raw_payload: form,
+        };
+        if (tokenData?.callLogId) {
+          await supabase.from('ai_call_logs').update(updates).eq('id', tokenData.callLogId);
+        } else if (form.CallUUID) {
+          await supabase.from('ai_call_logs').update(updates).eq('plivo_call_uuid', form.CallUUID);
+        }
+      }
+      return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response/>', {
+        status: 200,
+        headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'no-store' },
+      });
+    }
+
     const supabase = getAdmin();
     const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
     const callUuid = form.CallUUID || form.call_uuid || '';
@@ -146,7 +169,7 @@ export async function POST(req) {
     });
 
     const language = agent?.language || settings?.default_language || 'Hindi';
-    const { voiceAttr, languageCode } = resolvePlivoSpeakVoice({
+    const { voiceAttr, languageCode, inputLanguage } = resolvePlivoSpeakVoice({
       ttsProvider: agent?.tts_provider || aiConfig?.voice_config?.tts_provider,
       voiceId: agent?.voice_id || aiConfig?.voice_config?.tts_voice_id,
       language,
@@ -178,6 +201,7 @@ export async function POST(req) {
           speakText: greeting,
           voiceAttr,
           languageCode,
+          inputLanguage,
           actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(sessionToken)}&turn=1`,
           recordCallbackUrl: process.env.AI_CALL_CENTER_WEBHOOK_SECRET ? recordUrl : '',
         });
