@@ -528,8 +528,18 @@ export function extractEmpId(str) {
 }
 
 // Caching maps to prevent repetitive computation (e.g. Levenshtein distance on 5,000+ items)
+const MAX_NORMALIZE_CACHE_SIZE = 5000;
 const stateCache = new Map();
+const districtCache = new Map();
+const cityCache = new Map();
 const employeeNameCache = new Map();
+
+function setBoundedCache(cache, key, value) {
+  if (cache.size >= MAX_NORMALIZE_CACHE_SIZE) {
+    cache.clear();
+  }
+  cache.set(key, value);
+}
 
 /**
  * Standardizes a phone number to its last 10 digits for accurate duplicate checking.
@@ -734,7 +744,12 @@ export function normalizeDistrictName(rawDistrict) {
   const trimmed = rawDistrict.trim();
   if (!trimmed) return '';
 
-  return toTitleCase(trimmed);
+  if (districtCache.has(trimmed)) {
+    return districtCache.get(trimmed);
+  }
+  const res = toTitleCase(trimmed);
+  setBoundedCache(districtCache, trimmed, res);
+  return res;
 }
 
 /**
@@ -745,7 +760,12 @@ export function normalizeCityName(rawCity) {
   const trimmed = rawCity.trim();
   if (!trimmed) return '';
 
-  return toTitleCase(trimmed);
+  if (cityCache.has(trimmed)) {
+    return cityCache.get(trimmed);
+  }
+  const res = toTitleCase(trimmed);
+  setBoundedCache(cityCache, trimmed, res);
+  return res;
 }
 
 /**

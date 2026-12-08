@@ -1877,7 +1877,51 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
     flex-basis: 100%;
     min-width: 0 !important;
     margin-right: 0 !important;
-    font-size: 0.74rem !important;
+    font-size: 0.78rem !important;
+  }
+  .spc-home-greeting > button {
+    min-height: 38px !important;
+    padding: 0.42rem 0.78rem !important;
+    font-size: 0.8rem !important;
+  }
+  .spc-home-quick .mobile-scroll-row {
+    gap: 0.45rem !important;
+  }
+  .spc-home-quick .mobile-scroll-row > button {
+    min-height: 38px !important;
+    padding: 0.45rem 0.78rem !important;
+    font-size: 0.82rem !important;
+    border-radius: 9px !important;
+  }
+  .spc-home-header-pill {
+    min-height: 30px !important;
+    padding: 0.25rem 0.65rem !important;
+    font-size: 0.76rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+  }
+  .spc-home-stage-row {
+    gap: 0.38rem !important;
+  }
+  .spc-home-stage-chip {
+    min-width: 38px !important;
+    min-height: 36px !important;
+    padding: 0.35rem 0.55rem !important;
+    font-size: 0.8rem !important;
+    border-radius: 7px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .spc-home-card-actions {
+    gap: 0.5rem !important;
+    flex-wrap: wrap !important;
+  }
+  .spc-home-card-actions > button {
+    min-height: 40px !important;
+    padding: 0.5rem 0.85rem !important;
+    font-size: 0.84rem !important;
+    border-radius: 9px !important;
   }
 
   .reg-mobile-outer {
@@ -2789,9 +2833,9 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   outline-offset: 2px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   :is(.theme-spc-pearl, .theme-spc-midnight) :is(.spc-home-greeting > button, .spc-home-quick > div > button, .spc-home-quick .mobile-scroll-row > button) {
-    min-height: 36px;
+    min-height: 38px;
   }
 }
 

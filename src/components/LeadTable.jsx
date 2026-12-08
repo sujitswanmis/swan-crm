@@ -286,33 +286,42 @@ const processLeads = (rawLeads, teamMembers = [], startIndex = 0) => {
       lastTimestamp = lead.last_timestamp;
     }
 
+    const assignedToName = lead.assigned_to
+      ? normalizeEmployeeName(lead.assigned_to, teamMembers)
+      : 'Open Lead (Unassigned)';
     const stateName = normalizeStateName(lead.state_name || lead.state || '');
     const districtName = normalizeDistrictName(lead.district_name || lead.district || '');
     const cityName = normalizeCityName(lead.city_name || lead.city || '');
     const createdBy = normalizeEmployeeName(lead.created_by, teamMembers);
     const entryBy = normalizeEmployeeName(lead.entry_by, teamMembers);
 
-    // ⚡ PRE-COMPILED SEARCH TOKENS: Enables instant 60fps search over 45,000+ leads
+    // ⚡ PRE-COMPILED SEARCH TOKENS: Enables instant multi-word & multi-field search over 45,000+ leads
     const searchTokens = [
       lead.lead_ref_id, lead.name, lead.company, lead.business_name,
-      lead.phone, lead.email, lead.business_email,
-      lead.business_contact_1, lead.business_contact_2, lead.business_contact_aio,
+      lead.business_type, lead.priority, lead.investment, lead.buying_timeline,
+      lead.phone, lead.mobile, lead.contact_no_2,
+      lead.email, lead.business_email,
+      lead.business_email_1, lead.business_email_2, lead.business_alt_email_1, lead.business_alt_email_2,
+      lead.cp1_email_2, lead.cp2_email_1, lead.cp2_email_2, lead.cp3_email_1, lead.cp3_email_2,
+      lead.business_contact_1, lead.business_contact_2, lead.business_alt_1, lead.business_alt_2, lead.business_contact_aio,
       lead.cp1_name, lead.cp2_name, lead.cp3_name,
-      lead.cp1_mobile_2, lead.cp2_mobile_1, lead.cp3_mobile_1,
-      cityName, districtName, stateName,
+      lead.cp1_mobile_2, lead.cp1_alt_1, lead.cp1_alt_2,
+      lead.cp2_mobile_1, lead.cp2_mobile_2, lead.cp2_alt_1, lead.cp2_alt_2,
+      lead.cp3_mobile_1, lead.cp3_mobile_2, lead.cp3_alt_1, lead.cp3_alt_2, lead.cp_mobile_aio,
+      cityName, districtName, stateName, lead.pin_code, lead.tehsil_name, lead.block_name, lead.address,
       lead.source_name, lead.source, lead.requirement, lead.our_company,
       lead.status, lastStatus, latestRemark,
+      assignedToName, lead.field_person_name, lead.field_person,
       latestEmpName, createdBy, entryBy
     ].filter(Boolean).join(' ').toLowerCase();
 
-    const searchDigits = (
-      (lead.phone || '') + ' ' +
-      (lead.business_contact_1 || '') + ' ' +
-      (lead.business_contact_2 || '') + ' ' +
-      (lead.cp1_mobile_2 || '') + ' ' +
-      (lead.cp2_mobile_1 || '') + ' ' +
-      (lead.cp3_mobile_1 || '')
-    ).replace(/[^0-9]/g, '');
+    const searchDigits = [
+      lead.phone, lead.mobile, lead.contact_no_2,
+      lead.business_contact_1, lead.business_contact_2, lead.business_alt_1, lead.business_alt_2, lead.business_contact_aio,
+      lead.cp1_mobile_2, lead.cp1_alt_1, lead.cp1_alt_2,
+      lead.cp2_mobile_1, lead.cp2_mobile_2, lead.cp2_alt_1, lead.cp2_alt_2,
+      lead.cp3_mobile_1, lead.cp3_mobile_2, lead.cp3_alt_1, lead.cp3_alt_2, lead.cp_mobile_aio
+    ].filter(Boolean).join(' ').replace(/[^0-9\s]/g, '');
 
     return { 
       ...lead, 
@@ -1475,6 +1484,78 @@ const columns = [
 ];
 
 const filterNormalizedSetMap = new WeakMap();
+const FAST_CASE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' });
+const COLUMN_FILTER_RENDER_CAP = 150;
+const IST_RULE_DATE_FORMATTER = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: true
+});
+
+function resolveLeadRuleFieldValue(lead, key, teamMemberMap, fieldAssignMap, workSessionMap) {
+  if (!lead) return '';
+  switch (key) {
+    case 'assigned_to': {
+      const name = teamMemberMap.get(lead.assigned_to);
+      return (name || (lead.assigned_to ? 'unknown' : 'open lead (unassigned)')).toLowerCase().trim();
+    }
+    case 'field_person_assign': {
+      const hydrated = fieldAssignMap?.[lead.id];
+      return String(hydrated?.field_person_name || lead.field_person_name || lead.field_person || 'Not Assigned').toLowerCase().trim();
+    }
+    case 'last_work_check_in':
+      return String(formatISTDateKey(workSessionMap?.[lead.id]?.lastCheckInAt) || 'Not Checked-In').toLowerCase().trim();
+    case 'last_work_check_out': {
+      const summary = workSessionMap?.[lead.id];
+      if (summary && (summary.hasActiveSession || summary.lastStatus === 'active')) return 'live working';
+      return String(formatISTDateKey(summary?.lastCheckOutAt) || 'Not Checked-Out').toLowerCase().trim();
+    }
+    case 'total_work_time':
+      return String(getWorkDurationBucket(workSessionMap?.[lead.id]) || '').toLowerCase().trim();
+    case 'business_contact_aio':
+      return String(
+        lead.business_contact_aio ||
+        lead.business_contact_in_aio ||
+        lead['Business Contact in AIO'] ||
+        [lead.business_contact_1, lead.business_contact_2, lead.business_alt_1, lead.business_alt_2].filter(Boolean).join(', ')
+      ).toLowerCase().trim();
+    case 'business_email_aio':
+      return [lead.business_email_1, lead.business_email_2, lead.business_alt_email_1, lead.business_alt_email_2]
+        .filter(Boolean).join(', ').toLowerCase().trim();
+    case 'cp_name_aio':
+      return [lead.name, lead.cp2_name, lead.cp3_name].filter(Boolean).join(', ').toLowerCase().trim();
+    case 'cp_mobile_aio':
+      return String(
+        lead.cp_mobile_aio ||
+        lead.cp_mobile_in_aio ||
+        lead['CP Mobile in AIO'] ||
+        [
+          lead.phone, lead.cp1_mobile_2, lead.cp1_alt_1, lead.cp1_alt_2,
+          lead.cp2_mobile_1, lead.cp2_mobile_2, lead.cp2_alt_1, lead.cp2_alt_2,
+          lead.cp3_mobile_1, lead.cp3_mobile_2, lead.cp3_alt_1, lead.cp3_alt_2
+        ].filter(Boolean).join(', ')
+      ).toLowerCase().trim();
+    case 'cp_email_aio':
+      return [lead.email, lead.cp1_email_2, lead.cp2_email_1, lead.cp2_email_2, lead.cp3_email_1, lead.cp3_email_2]
+        .filter(Boolean).join(', ').toLowerCase().trim();
+    case 'next_follow_up_date':
+      return String(lead.next_follow_up_date || lead.follow_up_date || '').toLowerCase().trim();
+    case 'created_at':
+    case 'last_timestamp':
+      if (!lead[key]) return '';
+      try {
+        return IST_RULE_DATE_FORMATTER.format(new Date(lead[key])).toLowerCase().trim();
+      } catch {
+        return String(lead[key]).toLowerCase().trim();
+      }
+    default:
+      return lead[key] !== undefined && lead[key] !== null ? String(lead[key]).toLowerCase().trim() : '';
+  }
+}
 
 function getNormalizedFilterSet(columnId, filterValue, teamMembers) {
   if (typeof filterValue !== 'object' || filterValue === null) {
@@ -1702,7 +1783,7 @@ export default function LeadTable({
     // 1. Immediately update input field with zero frame lag
     setSearchInput(val);
 
-    // 2. Debounce TanStack filtering across 45,000+ rows with low-priority transition
+    // 2. Debounce TanStack filtering across 45,000+ rows cleanly during rapid typing
     if (searchDebounceTimerRef.current) {
       clearTimeout(searchDebounceTimerRef.current);
     }
@@ -1710,7 +1791,7 @@ export default function LeadTable({
       startSearchTransition(() => {
         setGlobalFilter(val);
       });
-    }, 120);
+    }, 220);
   };
   
   // A partial preparation must never qualify for the targeted-update shortcut.
@@ -1805,9 +1886,13 @@ export default function LeadTable({
     });
   }, [initialData, teamMembers, initialPreparation, leadProfile]);
 
+  const prevExternalSearchQueryRef = useRef(searchQuery);
   useEffect(() => {
-    if (searchQuery !== undefined && searchQuery !== null) {
-      setGlobalFilter(searchQuery);
+    if (prevExternalSearchQueryRef.current !== searchQuery) {
+      prevExternalSearchQueryRef.current = searchQuery;
+      if (searchQuery !== undefined && searchQuery !== null) {
+        setGlobalFilter(searchQuery);
+      }
     }
   }, [searchQuery]);
 
@@ -2196,9 +2281,21 @@ export default function LeadTable({
   
   // Phase 3: Column Filter UI State
   const [activeFilterColumn, setActiveFilterColumn] = useState(null);
+  const [filterPopupAlignRight, setFilterPopupAlignRight] = useState(false);
   const [filterSearchText, setFilterSearchText] = useState('');
   const [showColumnModal, setShowColumnModal] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
+
+  useEffect(() => {
+    if (!activeFilterColumn) return;
+    const handleOutsideClick = (e) => {
+      if (!e.target?.closest?.('.column-filter-popup') && !e.target?.closest?.('[data-col-filter-trigger]')) {
+        setActiveFilterColumn(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [activeFilterColumn]);
   const [filterRules, setFilterRules] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -2255,28 +2352,28 @@ export default function LeadTable({
     }
   };
   
-  // ⚡ PERF FIX: Blazing-fast O(1) single-string search using pre-compiled search tokens (15ms over 45,000+ rows)
-  const customGlobalFilterFn = (row, columnId, filterValue) => {
-    if (!filterValue || String(filterValue).trim() === '') return true;
+  // ⚡ PERF FIX: Single-pass global search (supports multi-word tokens + alt phone digits; prevents 28x TanStack column loop)
+  const customGlobalFilterFn = useCallback((row, columnId, filterValue) => {
+    if (!filterValue) return true;
     const q = String(filterValue).toLowerCase().trim();
+    if (!q) return true;
     const lead = row.original;
     if (!lead) return false;
 
-    // Fast Path (99.9% of rows): 1 single string includes check in V8 engine
-    if (lead._searchText) {
-      if (lead._searchText.includes(q)) return true;
-      const cleanDigits = q.replace(/[^0-9]/g, '');
-      if (cleanDigits.length >= 4 && lead._searchDigits && lead._searchDigits.includes(cleanDigits)) {
-        return true;
-      }
-      return false;
+    const haystack = lead._searchText || `${lead.company || ''} ${lead.name || ''} ${lead.phone || ''} ${lead.lead_ref_id || ''} ${lead.city_name || ''} ${lead.source || ''} ${lead.status || ''}`.toLowerCase();
+    if (!q.includes(' ')) {
+      if (haystack.includes(q)) return true;
+    } else {
+      const tokens = q.split(/\s+/).filter(Boolean);
+      if (tokens.length > 0 && tokens.every(token => haystack.includes(token))) return true;
     }
 
-    // Fallback for un-processed raw rows
-    const fallbackText = `${lead.company || ''} ${lead.name || ''} ${lead.phone || ''} ${lead.lead_ref_id || ''} ${lead.city_name || ''} ${lead.source || ''} ${lead.status || ''}`.toLowerCase();
-    return fallbackText.includes(q);
-  };
-
+    const cleanDigits = q.replace(/[^0-9]/g, '');
+    if (cleanDigits.length >= 4 && lead._searchDigits && lead._searchDigits.includes(cleanDigits)) {
+      return true;
+    }
+    return false;
+  }, []);
 
   // ⚡ PERF FIX: O(1) team member map — build once per teamMembers change instead of linear .find() per row per rule
   const teamMemberMap = useMemo(() => {
@@ -2286,6 +2383,17 @@ export default function LeadTable({
     }
     return m;
   }, [teamMembers]);
+  const teamMemberMapRef = useRef(teamMemberMap);
+  teamMemberMapRef.current = teamMemberMap;
+  const teamMembersRef = useRef(teamMembers);
+  teamMembersRef.current = teamMembers;
+  const fieldAssignMapRef = useRef(fieldAssignMap);
+  fieldAssignMapRef.current = fieldAssignMap;
+  const workSessionMapRef = useRef(workSessionMap);
+  workSessionMapRef.current = workSessionMap;
+  const columnFiltersRef = useRef(columnFilters);
+  columnFiltersRef.current = columnFilters;
+
   const previewEmployeeRows = useLeadPreviewEmployeeRows(initialData, leadPreviewScope);
   const displayEmployeeNames = useMemo(() => ({
     team: teamMemberMap, preview: previewEmployeeRows
@@ -2295,17 +2403,20 @@ export default function LeadTable({
     if (!filterValue || filterValue.length === 0) return true;
     
     let val = String(row.getValue(columnId) || '');
+    const tmMap = teamMemberMapRef.current;
+    const teamMembersList = teamMembersRef.current;
+    const currentFieldAssignMap = fieldAssignMapRef.current;
+    const currentWorkSessionMap = workSessionMapRef.current;
     
     if (columnId === 'assigned_to') {
-      const tmMap = teamMemberMap;
       val = tmMap ? (tmMap.get(val) || (val ? 'Unknown' : 'Open Lead (Unassigned)')) : val;
     } else if (columnId === 'field_person_assign') {
-      const hydrated = fieldAssignMap?.[row.original.id];
+      const hydrated = currentFieldAssignMap?.[row.original.id];
       val = hydrated?.field_person_name || row.original.field_person_name || row.original.field_person || 'Not Assigned';
       const set = getNormalizedFilterSet(columnId, filterValue, null);
       return set ? set.has(val) : false;
     } else if (columnId === 'last_work_check_in') {
-      const summary = workSessionMap?.[row.original.id];
+      const summary = currentWorkSessionMap?.[row.original.id];
       if (filterValue === '__NOT_CHECKED_IN__') {
         return !summary?.lastCheckInAt;
       }
@@ -2316,7 +2427,7 @@ export default function LeadTable({
       const set = getNormalizedFilterSet(columnId, filterValue, null);
       return set ? set.has(val) : false;
     } else if (columnId === 'last_work_check_out') {
-      const summary = workSessionMap?.[row.original.id];
+      const summary = currentWorkSessionMap?.[row.original.id];
       if (filterValue === '__LIVE_WORKING__') {
         return Boolean(summary && (summary.hasActiveSession || summary.lastStatus === 'active'));
       }
@@ -2330,7 +2441,7 @@ export default function LeadTable({
       const set = getNormalizedFilterSet(columnId, filterValue, null);
       return set ? set.has(val) : false;
     } else if (columnId === 'total_work_time') {
-      const summary = workSessionMap?.[row.original.id];
+      const summary = currentWorkSessionMap?.[row.original.id];
       val = getWorkDurationBucket(summary);
       const set = getNormalizedFilterSet(columnId, filterValue, null);
       return set ? set.has(val) : false;
@@ -2347,7 +2458,6 @@ export default function LeadTable({
       const set = getNormalizedFilterSet(columnId, filterValue, null);
       return set ? set.has(val) : false;
     } else if (columnId === 'latest_emp_name' || columnId === 'entry_by' || columnId === 'created_by') {
-      const teamMembersList = teamMembers;
       val = normalizeEmployeeName(val || row.original[columnId], teamMembersList);
       const set = getNormalizedFilterSet(columnId, filterValue, teamMembersList);
       return set ? set.has(val) : false;
@@ -2390,7 +2500,7 @@ export default function LeadTable({
 
     const set = getNormalizedFilterSet(columnId, filterValue, null);
     return set ? set.has(val) : false;
-  }, [teamMemberMap, teamMembers, fieldAssignMap, workSessionMap]);
+  }, []);
 
   const finalColumns = useMemo(() => columns.map(c => ({ ...c, filterFn: multiSelectFilter })), [multiSelectFilter]);
 
@@ -2417,21 +2527,14 @@ export default function LeadTable({
         targetVal: String(filterRules[key].value || '').toLowerCase().trim()
       }));
       const isOR = filterConditionType === 'OR';
+      const tmMap = teamMemberMapRef.current;
+      const currentFieldAssignMap = fieldAssignMapRef.current;
+      const currentWorkSessionMap = workSessionMapRef.current;
 
       result = result.filter(lead => {
         for (let i = 0; i < compiledRules.length; i++) {
           const { key, condition, targetVal } = compiledRules[i];
-
-          let cellVal;
-          if (key === 'assigned_to') {
-            const name = teamMemberMap.get(lead.assigned_to);
-            cellVal = name ? name.toLowerCase().trim() : (lead.assigned_to ? 'unknown' : 'open lead (unassigned)');
-          } else if (key === 'created_at' && lead[key]) {
-            // ⚡ Use toLocaleDateString + toLocaleTimeString instead of heavy toLocaleString
-            cellVal = new Date(lead[key]).toLocaleString('en-IN').toLowerCase().trim();
-          } else {
-            cellVal = lead[key] !== undefined && lead[key] !== null ? String(lead[key]).toLowerCase().trim() : '';
-          }
+          const cellVal = resolveLeadRuleFieldValue(lead, key, tmMap, currentFieldAssignMap, currentWorkSessionMap);
 
           let matches;
           switch (condition) {
@@ -2454,7 +2557,7 @@ export default function LeadTable({
     }
 
     return result;
-  }, [data, stageFilter, filterRules, filterConditionType, teamMemberMap]);
+  }, [data, stageFilter, filterRules, filterConditionType]);
 
   // Cleanly reset any active column filters when navigating between stage tabs (skip initial mount/refresh)
   const isInitialMount = useRef(true);
@@ -2495,7 +2598,7 @@ export default function LeadTable({
       const row = readLeadRow(lead, index);
       return customGlobalFilterFn(row, null, globalFilter) && filters.every(filter => multiSelectFilter(row, filter.id, filter.value));
     });
-  }, [leadProfile.mobile, stageFilteredData, globalFilter, columnFilters, readLeadRow, multiSelectFilter, finalColumns]);
+  }, [leadProfile.mobile, stageFilteredData, globalFilter, columnFilters, readLeadRow, customGlobalFilterFn, multiSelectFilter, finalColumns]);
   const mobilePage = useMemo(() => getMobileLeadPage(mobileFilteredData, pagination), [mobileFilteredData, pagination]);
 
   const table = useReactTable({
@@ -2507,6 +2610,7 @@ export default function LeadTable({
     columns: finalColumns,
     autoResetPageIndex: false,
     globalFilterFn: customGlobalFilterFn,
+    getColumnCanGlobalFilter: column => column.id === 'lead_ref_id',
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
     state: {
@@ -2565,6 +2669,7 @@ export default function LeadTable({
   });
 
   const visibleRowLeadIdsKey = table.getRowModel().rows
+    .slice(0, 250)
     .map(r => r.original?.id)
     .filter(Boolean)
     .join(',');
@@ -2673,6 +2778,9 @@ export default function LeadTable({
         }
         Object.keys(res.map).forEach(id => fetchedWorkIdsRef.current.add(id));
         setWorkSessionMap(prev => ({ ...res.map, ...prev }));
+        if ((columnFiltersRef.current || []).some(f => workFilterCols.has(f.id))) {
+          setColumnFilters(prev => [...prev]);
+        }
       })
       .catch(() => {
         if (active) loadedAllWorkSummariesRef.current = false;
@@ -2788,7 +2896,17 @@ export default function LeadTable({
     });
   }, [data, initialData.length, table]);
 
-  const getUniqueValues = (columnId) => {
+  const otherColumnFiltersKey = useMemo(() => {
+    if (!activeFilterColumn) return '';
+    return JSON.stringify(
+      (columnFilters || []).filter(f =>
+        f.id !== activeFilterColumn && f.value !== undefined && f.value !== null &&
+        (Array.isArray(f.value) ? f.value.length > 0 : f.value !== '')
+      )
+    );
+  }, [activeFilterColumn, columnFilters]);
+
+  const getUniqueValues = useCallback((columnId, globalOverride = undefined, otherFiltersJson = undefined) => {
     const pad = (n) => String(n).padStart(2, '0');
     const formatDateTime = (val) => {
       if (!val) return '';
@@ -2799,17 +2917,26 @@ export default function LeadTable({
     let candidateRows = leadProfile.mobile ? stageFilteredData.map(readLeadRow) : table.getCoreRowModel().rows;
 
     // Apply global filter to candidate rows if present
-    const currentGlobalFilter = table.getState().globalFilter;
+    const currentGlobalFilter = globalOverride !== undefined ? globalOverride : table.getState().globalFilter;
     if (currentGlobalFilter && String(currentGlobalFilter).trim() !== '') {
       candidateRows = candidateRows.filter(row => customGlobalFilterFn(row, null, currentGlobalFilter));
     }
 
     // Apply all OTHER active column filters except this columnId
-    const activeColumnFilters = table.getState().columnFilters || [];
-    const otherFilters = activeColumnFilters.filter(f => 
-      f.id !== columnId && f.value !== undefined && f.value !== null && 
-      (Array.isArray(f.value) ? f.value.length > 0 : f.value !== '')
-    );
+    let otherFilters = [];
+    if (typeof otherFiltersJson === 'string' && otherFiltersJson.length > 0) {
+      try {
+        otherFilters = JSON.parse(otherFiltersJson);
+      } catch {
+        otherFilters = [];
+      }
+    } else if (otherFiltersJson === undefined) {
+      const activeColumnFilters = columnFiltersRef.current || [];
+      otherFilters = activeColumnFilters.filter(f =>
+        f.id !== columnId && f.value !== undefined && f.value !== null &&
+        (Array.isArray(f.value) ? f.value.length > 0 : f.value !== '')
+      );
+    }
 
     if (otherFilters.length > 0) {
       candidateRows = candidateRows.filter(row => 
@@ -2817,28 +2944,31 @@ export default function LeadTable({
       );
     }
 
+    const tmMap = teamMemberMapRef.current;
+    const teamMembersList = teamMembersRef.current;
+    const currentFieldAssignMap = fieldAssignMapRef.current;
+    const currentWorkSessionMap = workSessionMapRef.current;
     const uniqueSet = new Set();
+
     for (let i = 0; i < candidateRows.length; i++) {
       const row = candidateRows[i];
       let formattedVal = '';
       if (columnId === 'assigned_to') {
         const val = row.original[columnId];
-        const tmMap = teamMemberMap;
         formattedVal = tmMap ? (tmMap.get(val) || (val ? 'Unknown' : 'Open Lead (Unassigned)')) : val;
       } else if (columnId === 'field_person_assign') {
-        const hydrated = fieldAssignMap?.[row.original.id];
+        const hydrated = currentFieldAssignMap?.[row.original.id];
         formattedVal = hydrated?.field_person_name || row.original.field_person_name || row.original.field_person || 'Not Assigned';
       } else if (columnId === 'total_work_time') {
-        formattedVal = getWorkDurationBucket(workSessionMap?.[row.original.id]);
+        formattedVal = getWorkDurationBucket(currentWorkSessionMap?.[row.original.id]);
       } else if (columnId === 'state_name') {
-        formattedVal = normalizeStateName(row.getValue(columnId) || row.original.state_name || row.original.state || row.original.business_state);
+        formattedVal = normalizeStateName(row.original.state_name || row.original.state || row.original.business_state);
       } else if (columnId === 'district_name') {
-        formattedVal = normalizeDistrictName(row.getValue(columnId) || row.original.district_name || row.original.district || row.original.business_district);
+        formattedVal = normalizeDistrictName(row.original.district_name || row.original.district || row.original.business_district);
       } else if (columnId === 'city_name') {
-        formattedVal = normalizeCityName(row.getValue(columnId) || row.original.city_name || row.original.city || row.original.business_city);
+        formattedVal = normalizeCityName(row.original.city_name || row.original.city || row.original.business_city);
       } else if (columnId === 'latest_emp_name' || columnId === 'entry_by' || columnId === 'created_by') {
-        const teamMembersList = teamMembers;
-        formattedVal = normalizeEmployeeName(row.getValue(columnId) || row.original[columnId], teamMembersList);
+        formattedVal = normalizeEmployeeName(row.original[columnId], teamMembersList);
       } else if (columnId === 'last_timestamp' || columnId === 'next_follow_up_date') {
         formattedVal = formatDateTime(row.original[columnId]);
       } else if (columnId === 'lead_date') {
@@ -2868,13 +2998,13 @@ export default function LeadTable({
       return WORK_DURATION_BUCKETS.filter(b => uniqueSet.has(b));
     }
 
-    return Array.from(uniqueSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  };
+    return Array.from(uniqueSet).sort(FAST_CASE_COLLATOR.compare);
+  }, [leadProfile.mobile, stageFilteredData, readLeadRow, table, customGlobalFilterFn, multiSelectFilter]);
 
   const activeColumnUniqueValues = useMemo(() => {
     if (!activeFilterColumn) return [];
-    return getUniqueValues(activeFilterColumn);
-  }, [activeFilterColumn, stageFilteredData, columnFilters, globalFilter, teamMemberMap, fieldAssignMap, workSessionMap]);
+    return getUniqueValues(activeFilterColumn, globalFilter, otherColumnFiltersKey);
+  }, [activeFilterColumn, globalFilter, otherColumnFiltersKey, getUniqueValues]);
 
   const filteredActiveColumnValues = useMemo(() => {
     if (!filterSearchText.trim()) return activeColumnUniqueValues;
@@ -3156,15 +3286,15 @@ export default function LeadTable({
     };
   }, [table, columnVisibility, columnOrder]);
 
+  const desktopFilteredRowModel = leadProfile.mobile ? null : table.getFilteredRowModel();
   const filteredLeadRows = useMemo(() => {
     if (leadProfile.mobile) return mobileFilteredData;
     try {
-      const rows = table.getFilteredRowModel().rows;
-      return rows && rows.length > 0 ? rows.map(r => r.original) : (data || []);
+      return desktopFilteredRowModel ? desktopFilteredRowModel.rows.map(r => r.original) : [];
     } catch (e) {
       return data || [];
     }
-  }, [table, data, leadProfile.mobile, mobileFilteredData]);
+  }, [leadProfile.mobile, mobileFilteredData, desktopFilteredRowModel, data]);
 
   const selectedLeadIndex = useMemo(() => {
     if (!selectedLead || !filteredLeadRows || filteredLeadRows.length === 0) return -1;
@@ -3961,8 +4091,14 @@ export default function LeadTable({
                         {header.column.getCanFilter() && (
                           <div style={{ position: 'relative' }}>
                             <button 
-                              onClick={() => {
-                                setActiveFilterColumn(activeFilterColumn === header.id ? null : header.id);
+                              data-col-filter-trigger="true"
+                              onClick={(e) => {
+                                const isClosing = activeFilterColumn === header.id;
+                                if (!isClosing && typeof window !== 'undefined') {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  setFilterPopupAlignRight(window.innerWidth - rect.left < 350);
+                                }
+                                setActiveFilterColumn(isClosing ? null : header.id);
                                 setFilterSearchText('');
                               }}
                               style={{ background: 'none', border: 'none', cursor: 'pointer', color: header.column.getIsFiltered() ? 'var(--accent-color)' : 'var(--text-secondary)' }}
@@ -3971,7 +4107,7 @@ export default function LeadTable({
                             </button>
                             
                             {activeFilterColumn === header.id && (() => {
-                              const isRightAlignedFilter = ['last_work_check_in', 'last_work_check_out', 'total_work_time', 'last_follow_up_duration', 'completion_count'].includes(header.id);
+                              const isRightAlignedFilter = filterPopupAlignRight || ['last_work_check_in', 'last_work_check_out', 'total_work_time', 'last_follow_up_duration', 'completion_count'].includes(header.id);
                               const currentColFilter = header.column.getFilterValue();
                               return (
                               <div className="column-filter-popup" style={{ position: 'absolute', top: '100%', left: isRightAlignedFilter ? 'auto' : 0, right: isRightAlignedFilter ? 0 : 'auto', marginTop: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 10px 30px rgba(0,0,0,0.22)', zIndex: 99999, minWidth: '320px', maxWidth: '480px', width: 'max-content', padding: '0.65rem', fontWeight: 'normal', color: 'var(--text-primary)' }}>
@@ -4064,38 +4200,71 @@ export default function LeadTable({
                                   <>
                                     <input 
                                       type="text"
-                                      placeholder="Search..."
+                                      placeholder={`Search (${activeColumnUniqueValues.length} values)...`}
                                       value={filterSearchText}
                                       onChange={e => setFilterSearchText(e.target.value)}
-                                      style={{ width: '100%', padding: '0.4rem', border: '1px solid var(--border-light)', borderRadius: '4px', fontSize: '0.8rem', marginBottom: '0.5rem', boxSizing: 'border-box' }}
+                                      style={{ width: '100%', padding: '0.4rem', border: '1px solid var(--border-light)', borderRadius: '4px', fontSize: '0.8rem', marginBottom: '0.4rem', boxSizing: 'border-box' }}
                                     />
-                                    <div style={{ maxHeight: '240px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                                      {filteredActiveColumnValues.map(val => {
-                                        const rawFilterValue = header.column.getFilterValue();
-                                        const currentFilterValue = Array.isArray(rawFilterValue) ? rawFilterValue : (rawFilterValue ? [rawFilterValue] : []);
-                                        const isChecked = currentFilterValue.includes(val);
-                                        return (
-                                          <label key={val} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', cursor: 'pointer', padding: '0.25rem 0.35rem', borderRadius: '4px', lineHeight: '1.35' }}>
-                                            <input 
-                                              type="checkbox"
-                                              checked={isChecked}
-                                              style={{ marginTop: '0.15rem', flexShrink: 0 }}
-                                              onChange={() => {
-                                                const newValue = isChecked 
-                                                  ? currentFilterValue.filter(v => String(v) !== String(val))
-                                                  : [...currentFilterValue, val];
-                                                header.column.setFilterValue(newValue.length ? newValue : undefined);
-                                              }}
-                                            />
-                                            <span title={val} style={{ wordBreak: 'break-word', whiteSpace: 'normal', flex: 1 }}>{val || '(Blank)'}</span>
-                                          </label>
-                                        );
-                                      })}
-                                    </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
-                                      <button onClick={() => header.column.setFilterValue(undefined)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem' }}>Clear</button>
-                                      <button onClick={() => setActiveFilterColumn(null)} style={{ background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}>OK</button>
-                                    </div>
+                                    {(() => {
+                                      const visibleValues = filteredActiveColumnValues.slice(0, COLUMN_FILTER_RENDER_CAP);
+                                      const rawFilterValue = header.column.getFilterValue();
+                                      const currentFilterValue = Array.isArray(rawFilterValue) ? rawFilterValue : (rawFilterValue ? [rawFilterValue] : []);
+                                      const selectedSet = new Set(currentFilterValue.map(v => String(v)));
+                                      const isCapped = filteredActiveColumnValues.length > COLUMN_FILTER_RENDER_CAP;
+
+                                      return (
+                                        <>
+                                          {isCapped && (
+                                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.35rem', padding: '0.2rem 0.35rem', background: 'var(--bg-primary)', borderRadius: '4px' }}>
+                                              Showing first {COLUMN_FILTER_RENDER_CAP} of {filteredActiveColumnValues.length} values — type to narrow
+                                            </div>
+                                          )}
+                                          <div style={{ maxHeight: '240px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                                            {visibleValues.length === 0 ? (
+                                              <div style={{ padding: '0.75rem 0.35rem', fontSize: '0.78rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                                                No matching values
+                                              </div>
+                                            ) : visibleValues.map(val => {
+                                              const isChecked = selectedSet.has(String(val));
+                                              return (
+                                                <label key={val} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', cursor: 'pointer', padding: '0.25rem 0.35rem', borderRadius: '4px', lineHeight: '1.35' }}>
+                                                  <input 
+                                                    type="checkbox"
+                                                    checked={isChecked}
+                                                    style={{ marginTop: '0.15rem', flexShrink: 0 }}
+                                                    onChange={() => {
+                                                      const newValue = isChecked 
+                                                        ? currentFilterValue.filter(v => String(v) !== String(val))
+                                                        : [...currentFilterValue, val];
+                                                      header.column.setFilterValue(newValue.length ? newValue : undefined);
+                                                    }}
+                                                  />
+                                                  <span title={val} style={{ wordBreak: 'break-word', whiteSpace: 'normal', flex: 1 }}>{val || '(Blank)'}</span>
+                                                </label>
+                                              );
+                                            })}
+                                          </div>
+                                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', marginTop: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                                              <button onClick={() => header.column.setFilterValue(undefined)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem', padding: 0 }}>Clear</button>
+                                              {visibleValues.length > 0 && visibleValues.length <= COLUMN_FILTER_RENDER_CAP && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    const merged = Array.from(new Set([...currentFilterValue.map(String), ...visibleValues.map(String)]));
+                                                    header.column.setFilterValue(merged.length ? merged : undefined);
+                                                  }}
+                                                  style={{ background: 'none', border: 'none', color: 'var(--accent-color)', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600, padding: 0 }}
+                                                >
+                                                  Select Shown ({visibleValues.length})
+                                                </button>
+                                              )}
+                                            </div>
+                                            <button onClick={() => setActiveFilterColumn(null)} style={{ background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}>OK</button>
+                                          </div>
+                                        </>
+                                      );
+                                    })()}
                                   </>
                                 )}
                               </div>

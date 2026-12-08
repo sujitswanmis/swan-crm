@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   Sparkles, Clock, CheckSquare, Users, PhoneCall, Truck, 
-  AlertTriangle, UserPlus, Navigation, Sliders, ChevronRight,
+  AlertTriangle, UserPlus, Navigation, Sliders, ChevronRight, ChevronDown, ChevronUp, Pin,
   ArrowUpRight, ShieldCheck, Calendar, Activity, Zap, Loader2,
   Check, Plus, AlertCircle, ShoppingCart, FileText
 } from 'lucide-react';
@@ -132,6 +132,60 @@ export default function WorkspaceHome({
   const [isMissingPunchModalOpen, setIsMissingPunchModalOpen] = useState(false);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [isTaskPlannerModalOpen, setIsTaskPlannerModalOpen] = useState(false);
+
+  // Instant Actions / Pages Auto-Hide + Expand state (default ON on mobile <= 768px, persisted per user)
+  const quickPanelStorageKey = `spc_user_home_quick_autohide_${userId}`;
+  const [quickPanelAutoHide, setQuickPanelAutoHide] = useState(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const saved = localStorage.getItem(quickPanelStorageKey);
+        if (saved === '1') return true;
+        if (saved === '0') return false;
+        return window.innerWidth <= 768;
+      }
+    } catch (_e) {}
+    return false;
+  });
+  const [quickPanelExpanded, setQuickPanelExpanded] = useState(() => !quickPanelAutoHide);
+  const quickPanelRef = useRef(null);
+
+  useEffect(() => {
+    if (!quickPanelAutoHide || !quickPanelExpanded) return;
+    const collapseOnOutsideOrScroll = (e) => {
+      if (e.type === 'scroll' && quickPanelRef.current?.contains(e.target)) return;
+      if (e.type === 'mousedown' || e.type === 'touchstart') {
+        if (quickPanelRef.current?.contains(e.target)) return;
+      }
+      setQuickPanelExpanded(false);
+    };
+    document.addEventListener('mousedown', collapseOnOutsideOrScroll);
+    document.addEventListener('touchstart', collapseOnOutsideOrScroll, { passive: true });
+    window.addEventListener('scroll', collapseOnOutsideOrScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', collapseOnOutsideOrScroll);
+      document.removeEventListener('touchstart', collapseOnOutsideOrScroll);
+      window.removeEventListener('scroll', collapseOnOutsideOrScroll, true);
+    };
+  }, [quickPanelAutoHide, quickPanelExpanded]);
+
+  const toggleQuickAutoHide = (e) => {
+    e?.stopPropagation?.();
+    const nextAutoHide = !quickPanelAutoHide;
+    setQuickPanelAutoHide(nextAutoHide);
+    setQuickPanelExpanded(!nextAutoHide);
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(quickPanelStorageKey, nextAutoHide ? '1' : '0');
+      }
+    } catch (_e) {}
+  };
+
+  const handleQuickButtonPress = (actionFn) => {
+    if (typeof actionFn === 'function') actionFn();
+    if (quickPanelAutoHide) {
+      setQuickPanelExpanded(false);
+    }
+  };
 
   // Attendance live status
   const [todayAttendance, setTodayAttendance] = useState(null);
@@ -643,117 +697,247 @@ export default function WorkspaceHome({
         </button>
       </div>
 
-      {/* 2. Unified Quick Panels: Instant Action (Popups) + Instant Page (Direct Jump) */}
-      <div className="spc-home-quick" style={{
-        background: 'var(--bg-surface, #ffffff)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        borderRadius: '10px',
-        padding: '0.45rem 0.7rem',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.36rem',
-        boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)'
-      }}>
-        {/* Tier 1: ⚡ Instant Action Creation (Direct Modals / Popups) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem' }}>
-          <div className="spc-home-quick-label" style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.26rem',
-            fontSize: '0.73rem',
-            fontWeight: 750,
-            color: 'var(--spc-home-text)',
-            whiteSpace: 'nowrap'
-          }}>
-            <Zap className="spc-home-accent-icon" size={13} color="#f59e0b" />
-            <span>Instant Action Creation:</span>
-          </div>
-          <div className="mobile-scroll-row" style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '0.28rem'
-          }}>
-            {instantActionButtons.filter(b => b.show).map(btn => (
+      {/* 2. Unified Quick Panels: Collapsible / Auto-Hide Instant Action (Popups) + Instant Page (Direct Jump) */}
+      {(() => {
+        const visibleActions = instantActionButtons.filter(b => b.show);
+        const visiblePages = instantPageButtons.filter(b => b.show);
+        const showQuickBody = !quickPanelAutoHide || quickPanelExpanded;
+        if (visibleActions.length === 0 && visiblePages.length === 0) return null;
+
+        return (
+          <div
+            ref={quickPanelRef}
+            className="spc-home-quick"
+            onMouseEnter={() => {
+              if (quickPanelAutoHide && typeof window !== 'undefined' && window.innerWidth > 768) {
+                setQuickPanelExpanded(true);
+              }
+            }}
+            onMouseLeave={() => {
+              if (quickPanelAutoHide && typeof window !== 'undefined' && window.innerWidth > 768) {
+                setQuickPanelExpanded(false);
+              }
+            }}
+            style={{
+              background: 'var(--bg-surface, #ffffff)',
+              border: '1px solid var(--border-light, #e2e8f0)',
+              borderRadius: '10px',
+              padding: '0.45rem 0.7rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.36rem',
+              boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)'
+            }}
+          >
+            {/* Compact Header Bar with Auto-Hide & Expand/Collapse Controls */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              flexWrap: 'wrap'
+            }}>
               <button
-                key={btn.label}
                 type="button"
-                onClick={btn.onClick}
-                title={btn.title}
+                onClick={() => quickPanelAutoHide && setQuickPanelExpanded(prev => !prev)}
+                aria-expanded={showQuickBody}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.26rem',
-                  padding: '0.24rem 0.46rem',
-                  borderRadius: '7px',
-                  backgroundColor: btn.bg,
-                  border: `1px solid ${btn.border}`,
-                  color: `color-mix(in srgb, ${btn.tint} 40%, var(--spc-home-text))`,
-                  fontWeight: 650,
-                  fontSize: '0.72rem',
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {btn.icon}
-                <span>{btn.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Subtle Divider */}
-        <div className="spc-home-quick-divider" style={{ height: '1px', background: 'var(--border-light, #f1f5f9)' }} />
-
-        {/* Tier 2: 🚀 Instant Page (1-Click Direct Page Links) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem' }}>
-          <div className="spc-home-quick-label" style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.26rem',
-            fontSize: '0.73rem',
-            fontWeight: 750,
-            color: 'var(--spc-home-text)'
-          }}>
-            <Navigation className="spc-home-accent-icon" size={13} color="#2563eb" />
-            <span>Instant Page:</span>
-          </div>
-          <div className="mobile-scroll-row" style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '0.28rem'
-          }}>
-            {instantPageButtons.filter(b => b.show).map(btn => (
-              <button
-                key={btn.label}
-                type="button"
-                onClick={btn.onClick}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.24rem',
-                  padding: '0.24rem 0.46rem',
-                  borderRadius: '7px',
-                  backgroundColor: 'var(--spc-home-control-surface)',
-                  border: '1px solid var(--border-light, #cbd5e1)',
+                  gap: '0.35rem',
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '0.15rem 0.1rem',
+                  cursor: quickPanelAutoHide ? 'pointer' : 'default',
                   color: 'var(--spc-home-text)',
-                  fontWeight: 600,
-                  fontSize: '0.72rem',
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
+                  fontSize: '0.75rem',
+                  fontWeight: 750
                 }}
               >
-                {btn.icon}
-                <span>{btn.label}</span>
-                <ArrowUpRight size={11} color="var(--spc-home-muted)" />
+                <Zap className="spc-home-accent-icon" size={13} color="#f59e0b" />
+                <span>Instant Actions &amp; Pages</span>
+                <span style={{
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  padding: '1px 6px',
+                  borderRadius: '999px',
+                  background: 'var(--spc-raised, rgba(148, 163, 184, 0.14))',
+                  color: 'var(--spc-home-muted, #64748b)'
+                }}>
+                  {visibleActions.length + visiblePages.length}
+                </span>
+                {quickPanelAutoHide && (
+                  showQuickBody
+                    ? <ChevronUp size={14} color="var(--spc-home-muted)" />
+                    : <ChevronDown size={14} color="var(--spc-home-muted)" />
+                )}
               </button>
-            ))}
+
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                {quickPanelAutoHide && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickPanelExpanded(prev => !prev)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      padding: '0.22rem 0.55rem',
+                      minHeight: '28px',
+                      borderRadius: '7px',
+                      backgroundColor: 'var(--spc-home-control-surface, var(--bg-primary, #f8fafc))',
+                      border: '1px solid var(--border-light, #cbd5e1)',
+                      color: 'var(--spc-home-text)',
+                      fontSize: '0.7rem',
+                      fontWeight: 650,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <span>{showQuickBody ? 'Hide' : 'Show'}</span>
+                    {showQuickBody ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={toggleQuickAutoHide}
+                  title={quickPanelAutoHide ? 'Auto-Hide ON — click to Pin open' : 'Pinned open — click to enable Auto-Hide'}
+                  aria-pressed={quickPanelAutoHide}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.26rem',
+                    padding: '0.22rem 0.55rem',
+                    minHeight: '28px',
+                    borderRadius: '7px',
+                    backgroundColor: quickPanelAutoHide
+                      ? 'color-mix(in srgb, var(--accent-color, #4f46e5) 12%, var(--bg-surface, #ffffff))'
+                      : 'var(--spc-home-control-surface, var(--bg-primary, #f8fafc))',
+                    border: quickPanelAutoHide
+                      ? '1px solid color-mix(in srgb, var(--accent-color, #4f46e5) 35%, transparent)'
+                      : '1px solid var(--border-light, #cbd5e1)',
+                    color: quickPanelAutoHide ? 'var(--accent-color, #4f46e5)' : 'var(--spc-home-muted, #64748b)',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Pin size={11} />
+                  <span>{quickPanelAutoHide ? 'Auto-Hide On' : 'Pin / Auto-Hide'}</span>
+                </button>
+              </div>
+            </div>
+
+            {showQuickBody && (
+              <>
+                {/* Tier 1: ⚡ Instant Action Creation (Direct Modals / Popups) */}
+                {visibleActions.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem' }}>
+                    <div className="spc-home-quick-label" style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.26rem',
+                      fontSize: '0.73rem',
+                      fontWeight: 750,
+                      color: 'var(--spc-home-text)',
+                      whiteSpace: 'nowrap'
+                    }}>
+                      <Zap className="spc-home-accent-icon" size={13} color="#f59e0b" />
+                      <span>Instant Action Creation:</span>
+                    </div>
+                    <div className="mobile-scroll-row" style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: '0.28rem'
+                    }}>
+                      {visibleActions.map(btn => (
+                        <button
+                          key={btn.label}
+                          type="button"
+                          onClick={() => handleQuickButtonPress(btn.onClick)}
+                          title={btn.title}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.26rem',
+                            padding: '0.24rem 0.46rem',
+                            borderRadius: '7px',
+                            backgroundColor: btn.bg,
+                            border: `1px solid ${btn.border}`,
+                            color: `color-mix(in srgb, ${btn.tint} 40%, var(--spc-home-text))`,
+                            fontWeight: 650,
+                            fontSize: '0.72rem',
+                            whiteSpace: 'nowrap',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          {btn.icon}
+                          <span>{btn.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {visibleActions.length > 0 && visiblePages.length > 0 && (
+                  <div className="spc-home-quick-divider" style={{ height: '1px', background: 'var(--border-light, #f1f5f9)' }} />
+                )}
+
+                {/* Tier 2: 🚀 Instant Page (1-Click Direct Page Links) */}
+                {visiblePages.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem' }}>
+                    <div className="spc-home-quick-label" style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.26rem',
+                      fontSize: '0.73rem',
+                      fontWeight: 750,
+                      color: 'var(--spc-home-text)'
+                    }}>
+                      <Navigation className="spc-home-accent-icon" size={13} color="#2563eb" />
+                      <span>Instant Page:</span>
+                    </div>
+                    <div className="mobile-scroll-row" style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: '0.28rem'
+                    }}>
+                      {visiblePages.map(btn => (
+                        <button
+                          key={btn.label}
+                          type="button"
+                          onClick={() => handleQuickButtonPress(btn.onClick)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.24rem',
+                            padding: '0.24rem 0.46rem',
+                            borderRadius: '7px',
+                            backgroundColor: 'var(--spc-home-control-surface)',
+                            border: '1px solid var(--border-light, #cbd5e1)',
+                            color: 'var(--spc-home-text)',
+                            fontWeight: 600,
+                            fontSize: '0.72rem',
+                            whiteSpace: 'nowrap',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease'
+                          }}
+                        >
+                          {btn.icon}
+                          <span>{btn.label}</span>
+                          <ArrowUpRight size={11} color="var(--spc-home-muted)" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* 3. Personalized Widget Cards Grid */}
       <div className="spc-home-widgets" style={{
@@ -855,7 +1039,7 @@ export default function WorkspaceHome({
             </div>
 
             {/* Direct Action Buttons */}
-            <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions" style={{ marginTop: '0.5rem', display: 'flex', gap: '0.4rem' }}>
               {!attInTime ? (
                 /* No punch yet — show Punch In */
                 <button
@@ -978,7 +1162,7 @@ export default function WorkspaceHome({
             </div>
 
             {/* Quick Attendance Requests: Missing Punch & Apply Leave */}
-            <div style={{ marginTop: '0.35rem', display: 'flex', gap: '0.35rem' }}>
+            <div className="spc-home-card-actions" style={{ marginTop: '0.35rem', display: 'flex', gap: '0.35rem' }}>
               <button
                 type="button"
                 onClick={() => setIsMissingPunchModalOpen(true)}
@@ -1062,7 +1246,7 @@ export default function WorkspaceHome({
                 View employee-to-employee delegation tasks, pending approvals, and upcoming deadlines.
               </p>
             </div>
-            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => setIsDelegationModalOpen(true)}
@@ -1138,6 +1322,7 @@ export default function WorkspaceHome({
                 </div>
                 <button
                   type="button"
+                  className="spc-home-header-pill"
                   onClick={() => onNavigate('channel_ops', 'order_pipeline', 'ALL')}
                   title="Click to view All Pipeline Stages"
                   style={{
@@ -1164,11 +1349,12 @@ export default function WorkspaceHome({
                   <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
                   <span>Quick Jump Stage:</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
+                <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
                   {permittedOrderStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
+                      className="spc-home-stage-chip"
                       onClick={() => onNavigate('channel_ops', 'order_pipeline', stg.id)}
                       style={{
                         padding: '0.14rem 0.36rem',
@@ -1189,7 +1375,7 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => setIsOrderModalOpen(true)}
@@ -1248,6 +1434,7 @@ export default function WorkspaceHome({
                 </div>
                 <button
                   type="button"
+                  className="spc-home-header-pill"
                   onClick={() => onNavigate('leads', null, 'all_leads')}
                   title="Click to view All Leads"
                   style={{
@@ -1274,11 +1461,12 @@ export default function WorkspaceHome({
                   <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
                   <span>Quick Jump Stage:</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
+                <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
                   {permittedLeadStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
+                      className="spc-home-stage-chip"
                       onClick={() => onNavigate('leads', null, stg.fullStage)}
                       style={{
                         padding: '0.14rem 0.36rem',
@@ -1299,7 +1487,7 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => onNavigate('leads', null, 'all_leads')}
@@ -1360,6 +1548,7 @@ export default function WorkspaceHome({
                 </div>
                 <button
                   type="button"
+                  className="spc-home-header-pill"
                   onClick={() => onNavigate('channel_ops', 'complaints', 'ALL')}
                   title="Click to view All Complaints"
                   style={{
@@ -1386,11 +1575,12 @@ export default function WorkspaceHome({
                   <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
                   <span>Quick Jump Stage:</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
+                <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
                   {permittedComplaintStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
+                      className="spc-home-stage-chip"
                       onClick={() => onNavigate('channel_ops', 'complaints', stg.id)}
                       style={{
                         padding: '0.14rem 0.36rem',
@@ -1411,7 +1601,7 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => setIsComplaintModalOpen(true)}
@@ -1470,6 +1660,7 @@ export default function WorkspaceHome({
                 </div>
                 <button
                   type="button"
+                  className="spc-home-header-pill"
                   onClick={() => onNavigate('recruiter', null, 'dashboard')}
                   title="Click to view Recruiter Dashboard"
                   style={{
@@ -1496,11 +1687,12 @@ export default function WorkspaceHome({
                   <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
                   <span>Quick Jump Stage:</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
+                <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
                   {permittedRecruiterStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
+                      className="spc-home-stage-chip"
                       onClick={() => onNavigate('recruiter', null, stg.id)}
                       style={{
                         padding: '0.14rem 0.36rem',
@@ -1521,7 +1713,7 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => onNavigate('recruiter', null, 'dashboard')}

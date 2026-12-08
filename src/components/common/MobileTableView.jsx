@@ -297,7 +297,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
               background: row.props.style?.backgroundColor || 'var(--bg-surface, white)',
               color: row.props.style?.color || 'var(--text-primary, #111827)',
               opacity: row.props.style?.opacity, pointerEvents: row.props.style?.pointerEvents, minWidth: 0 }}>
-            {(heading || status) && <header className={styles.cardHeader}>
+            {(heading || status) && <header key="mobile-card-header" className={styles.cardHeader}>
               {heading && <TileFields fields={[heading]} prefix="title" emphasis="title" />}
               {status && <TileFields fields={[status]} prefix="status" emphasis="status" />}
             </header>}
