@@ -3,11 +3,12 @@ import { createClient } from '@supabase/supabase-js';
 import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
 import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
+import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
 import {
   signVoiceSessionToken,
   verifyVoiceSessionToken,
   resolvePlivoSpeakVoice,
-  buildVoiceTtsAudioUrl,
+  synthesizeAndHostVoiceAudio,
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
 } from '@/lib/aiVoicePipeline';
@@ -103,7 +104,10 @@ export async function POST(req) {
     }
 
     const tenant = await resolveAiTenantContext(supabase, tenantRaw);
-    const aiConfig = await getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId);
+    const [aiConfig, tel] = await Promise.all([
+      getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId),
+      getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId),
+    ]);
 
     let agent = null;
     if (agentId) {
@@ -191,18 +195,22 @@ export async function POST(req) {
     );
     const useStream = (agent?.voice_mode === 'stream_ws') && hasStreamKey;
 
-    const ttsOpts = {
-      baseUrl,
+    const hostOpts = {
+      supabase,
+      tel,
+      aiConfig,
       ttsProvider: effectiveTtsProvider,
       voiceId: effectiveVoiceId,
       language,
-      tenantId: tenant.dbTenantId,
-      company: tenant.companyName,
     };
-    const playAudioUrl = useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: greeting }) : '';
-    const repromptPlayUrl = useNeuralAudio
-      ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना सवाल बोलें।' })
-      : '';
+    const [playAudioUrl, repromptPlayUrl] = useNeuralAudio
+      ? await Promise.all([
+          synthesizeAndHostVoiceAudio({ ...hostOpts, text: greeting }),
+          useStream
+            ? Promise.resolve('')
+            : synthesizeAndHostVoiceAudio({ ...hostOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना सवाल बोलें।' }),
+        ])
+      : ['', ''];
 
     const recordUrl = `${baseUrl}/api/ai/call/result?token=${encodeURIComponent(process.env.AI_CALL_CENTER_WEBHOOK_SECRET || '')}`;
     const xml = useStream

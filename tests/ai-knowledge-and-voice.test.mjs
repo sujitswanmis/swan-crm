@@ -285,4 +285,21 @@ test('Plivo Koyal neural voice resolves real IDs and generates <Play> audio XML'
     actionUrl: 'https://crm.example.com/api/ai/voice/turn?turn=1',
   });
   assert.match(xml, /<Play>https:\/\/crm\.example\.com\/api\/ai\/voice\/tts-audio\?token=/);
+
+  const staticWavUrl = 'https://qosmckbxvzpdccbrttkd.supabase.co/storage/v1/object/public/ai_voice_audio/v1/abc123.wav';
+  const staticXml = buildPlivoTurnXml({
+    speakText: 'नमस्ते सर!',
+    playAudioUrl: staticWavUrl,
+    actionUrl: 'https://crm.example.com/api/ai/voice/turn?turn=1',
+  });
+  assert.match(staticXml, /<Play>https:\/\/qosmckbxvzpdccbrttkd\.supabase\.co\/storage\/v1\/object\/public\/ai_voice_audio\/v1\/abc123\.wav<\/Play>/);
+
+  const fallbackXml = buildPlivoTurnXml({
+    speakText: 'नमस्ते सर!',
+    playAudioUrl: '',
+    voiceAttr: meta.voiceAttr,
+    languageCode: meta.languageCode,
+    actionUrl: 'https://crm.example.com/api/ai/voice/turn?turn=1',
+  });
+  assert.match(fallbackXml, /<Speak voice="Polly\.Kajal" language="hi-IN">नमस्ते सर!<\/Speak>/);
 });

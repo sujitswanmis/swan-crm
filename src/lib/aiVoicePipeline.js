@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { getRawTenantAiConfig, DEFAULT_VOICE_CONFIG } from './aiConfigInternal.js';
 import { retrieveAuthorizedKnowledge, isMissingSchemaError } from './aiKnowledgeEngine.js';
 import { runVoiceConversationalReply } from './aiChatProviders.js';
@@ -404,4 +405,162 @@ export async function synthesizeVoiceAudio({ text, voiceConfig = {}, plivoConfig
   }
 
   return null;
+}
+
+let voiceBucketEnsured = false;
+
+/**
+ * Synthesizes Koyal 16kHz Mono PCM WAV (or Sarvam/ElevenLabs/OpenAI fallback) and
+ * hosts it on Supabase Storage public CDN with a clean extension path (`.../v1/<hash>.wav`)
+ * and zero query parameters so Plivo `<Play>` fetches and decodes audio reliably.
+ * Returns `''` on failure so `<Speak voice="Polly.Kajal">` fallback executes automatically.
+ */
+export async function synthesizeAndHostVoiceAudio({
+  supabase,
+  tel,
+  aiConfig = null,
+  text = '',
+  ttsProvider = 'plivo_koyal',
+  voiceId = '',
+  language = 'Hindi',
+} = {}) {
+  try {
+    const cleanText = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+    if (!cleanText || !supabase) return '';
+
+    const effectiveProvider = ttsProvider || 'plivo_koyal';
+    const resolvedVoice =
+      effectiveProvider === 'plivo_koyal'
+        ? resolveKoyalVoiceId(voiceId, language)
+        : String(voiceId || '');
+    const resolvedLang = resolveKoyalLanguage(language);
+    const pace = Math.min(1.2, Math.max(0.7, Number(aiConfig?.voice_config?.tts_pace) || 1.0));
+    const ext = ['elevenlabs', 'openai_tts'].includes(effectiveProvider) ? 'mp3' : 'wav';
+    const contentType = ext === 'mp3' ? 'audio/mpeg' : 'audio/wav';
+
+    const hash = createHash('sha256')
+      .update(`${effectiveProvider}|${resolvedVoice}|${resolvedLang}|${pace}|${cleanText}`)
+      .digest('hex')
+      .slice(0, 20);
+
+    const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+    const objectPath = `v1/${hash}.${ext}`;
+
+    if (supabaseUrl) {
+      const candidateUrl = `${supabaseUrl}/storage/v1/object/public/ai_voice_audio/${objectPath}`;
+      try {
+        const head = await fetch(candidateUrl, { method: 'HEAD', signal: AbortSignal.timeout(1500) });
+        if (head.ok) return candidateUrl;
+      } catch (_) {}
+    }
+
+    let buffer = null;
+    const vc = aiConfig?.voice_config || {};
+
+    if (effectiveProvider === 'sarvam') {
+      const key = vc.tts_api_key || process.env.SARVAM_API_KEY || '';
+      if (key) {
+        const res = await fetch('https://api.sarvam.ai/text-to-speech', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'api-subscription-key': key },
+          body: JSON.stringify({
+            inputs: [cleanText.slice(0, 500)],
+            target_language_code: resolvedLang === 'en-IN' ? 'en-IN' : 'hi-IN',
+            speaker: resolvedVoice || 'meera',
+            model: 'bulbul:v1',
+          }),
+          signal: AbortSignal.timeout(9000),
+        });
+        if (res.ok) {
+          const json = await res.json().catch(() => null);
+          const b64 = json?.audios?.[0];
+          if (b64) buffer = Buffer.from(b64, 'base64');
+        }
+      }
+    } else if (effectiveProvider === 'elevenlabs') {
+      const key = vc.tts_api_key || process.env.ELEVENLABS_API_KEY || '';
+      if (key) {
+        const elVoice = resolvedVoice.length >= 10 ? resolvedVoice : 'EXAVITQu4vr4xnSDxMaL';
+        const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(elVoice)}?output_format=mp3_22050_32`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'xi-api-key': key },
+          body: JSON.stringify({ text: cleanText, model_id: 'eleven_flash_v2_5' }),
+          signal: AbortSignal.timeout(9000),
+        });
+        if (res.ok) buffer = Buffer.from(await res.arrayBuffer());
+      }
+    } else if (effectiveProvider === 'openai_tts') {
+      const key = aiConfig?.openai?.api_key || process.env.OPENAI_API_KEY || '';
+      if (key) {
+        const res = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'tts-1',
+            voice: ['alloy', 'nova', 'shimmer', 'echo', 'onyx'].includes(resolvedVoice) ? resolvedVoice : 'nova',
+            input: cleanText,
+            response_format: 'mp3',
+          }),
+          signal: AbortSignal.timeout(9000),
+        });
+        if (res.ok) buffer = Buffer.from(await res.arrayBuffer());
+      }
+    }
+
+    // Default or fallback: Plivo Koyal 16kHz Mono PCM WAV
+    if (!buffer && tel?.authId && tel?.authToken) {
+      const basic = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
+      const res = await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/TTS/`, {
+        method: 'POST',
+        headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          voice_id: resolveKoyalVoiceId(voiceId, language),
+          model_id: 'koyal-v1',
+          language: resolvedLang,
+          text: cleanText,
+          pace,
+          output_format: { container: 'wav', encoding: 'pcm_s16le', sample_rate: 16000 },
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.ok) {
+        const arr = Buffer.from(await res.arrayBuffer());
+        if (arr.length > 0) buffer = arr;
+      } else {
+        const errTxt = await res.text().catch(() => '');
+        console.warn('Plivo Koyal TTS non-200:', res.status, errTxt.slice(0, 120));
+      }
+    }
+
+    if (!buffer || buffer.length === 0) return '';
+
+    if (!voiceBucketEnsured) {
+      await supabase.storage.createBucket('ai_voice_audio', { public: true }).catch(() => {});
+      voiceBucketEnsured = true;
+    }
+
+    const up = await supabase.storage
+      .from('ai_voice_audio')
+      .upload(objectPath, buffer, { contentType, upsert: true, cacheControl: '86400' });
+
+    if (!up.error) {
+      const { data: pub } = supabase.storage.from('ai_voice_audio').getPublicUrl(objectPath);
+      if (pub?.publicUrl) return pub.publicUrl;
+    } else {
+      console.warn('ai_voice_audio upload fallback to whatsapp_media:', up.error.message);
+      const fbPath = `ai-voice/${objectPath}`;
+      const fbUp = await supabase.storage
+        .from('whatsapp_media')
+        .upload(fbPath, buffer, { contentType, upsert: true, cacheControl: '86400' });
+      if (!fbUp.error) {
+        const { data: fbPub } = supabase.storage.from('whatsapp_media').getPublicUrl(fbPath);
+        if (fbPub?.publicUrl) return fbPub.publicUrl;
+      }
+    }
+
+    return '';
+  } catch (err) {
+    console.error('synthesizeAndHostVoiceAudio failed:', err?.message || err);
+    return '';
+  }
 }

@@ -9,7 +9,7 @@ import {
   signVoiceSessionToken,
   processVoiceTurn,
   resolvePlivoSpeakVoice,
-  buildVoiceTtsAudioUrl,
+  synthesizeAndHostVoiceAudio,
   buildPlivoTurnXml,
 } from '@/lib/aiVoicePipeline';
 
@@ -65,20 +65,23 @@ export async function POST(req) {
     });
 
     const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
-    const ttsOpts = {
-      baseUrl,
+    const hostOpts = {
+      supabase,
+      tel,
+      aiConfig,
       ttsProvider: effectiveTtsProvider,
       voiceId: effectiveVoiceId,
       language,
-      tenantId: tenant.dbTenantId,
-      company: tenant.companyName,
     };
 
     if (forceTransfer) {
       const transferMsg = 'मैं आपकी कॉल हमारे सीनियर एग्जीक्यूटिव को ट्रांसफर कर रही हूँ।';
+      const transferAudioUrl = useNeuralAudio
+        ? await synthesizeAndHostVoiceAudio({ ...hostOpts, text: transferMsg })
+        : '';
       const xml = buildPlivoTurnXml({
         speakText: transferMsg,
-        playAudioUrl: useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: transferMsg }) : '',
+        playAudioUrl: transferAudioUrl,
         voiceAttr,
         languageCode,
         transferNumber,
@@ -110,9 +113,12 @@ export async function POST(req) {
     if (!speech) {
       if (turnIndex >= 4) {
         const endMsg = 'कोई आवाज़ नहीं मिली। धन्यवाद, हम बाद में संपर्क करेंगे।';
+        const endAudioUrl = useNeuralAudio
+          ? await synthesizeAndHostVoiceAudio({ ...hostOpts, text: endMsg })
+          : '';
         const xml = buildPlivoTurnXml({
           speakText: endMsg,
-          playAudioUrl: useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: endMsg }) : '',
+          playAudioUrl: endAudioUrl,
           voiceAttr,
           languageCode,
           hangup: true,
@@ -120,12 +126,16 @@ export async function POST(req) {
         return new NextResponse(xml, { headers: { 'Content-Type': 'application/xml' } });
       }
       const retryMsg = 'माफ़ कीजिए, आपकी आवाज़ साफ़ नहीं आई। कृपया एक बार फिर बोलें।';
+      const [retryAudioUrl, repromptAudioUrl] = useNeuralAudio
+        ? await Promise.all([
+            synthesizeAndHostVoiceAudio({ ...hostOpts, text: retryMsg }),
+            synthesizeAndHostVoiceAudio({ ...hostOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना सवाल बोलें।' }),
+          ])
+        : ['', ''];
       const xml = buildPlivoTurnXml({
         speakText: retryMsg,
-        playAudioUrl: useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: retryMsg }) : '',
-        repromptPlayUrl: useNeuralAudio
-          ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना सवाल बोलें।' })
-          : '',
+        playAudioUrl: retryAudioUrl,
+        repromptPlayUrl: repromptAudioUrl,
         voiceAttr,
         languageCode,
         inputLanguage,
@@ -165,10 +175,15 @@ export async function POST(req) {
     }
 
     const refreshedToken = signVoiceSessionToken({ ...session, exp: Date.now() + 3600_000 });
-    const replyPlayUrl = useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: result.spokenReply }) : '';
-    const repromptUrl = useNeuralAudio && !(result.hangup || turnIndex >= 25 || result.escalated)
-      ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना जवाब दें।' })
-      : '';
+    const shouldEnd = Boolean(result.hangup || turnIndex >= 25 || result.escalated);
+    const [replyPlayUrl, repromptUrl] = useNeuralAudio
+      ? await Promise.all([
+          synthesizeAndHostVoiceAudio({ ...hostOpts, text: result.spokenReply }),
+          !shouldEnd
+            ? synthesizeAndHostVoiceAudio({ ...hostOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना जवाब दें।' })
+            : Promise.resolve(''),
+        ])
+      : ['', ''];
 
     const xml = buildPlivoTurnXml({
       speakText: result.spokenReply,
