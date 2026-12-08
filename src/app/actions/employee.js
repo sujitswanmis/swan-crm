@@ -3,6 +3,12 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { getReportingFields } from '@/utils/reportingHierarchy';
 import { resolveDbTenantUuid } from './partyMaster';
+import {
+  requireAuthenticatedUser,
+  requireAdminUser,
+  resolveScopedTenantId,
+  isSwanTenantOrCompany,
+} from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -16,6 +22,15 @@ const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 const cleanUUID = (val) => (val && typeof val === 'string' && val.trim() !== '' ? val : null);
 
 export async function getEmployeesMaster(tenantId = DEFAULT_TENANT_ID, company = null) {
+  const actor = await requireAuthenticatedUser();
+  if (!actor.isMaster) {
+    tenantId = resolveScopedTenantId(actor, tenantId);
+    const actorIsSwan = isSwanTenantOrCompany(actor.tenantId, actor.company);
+    const compNorm = String(company || '').toLowerCase().trim();
+    if (!(actorIsSwan && (!compNorm || compNorm === 'all' || isSwanTenantOrCompany('', compNorm)))) {
+      company = actor.company;
+    }
+  }
   const adminClient = getAdminClient();
   const employeeMap = new Map();
   let dbTenantUuid = await resolveDbTenantUuid(tenantId || company || DEFAULT_TENANT_ID);
@@ -166,6 +181,8 @@ export async function getEmployeesMaster(tenantId = DEFAULT_TENANT_ID, company =
 }
 
 export async function createEmployeeMaster(employeeData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const empCode = employeeData.emp_code || `EMP-${Date.now().toString(36).toUpperCase()}`;
 
@@ -206,6 +223,8 @@ export async function createEmployeeMaster(employeeData, tenantId = DEFAULT_TENA
 }
 
 export async function transferEmployeeDesignation(employeeId, transferData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
 
   // Fetch current details
@@ -216,6 +235,9 @@ export async function transferEmployeeDesignation(employeeId, transferData, tena
     .single();
 
   if (fetchErr || !currentEmp) throw new Error('Employee record not found');
+  if (!actor.isMaster && currentEmp.tenant_id && currentEmp.tenant_id !== actor.tenantId) {
+    throw new Error('Cross-tenant employee modification is not permitted');
+  }
 
   const newDesigId = cleanUUID(transferData.new_designation_id) || currentEmp.designation_id;
   const newDeptId = cleanUUID(transferData.new_department_id) || currentEmp.department_id;
@@ -261,12 +283,17 @@ export async function transferEmployeeDesignation(employeeId, transferData, tena
 }
 
 export async function getEmployeeHistory(employeeId) {
+  const actor = await requireAuthenticatedUser();
   const adminClient = getAdminClient();
-  const { data, error } = await adminClient
+  let query = adminClient
     .from('employee_designation_history')
     .select('*')
     .eq('employee_id', employeeId)
     .order('created_at', { ascending: false });
+  if (!actor.isMaster) {
+    query = query.eq('tenant_id', actor.tenantId);
+  }
+  const { data, error } = await query;
 
   if (error) return [];
   return data || [];

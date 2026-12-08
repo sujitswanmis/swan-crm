@@ -109,7 +109,9 @@ export default function EmailDragDropBuilder({
   onChange,
   companyName = 'New Swan Group',
   branchName = 'All Branches',
-  targetPipeline = 'sales'
+  targetPipeline = 'sales',
+  moduleCategory = null,
+  moduleLabel = ''
 }) {
   const [blocks, setBlocks] = useState(() => {
     if (Array.isArray(initialBlocks) && initialBlocks.length > 0) {
@@ -487,13 +489,24 @@ export default function EmailDragDropBuilder({
         flexWrap: 'wrap'
       }}>
         <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#334155' }}>
-          💡 Click to Copy Dynamic Tags:
+          💡 Click to Copy Dynamic Tags{moduleLabel ? ` (${moduleLabel})` : ''}:
         </span>
-        {(targetPipeline === 'recruiter' ? [
-          '{{candidate_name}}', '{{candidate_email}}', '{{job_title}}', '{{recruiter_name}}', '{{branch}}'
-        ] : [
-          '{{name}}', '{{company}}', '{{phone}}', '{{branch}}', '{{stage}}', '{{rep_name}}'
-        ]).map(tag => (
+        {(() => {
+          const activeMod = moduleCategory || (targetPipeline === 'recruiter' ? 'recruitment' : 'leads');
+          const modPlaceholders = {
+            leads: ['{{name}}', '{{phone}}', '{{company}}', '{{lead_ref_id}}', '{{branch}}', '{{stage}}', '{{rep_name}}'],
+            party: ['{{name}}', '{{party_code}}', '{{phone}}', '{{email}}', '{{company}}', '{{stage}}'],
+            end_customers: ['{{name}}', '{{phone}}', '{{email}}', '{{machine_model}}', '{{serial_number}}', '{{company}}'],
+            orders: ['{{name}}', '{{order_number}}', '{{stage}}', '{{phone}}', '{{email}}', '{{company}}'],
+            complaints: ['{{name}}', '{{ticket_number}}', '{{stage}}', '{{phone}}', '{{email}}', '{{company}}'],
+            delegation: ['{{name}}', '{{task_title}}', '{{task_code}}', '{{stage}}', '{{due_date}}', '{{delegated_by}}'],
+            attendance: ['{{name}}', '{{employee_code}}', '{{date}}', '{{punch_time}}', '{{stage}}', '{{company}}'],
+            leaves: ['{{name}}', '{{leave_type}}', '{{from_date}}', '{{to_date}}', '{{total_days}}', '{{stage}}', '{{approved_by}}', '{{remarks}}'],
+            recruitment: ['{{candidate_name}}', '{{candidate_email}}', '{{candidate_phone}}', '{{job_title}}', '{{candidate_id}}', '{{recruiter_name}}', '{{branch}}'],
+            general: ['{{name}}', '{{company}}', '{{phone}}', '{{email}}', '{{branch}}', '{{date}}', '{{rep_name}}']
+          };
+          return modPlaceholders[activeMod] || modPlaceholders.leads;
+        })().map(tag => (
           <button
             key={tag}
             type="button"

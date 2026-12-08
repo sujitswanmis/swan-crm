@@ -245,75 +245,37 @@ export default function EndCustomerMasterModule({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem' }}>
+    <div className="flex flex-col gap-4 p-3 sm:p-4">
       {/* Top Banner Header */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        padding: '1.25rem 1.5rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{
-            width: '42px',
-            height: '42px',
-            borderRadius: '10px',
-            background: 'rgba(37, 99, 235, 0.12)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#2563eb'
-          }}>
+      <div className="bg-surface border border-line rounded-xl px-5 py-4 flex justify-between items-center flex-wrap gap-4 shadow-xs">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Users size={24} />
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="m-0 text-lg sm:text-xl font-extrabold text-ink">
                 End Customer Master Directory
               </h2>
-              <span style={{
-                fontSize: '0.74rem',
-                padding: '0.2rem 0.55rem',
-                background: 'rgba(37, 99, 235, 0.1)',
-                color: '#2563eb',
-                borderRadius: '6px',
-                fontWeight: 700
-              }}>
+              <span className="text-xs px-2 py-0.5 bg-blue-600/10 text-blue-600 dark:text-blue-400 rounded-md font-bold tabular-nums">
                 {customers.length} Registered Owners
               </span>
             </div>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            <p className="mt-1 mb-0 text-xs text-muted">
               Retail consumer registry mapped to authorized channel dealers, chassis numbers, live warranty status, and service history.
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
             onClick={loadData}
             disabled={loading}
-            style={{
-              padding: '0.55rem 0.85rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-secondary)',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: loading ? 'not-allowed' : 'pointer'
-            }}
+            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-muted hover:text-ink text-[13px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            Refresh
+            <span>Refresh</span>
           </button>
 
           <TransferDropdown label={transferBusy ? 'Preparing…' : 'Export'} icon={Download} disabled={transferBusy || !filteredCustomers.length} items={[
@@ -330,104 +292,58 @@ export default function EndCustomerMasterModule({
           <button
             type="button"
             onClick={() => setShowRegisterModal(true)}
-            style={{
-              padding: '0.55rem 1.15rem',
-              background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-              border: 'none',
-              borderRadius: '8px',
-              color: '#ffffff',
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              cursor: 'pointer',
-              boxShadow: '0 2px 4px rgba(37,99,235,0.2)'
-            }}
+            className="px-4 py-2 bg-gradient-to-br from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 rounded-lg text-white text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition"
           >
             <Plus size={15} />
-            + Register End Customer
+            <span>Register End Customer</span>
           </button>
         </div>
       </div>
 
-      {transferBusy && <p role="status" style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Preparing download…</p>}
-      {transferError && <p role="alert" style={{ margin: 0, color: '#ef4444', fontSize: '0.82rem' }}>{transferError}</p>}
+      {transferBusy && <p role="status" className="m-0 text-muted text-xs">Preparing download…</p>}
+      {transferError && <p role="alert" className="m-0 text-red-500 text-xs">{transferError}</p>}
 
       {/* Search & Filter Toolbar */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '10px',
-        padding: '0.85rem 1rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.75rem'
-      }}>
+      <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex justify-between items-center flex-wrap gap-3">
         {/* Search */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 280px', maxWidth: '380px' }}>
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[380px]">
+          <div className="relative w-full">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Customer ID, Name, Mobile, Chassis, Dealer..."
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.65rem 0.5rem 2.2rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.82rem'
-              }}
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
         </div>
 
         {/* Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Warranty Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Warranty:</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted font-semibold">Warranty:</span>
             <select
               value={warrantyFilter}
               onChange={e => setWarrantyFilter(e.target.value)}
-              style={{
-                padding: '0.45rem 0.65rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.8rem'
-              }}
+              className="px-2.5 py-1.5 bg-canvas border border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
             >
               <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">🟢 Active Warranty</option>
-              <option value="EXPIRING_SOON">🟡 Expiring Soon (30 Days)</option>
-              <option value="EXPIRED">🔴 Out of Warranty (Expired)</option>
-              <option value="EXTENDED">🟠 Extended Warranty</option>
+              <option value="ACTIVE">Active Warranty</option>
+              <option value="EXPIRING_SOON">Expiring Soon (30 Days)</option>
+              <option value="EXPIRED">Out of Warranty (Expired)</option>
+              <option value="EXTENDED">Extended Warranty</option>
             </select>
           </div>
 
           {/* Linked Dealer Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Dealer:</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted font-semibold">Dealer:</span>
             <select
               value={dealerFilter}
               onChange={e => setDealerFilter(e.target.value)}
-              style={{
-                padding: '0.45rem 0.65rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.8rem',
-                maxWidth: '190px'
-              }}
+              className="px-2.5 py-1.5 bg-canvas border border-line rounded-lg text-ink text-xs max-w-[190px] outline-none focus:border-accent transition"
             >
               <option value="ALL">All Channel Dealers</option>
               {parties.map(p => (
@@ -440,19 +356,12 @@ export default function EndCustomerMasterModule({
 
           {/* State Filter (Location Master Synced) */}
           {availableStates.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>State:</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted font-semibold">State:</span>
               <select
                 value={stateFilter}
                 onChange={e => setStateFilter(e.target.value)}
-                style={{
-                  padding: '0.45rem 0.65rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8rem'
-                }}
+                className="px-2.5 py-1.5 bg-canvas border border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
               >
                 <option value="ALL">All States</option>
                 {availableStates.map(st => (

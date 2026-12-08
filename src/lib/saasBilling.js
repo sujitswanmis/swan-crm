@@ -67,6 +67,95 @@ export function saasInvoiceTotals(amount, gstType = 'IGST', savedInvoice = null)
   return { ...calculated, tax_amount: tax, total_payable: total, cgst, sgst: Math.round((tax - cgst) * 100) / 100 };
 }
 
+export function computeRenewalPeriodDates(currentValidUntil, months, referenceNow = new Date()) {
+  const monthCount = saasNumber(months, 'Months', { min: 1, max: 120, integer: true });
+  const nowDate = referenceNow instanceof Date ? referenceNow : new Date(referenceNow);
+  const curMs = currentValidUntil ? new Date(currentValidUntil).getTime() : NaN;
+  const startDate = Number.isFinite(curMs) && curMs > nowDate.getTime() ? new Date(curMs) : nowDate;
+  const endDate = saasAddMonths(startDate, monthCount);
+  return {
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString()
+  };
+}
+
+function saasSubtractMonths(value, months) {
+  const count = saasNumber(months, 'Months', { min: 1, max: 120, integer: true });
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const ist = new Date(date.getTime() + 330 * 60 * 1000);
+  const day = ist.getUTCDate();
+  ist.setUTCDate(1);
+  ist.setUTCMonth(ist.getUTCMonth() - count);
+  const end = new Date(ist);
+  end.setUTCMonth(end.getUTCMonth() + 1);
+  end.setUTCDate(0);
+  ist.setUTCDate(Math.min(day, end.getUTCDate()));
+  return new Date(ist.getTime() - 330 * 60 * 1000);
+}
+
+export function resolveSaasInvoicePeriodAndDiscount(inv, fallbackSub = null) {
+  if (!inv || typeof inv !== 'object') {
+    return { startDate: null, endDate: null, grossAmount: 0, discountAmount: 0, discountPercent: 0, netAmount: 0 };
+  }
+  const netAmount = Math.max(0, Math.round(Number(inv.amount ?? 0) * 100) / 100);
+  const opOrCat = String(inv.operation || inv.category || '').toUpperCase();
+  const months = Number(inv.months_added || 0);
+
+  let startDate = inv.valid_from || null;
+  let endDate = inv.valid_until || null;
+
+  if (!startDate && (opOrCat === 'RENEWAL_PROFORMA') && months > 0) {
+    const validMs = endDate ? new Date(endDate).getTime() : NaN;
+    const createdMs = inv.created_at ? new Date(inv.created_at).getTime() : Date.now();
+    const baseMs = Number.isFinite(validMs) && validMs > createdMs ? validMs : createdMs;
+    const period = computeRenewalPeriodDates(new Date(baseMs).toISOString(), months, new Date(baseMs));
+    startDate = period.startDate;
+    endDate = period.endDate;
+  } else if (!startDate && (opOrCat === 'RENEWAL' || opOrCat === 'RENEWAL_PAYMENT') && endDate && months > 0) {
+    const derivedStart = saasSubtractMonths(endDate, months);
+    startDate = derivedStart ? derivedStart.toISOString() : (inv.created_at || null);
+  } else if (!startDate && endDate) {
+    startDate = inv.created_at || fallbackSub?.start_date || null;
+  } else if (!startDate && !endDate && fallbackSub) {
+    startDate = fallbackSub.start_date || inv.created_at || null;
+    endDate = fallbackSub.valid_until || null;
+  }
+
+  const items = Array.isArray(inv.line_items) ? inv.line_items : [];
+  const hasExplicitLineGross = items.some(li => li.gross_amount != null);
+  const lineGrossSum = items.reduce((sum, li) => {
+    if (li.gross_amount != null) return sum + Number(li.gross_amount || 0);
+    if (li.days_remaining) return sum + Number(li.net_amount || 0);
+    const calc = Number(li.rate_per_user || 0) * Number(li.seats || 0) * Number(li.months || months || 1);
+    return sum + (Number.isFinite(calc) ? calc : 0);
+  }, 0);
+
+  const rawDiscPct = Number(inv.discount_percent || 0);
+  let grossAmount = Number(inv.gross_amount) > 0 ? Math.round(Number(inv.gross_amount) * 100) / 100 : 0;
+  if (!(grossAmount > 0)) {
+    if (lineGrossSum > 0 && (hasExplicitLineGross || lineGrossSum >= netAmount)) {
+      grossAmount = Math.round(lineGrossSum * 100) / 100;
+    } else if (rawDiscPct > 0 && rawDiscPct < 100 && netAmount > 0) {
+      grossAmount = Math.round((netAmount / (1 - rawDiscPct / 100)) * 100) / 100;
+    } else {
+      grossAmount = netAmount;
+    }
+  }
+  if (grossAmount < netAmount) grossAmount = netAmount;
+
+  const discountAmount = inv.discount_amount != null
+    ? Math.max(0, Math.round(Number(inv.discount_amount) * 100) / 100)
+    : Math.max(0, Math.round((grossAmount - netAmount) * 100) / 100);
+  const discountPercent = grossAmount > 0 && discountAmount > 0
+    ? (rawDiscPct > 0 && Math.abs((grossAmount * (1 - rawDiscPct / 100)) - netAmount) < 1
+      ? rawDiscPct
+      : Math.round((discountAmount / grossAmount) * 10000) / 100)
+    : rawDiscPct;
+
+  return { startDate, endDate, grossAmount, discountAmount, discountPercent, netAmount };
+}
+
 export const DEFAULT_SAAS_SELLER_PROFILE = {
   company_name: 'SUPUJA CREATIONS',
   tagline: 'SPC Workspace • Enterprise SaaS & Cloud Solutions',

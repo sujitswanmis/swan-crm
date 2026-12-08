@@ -1449,94 +1449,62 @@ export default function MonthlyHealthCheckModule({
       {headerTarget === undefined && headerActions}
 
       {/* KPI Ribbon */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: '0.75rem',
-        marginBottom: '1rem'
-      }}>
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(56,189,248,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
             <Calendar size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>Audits Recorded</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{kpis.audited} / {kpis.total}</div>
+          <div className="min-w-0">
+            <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">Audits Recorded</div>
+            <div className="text-xl font-extrabold text-ink tabular-nums">{kpis.audited} / {kpis.total}</div>
           </div>
         </div>
 
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(245,158,11,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f59e0b' }}>
+        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
             <TrendingUp size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 600, textTransform: 'uppercase' }}>Follow-ups Logged</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#f59e0b' }}>{kpis.callbacks}</div>
+          <div className="min-w-0">
+            <div className="text-[11px] text-amber-500 font-semibold uppercase tracking-wide">Follow-ups Logged</div>
+            <div className="text-xl font-extrabold text-amber-500 tabular-nums">{kpis.callbacks}</div>
           </div>
         </div>
 
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(148,163,184,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
+        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+          <div className="w-10 h-10 rounded-lg bg-slate-500/15 text-slate-400 flex items-center justify-center shrink-0">
             <AlertTriangle size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>Audit Pending</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{kpis.pending}</div>
+          <div className="min-w-0">
+            <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">Audit Pending</div>
+            <div className="text-xl font-extrabold text-ink tabular-nums">{kpis.pending}</div>
           </div>
         </div>
       </div>
 
       {/* Filter and Period Selection Bar */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        padding: '0.85rem 1rem',
-        borderRadius: '10px',
-        marginBottom: '1rem',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.75rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 300px', maxWidth: '460px' }}>
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+      <div className="bg-surface px-4 py-3.5 rounded-xl mb-4 border border-line flex justify-between items-center flex-wrap gap-3">
+        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[460px]">
+          <div className="relative w-full">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Partner Code, Firm, CP1/2/3, Hub, District..."
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.65rem 0.5rem 2.2rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.84rem'
-              }}
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Period Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <label style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Period:</label>
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-muted font-semibold">Period:</label>
             <input
               type="month"
               value={period}
               onChange={e => setPeriod(e.target.value)}
-              style={{
-                padding: '0.45rem 0.65rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.82rem',
-                fontWeight: 600
-              }}
+              className="px-2.5 py-1.5 bg-canvas border border-line rounded-lg text-ink text-[13px] font-semibold outline-none focus:border-accent transition"
             />
           </div>
 

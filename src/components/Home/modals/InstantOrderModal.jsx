@@ -186,187 +186,95 @@ export default function InstantOrderModal({
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: '1rem'
-    }}>
-      <div style={{
-        backgroundColor: 'var(--bg-surface, #ffffff)',
-        color: 'var(--text-primary, #0f172a)',
-        borderRadius: '16px',
-        width: '100%',
-        maxWidth: '720px',
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.08)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        overflow: 'hidden'
-      }}>
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-3 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="bg-surface text-ink border border-line rounded-2xl w-full max-w-[720px] max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(59, 130, 246, 0.05) 100%)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
+        <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3 bg-gradient-to-br from-blue-600/10 to-blue-500/5 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white flex items-center justify-center shrink-0 shadow-xs">
               <Truck size={20} />
             </div>
-            <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-ink m-0 truncate">
                 Instant Order Entry
               </h2>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', margin: '2px 0 0 0' }}>
+              <p className="text-xs text-muted mt-0.5 mb-0 truncate">
                 Punch a new sales order directly into the delivery pipeline (S01)
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-secondary, #64748b)',
-              cursor: 'pointer',
-              padding: '0.35rem',
-              borderRadius: '6px'
-            }}
+            className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas transition cursor-pointer shrink-0"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Content Body */}
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-6 flex flex-col gap-5">
           {errorMsg && (
-            <div style={{
-              padding: '0.75rem 1rem',
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              borderRadius: '8px',
-              color: '#dc2626',
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <AlertCircle size={16} />
+            <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-[13px] flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div style={{
-              padding: '0.75rem 1rem',
-              backgroundColor: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              borderRadius: '8px',
-              color: '#16a34a',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <Check size={16} />
+            <div className="px-4 py-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[13px] font-semibold flex items-center gap-2">
+              <Check size={16} className="shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {/* 1. Party / Customer Selection */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.4rem' }}>
-              Select Channel Partner / Customer <span style={{ color: '#ef4444' }}>*</span>
+            <label className="block text-[13px] font-bold text-ink mb-1.5">
+              Select Channel Partner / Customer <span className="text-red-500">*</span>
             </label>
             {selectedParty ? (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0.65rem 0.85rem',
-                backgroundColor: 'rgba(37, 99, 235, 0.06)',
-                border: '1px solid rgba(37, 99, 235, 0.3)',
-                borderRadius: '8px'
-              }}>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1d4ed8' }}>
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-blue-500/10 border border-blue-500/30 rounded-lg">
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-blue-600 dark:text-blue-400 truncate">
                     {selectedParty.firm_name}
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
+                  <div className="text-xs text-muted truncate">
                     {selectedParty.party_universal_code || 'No Code'} • {selectedParty.primary_mobile || 'No Mobile'} • {selectedParty.city || 'No City'}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedParty(null)}
-                  style={{
-                    background: 'none',
-                    border: '1px solid var(--border-light, #e2e8f0)',
-                    padding: '0.3rem 0.6rem',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                    color: 'var(--text-secondary, #64748b)'
-                  }}
+                  className="bg-surface border border-line px-2.5 py-1 rounded-md text-xs text-muted hover:text-ink transition cursor-pointer shrink-0"
                 >
                   Change
                 </button>
               </div>
             ) : (
               <div>
-                <div style={{ position: 'relative' }}>
-                  <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <div className="relative">
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
                     type="text"
                     value={partySearch}
                     onChange={(e) => setPartySearch(e.target.value)}
                     placeholder="Search by firm name, party code, mobile, city..."
-                    style={{
-                      width: '100%',
-                      padding: '0.6rem 0.75rem 0.6rem 2.25rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light, #e2e8f0)',
-                      fontSize: '0.88rem',
-                      outline: 'none',
-                      backgroundColor: 'var(--bg-card, #ffffff)'
-                    }}
+                    className="w-full py-2.5 pr-3 pl-9 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
                   />
                 </div>
-                <div style={{
-                  maxHeight: '140px',
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  borderRadius: '8px',
-                  marginTop: '0.35rem',
-                  backgroundColor: 'var(--bg-card, #ffffff)'
-                }}>
+                <div className="max-h-[140px] overflow-y-auto border border-line rounded-lg mt-1.5 bg-canvas divide-y divide-line">
                   {loadingParties ? (
-                    <div style={{ padding: '1rem', textAlign: 'center', fontSize: '0.82rem', color: '#64748b' }}>
-                      <Loader2 size={16} className="animate-spin" style={{ display: 'inline', marginRight: '6px' }} />
-                      Loading parties...
+                    <div className="p-4 text-center text-xs text-muted flex items-center justify-center gap-1.5">
+                      <Loader2 size={15} className="animate-spin" />
+                      <span>Loading parties...</span>
                     </div>
                   ) : filteredParties.length === 0 ? (
-                    <div style={{ padding: '0.85rem', textAlign: 'center', fontSize: '0.82rem', color: '#94a3b8' }}>
+                    <div className="p-3.5 text-center text-xs text-muted">
                       No parties found.
                     </div>
                   ) : (
@@ -374,20 +282,10 @@ export default function InstantOrderModal({
                       <div
                         key={p.id}
                         onClick={() => setSelectedParty(p)}
-                        style={{
-                          padding: '0.5rem 0.75rem',
-                          borderBottom: '1px solid var(--border-light, #f1f5f9)',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          fontSize: '0.84rem'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(37, 99, 235, 0.05)'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        className="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 text-[13px] hover:bg-blue-500/10 transition"
                       >
-                        <span style={{ fontWeight: 600 }}>{p.firm_name}</span>
-                        <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                        <span className="font-semibold text-ink truncate">{p.firm_name}</span>
+                        <span className="text-xs text-muted shrink-0">
                           {p.party_universal_code} • {p.city || '-'}
                         </span>
                       </div>
@@ -400,36 +298,24 @@ export default function InstantOrderModal({
 
           {/* 2. Order Line Items with Searchable Product Select */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 700 }}>
-                Products &amp; Quantities <span style={{ color: '#ef4444' }}>*</span>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[13px] font-bold text-ink">
+                Products &amp; Quantities <span className="text-red-500">*</span>
               </label>
               <button
                 type="button"
                 onClick={handleAddItem}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  padding: '0.25rem 0.6rem',
-                  borderRadius: '6px',
-                  backgroundColor: 'rgba(37, 99, 235, 0.08)',
-                  color: '#2563eb',
-                  border: 'none',
-                  fontSize: '0.78rem',
-                  fontWeight: 650,
-                  cursor: 'pointer'
-                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-semibold transition cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add Item</span>
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div className="flex flex-col gap-2.5">
               {items.map((item, idx) => (
-                <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                  <div style={{ flex: 3, minWidth: '180px' }}>
+                <div key={idx} className="flex flex-wrap sm:flex-nowrap items-start gap-2">
+                  <div className="flex-[3] min-w-[180px] w-full sm:w-auto">
                     <SearchableProductSelect
                       products={availableProducts}
                       value={item.product}
@@ -452,14 +338,7 @@ export default function InstantOrderModal({
                     onChange={(e) => handleItemChange(idx, 'qty', e.target.value)}
                     placeholder="Qty"
                     required
-                    style={{
-                      flex: 1,
-                      minWidth: '65px',
-                      padding: '0.55rem 0.6rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light, #e2e8f0)',
-                      fontSize: '0.85rem'
-                    }}
+                    className="flex-1 min-w-[68px] px-2.5 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 tabular-nums"
                   />
                   <input
                     type="number"
@@ -467,26 +346,14 @@ export default function InstantOrderModal({
                     value={item.unit_price}
                     onChange={(e) => handleItemChange(idx, 'unit_price', e.target.value)}
                     placeholder="Rate ₹"
-                    style={{
-                      flex: 1.2,
-                      minWidth: '80px',
-                      padding: '0.55rem 0.6rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light, #e2e8f0)',
-                      fontSize: '0.85rem'
-                    }}
+                    className="flex-[1.2] min-w-[82px] px-2.5 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 tabular-nums"
                   />
                   {items.length > 1 && (
                     <button
                       type="button"
+                      aria-label={`Remove line item ${idx + 1}`}
                       onClick={() => handleRemoveItem(idx)}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#ef4444',
-                        cursor: 'pointer',
-                        padding: '0.55rem 0.35rem'
-                      }}
+                      className="text-red-500 hover:bg-red-500/10 rounded-lg p-2 transition cursor-pointer shrink-0"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -495,29 +362,22 @@ export default function InstantOrderModal({
               ))}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '0.5rem', fontSize: '0.82rem', fontWeight: 650, color: '#475569' }}>
-              <span>Total Qty: <strong>{totalQty}</strong></span>
-              {totalAmount > 0 && <span>Total Amount: <strong>₹{totalAmount.toLocaleString('en-IN')}</strong></span>}
+            <div className="flex justify-end gap-4 mt-2 text-xs font-semibold text-muted tabular-nums">
+              <span>Total Qty: <strong className="text-ink">{totalQty}</strong></span>
+              {totalAmount > 0 && <span>Total Amount: <strong className="text-ink">₹{totalAmount.toLocaleString('en-IN')}</strong></span>}
             </div>
           </div>
 
           {/* 3. Dispatch & Billing Settings */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+              <label className="block text-[13px] font-semibold text-ink mb-1">
                 Billing Route
               </label>
               <select
                 value={billingRoute}
                 onChange={(e) => setBillingRoute(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  fontSize: '0.85rem',
-                  backgroundColor: 'var(--bg-card, #ffffff)'
-                }}
+                className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
               >
                 <option value="DIRECT_COMPANY_BILLING">Direct Company Billing</option>
                 <option value="DISTRIBUTOR_BILLING">Distributor Billing</option>
@@ -526,27 +386,21 @@ export default function InstantOrderModal({
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+              <label className="block text-[13px] font-semibold text-ink mb-1">
                 Preferred Dispatch Date
               </label>
               <input
                 type="date"
                 value={preferredDispatchDate}
                 onChange={(e) => setPreferredDispatchDate(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  fontSize: '0.85rem'
-                }}
+                className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
               />
             </div>
           </div>
 
           {/* 4. Notes */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+            <label className="block text-[13px] font-semibold text-ink mb-1">
               Order Notes / Instructions (Optional)
             </label>
             <textarea
@@ -554,62 +408,28 @@ export default function InstantOrderModal({
               value={orderNotes}
               onChange={(e) => setOrderNotes(e.target.value)}
               placeholder="e.g. Urgent dispatch requested, specific transporter, etc."
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                fontSize: '0.85rem',
-                resize: 'none'
-              }}
+              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none resize-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
 
           {/* Modal Actions */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: '0.75rem',
-            paddingTop: '0.5rem',
-            borderTop: '1px solid var(--border-light, #e2e8f0)'
-          }}>
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-line shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              style={{
-                padding: '0.55rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                background: 'none',
-                color: 'var(--text-secondary, #64748b)',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
+              className="px-4 py-2 rounded-lg border border-line bg-transparent text-muted hover:text-ink text-sm font-semibold transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || !selectedParty}
-              style={{
-                padding: '0.55rem 1.25rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: selectedParty
-                  ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)'
-                  : '#cbd5e1',
-                color: '#ffffff',
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                cursor: selectedParty && !submitting ? 'pointer' : 'not-allowed',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                boxShadow: selectedParty ? '0 2px 4px rgba(37, 99, 235, 0.2)' : 'none'
-              }}
+              className={`px-5 py-2 rounded-lg text-sm font-bold inline-flex items-center gap-2 transition ${
+                selectedParty
+                  ? 'bg-gradient-to-br from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white shadow-sm cursor-pointer'
+                  : 'bg-canvas border border-line text-muted cursor-not-allowed opacity-70'
+              }`}
             >
               {submitting ? (
                 <>

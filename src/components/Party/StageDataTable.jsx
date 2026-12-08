@@ -880,69 +880,35 @@ export default function StageDataTable({
   };
 
   return (
-    <div style={{
-      background: 'var(--bg-surface)',
-      borderRadius: '12px',
-      border: '1px solid var(--border-light)',
-      padding: '1.25rem',
-      marginBottom: '1.5rem',
-      boxShadow: '0 2px 10px rgba(0,0,0,0.12)'
-    }}>
+    <div className="bg-surface rounded-xl border border-line p-4 sm:p-5 mb-6 shadow-sm">
       {/* Header bar */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem',
-        marginBottom: '1rem',
-        borderBottom: '1px solid var(--border-light)',
-        paddingBottom: '0.85rem'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <span style={{
-              fontSize: '0.78rem',
-              fontWeight: 800,
-              padding: '0.25rem 0.65rem',
-              borderRadius: '4px',
-              background: meta.badgeBg,
-              color: meta.badgeColor,
-              letterSpacing: '0.04em'
-            }}>
+      <div className="flex justify-between items-center flex-wrap gap-4 mb-4 border-b border-line pb-3.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span
+              style={{ background: meta.badgeBg, color: meta.badgeColor }}
+              className="text-xs font-extrabold px-2.5 py-1 rounded tracking-wide"
+            >
               {meta.badge}
             </span>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+            <h3 className="text-lg font-extrabold m-0 text-ink">
               {meta.title}
             </h3>
           </div>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', margin: '0.35rem 0 0 0' }}>
+          <p className="text-muted text-[13px] mt-1 mb-0">
             {meta.desc}
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Action button if S01 */}
           {stageId === 's01' && onNewParty && (
             <button
               type="button"
               onClick={onNewParty}
-              style={{
-                padding: '0.55rem 1.15rem',
-                background: 'linear-gradient(135deg, #10b981, #059669)',
-                border: 'none',
-                borderRadius: '8px',
-                color: '#fff',
-                fontWeight: 700,
-                cursor: 'pointer',
-                fontSize: '0.84rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                boxShadow: '0 2px 8px rgba(16,185,129,0.3)'
-              }}
+              className="px-4 py-2 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 rounded-lg text-white font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-sm transition"
             >
-              <Plus size={15} /> + Direct Partner Entry (Without Lead)
+              <Plus size={15} /> <span>Direct Partner Entry (Without Lead)</span>
             </button>
           )}
 
@@ -951,23 +917,10 @@ export default function StageDataTable({
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
-              style={{
-                padding: '0.55rem 1.05rem',
-                background: 'rgba(56, 189, 248, 0.12)',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                borderRadius: '8px',
-                color: '#38bdf8',
-                fontWeight: 700,
-                cursor: 'pointer',
-                fontSize: '0.84rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                boxShadow: '0 2px 8px rgba(56, 189, 248, 0.15)'
-              }}
+              className="px-4 py-2 bg-sky-500/12 border border-sky-400/40 rounded-lg text-sky-500 hover:bg-sky-500/20 font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-xs transition"
               title="Bulk import channel partners from Excel (.xlsx) or CSV (S01 to S08)"
             >
-              <Upload size={15} /> Import S01 (Excel/CSV)
+              <Upload size={15} /> <span>Import S01 (Excel/CSV)</span>
             </button>
           )}
 
@@ -977,43 +930,18 @@ export default function StageDataTable({
               <button
                 type="button"
                 onClick={() => openS07BulkModal('ASSIGN')}
-                style={{
-                  padding: '0.55rem 1rem',
-                  background: 'linear-gradient(135deg, #7c3aed, #6d28d9)',
-                  border: 'none',
-                  borderRadius: '8px',
-                  color: '#fff',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontSize: '0.84rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 2px 8px rgba(124, 58, 237, 0.25)'
-                }}
+                className="px-3.5 py-2 bg-gradient-to-br from-violet-600 to-violet-700 hover:from-violet-500 hover:to-violet-600 rounded-lg text-white font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-sm transition"
                 title="Bulk assign team roles across selected or filtered S07 parties"
               >
-                <UserPlus size={15} /> Bulk Assign
+                <UserPlus size={15} /> <span>Bulk Assign</span>
               </button>
               <button
                 type="button"
                 onClick={() => openS07BulkModal('TRANSFER')}
-                style={{
-                  padding: '0.55rem 1rem',
-                  background: 'rgba(37, 99, 235, 0.14)',
-                  border: '1px solid rgba(37, 99, 235, 0.4)',
-                  borderRadius: '8px',
-                  color: '#2563eb',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontSize: '0.84rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
+                className="px-3.5 py-2 bg-blue-600/12 border border-blue-600/40 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-600/20 font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
                 title="Transfer S07 parties from one employee to another in bulk"
               >
-                <ArrowRightLeft size={15} /> Bulk Transfer
+                <ArrowRightLeft size={15} /> <span>Bulk Transfer</span>
               </button>
             </>
           )}
@@ -1022,22 +950,10 @@ export default function StageDataTable({
           <button
             type="button"
             onClick={handleExportStageCSV}
-            style={{
-              padding: '0.55rem 1.05rem',
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid var(--border-light, rgba(255, 255, 255, 0.12))',
-              borderRadius: '8px',
-              color: 'var(--text-primary, #fff)',
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontSize: '0.84rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem'
-            }}
+            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 font-semibold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
             title={`Export ${meta.badge} parties to CSV`}
           >
-            <Download size={15} /> Export {stageId === 's01' ? 'S01 CSV' : 'CSV'}
+            <Download size={15} /> <span>Export {stageId === 's01' ? 'S01 CSV' : 'CSV'}</span>
           </button>
 
           {/* Table / Tiles View Toggle beside Export CSV */}
@@ -1046,32 +962,17 @@ export default function StageDataTable({
       </div>
 
       {/* Filter and search control toolbar */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.6rem',
-        marginBottom: '1rem'
-      }}>
+      <div className="flex justify-between items-center flex-wrap gap-2.5 mb-4">
         {/* Left group: Search input + Channel Tier + State + State-Dependent District + Clear */}
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', flex: '1 1 520px' }}>
-          <div style={{ position: 'relative', minWidth: '220px', flex: '1 1 240px', maxWidth: '340px' }}>
-            <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+        <div className="flex items-center flex-wrap gap-2 flex-1 min-w-[260px]">
+          <div className="relative min-w-[220px] flex-1 max-w-[340px]">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder={isS07 ? 'Search firm, code, mobile, district, team member...' : 'Search firm, code, mobile, district, GSTIN...'}
-              style={{
-                width: '100%',
-                padding: '0.45rem 0.75rem 0.45rem 2.2rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.84rem'
-              }}
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
 

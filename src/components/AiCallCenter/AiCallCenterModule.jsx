@@ -28,9 +28,9 @@ export default function AiCallCenterModule({ moduleAccess = {}, userRole = '' })
   const renderTab = () => {
     if (visibleTabs.length === 0) {
       return (
-        <div className="card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-          <h3 style={{ color: 'var(--spc-view-danger)', marginBottom: '0.5rem' }}>Access Denied</h3>
-          <p>You do not have permission to view any sub-pages in AI Call Center.</p>
+        <div className="bg-surface border border-line rounded-xl p-8 sm:p-12 text-center text-muted">
+          <h3 style={{ color: 'var(--spc-view-danger)' }} className="text-base font-bold mb-2">Access Denied</h3>
+          <p className="text-sm m-0">You do not have permission to view any sub-pages in AI Call Center.</p>
         </div>
       );
     }
@@ -46,31 +46,31 @@ export default function AiCallCenterModule({ moduleAccess = {}, userRole = '' })
   };
 
   return (
-    <div data-spc-module-theme style={{ width: '100%', background: 'var(--spc-view-canvas)', minHeight: '100%' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '2rem' }}>
-        <div style={{ background: 'var(--spc-view-action)', padding: '0.75rem', borderRadius: '12px', color: 'white' }}>
+    <div data-spc-module-theme style={{ background: 'var(--spc-view-canvas)' }} className="w-full min-h-full">
+      <div className="flex items-center gap-3.5 mb-6">
+        <div style={{ background: 'var(--spc-view-action)' }} className="p-3 rounded-xl text-white shadow-xs shrink-0">
           <Bot size={28} />
         </div>
-        <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--spc-view-text)', margin: 0 }}>AI Call Center</h1>
-          <p style={{ color: 'var(--spc-view-muted)', fontSize: '0.9rem', margin: '0.25rem 0 0 0' }}>Manage AI Agents for Incoming & Outgoing Calls</p>
+        <div className="min-w-0">
+          <h1 style={{ color: 'var(--spc-view-text)' }} className="text-xl sm:text-2xl font-bold m-0 truncate">AI Call Center</h1>
+          <p style={{ color: 'var(--spc-view-muted)' }} className="text-sm mt-1 mb-0">Manage AI Agents for Incoming &amp; Outgoing Calls</p>
         </div>
       </div>
 
       {!activeCampaignId && visibleTabs.length > 0 && (
-        <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', borderBottom: '1px solid var(--spc-view-border)', paddingBottom: '1rem', overflowX: 'auto' }}>
+        <div style={{ borderColor: 'var(--spc-view-border)' }} className="flex gap-2 mb-6 border-b pb-3 overflow-x-auto">
           {visibleTabs.map(t => (
             <button
               key={t.id}
+              type="button"
               onClick={() => setActiveTab(t.id)}
               style={{
-                display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem',
                 background: currentTab === t.id ? 'var(--spc-view-info-bg)' : 'transparent',
-                color: currentTab === t.id ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem'
+                color: currentTab === t.id ? 'var(--spc-view-info)' : 'var(--spc-view-muted)'
               }}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg cursor-pointer font-semibold text-sm whitespace-nowrap transition shrink-0"
             >
-              {t.icon} {t.label}
+              {t.icon} <span>{t.label}</span>
             </button>
           ))}
         </div>
@@ -89,10 +89,10 @@ function DashboardTab() {
   const interested = campaigns.reduce((sum, item) => sum + (item.interested_count || 0), 0);
   const callbacks = campaigns.reduce((sum, item) => sum + (item.callback_count || 0), 0);
   return (
-    <div style={{ background: 'var(--spc-view-surface)', padding: '2rem', borderRadius: '12px', border: '1px solid var(--spc-view-border)' }}>
-      <h2 style={{ color: 'var(--spc-view-text)' }}>AI Overview</h2>
-      <p style={{ color: 'var(--spc-view-muted)' }}>Completed campaign call results.</p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginTop: '1rem' }}>
+    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border">
+      <h2 style={{ color: 'var(--spc-view-text)' }} className="text-lg font-bold m-0">AI Overview</h2>
+      <p style={{ color: 'var(--spc-view-muted)' }} className="text-sm mt-1 mb-0">Completed campaign call results.</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
          <MetricBox label="Completed Calls" value={total} color="#3b82f6" />
          <MetricBox label="Interested" value={interested} color="#10b981" />
          <MetricBox label="Callbacks" value={callbacks} color="#f59e0b" />
@@ -102,9 +102,9 @@ function DashboardTab() {
   );
 }
 const MetricBox = ({ label, value, color }) => (
-  <div style={{ padding: '1.5rem', background: 'var(--spc-view-canvas)', borderRadius: '12px', border: '1px solid var(--spc-view-border)', borderLeft: `4px solid ${color}` }}>
-    <div style={{ fontSize: '0.85rem', color: 'var(--spc-view-muted)', fontWeight: 600 }}>{label}</div>
-    <div style={{ fontSize: '2rem', color: 'var(--spc-view-text)', fontWeight: 'bold', marginTop: '0.5rem' }}>{value}</div>
+  <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', borderLeft: `4px solid ${color}` }} className="p-5 rounded-xl border">
+    <div style={{ color: 'var(--spc-view-muted)' }} className="text-xs font-semibold uppercase tracking-wide">{label}</div>
+    <div style={{ color: 'var(--spc-view-text)' }} className="text-3xl font-bold mt-2 tabular-nums">{value}</div>
   </div>
 );
 
@@ -161,46 +161,70 @@ function SettingsTab() {
   };
 
   return (
-    <div style={{ background: 'var(--spc-view-surface)', padding: '2rem', borderRadius: '12px', border: '1px solid var(--spc-view-border)', maxWidth: '800px' }}>
-      <h3 style={{ marginBottom: '1.5rem' }}>Incoming AI Configuration</h3>
-      <p style={{ color: 'var(--spc-view-muted)', fontSize: '0.9rem' }}>Incoming AI requires a separate Plivo number mapped to the AI Agent flow. This switch does not change the existing human call number.</p>
-      {readiness && <p style={{ padding: '0.75rem', background: readiness.outgoingReady ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)', borderRadius: '8px', fontSize: '0.85rem' }}>
-        Outgoing AI: {readiness.outgoingReady ? 'configured' : `setup needed (${readiness.missing.join(', ')})`}. Scheduler: {readiness.schedulerReady ? 'endpoint secured; external schedule required' : 'CRON_SECRET needed for automatic calls'}.
-      </p>}
+    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border max-w-[800px]">
+      <h3 style={{ color: 'var(--spc-view-text)' }} className="text-lg font-bold mb-3 mt-0">Incoming AI Configuration</h3>
+      <p style={{ color: 'var(--spc-view-muted)' }} className="text-sm mb-4 mt-0">Incoming AI requires a separate Plivo number mapped to the AI Agent flow. This switch does not change the existing human call number.</p>
+      {readiness && (
+        <p
+          style={{ background: readiness.outgoingReady ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)', color: 'var(--spc-view-text)' }}
+          className="p-3 rounded-lg text-[13px] mb-5 mt-0"
+        >
+          Outgoing AI: {readiness.outgoingReady ? 'configured' : `setup needed (${readiness.missing.join(', ')})`}. Scheduler: {readiness.schedulerReady ? 'endpoint secured; external schedule required' : 'CRON_SECRET needed for automatic calls'}.
+        </p>
+      )}
       
-      <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
+      <div className="mb-5">
+        <label style={{ color: 'var(--spc-view-text)' }} className="flex items-center gap-2 font-semibold text-sm cursor-pointer">
           <input type="checkbox" checked={!!settings.is_incoming_ai_enabled} onChange={e => setSettings({...settings, is_incoming_ai_enabled: e.target.checked})} />
-          Enable AI for Incoming Calls
+          <span>Enable AI for Incoming Calls</span>
         </label>
-        <p style={{ fontSize: '0.8rem', color: 'var(--spc-view-muted)', marginTop: '0.5rem' }}>This enables CRM context for the separately mapped Plivo AI Agent. Number routing must be configured in Plivo.</p>
+        <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs mt-1.5 mb-0">This enables CRM context for the separately mapped Plivo AI Agent. Number routing must be configured in Plivo.</p>
       </div>
 
-      <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem' }}>Default AI Prompt / Instructions</label>
+      <div className="mb-5">
+        <label style={{ color: 'var(--spc-view-text)' }} className="block font-semibold text-sm mb-2">Default AI Prompt / Instructions</label>
         <textarea 
           value={settings.incoming_agent_prompt || ''} 
           onChange={e => setSettings({...settings, incoming_agent_prompt: e.target.value})}
-          style={{ width: '100%', height: '150px', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)' }}
+          style={{ borderColor: 'var(--spc-view-border)' }}
+          className="w-full h-[150px] p-3 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
         />
       </div>
 
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem' }}>
-        <div style={{ flex: 1 }}>
-          <label style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem' }}>Default Language</label>
-          <select value={settings.default_language || 'Hindi'} onChange={e => setSettings({...settings, default_language: e.target.value})} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <div>
+          <label style={{ color: 'var(--spc-view-text)' }} className="block font-semibold text-sm mb-2">Default Language</label>
+          <select
+            value={settings.default_language || 'Hindi'}
+            onChange={e => setSettings({...settings, default_language: e.target.value})}
+            style={{ borderColor: 'var(--spc-view-border)' }}
+            className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+          >
             <option value="Hindi">Hindi</option>
             <option value="English">English</option>
             <option value="Punjabi">Punjabi</option>
           </select>
         </div>
-        <div style={{ flex: 1 }}>
-          <label style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem' }}>Human Transfer Number</label>
-          <input type="text" value={settings.human_transfer_number || ''} onChange={e => setSettings({...settings, human_transfer_number: e.target.value})} placeholder="+91..." style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)' }} />
+        <div>
+          <label style={{ color: 'var(--spc-view-text)' }} className="block font-semibold text-sm mb-2">Human Transfer Number</label>
+          <input
+            type="text"
+            value={settings.human_transfer_number || ''}
+            onChange={e => setSettings({...settings, human_transfer_number: e.target.value})}
+            placeholder="+91..."
+            style={{ borderColor: 'var(--spc-view-border)' }}
+            className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+          />
         </div>
       </div>
 
-      <button onClick={handleSave} disabled={saving} style={{ padding: '0.75rem 1.5rem', background: 'var(--spc-view-action)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}>
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={saving}
+        style={{ background: 'var(--spc-view-action)' }}
+        className="px-6 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition disabled:opacity-60"
+      >
         {saving ? 'Saving...' : 'Save Settings'}
       </button>
     </div>
@@ -231,24 +255,60 @@ function CampaignsTab({ onSelectCampaign }) {
 
   if (showCreate) {
     return (
-      <div style={{ background: 'var(--spc-view-surface)', padding: '2rem', borderRadius: '12px', border: '1px solid var(--spc-view-border)', maxWidth: '800px' }}>
-        <h3 style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><button onClick={()=>setShowCreate(false)} style={{background:'none',border:'none',cursor:'pointer'}}><ArrowLeft size={18}/></button> Create New AI Campaign</h3>
-        <input placeholder="Campaign Name" value={newCampaign.name} onChange={e => setNewCampaign({...newCampaign, name: e.target.value})} style={{ width: '100%', padding: '0.75rem', marginBottom: '1rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)' }} />
-        <select value={newCampaign.language} onChange={e => setNewCampaign({...newCampaign, language: e.target.value})} style={{ width: '100%', padding: '0.75rem', marginBottom: '1rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)' }}>
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border max-w-[800px]">
+        <h3 style={{ color: 'var(--spc-view-text)' }} className="mb-5 mt-0 flex items-center gap-2 text-lg font-bold">
+          <button type="button" onClick={() => setShowCreate(false)} className="bg-transparent border-none cursor-pointer text-muted hover:text-ink p-1 rounded">
+            <ArrowLeft size={18} />
+          </button>
+          <span>Create New AI Campaign</span>
+        </h3>
+        <input
+          placeholder="Campaign Name"
+          value={newCampaign.name}
+          onChange={e => setNewCampaign({...newCampaign, name: e.target.value})}
+          style={{ borderColor: 'var(--spc-view-border)' }}
+          className="w-full p-3 mb-4 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+        />
+        <select
+          value={newCampaign.language}
+          onChange={e => setNewCampaign({...newCampaign, language: e.target.value})}
+          style={{ borderColor: 'var(--spc-view-border)' }}
+          className="w-full p-3 mb-4 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+        >
           <option value="Hindi">Hindi</option>
           <option value="English">English</option>
         </select>
-        <textarea placeholder="AI Script / Instructions" value={newCampaign.script} onChange={e => setNewCampaign({...newCampaign, script: e.target.value})} style={{ width: '100%', height: '150px', padding: '0.75rem', marginBottom: '1rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)' }} />
-        <button onClick={handleCreate} style={{ padding: '0.75rem 1.5rem', background: 'var(--spc-view-success-fill)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}>Create Campaign</button>
+        <textarea
+          placeholder="AI Script / Instructions"
+          value={newCampaign.script}
+          onChange={e => setNewCampaign({...newCampaign, script: e.target.value})}
+          style={{ borderColor: 'var(--spc-view-border)' }}
+          className="w-full h-[150px] p-3 mb-4 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+        />
+        <button
+          type="button"
+          onClick={handleCreate}
+          style={{ background: 'var(--spc-view-success-fill)' }}
+          className="px-6 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition"
+        >
+          Create Campaign
+        </button>
       </div>
     );
   }
 
   return (
-    <div style={{ background: 'var(--spc-view-surface)', padding: '2rem', borderRadius: '12px', border: '1px solid var(--spc-view-border)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-        <h3 style={{ margin: 0 }}>Outgoing Campaigns</h3>
-        <button onClick={() => setShowCreate(true)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', background: 'var(--spc-view-action)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}><Plus size={16}/> New Campaign</button>
+    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+        <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-lg font-bold">Outgoing Campaigns</h3>
+        <button
+          type="button"
+          onClick={() => setShowCreate(true)}
+          style={{ background: 'var(--spc-view-action)' }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg cursor-pointer text-sm font-semibold hover:opacity-95 transition"
+        >
+          <Plus size={16} /> <span>New Campaign</span>
+        </button>
       </div>
       <MobileTableView id="AiCallCenter/AiCallCenterModule-1"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse' }}>
         <thead style={{ backgroundColor: 'var(--th-bg)' }}>
@@ -261,9 +321,9 @@ function CampaignsTab({ onSelectCampaign }) {
             <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }}>
               <td style={{ padding: '1rem', fontWeight: 600 }}>{c.campaign_name}</td>
               <td style={{ padding: '1rem' }}>{c.status}</td>
-              <td style={{ padding: '1rem' }}>{c.completed_calls} / {c.total_contacts}</td>
-              <td style={{ padding: '1rem', color: 'var(--spc-view-success)', fontWeight: 600 }}>{c.interested_count}</td>
-              <td style={{ padding: '1rem' }}><button onClick={() => onSelectCampaign(c.id)} style={{ padding: '0.4rem 0.8rem', background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>Manage</button></td>
+              <td style={{ padding: '1rem' }} className="tabular-nums">{c.completed_calls} / {c.total_contacts}</td>
+              <td style={{ padding: '1rem', color: 'var(--spc-view-success)', fontWeight: 600 }} className="tabular-nums">{c.interested_count}</td>
+              <td style={{ padding: '1rem' }}><button type="button" onClick={() => onSelectCampaign(c.id)} style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }} className="px-3 py-1.5 rounded-md cursor-pointer font-semibold text-xs border-none">Manage</button></td>
             </tr>
           ))}
           {campaigns.length === 0 && <tr><td colSpan="5" style={{ padding: '2rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>No campaigns found.</td></tr>}
@@ -338,48 +398,57 @@ function CampaignDetail({ id, onBack }) {
     finally { setDialing(false); }
   };
 
-  if (!data) return <div style={{ padding: '2rem', textAlign: 'center' }}><Loader2 className="spin" /></div>;
-  if (data.error) return <div style={{ padding: '2rem', color: 'red' }}>Error: {data.error}</div>;
-  if (!data.campaign) return <div style={{ padding: '2rem' }}>Campaign not found.</div>;
+  if (!data) return <div className="p-8 text-center text-muted"><Loader2 className="animate-spin inline-block" /></div>;
+  if (data.error) return <div style={{ color: 'var(--spc-view-danger)' }} className="p-8 font-semibold">Error: {data.error}</div>;
+  if (!data.campaign) return <div className="p-8 text-muted">Campaign not found.</div>;
 
   const { campaign, contacts = [] } = data;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div style={{ background: 'var(--spc-view-surface)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--spc-view-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <button onClick={onBack} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'none', border: 'none', color: 'var(--spc-view-muted)', cursor: 'pointer', marginBottom: '0.5rem' }}><ArrowLeft size={16}/> Back to Campaigns</button>
-          <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>{campaign.campaign_name} <span style={{ fontSize: '0.8rem', padding: '0.2rem 0.5rem', background: 'var(--spc-view-raised)', borderRadius: '6px' }}>{campaign.status}</span></h2>
+    <div className="flex flex-col gap-5">
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="min-w-0">
+          <button type="button" onClick={onBack} style={{ color: 'var(--spc-view-muted)' }} className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer mb-2 text-sm hover:opacity-80">
+            <ArrowLeft size={16} /> <span>Back to Campaigns</span>
+          </button>
+          <h2 style={{ color: 'var(--spc-view-text)' }} className="m-0 flex flex-wrap items-center gap-2 text-xl font-bold">
+            <span>{campaign.campaign_name}</span>
+            <span style={{ background: 'var(--spc-view-raised)' }} className="text-xs px-2 py-0.5 rounded-md font-semibold">{campaign.status}</span>
+          </h2>
         </div>
-        <div style={{ display: 'flex', gap: '1rem' }}>
+        <div className="flex flex-wrap gap-2.5 shrink-0">
           {campaign.status === 'draft' || campaign.status === 'stopped' ? (
-             <button onClick={handleStart} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.2rem', background: 'var(--spc-view-success-fill)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}><PlayCircle size={18}/> Start Campaign</button>
+             <button type="button" onClick={handleStart} style={{ background: 'var(--spc-view-success-fill)' }} className="inline-flex items-center gap-2 px-4 py-2 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition">
+               <PlayCircle size={18} /> <span>Start Campaign</span>
+             </button>
           ) : (
-             <button onClick={handleStop} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.2rem', background: 'var(--spc-view-warning-fill)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}><StopCircle size={18}/> Pause Campaign</button>
+             <button type="button" onClick={handleStop} style={{ background: 'var(--spc-view-warning-fill)' }} className="inline-flex items-center gap-2 px-4 py-2 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition">
+               <StopCircle size={18} /> <span>Pause Campaign</span>
+             </button>
           )}
           
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.2rem', background: 'var(--spc-view-canvas)', border: '1px solid var(--spc-view-border)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}>
-             <Upload size={18} /> Upload CSV
-             <input type="file" accept=".csv" onClick={(e) => { e.target.value = null }} onChange={handleUpload} style={{ display: 'none' }} />
+          <label style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }} className="inline-flex items-center gap-2 px-4 py-2 border rounded-lg cursor-pointer font-semibold text-sm hover:opacity-90 transition">
+             <Upload size={18} /> <span>Upload CSV</span>
+             <input type="file" accept=".csv" onClick={(e) => { e.target.value = null }} onChange={handleUpload} className="hidden" />
           </label>
         </div>
       </div>
 
       {campaign.status === 'running' && (
-        <div style={{ background: 'var(--spc-view-info-bg)', border: '1px solid var(--spc-view-info-border)', padding: '1.5rem', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ background: 'var(--spc-view-info-bg)', borderColor: 'var(--spc-view-info-border)' }} className="border p-5 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
            <div>
-              <h4 style={{ margin: '0 0 0.5rem 0', color: 'var(--spc-view-info)' }}>Campaign is Running</h4>
-              <p style={{ margin: 0, color: 'var(--spc-view-info)', fontSize: '0.9rem' }}>Dial one contact manually. Automatic calling requires a configured external scheduler and Plivo AI Agent.</p>
+              <h4 style={{ color: 'var(--spc-view-info)' }} className="m-0 mb-1 font-bold text-sm">Campaign is Running</h4>
+              <p style={{ color: 'var(--spc-view-info)' }} className="m-0 text-xs sm:text-sm">Dial one contact manually. Automatic calling requires a configured external scheduler and Plivo AI Agent.</p>
            </div>
-           <button onClick={dialNext} disabled={dialing} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1.5rem', background: 'var(--spc-view-action)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '1rem' }}>
-              <PhoneOutgoing size={18}/> {dialing ? 'Dialing...' : 'Dial Next Contact'}
+           <button type="button" onClick={dialNext} disabled={dialing} style={{ background: 'var(--spc-view-action)' }} className="inline-flex items-center gap-2 px-5 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm shrink-0 disabled:opacity-60">
+              <PhoneOutgoing size={18} /> <span>{dialing ? 'Dialing...' : 'Dial Next Contact'}</span>
            </button>
         </div>
       )}
 
-      <div style={{ background: 'var(--spc-view-surface)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--spc-view-border)' }}>
-         <h3 style={{ margin: '0 0 1rem 0' }}>Contacts ({contacts.length})</h3>
-         <div style={{ overflowX: 'auto' }}>
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
+         <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 mb-4 text-base font-bold tabular-nums">Contacts ({contacts.length})</h3>
+         <div className="overflow-x-auto">
             <MobileTableView id="AiCallCenter/AiCallCenterModule-2"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
               <thead style={{ backgroundColor: 'var(--th-bg)' }}>
                 <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}>

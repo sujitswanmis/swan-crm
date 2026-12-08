@@ -1,7 +1,7 @@
 'use server';
 
 import { getAdminClient } from '@/utils/supabase/adminClient';
-import { sendAdminAccountEmailOtp } from './adminMessageConfig';
+import { sendAdminAccountEmailOtp } from '@/lib/adminEmailOtpInternal';
 
 // Supabase owns OTP storage, expiry and verification across server instances.
 // Never return email_otp, hashed_token or action_link to the unauthenticated client.

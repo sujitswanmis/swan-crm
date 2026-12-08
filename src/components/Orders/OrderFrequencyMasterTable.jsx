@@ -215,54 +215,27 @@ export default function OrderFrequencyMasterTable({
   }, [filteredSchedules, currentPage, pageSize]);
 
   return (
-    <div style={{ width: '100%' }}>
+    <div className="w-full">
       {/* Top Filter and Search Bar */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        padding: '0.85rem 1rem',
-        borderRadius: '10px',
-        marginBottom: '1rem',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        width: '100%'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 300px', maxWidth: '420px' }}>
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+      <div className="bg-surface px-4 py-3.5 rounded-xl mb-4 border border-line flex justify-between items-center flex-wrap gap-3 w-full">
+        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[420px]">
+          <div className="relative w-full">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Partner Code, Firm Name, Location..."
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.65rem 0.5rem 2.2rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.84rem'
-              }}
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           <select
             value={frequencyFilter}
             onChange={e => setFrequencyFilter(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
+            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
           >
             <option value="ALL">All Frequencies</option>
             {FREQUENCY_OPTIONS.map(opt => (
@@ -273,40 +246,22 @@ export default function OrderFrequencyMasterTable({
           <select
             value={tierFilter}
             onChange={e => setTierFilter(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
+            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
           >
             <option value="ALL">All Partner Tiers</option>
-            <option value="Distributor">👑 Distributor</option>
-            <option value="Dealer">🏬 Dealer</option>
-            <option value="Sub-Dealer">🤝 Sub-Dealer</option>
+            <option value="Distributor">Distributor</option>
+            <option value="Dealer">Dealer</option>
+            <option value="Sub-Dealer">Sub-Dealer</option>
           </select>
 
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            style={{
-              padding: '0.5rem 0.85rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              fontSize: '0.82rem'
-            }}
+            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            Refresh
+            <span>Refresh</span>
           </button>
         </div>
       </div>

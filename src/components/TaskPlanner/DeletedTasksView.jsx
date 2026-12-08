@@ -58,92 +58,40 @@ export default function DeletedTasksView({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', width: '100%' }}>
+    <div className="flex flex-col gap-3 w-full">
       {/* Top Banner & Search Bar */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.5rem',
-        padding: '0.65rem 1rem',
-        borderRadius: '10px',
-        background: 'var(--bg-surface, #ffffff)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <div style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '8px',
-            background: 'var(--task-danger-bg, #fef2f2)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--task-danger, #ef4444)'
-          }}>
+      <div className="flex items-center justify-between flex-wrap gap-3 px-4 py-3 rounded-xl bg-surface border border-line shadow-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
             <Trash2 size={18} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              Deleted Tasks & Trash Bin
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-ink">
+              Deleted Tasks &amp; Trash Bin
             </div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+            <div className="text-xs text-muted">
               Soft-deleted tasks can be restored to your schedule anytime or permanently removed
             </div>
           </div>
         </div>
 
         {/* Search within trash */}
-        <div style={{
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          minWidth: '220px',
-          maxWidth: '320px',
-          flex: '1 1 auto'
-        }}>
-          <Search size={14} style={{
-            position: 'absolute',
-            left: '0.6rem',
-            color: 'var(--text-secondary, #94a3b8)',
-            pointerEvents: 'none'
-          }} />
+        <div className="relative flex items-center min-w-[220px] max-w-[320px] flex-1">
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
             placeholder="Search deleted tasks..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '0.32rem 1.7rem 0.32rem 1.85rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-surface, #ffffff)',
-              fontSize: '0.78rem',
-              fontWeight: 500,
-              color: 'var(--text-primary, #1e293b)',
-              outline: 'none',
-              boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.02)'
-            }}
+            className="w-full py-1.5 pr-7 pl-8 rounded-lg border border-line bg-canvas text-xs font-medium text-ink outline-none focus:border-accent transition"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               title="Clear search"
-              style={{
-                position: 'absolute',
-                right: '0.4rem',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '0.2rem',
-                display: 'flex',
-                alignItems: 'center',
-                color: 'var(--text-secondary, #94a3b8)'
-              }}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent cursor-pointer p-0.5 flex items-center text-muted hover:text-ink"
             >
               <X size={12} />
             </button>

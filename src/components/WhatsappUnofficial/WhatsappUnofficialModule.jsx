@@ -77,49 +77,27 @@ export default function WhatsappUnofficialModule({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '0.75rem', padding: '0.75rem 1rem', backgroundColor: 'var(--bg-default)', overflow: 'hidden' }}>
+    <div style={{ backgroundColor: 'var(--bg-default)' }} className="flex flex-col h-full gap-3 px-4 py-3 overflow-hidden">
       
       {/* Horizontal Tabs Bar */}
-      <div className="card" style={{ 
-        padding: '0.4rem 0.6rem', 
-        borderRadius: '10px', 
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.5rem',
-        flexShrink: 0
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflowX: 'auto', flex: 1, paddingBottom: '2px' }}>
+      <div className="card px-2.5 py-1.5 rounded-xl flex items-center justify-between flex-wrap gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto flex-1 pb-0.5">
           {visibleTabs.map(tab => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => handleTabChange(tab.id)}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  background: isActive ? 'var(--accent-color)' : 'transparent',
-                  color: isActive ? '#ffffff' : 'var(--text-primary)',
-                  fontWeight: isActive ? 700 : 500,
-                  fontSize: '0.85rem',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.15s ease'
+                  background: isActive ? 'var(--accent-color)' : undefined,
+                  color: isActive ? '#ffffff' : 'var(--text-primary)'
                 }}
-                onMouseOver={(e) => {
-                  if (!isActive) e.currentTarget.style.background = 'var(--th-filtered-bg)';
-                }}
-                onMouseOut={(e) => {
-                  if (!isActive) e.currentTarget.style.background = 'transparent';
-                }}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg cursor-pointer text-[13px] whitespace-nowrap transition shrink-0 ${
+                  isActive ? 'font-bold' : 'bg-transparent font-medium hover:bg-canvas'
+                }`}
               >
-                <div style={{ color: isActive ? '#ffffff' : 'var(--accent-color)', display: 'flex', alignItems: 'center' }}>
+                <div style={{ color: isActive ? '#ffffff' : 'var(--accent-color)' }} className="flex items-center">
                   {tab.icon}
                 </div>
                 <span>{tab.label}</span>

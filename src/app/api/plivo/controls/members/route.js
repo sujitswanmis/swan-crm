@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
 import plivo from 'plivo';
 import { createClient } from '@supabase/supabase-js';
+import {
+  requireAuthenticatedUser,
+  assertCanControlPlivoRoom,
+  authErrorResponse,
+} from '@/lib/serverAuthGuard';
 
 export async function GET(req) {
   try {
+    const actor = await requireAuthenticatedUser();
     const url = new URL(req.url);
     const roomName = url.searchParams.get('room');
     if (!roomName) return NextResponse.json({ error: 'Missing room' }, { status: 400 });
+
+    await assertCanControlPlivoRoom(actor, roomName);
 
     const authId = process.env.PLIVO_AUTH_ID;
     const authToken = process.env.PLIVO_AUTH_TOKEN;
@@ -85,6 +93,7 @@ export async function GET(req) {
 
     return NextResponse.json({ members });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Fetch members error:', error);
     return NextResponse.json({ members: [] });
   }

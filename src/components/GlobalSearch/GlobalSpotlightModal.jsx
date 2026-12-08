@@ -449,45 +449,20 @@ export default function GlobalSpotlightModal({
   if (!isOpen) return null;
 
   return (
-    <div 
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(8px)',
-        zIndex: 99999,
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'center',
-        padding: '10vh 1rem 2rem 1rem'
-      }}
+    <div
+      className="fixed inset-0 z-[99999] flex items-start justify-center bg-slate-950/65 backdrop-blur-sm px-3 sm:px-4 pt-[6vh] sm:pt-[10vh] pb-6"
       onClick={onClose}
     >
-      <div 
-        style={{
-          width: '100%',
-          maxWidth: '680px',
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-light)',
-          borderRadius: '16px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-          maxHeight: '78vh'
-        }}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Global workspace search"
+        className="w-full max-w-[680px] max-h-[82vh] sm:max-h-[78vh] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          padding: '1rem 1.25rem',
-          borderBottom: '1px solid var(--border-light)',
-          background: 'var(--bg-primary)'
-        }}>
-          <Search size={22} style={{ color: 'var(--accent-color)', flexShrink: 0 }} />
+        <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-line bg-canvas">
+          <Search size={20} className="shrink-0 text-accent" />
           <input
             ref={inputRef}
             type="text"
@@ -497,52 +472,30 @@ export default function GlobalSpotlightModal({
               setSelectedIndex(0);
             }}
             placeholder="Search anything (Leads, Modules, Stages, Team, Actions)..."
-            style={{
-              flex: 1,
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              fontSize: '1.05rem',
-              color: 'var(--text-primary)',
-              fontFamily: 'inherit',
-              fontWeight: 500
-            }}
+            className="flex-1 min-w-0 bg-transparent border-0 outline-none shadow-none px-0 py-0 text-sm sm:text-base font-medium text-ink"
           />
           {query && (
             <button
+              type="button"
+              aria-label="Clear search"
               onClick={() => { setQuery(''); inputRef.current?.focus(); }}
-              style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '2px' }}
+              className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded"
             >
               <X size={16} />
             </button>
           )}
-          <kbd style={{
-            fontSize: '0.72rem',
-            padding: '0.2rem 0.45rem',
-            borderRadius: '6px',
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            color: 'var(--text-secondary)',
-            fontWeight: 600
-          }}>
+          <kbd className="hidden sm:inline-block text-[11px] px-1.5 py-0.5 rounded-md bg-surface border border-line text-muted font-semibold">
             ESC
           </kbd>
         </div>
 
         {/* Results List */}
-        <div 
-          ref={listRef}
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '0.5rem'
-          }}
-        >
+        <div ref={listRef} className="flex-1 overflow-y-auto p-2">
           {searchResults.length === 0 ? (
-            <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-              <Search size={36} style={{ opacity: 0.25, margin: '0 auto 0.75rem auto' }} />
-              <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)' }}>No matching results found</div>
-              <div style={{ fontSize: '0.82rem', marginTop: '0.25rem' }}>Try searching by name, phone, lead ID, stage, or module keyword.</div>
+            <div className="py-12 px-4 text-center text-muted">
+              <Search size={36} className="opacity-25 mx-auto mb-3" />
+              <div className="font-semibold text-sm text-ink">No matching results found</div>
+              <div className="text-xs mt-1">Try searching by name, phone, lead ID, stage, or module keyword.</div>
             </div>
           ) : (
             searchResults.map((item, index) => {
@@ -555,96 +508,48 @@ export default function GlobalSpotlightModal({
                   data-index={index}
                   onClick={item.action}
                   onMouseEnter={() => setSelectedIndex(index)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0.65rem 0.85rem',
-                    borderRadius: '10px',
-                    cursor: 'pointer',
-                    backgroundColor: isSelected ? 'var(--nav-active-bg)' : 'transparent',
-                    border: isSelected ? '1px solid var(--border-light)' : '1px solid transparent',
-                    transition: 'background 0.1s, border 0.1s',
-                    marginBottom: '0.25rem'
-                  }}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-colors mb-1 border ${
+                    isSelected
+                      ? 'bg-[var(--nav-active-bg)] border-line'
+                      : 'bg-transparent border-transparent'
+                  }`}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0, flex: 1 }}>
-                    <div style={{
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: '8px',
-                      backgroundColor: isSelected ? 'var(--accent-color)' : 'var(--bg-primary)',
-                      color: isSelected ? '#ffffff' : 'var(--accent-color)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                      transition: 'all 0.15s'
-                    }}>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className={`w-8.5 h-8.5 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                        isSelected ? 'bg-accent text-white' : 'bg-canvas text-accent'
+                      }`}
+                    >
                       <IconComponent size={18} />
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <span style={{
-                          fontSize: '0.92rem',
-                          fontWeight: isSelected ? 700 : 600,
-                          color: 'var(--text-primary)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
-                        }}>
+                    <div className="flex flex-col min-w-0 flex-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`text-sm truncate text-ink ${isSelected ? 'font-bold' : 'font-semibold'}`}>
                           {item.title}
                         </span>
 
                         {item.badge && (
-                          <span style={{
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            padding: '0.1rem 0.4rem',
-                            borderRadius: '6px',
-                            background: 'var(--bg-primary)',
-                            color: 'var(--accent-color)',
-                            border: '1px solid var(--border-light)',
-                            whiteSpace: 'nowrap'
-                          }}>
+                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-canvas text-accent border border-line whitespace-nowrap shrink-0">
                             {item.badge}
                           </span>
                         )}
                       </div>
 
                       {item.subtitle && (
-                        <span style={{
-                          fontSize: '0.78rem',
-                          color: 'var(--text-secondary)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          marginTop: '0.1rem'
-                        }}>
+                        <span className="text-xs text-muted truncate mt-0.5">
                           {item.subtitle}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, marginLeft: '0.5rem' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <span className="hidden sm:inline text-[11px] text-muted font-medium">
                       {item.category}
                     </span>
                     {isSelected && (
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.2rem',
-                        fontSize: '0.72rem',
-                        color: 'var(--accent-color)',
-                        fontWeight: 600,
-                        backgroundColor: 'var(--bg-surface)',
-                        padding: '0.15rem 0.45rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)'
-                      }}>
+                      <div className="hidden sm:flex items-center gap-1 text-[11px] text-accent font-semibold bg-surface px-1.5 py-0.5 rounded-md border border-line">
                         <span>Open</span>
                         <CornerDownLeft size={12} />
                       </div>
@@ -657,33 +562,25 @@ export default function GlobalSpotlightModal({
         </div>
 
         {/* Footer Shortcut Hints */}
-        <div style={{
-          padding: '0.65rem 1.25rem',
-          borderTop: '1px solid var(--border-light)',
-          background: 'var(--bg-primary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: '0.75rem',
-          color: 'var(--text-secondary)',
-          flexWrap: 'wrap',
-          gap: '0.5rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <kbd style={{ padding: '0.1rem 0.35rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '4px', fontWeight: 600 }}>↑</kbd>
-              <kbd style={{ padding: '0.1rem 0.35rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '4px', fontWeight: 600 }}>↓</kbd>
+        <div className="px-4 sm:px-5 py-2.5 border-t border-line bg-canvas flex items-center justify-between text-xs text-muted flex-wrap gap-2">
+          <div className="flex items-center gap-4">
+            <span className="hidden sm:flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 bg-surface border border-line rounded text-[11px] font-semibold">↑</kbd>
+              <kbd className="px-1.5 py-0.5 bg-surface border border-line rounded text-[11px] font-semibold">↓</kbd>
               to navigate
             </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <kbd style={{ padding: '0.1rem 0.35rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '4px', fontWeight: 600 }}>↵</kbd>
+            <span className="hidden sm:flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 bg-surface border border-line rounded text-[11px] font-semibold">↵</kbd>
               to select
             </span>
+            {isSearchingRemote && (
+              <span className="text-accent font-medium">Searching CRM records…</span>
+            )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+          <div className="flex items-center gap-1 ml-auto">
             <span>Role:</span>
-            <span style={{ fontWeight: 600, color: 'var(--text-primary)', textTransform: 'capitalize' }}>{userRole}</span>
+            <span className="font-semibold text-ink capitalize">{userRole}</span>
           </div>
         </div>
       </div>

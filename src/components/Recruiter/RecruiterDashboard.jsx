@@ -8,7 +8,7 @@ import {
   FileText, CheckCircle2, ClipboardList, Star, Award, TrendingUp, Clock, AlertTriangle, 
   RotateCcw, Building2, Target, Check, ChevronDown, CheckCircle, XCircle, X,
   Activity, BarChart3, LayoutDashboard, CheckSquare, Sparkles, UserCheck, ShieldCheck, 
-  ThumbsUp, ArrowUpRight, CalendarDays, Layers, SlidersHorizontal, Eye, Loader2
+  ThumbsUp, ArrowUpRight, CalendarDays, Layers, SlidersHorizontal, Eye, Loader2, Lock
 } from 'lucide-react';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
@@ -2798,40 +2798,46 @@ export default function RecruiterDashboard({
   }, [dashFilteredPositions, dashFilteredCandidates, reqSearch, reqFulfillmentFilter, reqDeptFilter, reqRecruiterFilter, reqSort]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '1.5rem' }}>
+    <div className="flex flex-col h-full gap-6">
 
       {/* ACCESS DENIED guard for specific stages */}
       {selectedStage !== 'dashboard' && selectedStage !== 'all_stages' && !canAccessStage(selectedStage) ? (
-        <div style={{ display: 'flex', flex: 1, flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: '1rem', padding: '3rem', textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem' }}>🔒</div>
-          <h2 style={{ color: 'var(--text-primary)', margin: 0 }}>Access Restricted</h2>
-          <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', lineHeight: 1.6 }}>
+        <div className="flex flex-1 flex-col justify-center items-center gap-4 p-10 text-center">
+          <div className="w-14 h-14 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
+            <Lock size={28} />
+          </div>
+          <h2 className="text-ink text-lg font-bold m-0">Access Restricted</h2>
+          <p className="text-muted max-w-[400px] leading-relaxed text-sm m-0">
             You do not have permission to view <strong>{selectedStage}</strong>. 
             Please contact your administrator to grant access to this stage.
           </p>
         </div>
       ) : selectedStage === 'dashboard' && !canAccessDashboard ? (
-        <div style={{ display: 'flex', flex: 1, flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: '1rem', padding: '3rem', textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem' }}>🔒</div>
-          <h2 style={{ color: 'var(--text-primary)', margin: 0 }}>Dashboard Restricted</h2>
-          <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', lineHeight: 1.6 }}>
+        <div className="flex flex-1 flex-col justify-center items-center gap-4 p-10 text-center">
+          <div className="w-14 h-14 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
+            <Lock size={28} />
+          </div>
+          <h2 className="text-ink text-lg font-bold m-0">Dashboard Restricted</h2>
+          <p className="text-muted max-w-[400px] leading-relaxed text-sm m-0">
             The Recruiter Dashboard overview requires Full Access or Manager-level permission.
           </p>
         </div>
       ) : selectedStage === 'all_stages' && !canAccessAllStages ? (
-        <div style={{ display: 'flex', flex: 1, flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: '1rem', padding: '3rem', textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem' }}>🔒</div>
-          <h2 style={{ color: 'var(--text-primary)', margin: 0 }}>All Stages Restricted</h2>
-          <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', lineHeight: 1.6 }}>
+        <div className="flex flex-1 flex-col justify-center items-center gap-4 p-10 text-center">
+          <div className="w-14 h-14 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
+            <Lock size={28} />
+          </div>
+          <h2 className="text-ink text-lg font-bold m-0">All Stages Restricted</h2>
+          <p className="text-muted max-w-[400px] leading-relaxed text-sm m-0">
             Viewing all stages requires Full Access or Manager-level permission.
           </p>
         </div>
       ) : (
       <>
       {/* Sub-Header & Stage Title */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '1rem' }}>
-        <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <div className="flex justify-between items-center flex-wrap gap-4 border-b border-line pb-4">
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold text-ink m-0 flex items-center gap-2">
             {selectedStage === 'dashboard' ? (
               <>
                 {dashboardSubTab === 'overview' && <ClipboardList size={20} style={{ color: 'var(--accent-color)' }} />}
@@ -2854,7 +2860,7 @@ export default function RecruiterDashboard({
               </>
             )}
           </h2>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0 0' }}>
+          <p className="text-[13px] text-muted mt-1 mb-0 tabular-nums">
             {selectedStage === 'dashboard' ? (
               dashboardSubTab === 'overview'
                 ? "Overview of requirements, candidate metrics, pipeline funnel and recruiter performance."
@@ -2871,55 +2877,38 @@ export default function RecruiterDashboard({
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
+        <div className="flex gap-2.5 items-center flex-wrap">
           {selectedStage !== 'dashboard' && (
             <TableViewToggle view={recruiterTableView} onChange={setRecruiterTableView} style={{ marginLeft: 0 }} />
           )}
 
           <button 
+            type="button"
             onClick={() => loadData(true)}
-            style={{ 
-              padding: '0.5rem', 
-              borderRadius: '50%', 
-              border: '1px solid var(--border-light)', 
-              background: 'var(--bg-surface)', 
-              color: isBackgroundSyncing ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.2s ease'
-            }}
+            className="p-2 rounded-full border border-line bg-surface hover:border-accent/50 cursor-pointer flex items-center justify-center transition"
+            style={{ color: isBackgroundSyncing ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary)' }}
             title={isBackgroundSyncing ? "Syncing fresh data from Supabase..." : "Refresh Data"}
           >
-            <RefreshCw size={16} style={isBackgroundSyncing ? { animation: 'spin 1s linear infinite' } : {}} />
+            <RefreshCw size={16} className={isBackgroundSyncing ? 'animate-spin' : ''} />
           </button>
 
           {selectedStage === 'dashboard' ? null : selectedStage === 'S00' || selectedStage === 'S01' ? (
             <button 
+              type="button"
               onClick={() => setIsPositionModalOpen(true)}
               disabled={!canEditStage(selectedStage)}
-              className="btn-primary"
-              style={{ 
-                fontSize: '0.85rem', padding: '0.5rem 1.25rem',
-                cursor: !canEditStage(selectedStage) ? 'not-allowed' : 'pointer',
-                opacity: !canEditStage(selectedStage) ? 0.6 : 1
-              }}
+              className="btn-primary text-[13px] px-5 py-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Plus size={16} /> Create Position
+              <Plus size={16} /> <span>Create Position</span>
             </button>
           ) : (
             <button 
+              type="button"
               onClick={() => setIsCandidateModalOpen(true)}
               disabled={!canEditStage('S02')}
-              className="btn-primary"
-              style={{ 
-                fontSize: '0.85rem', padding: '0.5rem 1.25rem',
-                cursor: !canEditStage('S02') ? 'not-allowed' : 'pointer',
-                opacity: !canEditStage('S02') ? 0.6 : 1
-              }}
+              className="btn-primary text-[13px] px-5 py-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <UserPlus size={16} /> Add Candidate
+              <UserPlus size={16} /> <span>Add Candidate</span>
             </button>
           )}
         </div>

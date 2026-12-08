@@ -1818,88 +1818,69 @@ export default function ChecklistModule({
   };
 
   return (
-    <div style={{ padding: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem', height: '100%', overflowY: 'auto' }}>
+    <div className="p-0 flex flex-col gap-2.5 h-full overflow-y-auto">
       
       {/* Toast Alert */}
       {successMsg && (
-        <div style={{ padding: '0.5rem 1rem', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500, fontSize: '0.85rem' }}>
-          <CheckCircle2 size={16} />
+        <div className="px-4 py-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 rounded-lg flex items-center gap-2 font-medium text-[13px]">
+          <CheckCircle2 size={16} className="shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
       {errorMsg && (
-        <div style={{ padding: '0.5rem 1rem', background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500, fontSize: '0.85rem' }}>
-          <AlertCircle size={16} />
+        <div className="px-4 py-2.5 bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30 rounded-lg flex items-center gap-2 font-medium text-[13px]">
+          <AlertCircle size={16} className="shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Header Banner */}
-      <div style={{
-        background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e293b 0%, #0f172a 100%))',
-        color: 'var(--crm-config-banner-text, #ffffff)',
-        border: '1px solid var(--crm-config-banner-badge-border, transparent)',
-        padding: 'clamp(0.85rem, 2.5vw, 1.1rem) clamp(1rem, 2.5vw, 1.35rem)',
-        borderRadius: '12px',
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '0.75rem 1rem',
-        boxShadow: 'var(--crm-config-banner-shadow, 0 4px 12px rgba(0,0,0,0.1))'
-      }}>
-        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.2rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '1.4rem', flexShrink: 0 }}>📋</span>
-            <h1 style={{ fontSize: 'clamp(1.1rem, 3vw, 1.25rem)', fontWeight: 700, margin: 0, lineHeight: 1.25 }}>Smart Checklist Management</h1>
-            <span style={{
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              padding: '2px 8px',
-              borderRadius: '6px',
-              background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
-              color: 'var(--crm-config-banner-badge-text, #93c5fd)',
-              border: '1px solid var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.4))',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              whiteSpace: 'nowrap',
-              maxWidth: '100%',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis'
-            }}>
-              🏢 Workspace: {userCompany || 'Default'}
+      <div
+        style={{
+          background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e293b 0%, #0f172a 100%))',
+          color: 'var(--crm-config-banner-text, #ffffff)',
+          borderColor: 'var(--crm-config-banner-badge-border, transparent)',
+          boxShadow: 'var(--crm-config-banner-shadow, 0 4px 12px rgba(0,0,0,0.1))'
+        }}
+        className="border px-4 py-3.5 sm:px-5 sm:py-4 rounded-xl flex flex-wrap justify-between items-center gap-3 sm:gap-4"
+      >
+        <div className="flex-1 min-w-[240px]">
+          <div className="flex items-center gap-2.5 mb-0.5 flex-wrap">
+            <CheckSquare size={22} className="shrink-0" />
+            <h1 className="text-lg sm:text-xl font-bold m-0 leading-tight">Smart Checklist Management</h1>
+            <span
+              style={{
+                background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
+                color: 'var(--crm-config-banner-badge-text, #93c5fd)',
+                borderColor: 'var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.4))'
+              }}
+              className="text-[11px] font-semibold px-2 py-0.5 rounded-md border inline-flex items-center gap-1 whitespace-nowrap max-w-full overflow-hidden text-ellipsis"
+            >
+              <Building size={13} className="shrink-0" />
+              <span>Workspace: {userCompany || 'Default'}</span>
             </span>
           </div>
-          <p style={{ margin: '0.2rem 0 0', color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.85))', fontSize: '0.82rem', lineHeight: 1.45 }}>
-            Daily, Weekly, 15-Day, Monthly, Quarterly, 6-Month, & 1-Year Recurring Operations Engine
+          <p style={{ color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.85))' }} className="mt-0.5 mb-0 text-[13px] leading-snug">
+            Daily, Weekly, 15-Day, Monthly, Quarterly, 6-Month, &amp; 1-Year Recurring Operations Engine
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {isManager && (
             <button
+              type="button"
               onClick={handleOpenNewTemplate}
               style={{
                 background: 'var(--crm-theme-accent, #3b82f6)',
-                color: 'var(--crm-theme-on-accent, #fff)',
-                border: 'none',
-                padding: '0.45rem 0.95rem',
-                borderRadius: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                cursor: 'pointer'
+                color: 'var(--crm-theme-on-accent, #fff)'
               }}
+              className="px-4 py-2 rounded-lg inline-flex items-center gap-1.5 font-semibold text-[13px] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-95 transition"
             >
-              <Plus size={16} /> Create Template
+              <Plus size={16} /> <span>Create Template</span>
             </button>
           )}
           <button
+            type="button"
             onClick={() => {
               if (activeTab === 'dashboard') {
                 loadCompliance();
@@ -1916,20 +1897,11 @@ export default function ChecklistModule({
             style={{
               background: 'var(--crm-theme-raised, rgba(255,255,255,0.15))',
               color: 'var(--crm-config-banner-text, #fff)',
-              border: '1px solid var(--crm-theme-border, rgba(255,255,255,0.2))',
-              padding: '0.45rem 0.85rem',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-              flexShrink: 0
+              borderColor: 'var(--crm-theme-border, rgba(255,255,255,0.2))'
             }}
+            className="border px-3.5 py-2 rounded-lg cursor-pointer inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition"
           >
-            <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> <span>Refresh</span>
           </button>
         </div>
       </div>

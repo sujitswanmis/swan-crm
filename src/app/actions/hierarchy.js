@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -12,12 +13,17 @@ const getAdminClient = () => {
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 
 export async function getDirectReports(managerEmployeeId) {
+  const actor = await requireAuthenticatedUser();
   const adminClient = getAdminClient();
-  const { data, error } = await adminClient
+  let query = adminClient
     .from('employees')
     .select('*, designation:designations(designation_name, designation_level)')
     .eq('reporting_manager_id', managerEmployeeId)
     .eq('emp_status', 'Active');
+  if (!actor.isMaster) {
+    query = query.eq('tenant_id', actor.tenantId);
+  }
+  const { data, error } = await query;
 
   if (error) {
     console.error('Error fetching direct reports:', error);
@@ -27,6 +33,7 @@ export async function getDirectReports(managerEmployeeId) {
 }
 
 export async function getRecursiveSubordinatesTree(managerEmployeeId) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .rpc('get_recursive_subordinates', { mgr_emp_id: managerEmployeeId });

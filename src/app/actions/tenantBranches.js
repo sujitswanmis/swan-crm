@@ -3,6 +3,9 @@
 import { createClient } from '@supabase/supabase-js';
 import fs from 'fs/promises';
 import path from 'path';
+import { requireAuthenticatedOrTrustedJob, requireAdminUser } from '@/lib/serverAuthGuard';
+
+const BRANCH_ADMIN_MODULES = ['settings', 'config_master', 'user_management_new'];
 
 const BRANCHES_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'tenant_branches.json');
 
@@ -126,6 +129,7 @@ function resolveKnownTenantInternal(companyOrTenantId = 'Default') {
 }
 
 export async function resolveKnownTenant(companyOrTenantId = 'Default') {
+  await requireAuthenticatedOrTrustedJob();
   return resolveKnownTenantInternal(companyOrTenantId);
 }
 
@@ -155,6 +159,7 @@ function getNextBranchCodeInternal(tenantCode = 'TNT00001', existingBranches = [
 }
 
 export async function getNextBranchCode(tenantCode = 'TNT00001', existingBranches = []) {
+  await requireAuthenticatedOrTrustedJob();
   return getNextBranchCodeInternal(tenantCode, existingBranches);
 }
 
@@ -162,6 +167,7 @@ export async function getNextBranchCode(tenantCode = 'TNT00001', existingBranche
  * Get all branches for a given company or tenant
  */
 export async function getTenantBranches(companyOrTenantId = 'Default') {
+  await requireAuthenticatedOrTrustedJob();
   try {
     const rawKey = String(companyOrTenantId || 'Default').trim();
     const known = resolveKnownTenantInternal(rawKey);
@@ -297,6 +303,7 @@ export async function getTenantBranches(companyOrTenantId = 'Default') {
  * Get all branches across all companies and tenants
  */
 export async function getAllTenantBranches() {
+  await requireAuthenticatedOrTrustedJob();
   try {
     const admin = getAdminClient();
     let dbBranches = [];
@@ -363,6 +370,7 @@ export async function saveTenantBranch({
   radiusMeters = 200,
   isActive = true
 }) {
+  await requireAdminUser({ allowModuleKeys: BRANCH_ADMIN_MODULES });
   try {
     if (!branchName || !branchName.trim()) {
       return { success: false, error: 'Branch Name is required.' };
@@ -528,6 +536,7 @@ export async function saveTenantBranch({
  * Delete / Deactivate a branch
  */
 export async function deleteTenantBranch(branchId, company = 'Default') {
+  await requireAdminUser({ allowModuleKeys: BRANCH_ADMIN_MODULES });
   try {
     if (!branchId) return { success: false, error: 'Branch ID is required.' };
 

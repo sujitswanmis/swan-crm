@@ -51,50 +51,39 @@ export default function TeamCapacityPlannerView({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="flex flex-col gap-5">
       {/* Header Summary */}
-      <div style={{
-        background: 'var(--bg-surface, #ffffff)',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        padding: '1rem 1.25rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Users size={20} style={{ color: 'var(--task-accent)' }} />
+      <div className="bg-surface rounded-xl border border-line px-5 py-4 flex items-center justify-between flex-wrap gap-3 shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <Users size={20} style={{ color: 'var(--task-accent)' }} className="shrink-0" />
           <div>
-            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>
-              Team Workload & Bandwidth Radar ({selectedDate})
+            <h4 className="m-0 text-base font-semibold text-ink tabular-nums">
+              Team Workload &amp; Bandwidth Radar ({selectedDate})
             </h4>
-            <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
+            <p className="m-0 text-xs text-muted">
               Standard 8-Hour Workday Capacity Analysis per Employee
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.8rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--task-info)' }} />
+        <div className="flex items-center gap-4 text-xs text-ink flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <span style={{ background: 'var(--task-info)' }} className="w-2 h-2 rounded-full" />
             <span>Light (&lt;4h)</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--task-success)' }} />
+          <div className="flex items-center gap-1.5">
+            <span style={{ background: 'var(--task-success)' }} className="w-2 h-2 rounded-full" />
             <span>Balanced (4–8h)</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--task-danger)' }} />
+          <div className="flex items-center gap-1.5">
+            <span style={{ background: 'var(--task-danger)' }} className="w-2 h-2 rounded-full" />
             <span>Overloaded (&gt;8h)</span>
           </div>
         </div>
       </div>
 
       {/* Team Member Cards Grid */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div className="flex flex-col gap-3">
         {teamCapacity.map((member) => {
           const isExpanded = expandedEmails.has(member.employee_email);
           const estHours = member.estimated_hours || 0;
@@ -106,7 +95,7 @@ export default function TeamCapacityPlannerView({
           if (member.workload_status === 'OVERLOADED') {
             statusColor = 'var(--task-danger)';
             statusBg = 'var(--task-danger-bg)';
-            statusLabel = '⚠️ Overloaded (>8 hrs)';
+            statusLabel = 'Overloaded (>8 hrs)';
           } else if (member.workload_status === 'LIGHT') {
             statusColor = 'var(--task-info)';
             statusBg = 'var(--task-info-bg)';
@@ -116,93 +105,67 @@ export default function TeamCapacityPlannerView({
           return (
             <div
               key={member.employee_email}
-              style={{
-                background: 'var(--bg-surface, #ffffff)',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                overflow: 'hidden',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
-              }}
+              className="bg-surface rounded-xl border border-line overflow-hidden shadow-xs"
             >
               {/* Member Summary Row */}
               <div
-                style={{
-                  padding: '1rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '1rem',
-                  cursor: 'pointer',
-                  background: isExpanded ? 'var(--bg-subtle)' : 'transparent'
-                }}
+                className={`px-5 py-4 flex items-center justify-between flex-wrap gap-4 cursor-pointer transition ${
+                  isExpanded ? 'bg-canvas' : 'bg-transparent hover:bg-canvas/50'
+                }`}
                 onClick={() => toggleExpand(member.employee_email)}
               >
                 {/* Left: Avatar + Name + Department */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: '220px' }}>
-                  <div style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: '50%',
-                    background: 'var(--task-accent-bg)',
-                    color: 'var(--task-accent)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 700,
-                    fontSize: '0.95rem'
-                  }}>
+                <div className="flex items-center gap-3 min-w-[220px]">
+                  <div
+                    style={{ background: 'var(--task-accent-bg)', color: 'var(--task-accent)' }}
+                    className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0"
+                  >
                     {member.employee_name ? member.employee_name.charAt(0).toUpperCase() : 'E'}
                   </div>
-                  <div>
-                    <h5 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary, #1e293b)' }}>
+                  <div className="min-w-0">
+                    <h5 className="m-0 text-sm font-semibold text-ink truncate">
                       {member.employee_name}
                     </h5>
-                    <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                    <p className="m-0 text-xs text-muted truncate">
                       {member.department || 'Operations'} • {member.employee_email}
                     </p>
                   </div>
                 </div>
 
                 {/* Middle: Workload Capacity Bar */}
-                <div style={{ flex: '1 1 200px', maxWidth: '300px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '0.25rem' }}>
-                    <span style={{ fontWeight: 600 }}>{estHours} hrs planned</span>
-                    <span style={{ color: 'var(--text-secondary, #64748b)' }}>{pctOf8Hours}% of 8h day</span>
+                <div className="flex-1 min-w-[200px] max-w-[300px]">
+                  <div className="flex justify-between text-xs mb-1 tabular-nums">
+                    <span className="font-semibold text-ink">{estHours} hrs planned</span>
+                    <span className="text-muted">{pctOf8Hours}% of 8h day</span>
                   </div>
-                  <div style={{ height: '7px', background: 'var(--task-track)', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{
-                      height: '100%',
-                      width: `${pctOf8Hours}%`,
-                      background: statusColor,
-                      transition: 'width 0.3s ease'
-                    }} />
+                  <div style={{ background: 'var(--task-track)' }} className="h-2 rounded-full overflow-hidden">
+                    <div
+                      style={{ width: `${pctOf8Hours}%`, background: statusColor }}
+                      className="h-full transition-all duration-300"
+                    />
                   </div>
                 </div>
 
                 {/* Right: Status Badge + Task Count + Chevron */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <span style={{
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    padding: '3px 9px',
-                    borderRadius: '12px',
-                    background: statusBg,
-                    color: statusColor
-                  }}>
-                    {statusLabel}
+                <div className="flex items-center gap-4">
+                  <span
+                    style={{ background: statusBg, color: statusColor }}
+                    className="text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1"
+                  >
+                    {member.workload_status === 'OVERLOADED' && <AlertTriangle size={12} className="shrink-0" />}
+                    <span>{statusLabel}</span>
                   </span>
 
-                  <div style={{ textAlign: 'right', fontSize: '0.8rem' }}>
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary, #1e293b)' }}>
+                  <div className="text-right text-xs tabular-nums">
+                    <div className="font-semibold text-ink">
                       {member.completed_tasks}/{member.total_tasks} Done
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #64748b)' }}>
+                    <div className="text-[11px] text-muted">
                       {member.completion_rate}% Achieved
                     </div>
                   </div>
 
-                  <div style={{ color: 'var(--text-secondary)' }}>
+                  <div className="text-muted">
                     {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                   </div>
                 </div>
@@ -210,14 +173,7 @@ export default function TeamCapacityPlannerView({
 
               {/* Expanded Tasks List */}
               {isExpanded && (
-                <div style={{
-                  padding: '1rem 1.25rem',
-                  borderTop: '1px solid var(--border-light, #f1f5f9)',
-                  background: 'var(--bg-page, #fafafa)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.5rem'
-                }}>
+                <div className="px-5 py-4 border-t border-line bg-canvas flex flex-col gap-2">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
                     <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #475569)' }}>
                       Scheduled Tasks for {member.employee_name} ({member.tasks.length}):

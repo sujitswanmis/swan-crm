@@ -7,8 +7,10 @@ import {
   Search, Plus, Download, Upload, Filter, User, Shield, Key, Pencil, 
   Trash2, RotateCcw, LogIn, ChevronLeft, ChevronRight, CheckSquare, Square, 
   MoreVertical, RefreshCw, AlertCircle, Users, Building, Mail, Phone, MapPin,
-  MessageSquare, Send, Settings
+  MessageSquare, Send, Settings, CheckCircle2, Clock, XCircle, Crown,
+  UserCheck, UserMinus, X, Columns3
 } from 'lucide-react';
+import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
 import { 
   getStatusBadgeStyle, HoverIconButton, isMasterAdmin, EMP_STATUS_OPTIONS 
 } from '../utils/userManagementUtils';
@@ -148,6 +150,8 @@ export default function UserManageTab({
   hasChatbot = false
 }) {
   const [selectedStatusTab, setSelectedStatusTab] = useState('All');
+  const [approvalQuickFilter, setApprovalQuickFilter] = useState('all');
+  const [selectedBranch, setSelectedBranch] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDepartment, setSelectedDepartment] = useState('All');
   const [selectedSubDepartment, setSelectedSubDepartment] = useState('All');
@@ -251,12 +255,66 @@ export default function UserManageTab({
     }
   };
 
-  // Status Counts
-  const statusCounts = useMemo(() => {
-    const counts = { All: 0, Active: 0, InActive: 0, Hold: 0, Resigned: 0, Terminated: 0, Draft: 0, Trash: 0 };
+  const matchesBranchFilter = (u, branchVal) => {
+    if (!branchVal || branchVal === 'All') return true;
+    const aliases = expandCompanyAliases(branchVal).map(a => String(a || '').toLowerCase().trim()).filter(Boolean);
+    const ma = u.module_access || {};
+    const tokens = [
+      u.company,
+      u.branch_name,
+      u.work_location_name,
+      ...(Array.isArray(u.assigned_branches) ? u.assigned_branches : []),
+      ...(Array.isArray(ma.assigned_branches) ? ma.assigned_branches : []),
+      ...(Array.isArray(u.assigned_branch_names) ? u.assigned_branch_names : []),
+      ...(Array.isArray(ma.assigned_branch_names) ? ma.assigned_branch_names : [])
+    ].map(v => String(v || '').trim()).filter(Boolean);
+    const targetLower = String(branchVal).toLowerCase().trim();
+    return tokens.some(tok => {
+      const low = tok.toLowerCase();
+      return low === targetLower || aliases.includes(low) || matchesCompanyToken(tok, aliases);
+    });
+  };
+
+  const branchOptions = useMemo(() => {
+    const map = new Map();
     (users || []).forEach(u => {
       if (u.role === 'customer') return;
+      const label = String(u.company || u.branch_name || u.work_location_name || '').trim();
+      if (!label) return;
+      map.set(label, (map.get(label) || 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [users]);
 
+  const branchScopedUsers = useMemo(() => {
+    return (users || []).filter(u => {
+      if (u.role === 'customer') return false;
+      if (selectedBranch === 'All') return true;
+      const aliases = expandCompanyAliases(selectedBranch).map(a => String(a || '').toLowerCase().trim()).filter(Boolean);
+      const ma = u.module_access || {};
+      const tokens = [
+        u.company,
+        u.branch_name,
+        u.work_location_name,
+        ...(Array.isArray(u.assigned_branches) ? u.assigned_branches : []),
+        ...(Array.isArray(ma.assigned_branches) ? ma.assigned_branches : []),
+        ...(Array.isArray(u.assigned_branch_names) ? u.assigned_branch_names : []),
+        ...(Array.isArray(ma.assigned_branch_names) ? ma.assigned_branch_names : [])
+      ].map(v => String(v || '').trim()).filter(Boolean);
+      const targetLower = String(selectedBranch).toLowerCase().trim();
+      return tokens.some(tok => {
+        const low = tok.toLowerCase();
+        return low === targetLower || aliases.includes(low) || matchesCompanyToken(tok, aliases);
+      });
+    });
+  }, [users, selectedBranch]);
+
+  // Status Counts & Top KPI Summary (Branch-scoped)
+  const statusCounts = useMemo(() => {
+    const counts = { All: 0, Active: 0, InActive: 0, Hold: 0, Resigned: 0, Terminated: 0, Draft: 0, Trash: 0 };
+    branchScopedUsers.forEach(u => {
       counts.All++;
       const st = u.emp_status || (u.module_access?.emp_status) || 'Active';
       if (counts[st] !== undefined) {
@@ -264,7 +322,24 @@ export default function UserManageTab({
       }
     });
     return counts;
-  }, [users]);
+  }, [branchScopedUsers]);
+
+  const kpiSummary = useMemo(() => {
+    let pendingApproval = 0;
+    branchScopedUsers.forEach(u => {
+      const rawApproval = String(u.approval_status || u.module_access?.approval_status || '').toLowerCase().trim();
+      const isApproved = rawApproval === 'approved' || u.is_approved === true || u.module_access?.is_approved === true;
+      if (!isApproved && rawApproval !== 'rejected') {
+        pendingApproval++;
+      }
+    });
+    return {
+      total: statusCounts.All,
+      active: statusCounts.Active,
+      pendingApproval,
+      nonActive: statusCounts.InActive + statusCounts.Hold + statusCounts.Resigned + statusCounts.Terminated + statusCounts.Draft + statusCounts.Trash
+    };
+  }, [branchScopedUsers, statusCounts]);
 
   // Dynamically resolve available sub-departments based on selected department
   const availableSubDepartments = useMemo(() => {
@@ -340,13 +415,22 @@ export default function UserManageTab({
 
   // Filtered Users
   const filteredUsers = useMemo(() => {
-    let result = (users || []).filter(u => u.role !== 'customer');
+    let result = branchScopedUsers;
 
     // 1. Status filter
     if (selectedStatusTab !== 'All') {
       result = result.filter(u => {
         const st = u.emp_status || (u.module_access?.emp_status) || 'Active';
         return st.toLowerCase() === selectedStatusTab.toLowerCase();
+      });
+    }
+
+    // 1b. Quick KPI Approval Filter
+    if (approvalQuickFilter === 'pending') {
+      result = result.filter(u => {
+        const rawApproval = String(u.approval_status || u.module_access?.approval_status || '').toLowerCase().trim();
+        const isApproved = rawApproval === 'approved' || u.is_approved === true || u.module_access?.is_approved === true;
+        return !isApproved && rawApproval !== 'rejected';
       });
     }
 
@@ -437,15 +521,17 @@ export default function UserManageTab({
     }
 
     return result;
-  }, [users, selectedStatusTab, selectedDepartment, selectedSubDepartment, searchQuery, filterRules, filterConditionType, roleTemplates]);
+  }, [branchScopedUsers, selectedStatusTab, approvalQuickFilter, selectedDepartment, selectedSubDepartment, searchQuery, filterRules, filterConditionType, roleTemplates]);
 
-  const hasActiveFilters = searchQuery.trim() !== '' || selectedDepartment !== 'All' || selectedSubDepartment !== 'All' || activeRuleCount > 0 || selectedStatusTab !== 'All';
+  const hasActiveFilters = searchQuery.trim() !== '' || selectedBranch !== 'All' || selectedDepartment !== 'All' || selectedSubDepartment !== 'All' || activeRuleCount > 0 || selectedStatusTab !== 'All' || approvalQuickFilter !== 'all';
 
   const handleClearAllFilters = () => {
     setSearchQuery('');
+    setSelectedBranch('All');
     setSelectedDepartment('All');
     setSelectedSubDepartment('All');
     setSelectedStatusTab('All');
+    setApprovalQuickFilter('all');
     setFilterRules({});
     setCurrentPage(1);
   };
@@ -471,77 +557,77 @@ export default function UserManageTab({
     switch (colKey) {
       case 'user_employee':
         return (
-          <th key="user_employee" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="user_employee" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.85rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>User / Employee</div>
             <ColumnResizer columnKey="user_employee" isResizing={isUserResizing('user_employee')} onMouseDown={(e) => handleUserResizeStart('user_employee', e)} onTouchStart={(e) => handleUserTouchStart('user_employee', e)} onDoubleClick={() => handleUserReset('user_employee')} />
           </th>
         );
       case 'dept_role':
         return (
-          <th key="dept_role" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Department & Designation</div>
+          <th key="dept_role" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.85rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
+            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Department &amp; Designation</div>
             <ColumnResizer columnKey="dept_role" isResizing={isUserResizing('dept_role')} onMouseDown={(e) => handleUserResizeStart('dept_role', e)} onTouchStart={(e) => handleUserTouchStart('dept_role', e)} onDoubleClick={() => handleUserReset('dept_role')} />
           </th>
         );
       case 'location':
         return (
-          <th key="location" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="location" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.85rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Location</div>
             <ColumnResizer columnKey="location" isResizing={isUserResizing('location')} onMouseDown={(e) => handleUserResizeStart('location', e)} onTouchStart={(e) => handleUserTouchStart('location', e)} onDoubleClick={() => handleUserReset('location')} />
           </th>
         );
       case 'reporting':
         return (
-          <th key="reporting" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="reporting" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.85rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Reporting Structure</div>
             <ColumnResizer columnKey="reporting" isResizing={isUserResizing('reporting')} onMouseDown={(e) => handleUserResizeStart('reporting', e)} onTouchStart={(e) => handleUserTouchStart('reporting', e)} onDoubleClick={() => handleUserReset('reporting')} />
           </th>
         );
       case 'status':
         return (
-          <th key="status" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="status" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Status</div>
             <ColumnResizer columnKey="status" isResizing={isUserResizing('status')} onMouseDown={(e) => handleUserResizeStart('status', e)} onTouchStart={(e) => handleUserTouchStart('status', e)} onDoubleClick={() => handleUserReset('status')} />
           </th>
         );
       case 'approval_status':
         return (
-          <th key="approval_status" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="approval_status" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Approval Status</div>
             <ColumnResizer columnKey="approval_status" isResizing={isUserResizing('approval_status')} onMouseDown={(e) => handleUserResizeStart('approval_status', e)} onTouchStart={(e) => handleUserTouchStart('approval_status', e)} onDoubleClick={() => handleUserReset('approval_status')} />
           </th>
         );
       case 'role':
         return (
-          <th key="role" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="role" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Role</div>
             <ColumnResizer columnKey="role" isResizing={isUserResizing('role')} onMouseDown={(e) => handleUserResizeStart('role', e)} onTouchStart={(e) => handleUserTouchStart('role', e)} onDoubleClick={() => handleUserReset('role')} />
           </th>
         );
       case 'last_updated':
         return (
-          <th key="last_updated" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="last_updated" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Last Updated</div>
             <ColumnResizer columnKey="last_updated" isResizing={isUserResizing('last_updated')} onMouseDown={(e) => handleUserResizeStart('last_updated', e)} onTouchStart={(e) => handleUserTouchStart('last_updated', e)} onDoubleClick={() => handleUserReset('last_updated')} />
           </th>
         );
       case 'last_updated_by':
         return (
-          <th key="last_updated_by" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="last_updated_by" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Updated By</div>
             <ColumnResizer columnKey="last_updated_by" isResizing={isUserResizing('last_updated_by')} onMouseDown={(e) => handleUserResizeStart('last_updated_by', e)} onTouchStart={(e) => handleUserTouchStart('last_updated_by', e)} onDoubleClick={() => handleUserReset('last_updated_by')} />
           </th>
         );
       case 'update_details':
         return (
-          <th key="update_details" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="update_details" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Update Details</div>
             <ColumnResizer columnKey="update_details" isResizing={isUserResizing('update_details')} onMouseDown={(e) => handleUserResizeStart('update_details', e)} onTouchStart={(e) => handleUserTouchStart('update_details', e)} onDoubleClick={() => handleUserReset('update_details')} />
           </th>
         );
       case 'actions':
         return (
-          <th key="actions" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.75rem 1rem', width, textAlign: 'center', backgroundColor: 'var(--bg-primary, #f1f5f9)' }}>
+          <th key="actions" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, textAlign: 'center', backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</div>
             <ColumnResizer columnKey="actions" isResizing={isUserResizing('actions')} onMouseDown={(e) => handleUserResizeStart('actions', e)} onTouchStart={(e) => handleUserTouchStart('actions', e)} onDoubleClick={() => handleUserReset('actions')} />
           </th>
@@ -566,39 +652,38 @@ export default function UserManageTab({
     switch (colKey) {
       case 'user_employee':
         return (
-          <td key="user_employee" style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
-              <div style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                backgroundColor: isMaster ? '#fee2e2' : '#e0e7ff',
-                color: isMaster ? '#dc2626' : '#4338ca',
-                fontWeight: 700,
-                fontSize: '0.82rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}>
+          <td key="user_employee" className="px-3.5 py-2.5 align-top">
+            <div className="flex items-start gap-2.5">
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[11.5px] font-bold ring-1 ${
+                isMaster
+                  ? 'bg-rose-500/12 text-rose-600 ring-rose-500/30'
+                  : 'bg-accent/12 text-accent ring-accent/25'
+              }`}>
                 {initials}
               </div>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-[13px] text-ink flex items-center gap-1.5 flex-wrap whitespace-normal break-words leading-snug">
                   <span>{u.emp_name || 'Unnamed Employee'}</span>
                   {isMaster && (
-                    <span style={{ fontSize: '0.66rem', backgroundColor: '#dc2626', color: '#fff', padding: '0.1rem 0.4rem', borderRadius: '4px', fontWeight: 700 }}>
+                    <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                      <Crown size={10} />
                       ADMIN
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.15rem', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3 }}>
-                  {u.emp_id && <span>#{u.emp_id}</span>}
-                  {u.email && <span>{u.email}</span>}
+                <div className="mt-0.5 flex items-center gap-1.5 flex-wrap text-[11.5px] text-muted whitespace-normal break-all leading-snug">
+                  {u.emp_id && <span className="font-mono font-semibold text-ink tabular-nums">#{u.emp_id}</span>}
+                  {u.email && (
+                    <span className="inline-flex items-center gap-1">
+                      <Mail size={10} className="shrink-0 opacity-70" />
+                      <span>{u.email}</span>
+                    </span>
+                  )}
                 </div>
                 {u.emp_mobile && (
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem', whiteSpace: 'normal', wordBreak: 'break-word' }}>
-                    📞 {u.emp_mobile}
+                  <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-muted whitespace-normal break-words tabular-nums">
+                    <Phone size={10} className="shrink-0 opacity-75" />
+                    <span>{u.emp_mobile}</span>
                   </div>
                 )}
               </div>
@@ -608,28 +693,31 @@ export default function UserManageTab({
 
       case 'dept_role':
         return (
-          <td key="dept_role" style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-            <div style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+          <td key="dept_role" className="px-3.5 py-2.5 align-top">
+            <div className="font-semibold text-[12.5px] text-ink whitespace-normal break-words leading-snug">
               {u.emp_department || 'General'}
             </div>
             {u.emp_sub_department && (
-              <div style={{ fontSize: '0.72rem', color: '#6366f1', marginTop: '0.1rem', fontWeight: 600 }}>
-                Sub: {u.emp_sub_department}
+              <div className="mt-0.5 text-[11px] font-semibold text-accent">
+                {u.emp_sub_department}
               </div>
             )}
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+            <div className="mt-0.5 text-[11.5px] text-muted whitespace-normal break-words leading-snug">
               {u.emp_designation || 'Staff'}
             </div>
-            {u.assigned_shift && (
-              <div style={{ fontSize: '0.68rem', color: '#0369a1', backgroundColor: '#e0f2fe', padding: '0.1rem 0.35rem', borderRadius: '4px', display: 'inline-block', marginTop: '0.2rem', fontWeight: 600 }}>
-                ⏰ {u.assigned_shift}
-              </div>
-            )}
-            {u.salary_amount !== null && u.salary_amount !== undefined && u.salary_amount !== '' && (
-              <div style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: 700, marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <span>💰 ₹{Number(u.salary_amount).toLocaleString('en-IN')}/mo</span>
-              </div>
-            )}
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              {u.assigned_shift && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-sky-600">
+                  <Clock size={10} />
+                  <span>{u.assigned_shift}</span>
+                </span>
+              )}
+              {u.salary_amount !== null && u.salary_amount !== undefined && u.salary_amount !== '' && (
+                <span className="inline-flex items-center rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-600 tabular-nums">
+                  ₹{Number(u.salary_amount).toLocaleString('en-IN')}/mo
+                </span>
+              )}
+            </div>
           </td>
         );
 
@@ -645,24 +733,16 @@ export default function UserManageTab({
         const isAllBranches = scope === 'ALL' || assignedTokens.some(b => String(b).toUpperCase() === 'ALL');
         const branchLabels = assignedNames.length > 0 ? assignedNames : assignedTokens;
         return (
-          <td key="location" style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 500, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
-              {u.work_location_name || u.work_location_type || 'Headquarters'}
+          <td key="location" className="px-3.5 py-2.5 align-top">
+            <div className="inline-flex items-center gap-1 text-[12px] font-medium text-ink whitespace-normal break-words leading-snug">
+              <MapPin size={11} className="text-muted shrink-0" />
+              <span>{u.work_location_name || u.work_location_type || 'Headquarters'}</span>
             </div>
             {isAllBranches ? (
-              <div style={{ marginTop: '0.2rem' }}>
+              <div className="mt-1">
                 <span
                   title="Access across all tenant branches"
-                  style={{
-                    display: 'inline-block',
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '9999px',
-                    backgroundColor: 'rgba(37, 99, 235, 0.12)',
-                    color: '#1d4ed8',
-                    border: '1px solid rgba(37, 99, 235, 0.25)'
-                  }}
+                  className="inline-block rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10.5px] font-semibold text-accent"
                 >
                   All Branches
                 </span>
@@ -670,26 +750,17 @@ export default function UserManageTab({
             ) : branchLabels.length > 1 ? (
               <div
                 title={branchLabels.join(' · ')}
-                style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.25rem', marginTop: '0.18rem' }}
+                className="mt-1 flex flex-wrap items-center gap-1"
               >
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+                <span className="text-[11px] text-muted whitespace-normal break-words leading-snug">
                   {u.company || branchLabels[0]}
                 </span>
-                <span style={{
-                  display: 'inline-block',
-                  fontSize: '0.66rem',
-                  fontWeight: 700,
-                  padding: '0.08rem 0.4rem',
-                  borderRadius: '9999px',
-                  backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                  color: '#047857',
-                  border: '1px solid rgba(16, 185, 129, 0.28)'
-                }}>
+                <span className="inline-block rounded-full border border-emerald-500/25 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 tabular-nums">
                   +{branchLabels.length - 1} more
                 </span>
               </div>
             ) : u.company ? (
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.1rem', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+              <div className="mt-0.5 text-[11px] text-muted whitespace-normal break-words leading-snug">
                 {u.company}
               </div>
             ) : null}
@@ -699,21 +770,21 @@ export default function UserManageTab({
 
       case 'reporting':
         return (
-          <td key="reporting" style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-primary)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Mgr: </span>
-              <strong>{u.primary_reporting_person || 'None'}</strong>
+          <td key="reporting" className="px-3.5 py-2.5 align-top">
+            <div className="text-[11.5px] text-ink whitespace-normal break-words leading-snug">
+              <span className="text-muted">Mgr: </span>
+              <strong className="font-semibold">{u.primary_reporting_person || 'None'}</strong>
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+            <div className="mt-0.5 text-[11px] text-muted whitespace-normal break-words leading-snug">
               <span>HOD: </span>
-              <strong>{u.hod_person || 'None'}</strong>
+              <strong className="font-semibold text-ink/90">{u.hod_person || 'None'}</strong>
             </div>
           </td>
         );
 
       case 'status':
         return (
-          <td key="status" style={{ padding: '0.75rem 0.65rem' }}>
+          <td key="status" className="px-2.5 py-2.5 align-top">
             {(() => {
               const currentStatus = u.emp_status || (u.module_access?.emp_status) || 'Active';
               const style = getStatusBadgeStyle(currentStatus);
@@ -724,27 +795,20 @@ export default function UserManageTab({
                   <select
                     value={currentStatus}
                     onChange={(e) => onChangeStatus(u, e.target.value)}
+                    className="w-full h-7 py-0 max-w-[115px] rounded-lg px-2 text-[11.5px] font-semibold cursor-pointer outline-none transition"
                     style={{
-                      padding: '0.28rem 0.55rem',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
                       backgroundColor: style.bg,
                       color: style.color,
-                      border: `1px solid ${style.border}`,
-                      cursor: 'pointer',
-                      outline: 'none',
-                      width: '100%',
-                      maxWidth: '115px'
+                      border: `1px solid ${style.border}`
                     }}
                   >
                     {EMP_STATUS_OPTIONS.map(opt => (
-                      <option key={opt} value={opt} style={{ background: '#fff', color: '#000' }}>{opt}</option>
+                      <option key={opt} value={opt}>{opt}</option>
                     ))}
                   </select>
                   {effDate && (
-                    <div 
-                      style={{ fontSize: '0.67rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.2rem', whiteSpace: 'nowrap' }} 
+                    <div
+                      className="mt-1 text-[10.5px] text-muted whitespace-nowrap tabular-nums"
                       title={remarks ? `Effective: ${effDate} — Remarks: ${remarks}` : `Effective: ${effDate}`}
                     >
                       Eff: {formatISTDateOnly(effDate)}
@@ -758,27 +822,21 @@ export default function UserManageTab({
 
       case 'approval_status':
         return (
-          <td key="approval_status" style={{ padding: '0.75rem 0.65rem' }}>
+          <td key="approval_status" className="px-2.5 py-2.5 align-top">
             {(() => {
               const rawApproval = String(u.approval_status || u.module_access?.approval_status || '').toLowerCase().trim();
               let approvalState = 'Pending';
-              let badgeBg = '#fef3c7';
-              let badgeColor = '#92400e';
-              let badgeBorder = '#fde68a';
-              let badgeLabel = '⏳ Pending';
+              let pillClass = 'border-amber-500/30 bg-amber-500/12 text-amber-600';
+              let ApprovalIcon = Clock;
 
               if (rawApproval === 'rejected') {
                 approvalState = 'Rejected';
-                badgeBg = '#fee2e2';
-                badgeColor = '#991b1b';
-                badgeBorder = '#fecaca';
-                badgeLabel = '✕ Rejected';
+                pillClass = 'border-rose-500/30 bg-rose-500/12 text-rose-600';
+                ApprovalIcon = XCircle;
               } else if (rawApproval === 'approved' || u.is_approved === true || u.module_access?.is_approved === true) {
                 approvalState = 'Approved';
-                badgeBg = '#dcfce7';
-                badgeColor = '#166534';
-                badgeBorder = '#bbf7d0';
-                badgeLabel = '✓ Approved';
+                pillClass = 'border-emerald-500/30 bg-emerald-500/12 text-emerald-600';
+                ApprovalIcon = CheckCircle2;
               }
 
               const approvalRemarks = u.approval_remarks || u.module_access?.approval_remarks;
@@ -787,37 +845,20 @@ export default function UserManageTab({
                 <div>
                   <button
                     type="button"
+                    data-flat="true"
                     onClick={() => onToggleApproval(u)}
                     disabled={isMaster}
                     title={isMaster ? 'Master Admin approval is permanent' : (approvalRemarks ? `Status: ${approvalState} — Remarks: ${approvalRemarks}` : `Click to change approval status (${approvalState})`)}
-                    style={{
-                      padding: '0.28rem 0.65rem',
-                      borderRadius: '99px',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      border: `1px solid ${badgeBorder}`,
-                      cursor: isMaster ? 'not-allowed' : 'pointer',
-                      backgroundColor: badgeBg,
-                      color: badgeColor,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      whiteSpace: 'nowrap'
-                    }}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${pillClass} ${
+                      isMaster ? 'cursor-not-allowed opacity-75' : 'cursor-pointer hover:brightness-95'
+                    }`}
                   >
-                    {badgeLabel}
+                    <ApprovalIcon size={12} className="shrink-0" />
+                    <span>{approvalState}</span>
                   </button>
                   {approvalRemarks && (
-                    <div 
-                      style={{ 
-                        fontSize: '0.67rem', 
-                        color: 'var(--text-secondary, #64748b)', 
-                        marginTop: '0.2rem', 
-                        maxWidth: '120px', 
-                        overflow: 'hidden', 
-                        textOverflow: 'ellipsis', 
-                        whiteSpace: 'nowrap' 
-                      }} 
+                    <div
+                      className="mt-1 max-w-[120px] truncate text-[10.5px] text-muted"
                       title={approvalRemarks}
                     >
                       {approvalRemarks}
@@ -848,22 +889,11 @@ export default function UserManageTab({
         const activeValue = resolveUserRoleValue(u);
 
         return (
-          <td key="role" style={{ padding: '0.75rem 0.65rem', verticalAlign: 'middle' }}>
+          <td key="role" className="px-2.5 py-2.5 align-middle">
             {isMaster ? (
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-                padding: '0.25rem 0.55rem',
-                borderRadius: '6px',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                background: '#fef9c3',
-                color: '#854d0e',
-                border: '1px solid #fde047',
-                whiteSpace: 'nowrap'
-              }}>
-                👑 Master Admin
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 py-1 text-[11.5px] font-bold text-amber-600 whitespace-nowrap">
+                <Crown size={12} />
+                <span>Master Admin</span>
               </span>
             ) : (
               <select
@@ -882,20 +912,10 @@ export default function UserManageTab({
                     onChangeRole(u, val);
                   }
                 }}
-                style={{
-                  width: '100%',
-                  padding: '0.32rem 0.5rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="w-full h-7 py-0 rounded-lg border border-line bg-canvas px-2 text-[11.5px] font-semibold text-ink cursor-pointer outline-none focus:border-accent transition"
                 title="Change System Role or Assign Role Template"
               >
-                <optgroup label="Roles & Permissions Presets">
+                <optgroup label="Roles &amp; Permissions Presets">
                   {ROLE_PRESETS.filter(p => p.key !== 'master_admin').map(preset => (
                     <option key={preset.key} value={`preset:${preset.key}`}>
                       {preset.name}
@@ -1051,22 +1071,16 @@ export default function UserManageTab({
 
       case 'actions':
         return (
-          <td key="actions" style={{ padding: '0.5rem 0.35rem', textAlign: 'center', verticalAlign: 'middle' }}>
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.25rem',
-              maxWidth: '100%'
-            }}>
+          <td key="actions" className="px-2 py-2 text-center align-middle">
+            <div className="flex flex-wrap items-center justify-center gap-1 max-w-full">
               {/* Permissions */}
               <HoverIconButton
                 icon={Shield}
                 label="Permissions Matrix"
-                bg="#f5f3ff"
+                bg="rgba(124, 58, 237, 0.11)"
+                hoverBg="rgba(124, 58, 237, 0.20)"
                 color="#7c3aed"
-                borderColor="#ddd6fe"
+                borderColor="rgba(124, 58, 237, 0.28)"
                 onClick={() => onManagePermissions(u)}
               />
 
@@ -1075,10 +1089,10 @@ export default function UserManageTab({
                 <HoverIconButton
                   icon={MessageSquare}
                   label="View Chat"
-                  bg="#dcfce7"
-                  hoverBg="#bbf7d0"
-                  color="#15803d"
-                  borderColor="#bbf7d0"
+                  bg="rgba(16, 185, 129, 0.12)"
+                  hoverBg="rgba(16, 185, 129, 0.22)"
+                  color="#059669"
+                  borderColor="rgba(16, 185, 129, 0.28)"
                   onClick={() => onViewChat(u)}
                 />
               )}
@@ -1087,9 +1101,10 @@ export default function UserManageTab({
               <HoverIconButton
                 icon={Pencil}
                 label="Edit Profile"
-                bg="#eff6ff"
+                bg="rgba(37, 99, 235, 0.10)"
+                hoverBg="rgba(37, 99, 235, 0.18)"
                 color="#2563eb"
-                borderColor="#bfdbfe"
+                borderColor="rgba(37, 99, 235, 0.28)"
                 onClick={() => onEditUser(u)}
               />
 
@@ -1097,9 +1112,10 @@ export default function UserManageTab({
               <HoverIconButton
                 icon={Key}
                 label="Reset Password"
-                bg="#fffbeb"
+                bg="rgba(217, 119, 6, 0.11)"
+                hoverBg="rgba(217, 119, 6, 0.20)"
                 color="#d97706"
-                borderColor="#fde68a"
+                borderColor="rgba(217, 119, 6, 0.28)"
                 onClick={() => onResetPassword(u)}
               />
 
@@ -1107,10 +1123,10 @@ export default function UserManageTab({
               <HoverIconButton
                 icon={Send}
                 label="Send Reset Email"
-                bg="#e0e7ff"
-                hoverBg="#c7d2fe"
-                color="#4338ca"
-                borderColor="#c7d2fe"
+                bg="rgba(79, 70, 229, 0.11)"
+                hoverBg="rgba(79, 70, 229, 0.20)"
+                color="#4f46e5"
+                borderColor="rgba(79, 70, 229, 0.28)"
                 onClick={() => onSendResetEmail(u)}
               />
 
@@ -1118,9 +1134,10 @@ export default function UserManageTab({
               <HoverIconButton
                 icon={LogIn}
                 label="Login as User"
-                bg="#ecfeff"
+                bg="rgba(8, 145, 178, 0.11)"
+                hoverBg="rgba(8, 145, 178, 0.20)"
                 color="#0891b2"
-                borderColor="#a5f3fc"
+                borderColor="rgba(8, 145, 178, 0.28)"
                 onClick={() => onImpersonate(u)}
               />
 
@@ -1130,17 +1147,19 @@ export default function UserManageTab({
                   <HoverIconButton
                     icon={RotateCcw}
                     label="Restore User"
-                    bg="#ecfdf5"
+                    bg="rgba(16, 185, 129, 0.12)"
+                    hoverBg="rgba(16, 185, 129, 0.22)"
                     color="#059669"
-                    borderColor="#a7f3d0"
+                    borderColor="rgba(16, 185, 129, 0.28)"
                     onClick={() => onRestoreFromTrash(u)}
                   />
                   <HoverIconButton
                     icon={Trash2}
                     label="Delete Permanently"
-                    bg="#fef2f2"
+                    bg="rgba(220, 38, 38, 0.11)"
+                    hoverBg="rgba(220, 38, 38, 0.20)"
                     color="#dc2626"
-                    borderColor="#fecaca"
+                    borderColor="rgba(220, 38, 38, 0.28)"
                     onClick={() => onHardDelete(u)}
                   />
                 </>
@@ -1148,9 +1167,10 @@ export default function UserManageTab({
                 <HoverIconButton
                   icon={Trash2}
                   label="Move to Trash"
-                  bg="#fef2f2"
+                  bg="rgba(220, 38, 38, 0.10)"
+                  hoverBg="rgba(220, 38, 38, 0.18)"
                   color="#dc2626"
-                  borderColor="#fecaca"
+                  borderColor="rgba(220, 38, 38, 0.26)"
                   onClick={() => onMoveToTrash(u)}
                 />
               )}
@@ -1163,393 +1183,416 @@ export default function UserManageTab({
     }
   };
 
+  const activeRate = kpiSummary.total > 0 ? Math.round((kpiSummary.active / kpiSummary.total) * 100) : 0;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', width: '100%' }}>
-      {/* Row 1: Action Controls: [Advance Filter] [Column Filter] [Import CSV] [Export CSV] [TableViewToggle] [Refresh] [+ Add User] */}
-      <div className="um-mobile-toolbar" style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.45rem',
-        flexWrap: 'wrap'
-      }}>
-        {/* 1. Advance Multi-Column Filter */}
-        <div style={{ position: 'relative', flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
-            style={{
-              padding: '0.42rem 0.65rem',
-              borderRadius: '8px',
-              border: activeRuleCount > 0 ? '1px solid #0284c7' : '1px solid var(--border-light)',
-              backgroundColor: showFilterModal ? '#0284c7' : (activeRuleCount > 0 ? '#eff6ff' : 'var(--bg-surface)'),
-              color: showFilterModal ? '#ffffff' : (activeRuleCount > 0 ? '#0284c7' : 'var(--text-primary)'),
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              position: 'relative',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-            }}
-            title="Advanced Multi-Column Filter (AND / OR conditions)"
-          >
-            <Filter size={15} />
-            <span>Filter</span>
-            {activeRuleCount > 0 && (
-              <span style={{
-                position: 'absolute',
-                top: '-6px',
-                right: '-6px',
-                backgroundColor: '#0284c7',
-                color: '#ffffff',
-                fontSize: '0.65rem',
-                fontWeight: 700,
-                borderRadius: '50%',
-                width: '18px',
-                height: '18px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
-              }}>
-                {activeRuleCount}
+    <div className="flex flex-col gap-2.5 w-full">
+      {/* Compact 4 Clickable Workforce KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => {
+            setSelectedStatusTab('All');
+            setApprovalQuickFilter('all');
+            setCurrentPage(1);
+          }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all hover:shadow-xs ${
+            selectedStatusTab === 'All' && approvalQuickFilter === 'all'
+              ? 'border-accent bg-accent/5 shadow-xs'
+              : 'border-line hover:border-line-strong'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Total Workforce</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="text-lg font-extrabold text-ink tabular-nums leading-tight">{kpiSummary.total}</span>
+              <span className="text-[10.5px] font-semibold text-muted">Members</span>
+            </div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
+            <Users size={16} />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => {
+            setSelectedStatusTab(selectedStatusTab === 'Active' ? 'All' : 'Active');
+            setApprovalQuickFilter('all');
+            setCurrentPage(1);
+          }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all hover:shadow-xs ${
+            selectedStatusTab === 'Active'
+              ? 'border-accent bg-accent/5 shadow-xs'
+              : 'border-line hover:border-line-strong'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Active Staff</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="text-lg font-extrabold text-emerald-600 tabular-nums leading-tight">{kpiSummary.active}</span>
+              <span className="rounded-full bg-emerald-500/12 border border-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 tabular-nums">
+                {activeRate}%
               </span>
-            )}
-          </button>
-
-          <ErrorBoundary fallback={null}>
-            <MultiColumnFilterModal
-              isOpen={showFilterModal}
-              onClose={() => setShowFilterModal(false)}
-              columns={USER_FILTER_COLUMNS}
-              filterRules={filterRules}
-              conditionType={filterConditionType}
-              onApply={(newRules, newCond) => {
-                setFilterRules(newRules);
-                setFilterConditionType(newCond);
-                setCurrentPage(1);
-              }}
-              onResetAll={() => {
-                setFilterRules({});
-                setCurrentPage(1);
-              }}
-              getUniqueValues={getFilterUniqueValues}
-            />
-          </ErrorBoundary>
-        </div>
-
-        {/* 2. Column Filter (ColumnSelectorModal) */}
-        <div style={{ position: 'relative', flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
-            style={{
-              padding: '0.42rem 0.65rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: showColumnModal ? '#0284c7' : 'var(--bg-surface)',
-              color: showColumnModal ? '#ffffff' : 'var(--text-primary)',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-            }}
-            title="Column Filter & Visibility (Show/Hide & Reorder Columns)"
-          >
-            <Settings size={15} />
-            <span>Columns</span>
-          </button>
-
-          <ErrorBoundary fallback={null}>
-            <ColumnSelectorModal
-              isOpen={showColumnModal}
-              onClose={() => setShowColumnModal(false)}
-              columns={ALL_USER_MANAGE_COLUMNS}
-              visibleColumns={visibleColumns}
-              onApply={handleApplyColumnSettings}
-              onReset={handleResetColumnSettings}
-            />
-          </ErrorBoundary>
-        </div>
-
-        {/* 3. Import CSV */}
-        <button
-          type="button"
-          onClick={onOpenBulkImport}
-          style={{
-            padding: '0.42rem 0.75rem',
-            borderRadius: '8px',
-            border: '1px solid var(--border-light)',
-            backgroundColor: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-            fontSize: '0.78rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem'
-          }}
-        >
-          <Upload size={14} />
-          <span>Import CSV</span>
+            </div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-500/20 flex items-center justify-center shrink-0">
+            <UserCheck size={16} />
+          </div>
         </button>
 
-        {/* 4. Export CSV */}
         <button
           type="button"
-          onClick={onExportCSV}
-          style={{
-            padding: '0.42rem 0.75rem',
-            borderRadius: '8px',
-            border: '1px solid var(--border-light)',
-            backgroundColor: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-            fontSize: '0.78rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem'
+          data-flat="true"
+          onClick={() => {
+            setApprovalQuickFilter(prev => prev === 'pending' ? 'all' : 'pending');
+            setCurrentPage(1);
           }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all hover:shadow-xs ${
+            approvalQuickFilter === 'pending'
+              ? 'border-accent bg-accent/5 shadow-xs'
+              : 'border-line hover:border-line-strong'
+          }`}
         >
-          <Download size={14} />
-          <span>Export CSV</span>
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Pending Approval</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="text-lg font-extrabold text-amber-600 tabular-nums leading-tight">{kpiSummary.pendingApproval}</span>
+              <span className="text-[10.5px] font-semibold text-muted truncate">
+                {kpiSummary.pendingApproval > 0 ? 'Needs Review' : 'All Cleared'}
+              </span>
+            </div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20 flex items-center justify-center shrink-0">
+            <Clock size={16} />
+          </div>
         </button>
 
-        {/* 5. TableViewToggle (right next to Export CSV) */}
-        <TableViewToggle view={tableView} onChange={setTableView} />
-
-        {/* 6. Refresh (right next to Add User) */}
         <button
           type="button"
-          onClick={onRefresh}
-          title="Refresh Users"
-          style={{
-            padding: '0.42rem 0.75rem',
-            borderRadius: '8px',
-            border: '1px solid var(--border-light)',
-            backgroundColor: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-            fontSize: '0.78rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem'
+          data-flat="true"
+          onClick={() => {
+            setSelectedStatusTab(selectedStatusTab === 'InActive' ? 'All' : 'InActive');
+            setApprovalQuickFilter('all');
+            setCurrentPage(1);
           }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all hover:shadow-xs ${
+            selectedStatusTab === 'InActive'
+              ? 'border-accent bg-accent/5 shadow-xs'
+              : 'border-line hover:border-line-strong'
+          }`}
         >
-          <RefreshCw size={14} className={loading ? 'spin' : ''} />
-          <span>Refresh</span>
-        </button>
-
-        {/* 7. Add User */}
-        <button
-          type="button"
-          onClick={onAddUser}
-          style={{
-            padding: '0.42rem 0.95rem',
-            borderRadius: '8px',
-            border: 'none',
-            backgroundColor: 'var(--primary-color, #2563eb)',
-            color: '#ffffff',
-            fontSize: '0.8rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)'
-          }}
-        >
-          <Plus size={16} />
-          <span>Add User</span>
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Inactive / Hold / Other</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="text-lg font-extrabold text-rose-600 tabular-nums leading-tight">{kpiSummary.nonActive}</span>
+              <span className="text-[10.5px] font-semibold text-muted truncate">Archived &amp; Hold</span>
+            </div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-rose-500/12 text-rose-600 ring-1 ring-rose-500/20 flex items-center justify-center shrink-0">
+            <UserMinus size={16} />
+          </div>
         </button>
       </div>
 
-      {/* Row 2: Filter Toolbar (1. Search Bar -> 2. Department Selector -> 3. Sub-department Selector) */}
-      <div className="um-mobile-filterbar" style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        alignItems: 'center',
-        backgroundColor: 'var(--bg-surface)',
-        padding: '0.65rem 1rem',
-        borderRadius: '10px',
-        border: '1px solid var(--border-light)'
-      }}>
-        {/* 1. Search Bar */}
-        <div style={{ position: 'relative', flex: '1 1 200px', minWidth: '180px', maxWidth: '300px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-          <input
-            type="text"
-            value={searchQuery}
+      {/* Unified Compact 2-Tier Command Deck (Responsive Single-Line Controls) */}
+      <div className="rounded-xl border border-line bg-surface shadow-xs overflow-visible">
+        {/* Row 1: Search + Branch / Dept / Sub-Dept + Icon Filter & Columns + Import / Export / Add User */}
+        <div className="px-3 py-2 flex flex-wrap items-center gap-2 border-b border-line">
+          <div className="relative flex-1 min-w-[180px] sm:max-w-[250px]">
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search name, code, email, mobile..."
+              className="w-full h-8 py-0 rounded-lg border border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                data-flat="true"
+                onClick={() => {
+                  setSearchQuery('');
+                  setCurrentPage(1);
+                }}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0 flex items-center"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          <select
+            value={selectedBranch}
             onChange={e => {
-              setSearchQuery(e.target.value);
+              setSelectedBranch(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search by name, employee code, email, mobile..."
-            style={{
-              width: '100%',
-              padding: '0.42rem 0.75rem 0.42rem 2.1rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-primary, #f8fafc)',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
-          />
-        </div>
+            aria-label="Filter by Branch"
+            title="Filter by Branch"
+            className={`h-8 py-0 px-2.5 w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[155px] rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition ${
+              selectedBranch !== 'All'
+                ? 'border-accent bg-accent/10 text-accent'
+                : 'border-line bg-canvas text-ink'
+            }`}
+          >
+            <option value="All">All Branches</option>
+            {branchOptions.map(b => (
+              <option key={b.name} value={b.name}>{b.name} ({b.count})</option>
+            ))}
+          </select>
 
-        {/* Divider */}
-        <div className="desktop-only" style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-light)', flexShrink: 0 }} />
-
-        {/* 2. Department Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Dept:</span>
           <select
             value={selectedDepartment}
             onChange={e => handleDepartmentChange(e.target.value)}
-            style={{
-              padding: '0.42rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
+            aria-label="Filter by Department"
+            title="Filter by Department"
+            className={`h-8 py-0 px-2.5 w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[155px] rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition ${
+              selectedDepartment !== 'All'
+                ? 'border-accent bg-accent/10 text-accent'
+                : 'border-line bg-canvas text-ink'
+            }`}
           >
             <option value="All">All Departments</option>
             {departments.map(d => (
               <option key={d} value={d}>{d}</option>
             ))}
           </select>
-        </div>
 
-        {/* Divider */}
-        <div className="desktop-only" style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-light)', flexShrink: 0 }} />
-
-        {/* 3. Sub-department Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Sub-Dept:</span>
           <select
             value={selectedSubDepartment}
             onChange={e => {
               setSelectedSubDepartment(e.target.value);
               setCurrentPage(1);
             }}
-            style={{
-              padding: '0.42rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
+            aria-label="Filter by Sub-Department"
+            title="Filter by Sub-Department"
+            className={`h-8 py-0 px-2.5 w-full sm:w-auto sm:max-w-[155px] rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition ${
+              selectedSubDepartment !== 'All'
+                ? 'border-accent bg-accent/10 text-accent'
+                : 'border-line bg-canvas text-ink'
+            }`}
           >
-            <option value="All">All Sub-Departments</option>
+            <option value="All">All Sub-Depts</option>
             {availableSubDepartments.map(sd => (
               <option key={sd} value={sd}>{sd}</option>
             ))}
           </select>
+
+          {/* Right Actions Toolbar: Icon Filter + Icon Columns + Import + Export + Add User */}
+          <div className="flex items-center gap-1.5 flex-wrap sm:ml-auto shrink-0">
+            {/* 1. Icon-only Advance Multi-Column Filter */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-flat="true"
+                onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
+                style={showFilterModal ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
+                aria-label="Advanced Multi-Column Filter"
+                title="Advanced Multi-Column Filter (AND / OR)"
+                className={`h-8 w-8 rounded-lg border cursor-pointer inline-flex items-center justify-center relative transition ${
+                  showFilterModal
+                    ? 'border-accent bg-accent text-white shadow-xs'
+                    : activeRuleCount > 0
+                    ? 'border-accent bg-accent/12 text-accent'
+                    : 'border-line bg-canvas/70 text-ink hover:border-line-strong hover:bg-canvas'
+                }`}
+              >
+                <Filter size={15} />
+                {activeRuleCount > 0 && (
+                  <span
+                    style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
+                    className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center rounded-full bg-accent text-white text-[9.5px] font-bold min-w-[16px] h-[16px] px-1 shadow-xs tabular-nums"
+                  >
+                    {activeRuleCount}
+                  </span>
+                )}
+              </button>
+
+              <ErrorBoundary fallback={null}>
+                <MultiColumnFilterModal
+                  isOpen={showFilterModal}
+                  onClose={() => setShowFilterModal(false)}
+                  columns={USER_FILTER_COLUMNS}
+                  filterRules={filterRules}
+                  conditionType={filterConditionType}
+                  onApply={(newRules, newCond) => {
+                    setFilterRules(newRules);
+                    setFilterConditionType(newCond);
+                    setCurrentPage(1);
+                  }}
+                  onResetAll={() => {
+                    setFilterRules({});
+                    setCurrentPage(1);
+                  }}
+                  getUniqueValues={getFilterUniqueValues}
+                />
+              </ErrorBoundary>
+            </div>
+
+            {/* 2. Icon-only Column Visibility & Order */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-flat="true"
+                onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
+                style={showColumnModal ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
+                aria-label="Column Visibility and Order"
+                title="Column Visibility &amp; Order"
+                className={`h-8 w-8 rounded-lg border cursor-pointer inline-flex items-center justify-center transition ${
+                  showColumnModal
+                    ? 'border-accent bg-accent text-white shadow-xs'
+                    : 'border-line bg-canvas/70 text-ink hover:border-line-strong hover:bg-canvas'
+                }`}
+              >
+                <Columns3 size={15} />
+              </button>
+
+              <ErrorBoundary fallback={null}>
+                <ColumnSelectorModal
+                  isOpen={showColumnModal}
+                  onClose={() => setShowColumnModal(false)}
+                  columns={ALL_USER_MANAGE_COLUMNS}
+                  visibleColumns={visibleColumns}
+                  onApply={handleApplyColumnSettings}
+                  onReset={handleResetColumnSettings}
+                />
+              </ErrorBoundary>
+            </div>
+
+            {/* 3. Import CSV */}
+            <button
+              type="button"
+              data-flat="true"
+              onClick={onOpenBulkImport}
+              className="h-8 px-2.5 rounded-lg border border-line bg-canvas/70 hover:bg-canvas hover:border-line-strong text-ink text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition"
+            >
+              <Upload size={13} />
+              <span>Import</span>
+            </button>
+
+            {/* 4. Export CSV */}
+            <button
+              type="button"
+              data-flat="true"
+              onClick={onExportCSV}
+              className="h-8 px-2.5 rounded-lg border border-line bg-canvas/70 hover:bg-canvas hover:border-line-strong text-ink text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition"
+            >
+              <Download size={13} />
+              <span>Export</span>
+            </button>
+
+            {/* 5. Add User */}
+            <button
+              type="button"
+              data-flat="true"
+              onClick={onAddUser}
+              style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
+              className="h-8 px-3 rounded-lg border-0 bg-accent hover:opacity-95 text-white text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shadow-xs transition"
+            >
+              <Plus size={14} />
+              <span>Add User</span>
+            </button>
+          </div>
         </div>
 
-        {/* Reset All Filters Button */}
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={handleClearAllFilters}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.38rem 0.65rem',
-              borderRadius: '6px',
-              border: '1px dashed #ef4444',
-              backgroundColor: '#fef2f2',
-              color: '#dc2626',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              marginLeft: 'auto'
-            }}
-            title="Reset Search, Department, Sub-Department, and Multi-Column Filters"
-          >
-            <RotateCcw size={13} />
-            <span>Reset Filters</span>
-          </button>
-        )}
-      </div>
+        {/* Row 2: Compact Status Filter Strip */}
+        <div className="px-3 py-1.5 bg-canvas/40 flex flex-wrap items-center justify-between gap-1.5 rounded-b-xl">
+          <div className="mobile-scroll-row flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'All', label: 'All', dotClass: 'bg-accent' },
+              { id: 'Active', label: 'Active', dotClass: 'bg-emerald-500' },
+              { id: 'InActive', label: 'InActive', dotClass: 'bg-rose-500' },
+              { id: 'Hold', label: 'On Hold', dotClass: 'bg-amber-500' },
+              { id: 'Resigned', label: 'Resigned', dotClass: 'bg-violet-500' },
+              { id: 'Terminated', label: 'Terminated', dotClass: 'bg-red-600' },
+              { id: 'Draft', label: 'Draft', dotClass: 'bg-slate-400' },
+              { id: 'Trash', label: 'Trash', dotClass: 'bg-slate-600' }
+            ].map(st => {
+              const isSelected = selectedStatusTab === st.id;
+              const count = statusCounts[st.id] || 0;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  data-flat="true"
+                  onClick={() => {
+                    setSelectedStatusTab(st.id);
+                    setCurrentPage(1);
+                  }}
+                  style={isSelected ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold cursor-pointer transition whitespace-nowrap ${
+                    isSelected
+                      ? 'border-accent bg-accent text-white shadow-xs'
+                      : 'border-line bg-surface text-ink hover:border-line-strong'
+                  }`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${isSelected ? 'bg-white' : st.dotClass}`} />
+                  <span>{st.label}</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                    isSelected
+                      ? 'bg-white/25 text-white'
+                      : 'bg-canvas text-muted'
+                  }`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
 
-      {/* Row 3: Status Filter Badges (Pills - Directly above Table) */}
-      <div className="mobile-scroll-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', paddingBottom: '0.15rem' }}>
-        {['All', 'Active', 'InActive', 'Hold', 'Resigned', 'Terminated', 'Draft', 'Trash'].map(st => {
-          const isSelected = selectedStatusTab === st;
-          const count = statusCounts[st] || 0;
-          return (
-            <button
-              key={st}
-              type="button"
-              onClick={() => {
-                setSelectedStatusTab(st);
-                setCurrentPage(1);
-              }}
-              style={{
-                padding: '0.35rem 0.75rem',
-                borderRadius: '20px',
-                border: isSelected ? '1px solid var(--primary-color, #2563eb)' : '1px solid var(--border-light)',
-                backgroundColor: isSelected ? 'var(--primary-color, #2563eb)' : 'var(--bg-surface)',
-                color: isSelected ? '#ffffff' : 'var(--text-primary)',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <span>{st === 'Hold' ? 'On Hold' : st}</span>
-              <span style={{
-                fontSize: '0.7rem',
-                backgroundColor: isSelected ? 'rgba(255,255,255,0.25)' : 'var(--border-light)',
-                color: isSelected ? '#ffffff' : 'var(--text-secondary)',
-                padding: '0.05rem 0.45rem',
-                borderRadius: '10px'
-              }}>
-                {count}
+            {approvalQuickFilter === 'pending' && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600">
+                <Clock size={11} />
+                <span>Pending Approval Only</span>
+                <button
+                  type="button"
+                  data-flat="true"
+                  onClick={() => setApprovalQuickFilter('all')}
+                  aria-label="Clear pending approval filter"
+                  className="ml-0.5 bg-transparent border-0 p-0 text-amber-600 hover:opacity-75 cursor-pointer flex items-center"
+                >
+                  <X size={11} />
+                </button>
               </span>
+            )}
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              data-flat="true"
+              onClick={handleClearAllFilters}
+              className="inline-flex items-center gap-1 rounded-lg border border-dashed border-rose-500/50 bg-rose-500/10 px-2.5 py-1 text-[11.5px] font-semibold text-rose-600 hover:bg-rose-500/15 cursor-pointer transition shrink-0"
+              title="Reset Search, Department, Sub-Department, and Multi-Column Filters"
+            >
+              <RotateCcw size={12} />
+              <span>Reset Filters</span>
             </button>
-          );
-        })}
+          )}
+        </div>
       </div>
 
       {/* Users Data Table / Tiles */}
-      <div style={{
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        overflow: 'hidden',
-        backgroundColor: 'var(--bg-surface)'
-      }}>
-        <div style={{ overflowX: 'auto', maxHeight: '68vh' }}>
+      <div className="rounded-xl border border-line bg-surface shadow-xs overflow-hidden">
+        <div className="overflow-x-auto max-h-[68vh]">
           <MobileTableView id="UserManagement/tabs/UserManageTab-1" view={tableView} hideToggle={true}>
-            <table style={{ width: '100%', minWidth: `${getVisibleTableTotalWidth()}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+            <table style={{ width: '100%', minWidth: paginatedUsers.length > 0 ? `${getVisibleTableTotalWidth()}px` : '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
               <thead>
                 <tr style={{
                   position: 'sticky',
                   top: 0,
-                  backgroundColor: 'var(--bg-primary, #f1f5f9)',
+                  backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))',
                   borderBottom: '1px solid var(--border-light)',
                   zIndex: 2,
                   color: 'var(--text-secondary)',
-                  fontSize: '0.74rem',
+                  fontSize: '0.72rem',
                   textTransform: 'uppercase',
                   letterSpacing: '0.04em'
                 }}>
@@ -1559,11 +1602,13 @@ export default function UserManageTab({
               <tbody>
                 {paginatedUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={orderedVisibleColumns.length || 8} style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                        <Users size={36} style={{ opacity: 0.35 }} />
-                        <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>No users found</span>
-                        <span style={{ fontSize: '0.78rem' }}>Try clearing filters or search query</span>
+                    <td colSpan={orderedVisibleColumns.length || 8} className="px-4 py-12 text-center text-muted">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="w-11 h-11 rounded-xl bg-canvas border border-line flex items-center justify-center text-muted">
+                          <Users size={22} />
+                        </div>
+                        <span className="font-semibold text-[13.5px] text-ink">No users found</span>
+                        <span className="text-[12px] text-muted">Try clearing active filters or search query</span>
                       </div>
                     </td>
                   </tr>
@@ -1571,10 +1616,9 @@ export default function UserManageTab({
                   paginatedUsers.map((u, idx) => (
                     <tr
                       key={u.user_id || idx}
+                      className="border-b border-line transition-colors"
                       style={{
-                        borderBottom: '1px solid var(--border-light)',
-                        backgroundColor: idx % 2 === 0 ? 'var(--bg-surface)' : 'var(--bg-primary, rgba(0,0,0,0.01))',
-                        transition: 'background-color 0.15s ease'
+                        backgroundColor: idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))'
                       }}
                     >
                       {orderedVisibleColumns.map(col => renderUserCell(u, col.key, idx))}

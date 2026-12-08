@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Upload, Trash2, Check, Image } from 'lucide-react';
+import { X, Upload, Trash2, Check, Image, Palette, SlidersHorizontal } from 'lucide-react';
 
 const PRESETS = [
   { id: 'none', label: 'Default', style: 'var(--bg-secondary, #f8fafc)', preview: '#f8fafc', isDefault: true },
@@ -111,144 +111,119 @@ export default function WallpaperModal({ isOpen, onClose, onApply }) {
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 9999,
-      background: 'rgba(15, 23, 42, 0.55)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      backdropFilter: 'blur(4px)',
-      padding: '1rem'
-    }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{
-        background: 'var(--bg-surface, #ffffff)',
-        borderRadius: '18px',
-        boxShadow: '0 20px 60px rgba(0,0,0,0.18)',
-        width: '100%',
-        maxWidth: '520px',
-        maxHeight: '90vh',
-        overflowY: 'auto',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Home Wallpaper"
+        className="w-full max-w-[520px] max-h-[90vh] overflow-y-auto flex flex-col rounded-2xl border border-line bg-surface text-ink shadow-2xl"
+      >
         {/* Header */}
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <div style={{
-              width: 34, height: 34, borderRadius: '9px',
-              background: 'linear-gradient(135deg, #667eea22, #764ba222)',
-              border: '1px solid #667eea33',
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
-              <Image size={17} color="#667eea" />
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-line">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8.5 h-8.5 rounded-lg bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center shrink-0 text-indigo-500">
+              <Image size={17} />
             </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 750, color: 'var(--text-primary, #0f172a)' }}>
+            <div className="min-w-0">
+              <h2 className="m-0 text-base font-bold text-ink leading-tight">
                 Home Wallpaper
               </h2>
-              <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p className="m-0 text-xs text-muted">
                 Preset ya apni image choose karo
               </p>
             </div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', borderRadius: '6px', color: 'var(--text-secondary, #64748b)' }}>
+          <button
+            type="button"
+            aria-label="Close wallpaper settings"
+            onClick={onClose}
+            className="bg-transparent border-0 cursor-pointer p-1.5 rounded-lg text-muted hover:text-ink"
+          >
             <X size={20} />
           </button>
         </div>
 
         {/* Body */}
-        <div style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="p-4 sm:p-6 flex flex-col gap-5">
 
           {/* Preset Grid */}
           <div>
-            <p style={{ margin: '0 0 0.65rem 0', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              🎨 Preset Themes
+            <p className="mt-0 mb-2.5 flex items-center gap-1.5 text-xs font-bold text-muted uppercase tracking-wider">
+              <Palette size={13} className="text-accent" />
+              <span>Preset Themes</span>
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.55rem' }}>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
               {PRESETS.map(p => (
-                <button
-                  key={p.id}
-                  onClick={() => { setSelected(p.id); setCustomImg(null); }}
-                  title={p.label}
-                  style={{
-                    position: 'relative',
-                    height: '54px',
-                    borderRadius: '10px',
-                    background: p.preview,
-                    border: selected === p.id ? '2.5px solid #3b82f6' : '2px solid var(--border-light, #e2e8f0)',
-                    cursor: 'pointer',
-                    overflow: 'hidden',
-                    transition: 'all 0.15s',
-                    boxShadow: selected === p.id ? '0 0 0 3px rgba(59,130,246,0.2)' : 'none'
-                  }}
-                >
-                  {p.isDefault && (
-                    <span style={{ fontSize: '0.6rem', fontWeight: 700, color: '#64748b', position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      Default
-                    </span>
-                  )}
-                  {selected === p.id && (
-                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.18)' }}>
-                      <Check size={16} color="#fff" strokeWidth={3} />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
-            {/* Preset labels */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.55rem', marginTop: '0.3rem' }}>
-              {PRESETS.map(p => (
-                <span key={p.id} style={{ fontSize: '0.63rem', textAlign: 'center', color: selected === p.id ? '#3b82f6' : 'var(--text-secondary, #94a3b8)', fontWeight: selected === p.id ? 700 : 500 }}>
-                  {p.label}
-                </span>
+                <div key={p.id} className="flex flex-col items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => { setSelected(p.id); setCustomImg(null); }}
+                    title={p.label}
+                    className={`relative w-full h-13 rounded-xl cursor-pointer overflow-hidden transition-all ${
+                      selected === p.id
+                        ? 'border-2 border-accent ring-2 ring-accent/25'
+                        : 'border-2 border-line hover:border-line-strong'
+                    }`}
+                    style={{ background: p.preview }}
+                  >
+                    {p.isDefault && (
+                      <span className="text-[10px] font-bold text-slate-600 absolute inset-0 flex items-center justify-center">
+                        Default
+                      </span>
+                    )}
+                    {selected === p.id && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                        <Check size={16} color="#fff" strokeWidth={3} />
+                      </div>
+                    )}
+                  </button>
+                  <span className={`text-[11px] text-center truncate max-w-full ${selected === p.id ? 'text-accent font-bold' : 'text-muted font-medium'}`}>
+                    {p.label}
+                  </span>
+                </div>
               ))}
             </div>
           </div>
 
           {/* Custom Upload */}
           <div>
-            <p style={{ margin: '0 0 0.65rem 0', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              📸 Custom Image
+            <p className="mt-0 mb-2.5 flex items-center gap-1.5 text-xs font-bold text-muted uppercase tracking-wider">
+              <Upload size={13} className="text-accent" />
+              <span>Custom Image</span>
             </p>
-            <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'flex-start' }}>
-              {/* Upload Button */}
+            <div className="flex flex-wrap gap-3 items-center">
               <button
+                type="button"
                 onClick={() => fileRef.current?.click()}
                 disabled={uploading}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '0.4rem',
-                  padding: '0.55rem 1rem',
-                  borderRadius: '9px',
-                  background: selected === 'custom' ? '#eff6ff' : 'var(--bg-secondary, #f8fafc)',
-                  border: selected === 'custom' ? '1.5px solid #93c5fd' : '1.5px dashed var(--border-light, #cbd5e1)',
-                  color: selected === 'custom' ? '#2563eb' : 'var(--text-secondary, #64748b)',
-                  fontWeight: 650, fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap'
-                }}
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                  selected === 'custom'
+                    ? 'bg-blue-500/12 border-[1.5px] border-blue-400 text-accent'
+                    : 'bg-canvas border-[1.5px] border-dashed border-line-strong text-muted hover:text-ink'
+                }`}
               >
                 <Upload size={14} />
                 {uploading ? 'Uploading...' : customImg ? 'Change Image' : 'Upload Image'}
               </button>
-              <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFileUpload} />
+              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
 
-              {/* Preview thumbnail */}
               {customImg && (
-                <div style={{ position: 'relative', width: '64px', height: '40px', borderRadius: '7px', overflow: 'hidden', border: selected === 'custom' ? '2px solid #3b82f6' : '2px solid #e2e8f0', flexShrink: 0 }}>
+                <div className={`relative w-16 h-10 rounded-lg overflow-hidden shrink-0 border-2 ${selected === 'custom' ? 'border-accent' : 'border-line'}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={customImg} alt="wallpaper preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img src={customImg} alt="wallpaper preview" className="w-full h-full object-cover" />
                   {selected === 'custom' && (
-                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.2)' }}>
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/25">
                       <Check size={14} color="#fff" strokeWidth={3} />
                     </div>
                   )}
                 </div>
               )}
             </div>
-            {error && <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.76rem', color: '#dc2626' }}>{error}</p>}
-            <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.72rem', color: 'var(--text-secondary, #94a3b8)' }}>
+            {error && <p className="mt-1.5 mb-0 text-xs text-red-500 font-medium">{error}</p>}
+            <p className="mt-1.5 mb-0 text-[11px] text-muted">
               JPG, PNG, WebP — max 5MB. Image localStorage mein save hoti hai.
             </p>
           </div>
@@ -256,38 +231,32 @@ export default function WallpaperModal({ isOpen, onClose, onApply }) {
           {/* Opacity Slider */}
           {selected !== 'none' && (
             <div>
-              <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                🔆 Wallpaper Opacity — {Math.round(opacity * 100)}%
+              <p className="mt-0 mb-2 flex items-center gap-1.5 text-xs font-bold text-muted uppercase tracking-wider tabular-nums">
+                <SlidersHorizontal size={13} className="text-accent" />
+                <span>Wallpaper Opacity — {Math.round(opacity * 100)}%</span>
               </p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Faint</span>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-muted">Faint</span>
                 <input
                   type="range"
                   min={0.05} max={1} step={0.05}
                   value={opacity}
                   onChange={e => setOpacity(parseFloat(e.target.value))}
-                  style={{ flex: 1, accentColor: '#3b82f6', cursor: 'pointer' }}
+                  className="flex-1 accent-[var(--accent-color)] cursor-pointer"
                 />
-                <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Full</span>
+                <span className="text-[11px] text-muted">Full</span>
               </div>
-              {/* Live mini-preview */}
-              <div style={{
-                marginTop: '0.65rem',
-                height: '36px',
-                borderRadius: '8px',
-                overflow: 'hidden',
-                border: '1px solid #e2e8f0',
-                position: 'relative',
-                background: '#f8fafc'
-              }}>
-                <div style={{
-                  position: 'absolute', inset: 0,
-                  background: selected === 'custom' && customImg
-                    ? `url(${customImg}) center/cover no-repeat`
-                    : (PRESETS.find(p => p.id === selected)?.style || '#f8fafc'),
-                  opacity
-                }} />
-                <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontSize: '0.72rem', fontWeight: 600, color: '#1e293b' }}>
+              <div className="mt-2.5 h-9 rounded-lg overflow-hidden border border-line relative bg-canvas">
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: selected === 'custom' && customImg
+                      ? `url(${customImg}) center/cover no-repeat`
+                      : (PRESETS.find(p => p.id === selected)?.style || 'var(--bg-primary)'),
+                    opacity
+                  }}
+                />
+                <span className="relative z-10 flex items-center justify-center h-full text-xs font-semibold text-ink">
                   Preview
                 </span>
               </div>
@@ -296,55 +265,27 @@ export default function WallpaperModal({ isOpen, onClose, onApply }) {
         </div>
 
         {/* Footer Buttons */}
-        <div style={{
-          display: 'flex', gap: '0.65rem', justifyContent: 'space-between',
-          padding: '1rem 1.5rem',
-          borderTop: '1px solid var(--border-light, #e2e8f0)'
-        }}>
+        <div className="flex flex-wrap gap-2.5 justify-between items-center px-4 sm:px-6 py-4 border-t border-line bg-canvas">
           <button
+            type="button"
             onClick={handleRemove}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.4rem',
-              padding: '0.55rem 1rem',
-              borderRadius: '9px',
-              background: 'none',
-              border: '1px solid #fca5a5',
-              color: '#dc2626',
-              fontWeight: 650, fontSize: '0.82rem',
-              cursor: 'pointer'
-            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-transparent border border-red-500/40 text-red-500 font-semibold text-xs cursor-pointer hover:bg-red-500/10"
           >
             <Trash2 size={14} />
             Remove Wallpaper
           </button>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div className="flex gap-2 ml-auto">
             <button
+              type="button"
               onClick={onClose}
-              style={{
-                padding: '0.55rem 1rem',
-                borderRadius: '9px',
-                background: 'none',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                color: 'var(--text-secondary, #64748b)',
-                fontWeight: 650, fontSize: '0.82rem',
-                cursor: 'pointer'
-              }}
+              className="px-4 py-2 rounded-lg bg-surface border border-line text-muted hover:text-ink font-semibold text-xs cursor-pointer"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={handleApply}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '0.4rem',
-                padding: '0.55rem 1.15rem',
-                borderRadius: '9px',
-                background: 'linear-gradient(135deg, #3b82f6, #6366f1)',
-                border: 'none',
-                color: '#fff',
-                fontWeight: 700, fontSize: '0.82rem',
-                cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(59,130,246,0.3)'
-              }}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover border-0 text-white font-bold text-xs cursor-pointer shadow-sm transition-colors"
             >
               <Check size={14} />
               Apply Wallpaper

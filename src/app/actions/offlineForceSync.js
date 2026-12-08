@@ -1,6 +1,7 @@
 'use server';
 
 import { getAdminClient } from '@/utils/supabase/adminClient';
+import { requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const VALID_LEAD_DB_COLUMNS = new Set([
   'id', 'lead_ref_id', 'lead_date', 'name', 'company', 'our_company',
@@ -59,6 +60,7 @@ export async function forceSyncOfflineItem(item) {
   }
 
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['offline_rule', 'settings'] });
     const supabase = getAdminClient();
 
     if (item.entityType === 'lead') {
@@ -145,7 +147,7 @@ export async function forceSyncOfflineItem(item) {
       }
     } else if (item.entityType === 'attendance') {
       const input = item.payload || {};
-      const tenantId = input.tenant_id || input.tenantId || '00000000-0000-0000-0000-000000000001';
+      const tenantId = resolveScopedTenantId(actor, input.tenant_id || input.tenantId || '00000000-0000-0000-0000-000000000001');
       const payload = {
         tenant_id: tenantId,
         user_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(input.user_id || input.userId || ''))
@@ -207,7 +209,7 @@ export async function forceSyncOfflineItem(item) {
       const payload = item.payload || {};
       const templateId = payload.template_id;
       const periodKey = payload.period_key;
-      const tenantId = payload.tenant_id || payload.tenantId || '00000000-0000-0000-0000-000000000001';
+      const tenantId = resolveScopedTenantId(actor, payload.tenant_id || payload.tenantId || '00000000-0000-0000-0000-000000000001');
       const rawEmail = payload.employee_email || '';
       const emailClean = rawEmail.replace(/^\[([^\]]+)\].*$/, '$1').trim().toLowerCase();
 

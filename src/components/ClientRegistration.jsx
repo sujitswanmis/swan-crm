@@ -2952,24 +2952,24 @@ export default function ClientRegistration({
   };
 
   return (
-    <div className="reg-mobile-outer" style={{ width: '100%', flex: 1, overflowY: 'auto', paddingRight: '0.5rem', paddingBottom: '2rem' }}>
-      <div className="reg-mobile-card" style={{ backgroundColor: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', padding: '2rem', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
+    <div className="reg-mobile-outer w-full flex-1 overflow-y-auto pr-0 sm:pr-2 pb-8">
+      <div className="reg-mobile-card bg-surface rounded-xl border border-line p-4 sm:p-7 shadow-sm">
         
         {/* Header with Upload Tools */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-          <h2 className="reg-mobile-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', color: 'var(--text-primary)' }}>
-            <CheckCircle2 size={24} color="var(--accent-color)" />
-            {isEditMode ? 'Edit Lead Profile' : 'New Lead Registration'}
+        <div className="flex flex-wrap justify-between items-center mb-5 gap-3">
+          <h2 className="reg-mobile-title m-0 flex items-center gap-2.5 text-ink font-bold text-lg sm:text-xl">
+            <CheckCircle2 size={22} className="text-accent shrink-0" />
+            <span>{isEditMode ? 'Edit Lead Profile' : 'New Lead Registration'}</span>
           </h2>
           
-          <div className="reg-mobile-tools" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="reg-mobile-tools flex gap-2.5 items-center flex-wrap">
             {!isEditMode && (
               <>
-                <div style={{ display: 'flex', gap: '0.25rem', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '2px', background: 'var(--bg-surface)', flexWrap: 'wrap' }}>
+                <div className="flex flex-wrap gap-1 border border-line rounded-lg p-0.5 bg-canvas">
                   <button 
                     type="button"
                     onClick={handleDownloadTemplate}
-                    style={{ padding: '0.4rem 0.8rem', background: 'none', border: 'none', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-secondary)' }}
+                    className="px-2.5 py-1.5 bg-transparent border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-surface"
                     title="Download Excel Template"
                   >
                     <Download size={14} /> Template (.xlsx)
@@ -2977,69 +2977,77 @@ export default function ClientRegistration({
                   <button 
                     type="button"
                     onClick={handleDownloadCsvTemplate}
-                    style={{ padding: '0.4rem 0.8rem', background: 'none', border: 'none', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-secondary)' }}
+                    className="px-2.5 py-1.5 bg-transparent border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-surface"
                     title="Download CSV Template"
                   >
                     <Download size={14} /> Template (.csv)
                   </button>
                 </div>
-                <label style={{ padding: '0.5rem 1rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500, color: 'var(--text-primary)' }}>
-                  <Upload size={16} /> Bulk Upload CSV
-                  <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileUpload} style={{ display: 'none' }} />
+                <label className="px-3.5 py-2 bg-canvas border border-line rounded-lg cursor-pointer flex items-center gap-2 text-xs sm:text-sm font-semibold text-ink hover:border-accent">
+                  <Upload size={15} className="text-accent" /> Bulk Upload CSV
+                  <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileUpload} className="hidden" />
                 </label>
               </>
             )}
             {isEditMode && onClose && (
-              <button onClick={onClose} type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.5rem', borderRadius: '50%', backgroundColor: 'var(--th-bg)' }}><X size={20} color="var(--text-secondary)" /></button>
+              <button type="button" onClick={onClose} aria-label="Close edit profile" className="bg-surface-subtle border border-line cursor-pointer p-2 rounded-full text-muted hover:text-ink"><X size={18} /></button>
             )}
           </div>
         </div>
 
         {/* Registration lifecycle tabs */}
-        {!isEditMode && <div role="tablist" aria-label="Lead registration" className="reg-mobile-tabs mobile-scroll-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
-          {allowedTabs.map(tab => {
-            const isTabActive = !showUploadHistory && activeView === tab.id;
-            return (
-              <button key={tab.id} type="button" role="tab" aria-selected={isTabActive} onClick={() => { setShowUploadHistory(false); setActiveView(tab.id); }} style={{ padding: '0.6rem 1.25rem', borderRadius: 8, border: '1px solid var(--border-light)', background: isTabActive ? 'var(--accent-color)' : 'var(--bg-primary)', color: isTabActive ? '#fff' : 'var(--text-secondary)', fontWeight: 600, cursor: 'pointer' }}>
-                {tab.label}{tab.id === 'drafts' ? ' (' + draftsList.length + ')' : ''}
+        {!isEditMode && (
+          <div role="tablist" aria-label="Lead registration" className="reg-mobile-tabs mobile-scroll-row flex flex-wrap gap-2 mb-5 border-b border-line pb-3">
+            {allowedTabs.map(tab => {
+              const isTabActive = !showUploadHistory && activeView === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isTabActive}
+                  onClick={() => { setShowUploadHistory(false); setActiveView(tab.id); }}
+                  className={`px-4 py-2 rounded-lg border text-xs sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                    isTabActive
+                      ? 'bg-accent border-accent text-white shadow-xs'
+                      : 'bg-canvas border-line text-muted hover:text-ink'
+                  }`}
+                >
+                  {tab.label}{tab.id === 'drafts' ? ` (${draftsList.length})` : ''}
+                </button>
+              );
+            })}
+            {canViewTab('form') && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={showUploadHistory}
+                onClick={() => setShowUploadHistory(true)}
+                className={`px-4 py-2 rounded-lg border text-xs sm:text-sm font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  showUploadHistory
+                    ? 'bg-accent border-accent text-white shadow-xs'
+                    : 'bg-canvas border-line text-muted hover:text-ink'
+                }`}
+              >
+                <History size={15} /> Upload History ({uploadHistoryCount})
               </button>
-            );
-          })}
-          {canViewTab('form') && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={showUploadHistory}
-              onClick={() => setShowUploadHistory(true)}
-              style={{
-                padding: '0.6rem 1.25rem',
-                borderRadius: 8,
-                border: '1px solid var(--border-light)',
-                background: showUploadHistory ? 'var(--accent-color)' : 'var(--bg-primary)',
-                color: showUploadHistory ? '#fff' : 'var(--text-secondary)',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem'
-              }}
-            >
-              <History size={15} /> Upload History ({uploadHistoryCount})
-            </button>
-          )}
-        </div>}
-        {deleteDraft && <div role="dialog" aria-modal="true" aria-labelledby="registration-delete-title" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 10000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem' }}>
-          <div style={{ background: 'var(--bg-surface)', color: 'var(--text-primary)', padding: '1.5rem', borderRadius: 12, maxWidth: 500, width: '100%' }}>
-            <h3 id="registration-delete-title">Delete Saved Draft</h3>
-            <p>{deleteDraft.company || deleteDraft.name} ko Lead Deleted mein archive karne ka reason likhein.</p>
-            <label htmlFor="registration-delete-reason">Deletion reason (required)</label>
-            <textarea id="registration-delete-reason" autoFocus value={deleteReason} onChange={event => setDeleteReason(event.target.value)} maxLength={1000} rows={4} placeholder="Example: Duplicate lead — already registered" style={{ width: '100%', margin: '0.5rem 0 1rem', padding: '0.5rem', background: 'var(--bg-primary)', color: 'var(--text-primary)', border: '1px solid var(--border-light)', borderRadius: 6 }} />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button type="button" disabled={isDeletingDraft} onClick={() => { setDeleteDraft(null); setDeleteReason(''); }}>Cancel</button>
-              <button type="button" disabled={isDeletingDraft || deleteReason.trim().length < 3} onClick={handleDeleteDraft}>{isDeletingDraft ? 'Saving…' : 'Delete with Reason'}</button>
+            )}
+          </div>
+        )}
+        {deleteDraft && (
+          <div role="dialog" aria-modal="true" aria-labelledby="registration-delete-title" className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs z-[10000] flex justify-center items-center p-4">
+            <div className="bg-surface text-ink border border-line p-5 sm:p-6 rounded-2xl max-w-[500px] w-full shadow-2xl">
+              <h3 id="registration-delete-title" className="m-0 text-base font-bold text-ink">Delete Saved Draft</h3>
+              <p className="mt-1.5 mb-3 text-xs sm:text-sm text-muted">{deleteDraft.company || deleteDraft.name} ko Lead Deleted mein archive karne ka reason likhein.</p>
+              <label htmlFor="registration-delete-reason" className="block text-xs font-semibold text-ink mb-1.5">Deletion reason (required)</label>
+              <textarea id="registration-delete-reason" autoFocus value={deleteReason} onChange={event => setDeleteReason(event.target.value)} maxLength={1000} rows={4} placeholder="Example: Duplicate lead — already registered" className="w-full mb-4 p-2.5 bg-canvas text-ink border border-line rounded-lg text-sm outline-none focus:ring-2 focus:ring-red-500/30" />
+              <div className="flex justify-end gap-2.5">
+                <button type="button" disabled={isDeletingDraft} onClick={() => { setDeleteDraft(null); setDeleteReason(''); }} className="px-4 py-2 rounded-lg border border-line bg-surface text-ink text-xs font-semibold cursor-pointer">Cancel</button>
+                <button type="button" disabled={isDeletingDraft || deleteReason.trim().length < 3} onClick={handleDeleteDraft} className="px-4 py-2 rounded-lg border-0 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer">{isDeletingDraft ? 'Saving…' : 'Delete with Reason'}</button>
+              </div>
             </div>
           </div>
-        </div>}
+        )}
         {/* Drafts View */}
         {!isEditMode && showUploadHistory && canViewTab('form') ? (
           <BulkUploadHistoryView
@@ -3318,22 +3326,12 @@ export default function ClientRegistration({
           <>
             {/* Active Draft Banner */}
             {currentDraftId && (
-              <div style={{
-                background: '#e0f2fe',
-                border: '1px solid #7dd3fc',
-                borderRadius: '8px',
-                padding: '0.75rem 1rem',
-                marginBottom: '1rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.5rem'
-              }}>
-                <div style={{ fontSize: '0.88rem', color: '#0369a1', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span>📝 Resuming Saved Draft {formData.lead_ref_id ? '(Lead #' + formData.lead_ref_id + ')' : ''}</span>
+              <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl px-4 py-3 mb-4 flex flex-wrap justify-between items-center gap-2">
+                <div className="text-sm text-ink font-semibold flex items-center gap-2">
+                  <Edit3 size={15} className="text-sky-500 shrink-0" />
+                  <span>Resuming Saved Draft {formData.lead_ref_id ? `(Lead #${formData.lead_ref_id})` : ''}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
                     onClick={() => {
@@ -3341,23 +3339,10 @@ export default function ClientRegistration({
                       setActiveView('drafts');
                       loadDrafts();
                     }}
-                    style={{
-                      padding: '0.35rem 0.8rem',
-                      background: 'var(--accent-color, #2563eb)',
-                      border: 'none',
-                      borderRadius: '5px',
-                      fontSize: '0.8rem',
-                      color: '#ffffff',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.1)'
-                    }}
+                    className="px-3 py-1.5 bg-accent hover:bg-accent-hover border-0 rounded-md text-xs text-white cursor-pointer font-semibold inline-flex items-center gap-1 shadow-xs"
                     title="Return to Saved Drafts list"
                   >
-                    ⬅ Back to Saved Drafts
+                    <ChevronLeft size={14} /> Back to Saved Drafts
                   </button>
                   <button
                     type="button"
@@ -3375,16 +3360,7 @@ export default function ClientRegistration({
                         requirement: '', investment: '', buying_timeline: ''
                       }));
                     }}
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      background: '#ffffff',
-                      border: '1px solid #7dd3fc',
-                      borderRadius: '5px',
-                      fontSize: '0.8rem',
-                      color: '#0369a1',
-                      cursor: 'pointer',
-                      fontWeight: 600
-                    }}
+                    className="px-3 py-1.5 bg-surface border border-sky-500/40 rounded-md text-xs text-sky-500 cursor-pointer font-semibold hover:bg-sky-500/10"
                     title="Clear form to start a fresh lead"
                   >
                     Start Fresh Form

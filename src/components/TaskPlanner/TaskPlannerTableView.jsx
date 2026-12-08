@@ -86,64 +86,27 @@ export default function TaskPlannerTableView({
   }, [filteredTasks, currentPage, pageSize]);
 
   return (
-    <div style={{
-      background: 'var(--bg-surface, #ffffff)',
-      borderRadius: '12px',
-      border: '1px solid var(--border-light, #e2e8f0)',
-      overflow: 'hidden',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
+    <div className="bg-surface rounded-xl border border-line overflow-hidden shadow-xs flex flex-col">
       {/* Top Filter Bar */}
-      <div style={{
-        padding: '0.85rem 1.25rem',
-        borderBottom: '1px solid var(--border-light, #e2e8f0)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        background: 'var(--bg-page, #f8fafc)'
-      }}>
+      <div className="px-4 sm:px-5 py-3.5 border-b border-line flex items-center justify-between flex-wrap gap-3 bg-canvas">
         {/* Search Input */}
-        <div style={{
-          position: 'relative',
-          flex: '1 1 240px',
-          maxWidth: '360px'
-        }}>
-          <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+        <div className="relative flex-1 min-w-[220px] max-w-[360px]">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
             placeholder="Search by task title, description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '0.5rem 0.75rem 0.5rem 2rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-surface, #ffffff)',
-              color: 'var(--text-primary, #1e293b)',
-              fontSize: '0.825rem',
-              outline: 'none'
-            }}
+            className="w-full py-2 pr-3 pl-9 rounded-lg border border-line bg-surface text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
           />
         </div>
 
         {/* Quick Dropdown Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2 flex-wrap">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-surface, #ffffff)',
-              color: 'var(--text-primary, #1e293b)',
-              fontSize: '0.825rem'
-            }}
+            className="px-3 py-2 rounded-lg border border-line bg-surface text-ink text-[13px] outline-none focus:border-accent transition"
           >
             <option value="ALL">All Statuses</option>
             <option value="PLANNED">Planned</option>
@@ -155,20 +118,13 @@ export default function TaskPlannerTableView({
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-surface, #ffffff)',
-              color: 'var(--text-primary, #1e293b)',
-              fontSize: '0.825rem'
-            }}
+            className="px-3 py-2 rounded-lg border border-line bg-surface text-ink text-[13px] outline-none focus:border-accent transition"
           >
             <option value="ALL">All Priorities</option>
-            <option value="URGENT_IMPORTANT">🔥 Urgent & Important</option>
-            <option value="IMPORTANT_NOT_URGENT">⭐ Important</option>
-            <option value="URGENT_NOT_IMPORTANT">⚡ Urgent (Delegate)</option>
-            <option value="LOW">☕ Low Priority</option>
+            <option value="URGENT_IMPORTANT">Urgent &amp; Important</option>
+            <option value="IMPORTANT_NOT_URGENT">Important</option>
+            <option value="URGENT_NOT_IMPORTANT">Urgent (Delegate)</option>
+            <option value="LOW">Low Priority</option>
           </select>
         </div>
       </div>

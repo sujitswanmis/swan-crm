@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -15,6 +16,8 @@ const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 // COMPANIES
 // ---------------------------------------------------------
 export async function getCompanies(tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('companies')
@@ -30,6 +33,8 @@ export async function getCompanies(tenantId = DEFAULT_TENANT_ID) {
 }
 
 export async function createCompany(companyData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'settings'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('companies')
@@ -45,6 +50,8 @@ export async function createCompany(companyData, tenantId = DEFAULT_TENANT_ID) {
 // DEPARTMENTS & SUB-DEPARTMENTS
 // ---------------------------------------------------------
 export async function getWmsDepartments(tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('departments_wms')
@@ -60,6 +67,8 @@ export async function getWmsDepartments(tenantId = DEFAULT_TENANT_ID) {
 }
 
 export async function createWmsDepartment(deptData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'settings'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const code = deptData.code || `DEPT-${deptData.name.substring(0, 4).toUpperCase()}`;
   const { data, error } = await adminClient
@@ -73,6 +82,8 @@ export async function createWmsDepartment(deptData, tenantId = DEFAULT_TENANT_ID
 }
 
 export async function createSubDepartment(subDeptData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'settings'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const code = subDeptData.code || `SUB-${subDeptData.name.substring(0, 4).toUpperCase()}`;
   const { data, error } = await adminClient
@@ -89,6 +100,8 @@ export async function createSubDepartment(subDeptData, tenantId = DEFAULT_TENANT
 // WORK LOCATIONS & PLANTS
 // ---------------------------------------------------------
 export async function getWorkLocations(tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('work_locations')
@@ -104,6 +117,8 @@ export async function getWorkLocations(tenantId = DEFAULT_TENANT_ID) {
 }
 
 export async function createWorkLocation(locationData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'settings'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const code = locationData.code || `LOC-${locationData.name.substring(0, 4).toUpperCase()}`;
   const { data, error } = await adminClient

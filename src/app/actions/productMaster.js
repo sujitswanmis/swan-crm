@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -12,6 +13,8 @@ const getAdminClient = () => {
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 
 export async function getProducts(tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('products')
@@ -27,6 +30,8 @@ export async function getProducts(tenantId = DEFAULT_TENANT_ID) {
 }
 
 export async function createProduct(productData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['party', 'mrp', 'settings'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const productCode = productData.product_code || `PRD-${Date.now().toString(36).toUpperCase()}`;
 
@@ -45,6 +50,7 @@ export async function createProduct(productData, tenantId = DEFAULT_TENANT_ID) {
 }
 
 export async function getBOM(productId) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('product_bom')
@@ -59,6 +65,7 @@ export async function getBOM(productId) {
  * Assembly-ready quantity is calculated based on the minimum available accepted quantity of mandatory components.
  */
 export async function calculateAssemblyReadyQty(productId) {
+  await requireAuthenticatedUser();
   const bom = await getBOM(productId);
   if (!bom || bom.length === 0) return 9999; // Unlimited if no BOM defined
 

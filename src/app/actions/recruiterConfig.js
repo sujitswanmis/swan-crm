@@ -3,6 +3,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const CONFIG_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'recruiter_pipeline_config.json');
 
@@ -231,10 +232,10 @@ const DEFAULT_CONFIG = {
  * 1. GET RECRUITER PIPELINE CONFIG (Tenant & Branch Wise)
  */
 export async function getRecruiterPipelineConfig(tenantId = 'TNT00002', branchName = 'All Branches') {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAuthenticatedUser();
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     let allConfigs = {};
     try {
       const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
@@ -297,8 +298,8 @@ export async function getRecruiterPipelineConfig(tenantId = 'TNT00002', branchNa
     console.error('getRecruiterPipelineConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message,
       config: DEFAULT_CONFIG
     };
@@ -309,10 +310,10 @@ export async function getRecruiterPipelineConfig(tenantId = 'TNT00002', branchNa
  * 2. SAVE RECRUITER PIPELINE CONFIG (Tenant & Branch Wise)
  */
 export async function saveRecruiterPipelineConfig(tenantId = 'TNT00002', branchName = 'All Branches', updatedConfig = {}) {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['recruiter', 'config_master', 'settings'], requireWrite: true });
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     let allConfigs = {};
     try {
       const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
@@ -354,8 +355,8 @@ export async function saveRecruiterPipelineConfig(tenantId = 'TNT00002', branchN
     console.error('saveRecruiterPipelineConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message
     };
   }
@@ -373,6 +374,7 @@ export async function calculateRecruiterStageTimeline({
   stagesConfig = DEFAULT_STAGES,
   tatMode = 'DUAL'
 }) {
+  await requireAuthenticatedUser();
   const activeStages = (stagesConfig || DEFAULT_STAGES).filter(s => s.is_enabled !== false);
   
   // Anchor date in IST
@@ -461,8 +463,9 @@ export async function calculateRecruiterStageTimeline({
  * 4. GET RECRUITER WORKLOAD LIMITS
  */
 export async function getRecruiterWorkloadLimits(tenantId = 'TNT00002') {
-  const tenantCode = normalizeTenantCode(tenantId);
   try {
+    const actor = await requireAuthenticatedUser();
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
     let allConfigs = {};
     try {
       const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
@@ -518,8 +521,9 @@ export async function getRecruiterWorkloadLimits(tenantId = 'TNT00002') {
  * 5. SAVE RECRUITER WORKLOAD LIMITS (Per-recruiter or batch)
  */
 export async function saveRecruiterWorkloadLimits(tenantId = 'TNT00002', recruiterKey, limitData = {}) {
-  const tenantCode = normalizeTenantCode(tenantId);
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['recruiter', 'config_master', 'settings'], requireWrite: true });
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
     let allConfigs = {};
     try {
       const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');

@@ -1,13 +1,22 @@
 'use server';
 
-import { createClient } from '@/utils/supabase/server';
+import { getAdminClient } from '@/utils/supabase/adminClient';
 import {
   DEFAULT_DELEGATION_PRIORITY,
   isHighDelegationPriority,
   normalizeDelegationPriority
 } from '@/config/delegationCategories';
+import { requireAuthenticatedUser } from '@/lib/serverAuthGuard';
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const safeDateParam = (val) => {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  return ISO_DATE_RE.test(trimmed) ? trimmed : null;
+};
 
 export async function getDashboardMetrics(input, dateFilter = 'Today') {
+  await requireAuthenticatedUser();
   let leadIds = [];
   let filter = dateFilter;
   let isGlobal = false;
@@ -26,7 +35,7 @@ export async function getDashboardMetrics(input, dateFilter = 'Today') {
   }
 
   try {
-    const supabase = await createClient();
+    const supabase = getAdminClient();
     
     let startDate = null;
     const now = new Date();
@@ -46,26 +55,25 @@ export async function getDashboardMetrics(input, dateFilter = 'Today') {
     let periodWaCount = 0;
     const chunkSize = 200; // Small chunk to be super safe with URL length
 
-    // Optimization: If isGlobal is set or querying across practically all leads (>1000), execute single direct queries instead of 60+ chunked loops
+    // Optimization: If isGlobal is set or querying across practically all leads (>1000), execute fast planner/indexed count queries instead of 60+ chunked loops or full-table ilike scans
     if (isGlobal || leadIds.length > 1000) {
       try {
         const { count: tCount, error: err1 } = await supabase
           .from('whatsapp_message_logs')
-          .select('*', { count: 'exact', head: true })
-          .not('status', 'ilike', 'failed%');
+          .select('id', { count: 'estimated', head: true });
         if (!err1) totalWaCount = tCount || 0;
 
         if (startDate) {
           let { count: pCount, error: err2 } = await supabase
             .from('whatsapp_message_logs')
-            .select('*', { count: 'exact', head: true })
+            .select('id', { count: 'estimated', head: true })
             .gte('sent_at', startDate)
             .not('status', 'ilike', 'failed%');
 
           if (err2 && err2.code === '42703') {
             const res = await supabase
               .from('whatsapp_message_logs')
-              .select('*', { count: 'exact', head: true })
+              .select('id', { count: 'estimated', head: true })
               .gte('created_at', startDate)
               .not('status', 'ilike', 'failed%');
             periodWaCount = res.count || 0;
@@ -140,6 +148,7 @@ export async function getUserAssignedWorkSummary({
   userCompany = null,
   adminCompanyFilter = null
 } = {}) {
+  await requireAuthenticatedUser();
   try {
     const { getDelegatedTasks, getDelegationAnalytics } = await import('@/app/actions/delegationTask');
     const { getEmployeeChecklistDashboard } = await import('@/app/actions/checklist');
@@ -288,10 +297,9 @@ export async function getUserAssignedWorkSummary({
  * Fetch Attendance + Checklist Compliance + Recruitment summaries for Dashboard
  */
 export async function getDashboardSummaries({ targetDate = null, startDate = null, endDate = null, tenantId = null, userCompany = null, branchCode = null, adminCompanyFilter = null } = {}) {
+  await requireAuthenticatedUser();
   try {
     const { getTeamAttendanceMaster } = await import('@/app/actions/attendance');
-    const { getEmployeeChecklistDashboard } = await import('@/app/actions/checklist');
-    const { createClient: createAdminClient } = await import('@/utils/supabase/server');
 
     const parsePositionWorkspace = (pos) => {
       const text = pos.jd_text || '';
@@ -308,18 +316,20 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
       return { tenant_id, tenant_code, branch_code, company, cleanJd };
     };
 
-    // IST today date
-    const istNow = new Date(new Date().toLocaleString('en-CA', { timeZone: 'Asia/Kolkata' }));
-    const todayIST = `${istNow.getFullYear()}-${String(istNow.getMonth() + 1).padStart(2, '0')}-${String(istNow.getDate()).padStart(2, '0')}`;
-    const useDate = targetDate || todayIST;
+    // IST today date (strict YYYY-MM-DD, never parsed via toLocaleString -> Date)
+    const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const safeTargetDate = safeDateParam(targetDate);
+    const safeStartDate = safeDateParam(startDate);
+    const safeEndDate = safeDateParam(endDate);
+    const useDate = safeTargetDate || todayIST;
 
     // 1. Attendance summary (today or period)
     let attendanceSummary = { totalEmployees: 0, totalPresent: 0, totalAbsent: 0, totalLate: 0, totalHalfDay: 0, totalRegularized: 0, presentPercent: 0, records: [] };
     try {
       const attRes = await getTeamAttendanceMaster({ 
         date: useDate,
-        startDate: startDate || useDate,
-        endDate: endDate || useDate
+        startDate: safeStartDate || useDate,
+        endDate: safeEndDate || useDate
       });
       if (attRes?.success && attRes.summary) {
         const s = attRes.summary;
@@ -333,7 +343,7 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
       console.warn('Attendance summary error:', e.message);
     }
 
-    const supabase = await createAdminClient();
+    const supabase = getAdminClient();
 
     // 2. Real Checklist compliance for useDate
     let checklistSummary = { totalSlots: 0, completed: 0, pending: 0, complianceRate: 0, submissionsByEmail: {}, items: [] };
@@ -367,10 +377,10 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
 
       // Calculate working days in period (excluding Sundays)
       let workingDays = 1;
-      if (startDate && endDate && startDate !== endDate) {
+      if (safeStartDate && safeEndDate && safeStartDate !== safeEndDate) {
         workingDays = 0;
-        const cur = new Date(`${startDate}T12:00:00+05:30`);
-        const end = new Date(`${endDate}T12:00:00+05:30`);
+        const cur = new Date(`${safeStartDate}T12:00:00+05:30`);
+        const end = new Date(`${safeEndDate}T12:00:00+05:30`);
         while (cur <= end) {
           if (cur.getDay() !== 0) workingDays++; // Mon-Sat
           cur.setDate(cur.getDate() + 1);
@@ -385,10 +395,10 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
         subsQuery = subsQuery.eq('tenant_id', checklistTenantId);
       }
 
-      if (startDate && endDate && startDate !== endDate) {
+      if (safeStartDate && safeEndDate && safeStartDate !== safeEndDate) {
         subsQuery = subsQuery
-          .gte('period_key', startDate)
-          .lte('period_key', `${endDate}_zz`);
+          .gte('period_key', safeStartDate)
+          .lte('period_key', `${safeEndDate}_zz`);
       } else {
         subsQuery = subsQuery.like('period_key', `${useDate}%`);
       }
@@ -628,8 +638,8 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
       const isDateInRange = (dateStr) => {
         if (!dateStr) return false;
         const d = dateStr.slice(0, 10);
-        if (startDate && endDate && startDate !== endDate) {
-          return d >= startDate && d <= endDate;
+        if (safeStartDate && safeEndDate && safeStartDate !== safeEndDate) {
+          return d >= safeStartDate && d <= safeEndDate;
         }
         return d === useDate;
       };

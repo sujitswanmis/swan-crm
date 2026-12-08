@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Shield, CheckCircle2, Search, Plus, Loader2, Edit3, Trash2 } from 'lucide-react';
+import { Shield, CheckCircle2, Search, Plus, Loader2, Edit3, Trash2, X, Users, Lock, Sparkles, KeyRound } from 'lucide-react';
 import { ROLE_PRESETS } from '../utils/rolePresets';
 import { isMasterAdmin as checkIsMasterAdmin } from '../utils/userManagementUtils';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
@@ -32,6 +32,7 @@ export default function RolesPermissionsTab({
 
   const defaultPresetKey = isMasterAdmin ? 'master_admin' : 'admin';
   const [selectedPresetKey, setSelectedPresetKey] = useState(activeRoleKey || defaultPresetKey);
+  const [roleSearchQuery, setRoleSearchQuery] = useState('');
   const [searchUserQuery, setSearchUserQuery] = useState('');
   const [activeRightTab, setActiveRightTab] = useState('capabilities');
 
@@ -182,6 +183,15 @@ export default function RolesPermissionsTab({
     return list;
   }, [users, searchUserQuery]);
 
+  const filteredRoleProfiles = useMemo(() => {
+    const q = roleSearchQuery.trim().toLowerCase();
+    if (!q) return roleProfiles;
+    return roleProfiles.filter(p =>
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.description || '').toLowerCase().includes(q)
+    );
+  }, [roleProfiles, roleSearchQuery]);
+
   // Separate modules vs global powers for clean capabilities display
   const { moduleEntries, powerEntries } = useMemo(() => {
     const data = currentPreset?.presetData || {};
@@ -199,343 +209,221 @@ export default function RolesPermissionsTab({
     return { moduleEntries: modules, powerEntries: powers };
   }, [currentPreset]);
 
+  const totalInternalStaff = useMemo(
+    () => (users || []).filter(u => u.role !== 'customer').length,
+    [users]
+  );
+
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.65rem',
-      width: '100%',
-      height: 'calc(100vh - 195px)',
-      minHeight: '520px',
-      boxSizing: 'border-box'
-    }}>
+    <div className="flex flex-col gap-2.5 w-full lg:h-[calc(100vh-145px)] min-h-[520px]">
       {/* Sleek Compact Header */}
-      <div style={{
-        padding: '0.55rem 1rem',
-        borderRadius: '10px',
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.6rem',
-        flexShrink: 0
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-          <div style={{
-            width: '30px',
-            height: '30px',
-            borderRadius: '8px',
-            background: 'linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#7c3aed',
-            flexShrink: 0
-          }}>
+      <div className="px-3.5 py-2 rounded-xl bg-surface border border-line shadow-xs flex justify-between items-center flex-wrap gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
             <Shield size={16} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              Role-Based Access Control (RBAC)
-              <span style={{
-                fontSize: '0.7rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary)',
-                backgroundColor: 'var(--bg-primary, #f1f5f9)',
-                padding: '0.08rem 0.45rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)'
-              }}>
-                {roleProfiles.length} Roles
-              </span>
-            </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              Standardize security & operational permissions across teams.
-            </div>
-          </div>
+          <span className="text-[14px] font-bold text-ink">Role-Based Access Control (RBAC)</span>
+          <span className="text-[11px] font-semibold text-ink bg-canvas px-2 py-0.5 rounded-full border border-line tabular-nums">
+            {roleProfiles.length} Roles
+          </span>
+          <span className="text-[11px] font-semibold text-muted bg-canvas px-2 py-0.5 rounded-full border border-line tabular-nums inline-flex items-center gap-1">
+            <Users size={11} />
+            {totalInternalStaff} Staff Assigned
+          </span>
         </div>
 
         {canManageRoles && (
           <button
             type="button"
+            data-flat="true"
             onClick={onAddRole}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.4rem 0.8rem',
-              borderRadius: '7px',
-              border: 0,
-              background: 'var(--primary-color, #2563eb)',
-              color: '#fff',
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(37, 99, 235, 0.2)'
-            }}
+            style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border-0 bg-accent hover:opacity-95 text-white text-[12px] font-semibold cursor-pointer shadow-xs transition shrink-0"
           >
-            <Plus size={14} /> Add Custom Role
+            <Plus size={14} /> <span>Add Custom Role</span>
           </button>
         )}
       </div>
 
-      {rolesLoading && <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontSize: '0.76rem', color: 'var(--text-secondary)', flexShrink: 0 }}><Loader2 size={13} className="animate-spin" /> Loading saved roles...</div>}
-      {rolesError && <div role="alert" style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', background: '#fffbeb', color: '#92400e', fontSize: '0.76rem', flexShrink: 0 }}>{rolesError}</div>}
+      {rolesLoading && (
+        <div className="flex gap-1.5 items-center text-xs text-muted shrink-0 px-1">
+          <Loader2 size={13} className="animate-spin text-accent" />
+          <span>Loading saved roles...</span>
+        </div>
+      )}
+      {rolesError && (
+        <div role="alert" className="px-3.5 py-2 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-700 text-xs font-medium shrink-0">
+          {rolesError}
+        </div>
+      )}
 
       {/* Save Success Banner */}
       {saveBanner && (
-        <div style={{
-          padding: '0.55rem 0.9rem',
-          borderRadius: '8px',
-          backgroundColor: '#ecfdf5',
-          border: '1px solid #a7f3d0',
-          color: '#065f46',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.6rem',
-          fontSize: '0.8rem',
-          fontWeight: 600,
-          boxShadow: '0 1px 4px rgba(16, 185, 129, 0.08)',
-          flexShrink: 0
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <CheckCircle2 size={16} style={{ color: '#059669', flexShrink: 0 }} />
+        <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 flex items-center justify-between gap-2.5 text-[12.5px] font-semibold shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 size={16} className="shrink-0" />
             <span>{saveBanner}</span>
           </div>
           <button
             type="button"
+            data-flat="true"
             onClick={onDismissBanner}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#059669',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              padding: '0.15rem 0.4rem',
-              borderRadius: '4px'
-            }}
+            aria-label="Dismiss notice"
+            className="inline-flex items-center gap-1 bg-transparent border-0 cursor-pointer text-emerald-600 hover:opacity-75 text-xs font-bold px-1.5 py-0.5 rounded shrink-0"
           >
-            ✕ Dismiss
+            <X size={14} />
+            <span>Dismiss</span>
           </button>
         </div>
       )}
 
-      {/* Grid: Left Column (Role Profiles List) & Right Column (Profile Inspector) */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '310px minmax(0, 1fr)',
-        gap: '0.75rem',
-        flex: 1,
-        minHeight: 0,
-        boxSizing: 'border-box'
-      }}>
+      {/* Responsive Master-Detail RBAC Studio */}
+      <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)] gap-3 flex-1 min-h-0">
         {/* Left Column: Role Profiles List */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          minHeight: 0,
-          background: 'var(--bg-surface)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light)',
-          padding: '0.65rem',
-          boxSizing: 'border-box'
-        }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '0.5rem',
-            paddingBottom: '0.45rem',
-            borderBottom: '1px solid var(--border-light)',
-            flexShrink: 0
-          }}>
-            <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Role Templates ({roleProfiles.length})
-            </span>
+        <div className="flex flex-col min-h-0 max-h-[380px] lg:max-h-none bg-surface rounded-xl border border-line shadow-xs overflow-hidden">
+          <div className="px-3 py-2.5 border-b border-line bg-canvas/40 flex flex-col gap-2 shrink-0">
+            <div className="flex justify-between items-center">
+              <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
+                Role Templates ({filteredRoleProfiles.length})
+              </span>
+            </div>
+            <div className="relative">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+              <input
+                type="text"
+                value={roleSearchQuery}
+                onChange={e => setRoleSearchQuery(e.target.value)}
+                placeholder="Search roles..."
+                className="w-full h-8 py-0 rounded-lg border border-line bg-surface pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
+              />
+              {roleSearchQuery && (
+                <button
+                  type="button"
+                  data-flat="true"
+                  onClick={() => setRoleSearchQuery('')}
+                  aria-label="Clear role search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 p-0 text-muted hover:text-ink cursor-pointer flex items-center"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
           </div>
 
-          <div style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.4rem',
-            paddingRight: '3px'
-          }}>
-            {roleProfiles.map(preset => {
+          <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-1.5">
+            {filteredRoleProfiles.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted">No roles match your search.</div>
+            ) : filteredRoleProfiles.map(preset => {
               const isSelected = selectedPresetKey === preset.key;
               const count = roleStats[preset.key] || 0;
 
               return (
-                <div
+                <button
                   key={preset.key}
+                  type="button"
+                  data-flat="true"
                   onClick={() => {
                     setSelectedPresetKey(preset.key);
                     onSelectRoleKey(preset.key);
                     if (saveBanner) onDismissBanner();
                   }}
-                  style={{
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    backgroundColor: isSelected ? 'var(--bg-primary, #f8fafc)' : 'transparent',
-                    border: isSelected ? `2px solid ${preset.color}` : '1px solid var(--border-light)',
-                    cursor: 'pointer',
-                    boxShadow: isSelected ? '0 2px 6px rgba(0, 0, 0, 0.05)' : 'none',
-                    transition: 'all 0.12s ease'
-                  }}
+                  className={`w-full text-left px-3 py-2 rounded-xl border cursor-pointer transition-all relative ${
+                    isSelected
+                      ? 'border-accent bg-accent/8 shadow-xs'
+                      : 'border-line/70 bg-transparent hover:border-line-strong hover:bg-canvas/70'
+                  }`}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.15rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: preset.color, flexShrink: 0 }} />
-                      <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {isSelected && (
+                    <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-accent" />
+                  )}
+                  <div className="flex justify-between items-center gap-2 mb-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: preset.color }}
+                      />
+                      <span className="font-bold text-[12.5px] text-ink truncate">
                         {preset.name}
                       </span>
                       {preset.isSystemProtected || preset.key === 'admin' || preset.key === 'master_admin' ? (
-                        <span style={{
-                          fontSize: '0.62rem',
-                          fontWeight: 700,
-                          padding: '0.06rem 0.35rem',
-                          borderRadius: '5px',
-                          backgroundColor: '#f1f5f9',
-                          color: '#475569',
-                          border: '1px solid #cbd5e1',
-                          flexShrink: 0
-                        }}>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-line bg-canvas text-muted shrink-0">
+                          <Lock size={9} />
                           Protected
                         </span>
                       ) : preset.isOverride ? (
-                        <span style={{
-                          fontSize: '0.62rem',
-                          fontWeight: 700,
-                          padding: '0.06rem 0.35rem',
-                          borderRadius: '5px',
-                          backgroundColor: '#ede9fe',
-                          color: '#6d28d9',
-                          border: '1px solid #ddd6fe',
-                          flexShrink: 0
-                        }}>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-violet-500/25 bg-violet-500/10 text-violet-600 shrink-0">
+                          <Sparkles size={9} />
                           Customized
                         </span>
                       ) : preset.custom ? (
-                        <span style={{
-                          fontSize: '0.62rem',
-                          fontWeight: 700,
-                          padding: '0.06rem 0.35rem',
-                          borderRadius: '5px',
-                          backgroundColor: '#f1f5f9',
-                          color: '#475569',
-                          border: '1px solid #cbd5e1',
-                          flexShrink: 0
-                        }}>
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-accent/25 bg-accent/10 text-accent shrink-0">
                           Custom
                         </span>
                       ) : null}
                     </div>
-                    <span style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      padding: '0.1rem 0.4rem',
-                      borderRadius: '10px',
-                      backgroundColor: preset.badgeBg,
-                      color: preset.color,
-                      border: `1px solid ${preset.badgeBorder}`,
-                      flexShrink: 0
-                    }}>
+                    <span
+                      className="text-[11px] font-bold px-1.5 py-0.5 rounded-full shrink-0 tabular-nums border"
+                      style={{
+                        backgroundColor: 'rgba(148, 163, 184, 0.10)',
+                        color: preset.color || 'var(--accent-color)',
+                        borderColor: 'var(--border-light)'
+                      }}
+                    >
                       {count}
                     </span>
                   </div>
-                  <p style={{
-                    margin: 0,
-                    fontSize: '0.72rem',
-                    color: 'var(--text-secondary)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}>
+                  <p className="m-0 text-[11px] text-muted truncate">
                     {preset.description}
                   </p>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
 
         {/* Right Column: Selected Role Capabilities & Assigned Staff */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          minHeight: 0,
-          background: 'var(--bg-surface)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light)',
-          padding: '0.85rem 1rem',
-          boxSizing: 'border-box'
-        }}>
-          {/* Header Row */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '0.65rem',
-            borderBottom: '1px solid var(--border-light)',
-            paddingBottom: '0.55rem',
-            flexShrink: 0
-          }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="flex flex-col min-h-0 bg-surface rounded-xl border border-line shadow-xs overflow-hidden">
+          {/* Role Hero Header */}
+          <div className="px-4 py-3 border-b border-line bg-canvas/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: currentPreset.color }}
+                />
+                <h4 className="m-0 text-[15px] font-bold text-ink">
                   {currentPreset.name}
                 </h4>
-                <span style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  padding: '0.12rem 0.5rem',
-                  borderRadius: '10px',
-                  backgroundColor: currentPreset.badgeBg,
-                  color: currentPreset.color,
-                  border: `1px solid ${currentPreset.badgeBorder}`
-                }}>
+                <span
+                  className="text-[11px] font-bold px-2 py-0.5 rounded-full border"
+                  style={{
+                    backgroundColor: 'rgba(148, 163, 184, 0.10)',
+                    color: currentPreset.color || 'var(--accent-color)',
+                    borderColor: 'var(--border-light)'
+                  }}
+                >
                   {currentPreset.isSystemProtected || currentPreset.key === 'admin' || currentPreset.key === 'master_admin'
                     ? 'Protected System Role'
-                    : currentPreset.isOverride 
-                      ? 'Customized Preset' 
-                      : currentPreset.custom 
-                        ? 'Custom Role' 
+                    : currentPreset.isOverride
+                      ? 'Customized Preset'
+                      : currentPreset.custom
+                        ? 'Custom Role'
                         : 'Default Preset'}
                 </span>
               </div>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+              <p className="m-0 mt-0.5 text-[12px] text-muted">
                 {currentPreset.description}
-              </span>
+              </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
               {canManageRoles && !currentPreset.isSystemProtected && currentPreset.key !== 'master_admin' && currentPreset.key !== 'admin' && currentPreset.originalKey !== 'admin' && (
                 <button
                   type="button"
+                  data-flat="true"
                   onClick={() => onEditRole(currentPreset)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    padding: '0.3rem 0.65rem',
-                    borderRadius: '6px',
-                    border: '1px solid #c7d2fe',
-                    backgroundColor: '#eef2ff',
-                    color: '#4338ca',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'all 0.12s ease'
-                  }}
-                  title="Edit Role Name, Description & Permissions"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 text-[12px] font-semibold cursor-pointer transition"
+                  title="Edit Role Name, Description &amp; Permissions"
                 >
                   <Edit3 size={13} />
                   <span>Edit Role</span>
@@ -544,45 +432,21 @@ export default function RolesPermissionsTab({
               {canManageRoles && currentPreset.isOverride && (
                 <button
                   type="button"
+                  data-flat="true"
                   onClick={() => onDeleteRole(currentPreset)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    padding: '0.3rem 0.55rem',
-                    borderRadius: '6px',
-                    border: '1px solid #fed7aa',
-                    backgroundColor: '#fff7ed',
-                    color: '#c2410c',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'all 0.12s ease'
-                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/12 text-amber-600 hover:bg-amber-500/20 text-[12px] font-semibold cursor-pointer transition"
                   title="Reset role overrides back to factory default"
                 >
                   <Trash2 size={13} />
-                  <span>Reset to Default</span>
+                  <span>Reset Default</span>
                 </button>
               )}
               {canManageRoles && currentPreset.custom && !currentPreset.isOverride && (
                 <button
                   type="button"
+                  data-flat="true"
                   onClick={() => onDeleteRole(currentPreset)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    padding: '0.3rem 0.55rem',
-                    borderRadius: '6px',
-                    border: '1px solid #fecaca',
-                    backgroundColor: '#fef2f2',
-                    color: '#dc2626',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'all 0.12s ease'
-                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/12 text-rose-600 hover:bg-rose-500/20 text-[12px] font-semibold cursor-pointer transition"
                   title="Delete Custom Role Template"
                 >
                   <Trash2 size={13} />
@@ -592,77 +456,64 @@ export default function RolesPermissionsTab({
             </div>
           </div>
 
-          {/* Sub-tab Switch: Role Capabilities vs Assigned Staff */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.65rem', flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={() => setActiveRightTab('capabilities')}
-              style={{
-                padding: '0.3rem 0.8rem',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: activeRightTab === 'capabilities' ? 'var(--primary-color, #2563eb)' : 'var(--bg-primary, #f1f5f9)',
-                color: activeRightTab === 'capabilities' ? '#ffffff' : 'var(--text-secondary)',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-            >
-              Role Capabilities
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveRightTab('staff')}
-              style={{
-                padding: '0.3rem 0.8rem',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: activeRightTab === 'staff' ? 'var(--primary-color, #2563eb)' : 'var(--bg-primary, #f1f5f9)',
-                color: activeRightTab === 'staff' ? '#ffffff' : 'var(--text-secondary)',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem'
-              }}
-            >
-              <span>Staff Members</span>
-              <span style={{
-                fontSize: '0.66rem',
-                padding: '0.04rem 0.35rem',
-                borderRadius: '8px',
-                backgroundColor: activeRightTab === 'staff' ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #e2e8f0)',
-                color: activeRightTab === 'staff' ? '#fff' : 'var(--text-primary)'
-              }}>
-                {roleStats[currentPreset.key] || 0}
-              </span>
-            </button>
+          {/* Sub-tab Segmented Bar */}
+          <div className="px-4 pt-2.5 pb-1.5 shrink-0">
+            <div className="inline-flex items-center gap-1 bg-canvas p-1 rounded-xl border border-line">
+              <button
+                type="button"
+                data-flat="true"
+                onClick={() => setActiveRightTab('capabilities')}
+                style={activeRightTab === 'capabilities' ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-[12px] cursor-pointer transition ${
+                  activeRightTab === 'capabilities'
+                    ? 'border-accent bg-accent text-white font-semibold shadow-xs'
+                    : 'border-transparent bg-transparent text-muted hover:text-ink font-medium'
+                }`}
+              >
+                <KeyRound size={13} />
+                <span>Role Capabilities</span>
+              </button>
+              <button
+                type="button"
+                data-flat="true"
+                onClick={() => setActiveRightTab('staff')}
+                style={activeRightTab === 'staff' ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-[12px] cursor-pointer transition ${
+                  activeRightTab === 'staff'
+                    ? 'border-accent bg-accent text-white font-semibold shadow-xs'
+                    : 'border-transparent bg-transparent text-muted hover:text-ink font-medium'
+                }`}
+              >
+                <Users size={13} />
+                <span>Staff Members</span>
+                <span className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+                  activeRightTab === 'staff'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-surface text-ink border border-line'
+                }`}>
+                  {roleStats[currentPreset.key] || 0}
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Tab 1: Capabilities Overview */}
           {activeRightTab === 'capabilities' && (
-            <div style={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              paddingRight: '3px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.85rem'
-            }}>
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 pt-1 flex flex-col gap-4">
               {/* Modules & Subpages Section */}
               <div>
-                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <span>Modules & Pages Access</span>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>({moduleEntries.length} enabled)</span>
+                <div className="text-[12px] font-bold text-ink mb-2 flex items-center gap-2">
+                  <span>Modules &amp; Pages Access</span>
+                  <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-500/12 border border-emerald-500/25 px-2 py-0.5 rounded-full tabular-nums">
+                    {moduleEntries.length} enabled
+                  </span>
                 </div>
                 {moduleEntries.length === 0 ? (
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontStyle: 'italic', padding: '0.4rem' }}>
+                  <div className="text-xs text-muted italic p-3 rounded-xl border border-line bg-canvas/50">
                     No specific modules enabled for this role.
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '0.45rem' }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
                     {moduleEntries.map(([key, val]) => {
                       const modConfig = MODULES_CONFIG.find(m => m.id === key);
                       const modLabel = modConfig?.label || key.replace(/_/g, ' ');
@@ -678,25 +529,27 @@ export default function RolesPermissionsTab({
                       return (
                         <div
                           key={key}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.15rem',
-                            fontSize: '0.74rem',
-                            color: '#059669',
-                            backgroundColor: 'var(--bg-primary, #f8fafc)',
-                            padding: '0.35rem 0.55rem',
-                            borderRadius: '7px',
-                            border: '1px solid var(--border-light)'
-                          }}
+                          className="flex flex-col gap-1.5 rounded-xl border border-line bg-canvas/50 p-2.5 hover:border-accent/30 transition"
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <CheckCircle2 size={13} style={{ color: '#10b981', flexShrink: 0 }} />
-                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{modLabel}</span>
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                            <span className="font-semibold text-[12.5px] text-ink truncate">{modLabel}</span>
                           </div>
                           {activeSubs.length > 0 && (
-                            <div style={{ paddingLeft: '1.15rem', fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
-                              {activeSubs.slice(0, 3).join(', ')}{activeSubs.length > 3 ? ` +${activeSubs.length - 3} more` : ''}
+                            <div className="pl-5.5 flex flex-wrap gap-1">
+                              {activeSubs.slice(0, 3).map((subLabel, sIdx) => (
+                                <span
+                                  key={sIdx}
+                                  className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted leading-tight"
+                                >
+                                  {subLabel}
+                                </span>
+                              ))}
+                              {activeSubs.length > 3 && (
+                                <span className="rounded-md border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-accent leading-tight tabular-nums">
+                                  +{activeSubs.length - 3} more
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>
@@ -708,28 +561,24 @@ export default function RolesPermissionsTab({
 
               {/* Operational Powers Section */}
               <div>
-                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="text-[12px] font-bold text-ink mb-2 flex items-center gap-2">
                   <span>Operational Privileges</span>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>({powerEntries.filter(([, val]) => Boolean(val)).length} active)</span>
+                  <span className="text-[11px] font-semibold text-muted bg-canvas border border-line px-2 py-0.5 rounded-full tabular-nums">
+                    {powerEntries.filter(([, val]) => Boolean(val)).length} active
+                  </span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '0.35rem' }}>
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-1.5">
                   {powerEntries.map(([key, val]) => (
                     <div
                       key={key}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        fontSize: '0.72rem',
-                        color: val ? '#059669' : '#94a3b8',
-                        padding: '0.25rem 0.5rem',
-                        backgroundColor: 'var(--bg-primary, #f8fafc)',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)'
-                      }}
+                      className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-medium ${
+                        val
+                          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600'
+                          : 'border-line bg-canvas/60 text-muted opacity-65'
+                      }`}
                     >
-                      <CheckCircle2 size={13} style={{ color: val ? '#10b981' : '#cbd5e1', flexShrink: 0 }} />
-                      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <CheckCircle2 size={13} className={`shrink-0 ${val ? 'text-emerald-600' : 'text-muted'}`} />
+                      <span className="truncate capitalize">
                         {key.replace(/_/g, ' ')}
                       </span>
                     </div>
@@ -741,109 +590,90 @@ export default function RolesPermissionsTab({
 
           {/* Tab 2: Assigned Staff Members */}
           {activeRightTab === 'staff' && (
-            <div style={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              paddingRight: '3px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.65rem'
-            }}>
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 pt-1 flex flex-col gap-2.5">
               {/* Search Staff */}
-              <div style={{ position: 'relative', flexShrink: 0 }}>
-                <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+              <div className="relative shrink-0">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   value={searchUserQuery}
                   onChange={e => setSearchUserQuery(e.target.value)}
                   placeholder="Search staff members to customize permissions..."
-                  style={{
-                    width: '100%',
-                    padding: '0.38rem 0.75rem 0.38rem 1.9rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-primary, #f8fafc)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.76rem',
-                    boxSizing: 'border-box'
-                  }}
+                  className="w-full h-8 py-0 rounded-lg border border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
                 />
+                {searchUserQuery && (
+                  <button
+                    type="button"
+                    data-flat="true"
+                    onClick={() => setSearchUserQuery('')}
+                    aria-label="Clear staff search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-0 p-0 text-muted hover:text-ink cursor-pointer flex items-center"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
               </div>
 
               {/* Staff List */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              <div className="flex flex-col gap-1.5">
                 {filteredUsers.length === 0 ? (
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', padding: '0.75rem', textAlign: 'center' }}>
+                  <div className="text-xs text-muted py-8 text-center rounded-xl border border-line bg-canvas/40">
                     No staff members match your search.
                   </div>
                 ) : (
-                  filteredUsers.map(u => (
-                    <div
-                      key={u.user_id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '0.4rem 0.65rem',
-                        borderRadius: '7px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-primary, #f8fafc)',
-                        fontSize: '0.76rem'
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {u.emp_name || u.email}
+                  filteredUsers.map(u => {
+                    const nameStr = u.emp_name || u.email || 'User';
+                    const words = nameStr.replace(/[^a-zA-Z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean);
+                    const ini = (words.length >= 2 ? words[0][0] + words[1][0] : (words[0]?.slice(0, 2) || 'U')).toUpperCase();
+                    return (
+                      <div
+                        key={u.user_id}
+                        className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border border-line bg-canvas/50 hover:border-line-strong transition"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-lg bg-accent/12 text-accent text-[11px] font-bold flex items-center justify-center shrink-0">
+                            {ini}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[12.5px] text-ink truncate">
+                              {nameStr}
+                            </div>
+                            <div className="text-[11px] text-muted truncate">
+                              {u.emp_designation || u.emp_department || 'Staff'}
+                              {u.module_access?.role_template_name ? ` • Role: ${u.module_access.role_template_name}` : ''}
+                            </div>
+                          </div>
                         </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
-                          {u.emp_designation || u.emp_department || 'Staff'}
-                          {u.module_access?.role_template_name ? ` • Role: ${u.module_access.role_template_name}` : ''}
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
-                        {currentPreset.custom && canManageRoles && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {currentPreset.custom && canManageRoles && (
+                            <button
+                              type="button"
+                              data-flat="true"
+                              onClick={() => onAssignRoleToUser(u, currentPreset)}
+                              disabled={assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u)}
+                              style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
+                              className={`px-2.5 py-1 rounded-lg border-0 bg-accent text-white text-[11px] font-semibold transition ${
+                                (assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u))
+                                  ? 'cursor-not-allowed opacity-45'
+                                  : 'cursor-pointer hover:opacity-95'
+                              }`}
+                            >
+                              {assigningRoleUserId === u.user_id ? 'Assigning...' : 'Assign Role'}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => onAssignRoleToUser(u, currentPreset)}
-                            disabled={assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u)}
-                            style={{
-                              padding: '0.2rem 0.55rem',
-                              borderRadius: '5px',
-                              border: 0,
-                              backgroundColor: '#4f46e5',
-                              color: '#fff',
-                              fontWeight: 600,
-                              fontSize: '0.7rem',
-                              cursor: (assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u)) ? 'not-allowed' : 'pointer',
-                              opacity: (assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u)) ? 0.5 : 1
-                            }}
+                            data-flat="true"
+                            onClick={() => onManagePermissions(u)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-violet-500/25 bg-violet-500/10 text-violet-600 hover:bg-violet-500/15 text-[11px] font-semibold cursor-pointer transition"
                           >
-                            {assigningRoleUserId === u.user_id ? 'Assigning...' : 'Assign Role'}
+                            <Shield size={11} />
+                            <span>Edit Matrix</span>
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onManagePermissions(u)}
-                          style={{
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: '5px',
-                            border: '1px solid #ddd6fe',
-                            backgroundColor: '#f5f3ff',
-                            color: '#7c3aed',
-                            fontWeight: 600,
-                            fontSize: '0.7rem',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.25rem'
-                          }}
-                        >
-                          <Shield size={11} /> Edit Matrix
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>

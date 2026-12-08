@@ -2,7 +2,7 @@ import MobileTableView from '@/components/common/MobileTableView';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
-import { Bot, Save, Users, Zap, AlertTriangle, CheckCircle2, Edit2, X, FileText, Trash2, Loader2, ChevronDown, Search, Plus, Sparkles, Check, Key, Eye, EyeOff, ShieldCheck, RefreshCw, BarChart3, Shield } from 'lucide-react';
+import { Bot, Save, Users, Zap, AlertTriangle, CheckCircle2, Edit2, X, FileText, Trash2, Loader2, ChevronDown, Search, Plus, Sparkles, Check, Key, Eye, EyeOff, ShieldCheck, RefreshCw, BarChart3, Shield, Building2 } from 'lucide-react';
 import { PremiumProgressLoader } from '../PremiumProgressLoader';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import { getTenantAiConfig, saveTenantAiConfig, testAiProviderKey } from '@/app/actions/aiConfig';
@@ -468,30 +468,20 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
   }
 
   return (
-    <div style={{ width: '100%' }}>
-      <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'var(--accent-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
+    <div className="w-full">
+      <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div style={{ background: 'var(--accent-color)' }} className="w-12 h-12 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0">
             <Bot size={24} />
           </div>
-          <div>
-            <h2 style={{ color: 'var(--text-primary)', margin: 0 }}>AI Admin Dashboard</h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
-              <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.9rem' }}>Monitor and manage AI token usage, model access & API keys</p>
+          <div className="min-w-0">
+            <h2 className="text-ink text-xl font-bold m-0 truncate">AI Admin Dashboard</h2>
+            <div className="flex items-center gap-2.5 mt-1 flex-wrap">
+              <p className="text-muted m-0 text-sm">Monitor and manage AI token usage, model access &amp; API keys</p>
               {effectiveWorkspace && (
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.2rem 0.6rem',
-                  borderRadius: '12px',
-                  background: 'rgba(37, 99, 235, 0.08)',
-                  color: 'var(--accent-color)',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  border: '1px solid rgba(37, 99, 235, 0.2)'
-                }}>
-                  🏢 Workspace: {effectiveWorkspace}
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/10 text-accent text-xs font-semibold border border-blue-500/20">
+                  <Building2 size={13} className="shrink-0" />
+                  <span>Workspace: {effectiveWorkspace}</span>
                 </span>
               )}
             </div>
@@ -499,24 +489,17 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
         </div>
 
         {/* Live Sync Status Badge */}
-        <div style={{ 
-          display: 'inline-flex', 
-          alignItems: 'center', 
-          gap: '0.5rem', 
-          padding: '0.4rem 0.8rem', 
-          borderRadius: '20px', 
-          background: liveSynced ? '#ecfdf5' : '#fef3c7', 
-          border: `1px solid ${liveSynced ? '#a7f3d0' : '#fde68a'}`,
-          fontSize: '0.8rem',
-          fontWeight: 600,
-          color: liveSynced ? '#047857' : '#b45309'
-        }}>
-          <Sparkles size={14} />
-          {liveSynced ? `Auto-Synced with OpenAI (${availableModels.length} models)` : `Loaded Models (${availableModels.length})`}
+        <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold tabular-nums ${
+          liveSynced
+            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+            : 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+        }`}>
+          <Sparkles size={14} className="shrink-0" />
+          <span>{liveSynced ? `Auto-Synced with OpenAI (${availableModels.length} models)` : `Loaded Models (${availableModels.length})`}</span>
         </div>
       </div>
 
-      <div role="tablist" aria-label="AI admin sections" onKeyDown={handleSectionKeyDown} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)' }}>
+      <div role="tablist" aria-label="AI admin sections" onKeyDown={handleSectionKeyDown} className="flex items-center gap-1.5 mb-5 border-b border-line overflow-x-auto">
         {visibleTabs.map(({ id, label, Icon }) => {
           const selected = activeSection === id;
           return (
@@ -531,16 +514,14 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
               tabIndex={selected ? 0 : -1}
               onClick={() => switchSection(id)}
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
-                padding: '0.7rem 1rem', border: 'none',
-                borderBottom: selected ? '3px solid var(--accent-color)' : '3px solid transparent',
-                background: selected ? 'var(--bg-surface)' : 'transparent',
-                color: selected ? 'var(--accent-color)' : 'var(--text-secondary)',
-                fontSize: '0.9rem', fontWeight: selected ? 700 : 600,
-                cursor: 'pointer', borderRadius: '8px 8px 0 0'
+                borderBottomColor: selected ? 'var(--accent-color)' : 'transparent',
+                color: selected ? 'var(--accent-color)' : 'var(--text-secondary)'
               }}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 border-b-[3px] text-sm cursor-pointer rounded-t-lg whitespace-nowrap transition shrink-0 ${
+                selected ? 'bg-surface font-bold' : 'bg-transparent font-semibold hover:bg-surface/60'
+              }`}
             >
-              <Icon size={17} aria-hidden="true" /> {label}
+              <Icon size={17} aria-hidden="true" /> <span>{label}</span>
             </button>
           );
         })}
@@ -548,12 +529,12 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
       {/* Access Denied Card if current tab is not allowed */}
       {!visibleTabs.some(vt => vt.id === activeSection) && (
-        <div style={{ textAlign: 'center', padding: '3.5rem 1.5rem', background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', margin: '2rem 0' }}>
-          <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem' }}>
+        <div className="text-center py-14 px-6 bg-surface rounded-xl border border-line my-8">
+          <div className="w-14 h-14 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-5">
             <Shield size={28} />
           </div>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Access Restricted</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', maxWidth: '420px', margin: '0 auto' }}>
+          <h3 className="text-lg font-bold m-0 mb-2 text-ink">Access Restricted</h3>
+          <p className="text-muted text-sm max-w-[420px] mx-auto m-0">
             You do not have permission to view this section of AI Admin. Please contact your administrator.
           </p>
         </div>

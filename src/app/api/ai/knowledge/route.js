@@ -1,15 +1,57 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import * as cheerio from 'cheerio';
+import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
+import {
+  requireAuthenticatedUser,
+  requireAdminUser,
+  assertSafePublicUrl,
+  isSwanTenantOrCompany,
+  authErrorResponse,
+} from '@/lib/serverAuthGuard';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-import * as cheerio from 'cheerio';
+const SWAN_DOC_IDS = [
+  '00000000-0000-0000-0000-000000000001',
+  'tnt00002',
+  'swan',
+  'nsmlr',
+  'nstlp',
+  'nstl',
+  'nse',
+  'nse-1',
+  'nse-2',
+  'nse-6',
+  'nscpl',
+  'nsacpl',
+];
+
+function isDocOwnedByActor(rawTitle, actor) {
+  if (actor.isMaster) return true;
+  const tenantMatch = String(rawTitle || '').match(/^\[tenant:([^\]]+)\]/);
+  const actorIsSwan = isSwanTenantOrCompany(actor.tenantId, actor.company);
+  if (!tenantMatch) {
+    return actorIsSwan;
+  }
+  const docTenantLower = tenantMatch[1].toLowerCase().trim();
+  if (actorIsSwan) {
+    return SWAN_DOC_IDS.some((id) => docTenantLower.includes(id));
+  }
+  const tLower = String(actor.tenantId || '').toLowerCase().trim();
+  const cLower = String(actor.company || '').toLowerCase().trim();
+  return docTenantLower === tLower || (cLower && docTenantLower === cLower);
+}
 
 export async function POST(req) {
   try {
+    const actor = await requireAdminUser({
+      allowModuleKeys: ['aiknowledgebase', 'aiadmin'],
+      requireWrite: true,
+    });
     const formData = await req.formData();
     const title = formData.get('title');
     const type = formData.get('type') || 'text';
@@ -27,7 +69,11 @@ export async function POST(req) {
       const url = formData.get('url');
       if (!url) return NextResponse.json({ error: 'URL is required' }, { status: 400 });
       try {
-        const response = await fetch(url);
+        const safeUrl = await assertSafePublicUrl(url);
+        const response = await fetch(safeUrl, {
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000),
+        });
         const html = await response.text();
         const $ = cheerio.load(html);
         // Remove scripts and styles
@@ -67,14 +113,14 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
     }
 
-    const tenantId = formData.get('tenantId') || formData.get('company') || '';
+    const reqTenantId = formData.get('tenantId') || formData.get('company') || '';
+    const tenantId = actor.isMaster ? reqTenantId : (actor.tenantId || actor.company || '');
     const branch = formData.get('branch') || '';
 
     // 1. Generate Embeddings using OpenAI
     let apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey && tenantId) {
       try {
-        const { getRawTenantAiConfig } = require('@/app/actions/aiConfig');
         const rawConfig = await getRawTenantAiConfig(tenantId);
         if (rawConfig?.openai?.api_key) {
           apiKey = rawConfig.openai.api_key;
@@ -139,6 +185,7 @@ export async function POST(req) {
     });
 
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Knowledge Base Error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -146,9 +193,10 @@ export async function POST(req) {
 
 export async function GET(req) {
   try {
+    const actor = await requireAuthenticatedUser();
     const { searchParams } = new URL(req.url);
-    const reqTenantId = searchParams.get('tenantId') || '';
-    const reqCompany = searchParams.get('company') || '';
+    const reqTenantId = actor.isMaster ? (searchParams.get('tenantId') || '') : (actor.tenantId || '');
+    const reqCompany = actor.isMaster ? (searchParams.get('company') || '') : (actor.company || '');
     const rawFilter = reqTenantId || reqCompany || '';
 
     const { data, error } = await supabase
@@ -256,22 +304,40 @@ export async function GET(req) {
 
     return NextResponse.json({ documents: finalDocuments });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
 export async function DELETE(req) {
   try {
+    const actor = await requireAdminUser({
+      allowModuleKeys: ['aiknowledgebase', 'aiadmin'],
+      requireWrite: true,
+    });
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
-    
+
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
-    
+
+    if (!actor.isMaster) {
+      const { data: docRow } = await supabase
+        .from('company_documents')
+        .select('id, title')
+        .eq('id', id)
+        .maybeSingle();
+      if (!docRow) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
+      if (!isDocOwnedByActor(docRow.title, actor)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
+
     const { error } = await supabase.from('company_documents').delete().eq('id', id);
     if (error) throw error;
-    
+
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

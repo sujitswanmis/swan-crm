@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
 import { aiReadiness } from '@/lib/aiCallCenter';
+import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
+
+const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 
 export async function GET() {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
 
     const adminClient = require('@supabase/supabase-js').createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -24,18 +23,20 @@ export async function GET() {
 
     return NextResponse.json({ settings, readiness: aiReadiness() }, { status: 200 });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error instanceof AuthGuardError) return authErrorResponse(error);
+    console.error('AI settings GET error:', error);
+    return NextResponse.json({ error: 'Failed to load AI settings' }, { status: 500 });
   }
 }
 
 export async function POST(req) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
 
-    const submitted = await req.json();
+    const submitted = await req.json().catch(() => null);
+    if (!submitted || typeof submitted !== 'object') {
+      return NextResponse.json({ error: 'Invalid settings payload' }, { status: 400 });
+    }
     const updates = {
       is_incoming_ai_enabled: submitted.is_incoming_ai_enabled === true,
       incoming_agent_prompt: String(submitted.incoming_agent_prompt || '').slice(0, 12000),
@@ -63,6 +64,8 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error instanceof AuthGuardError) return authErrorResponse(error);
+    console.error('AI settings POST error:', error);
+    return NextResponse.json({ error: 'Failed to save AI settings' }, { status: 500 });
   }
 }

@@ -4,6 +4,12 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { getTenantBranches } from './tenantBranches';
 import { dispatchWhatsappTemplateDirect } from './whatsapp';
 import { logAuditAction } from './audit';
+import {
+  requireAuthenticatedUser,
+  requireAdminUser,
+  requireAdminOrTrustedJob,
+  resolveScopedTenantId,
+} from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -589,6 +595,7 @@ function applyAudienceSubFilter(query, audienceType, subFilter) {
  * Fetch all available departments synchronized with Settings ➔ Manage Departments (departments table)
  */
 export async function getSyncedDepartmentsList() {
+  await requireAuthenticatedUser();
   const supabase = getAdminClient();
   if (!supabase) return [];
   try {
@@ -627,6 +634,8 @@ export async function getSyncedDepartmentsList() {
  * Fetch live synchronized filter dropdown options across all User Manage fields
  */
 export async function getSyncedUserFilterOptions({ tenantId = null } = {}) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const supabase = getAdminClient();
   if (!supabase) return {};
   const effectiveTenantId = tenantId || DEFAULT_TENANT_ID;
@@ -689,6 +698,8 @@ function isValidPhoneStr(val) {
  * Get realtime audience counts across all 4 modules filtered by branch and sub-filter
  */
 export async function getCampaignAudienceStats({ tenantId = null, branchFilter = 'All', audienceType = null, subFilter = 'ALL' } = {}) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const supabase = getAdminClient();
   if (!supabase) return { partyCount: 0, leadCount: 0, customerCount: 0, userCount: 0 };
 
@@ -757,6 +768,8 @@ export async function getCampaignAudienceStats({ tenantId = null, branchFilter =
  * Fetch records for Live Preview (Uncapped to display up to 200 matching contacts)
  */
 export async function getCampaignAudiencePreview({ tenantId = null, audienceType = 'party', branchFilter = 'All', subFilter = 'ALL', limit = 200 } = {}) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const supabase = getAdminClient();
   if (!supabase) return [];
 
@@ -893,6 +906,8 @@ export async function saveWhatsappCampaignDraft({
   if (!supabase) return { success: false, error: 'Database client unavailable' };
 
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_official', 'whatsapp_unofficial'], requireWrite: true });
+    tenantId = resolveScopedTenantId(actor, tenantId);
     const campaignTitle = (campaignName || '').trim() || `Draft Campaign ${new Date().toLocaleDateString('en-IN')}`;
 
     let templateName = 'Not Selected';
@@ -1189,6 +1204,8 @@ export async function launchWhatsappBroadcastCampaign({
   if (!supabase) return { success: false, error: 'Database connection failed' };
 
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_official', 'whatsapp_unofficial'], requireWrite: true });
+    tenantId = resolveScopedTenantId(actor, tenantId);
     // 1. Get Template
     const { data: template, error: tplErr } = await supabase
       .from('whatsapp_templates')
@@ -1375,6 +1392,7 @@ function parseScheduledIstToUtcMs(scheduledAt) {
  * Process Scheduled Broadcasts, Failed Auto-Retries (3 attempts / 3 days), and Recurring Automations
  */
 export async function processScheduledWhatsappQueue({ maxPerRun = 40 } = {}) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: ['whatsapp_official', 'whatsapp_unofficial'] });
   const supabase = getAdminClient();
   if (!supabase) return { success: false, error: 'Database connection failed' };
 
@@ -1636,6 +1654,8 @@ export async function processScheduledWhatsappQueue({ maxPerRun = 40 } = {}) {
  * Get persistent list of Broadcast Campaigns from database summary logs
  */
 export async function getBroadcastCampaignsList({ tenantId = null } = {}) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const supabase = getAdminClient();
   if (!supabase) return [];
   try {

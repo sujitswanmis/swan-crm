@@ -103,6 +103,7 @@ export default function IntegrationsContainer({moduleAccess,userRole}) {
     if(tabId===activePage) return;
     setRequestedTab(tabId);
     window.history.pushState(null,'',integrationTabHref(tabId,window.location.search));
+    window.dispatchEvent(new CustomEvent('integration_tab_change',{detail:tabId}));
   };
   const onTabKeyDown=(event,index)=>{
     const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;

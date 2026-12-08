@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
 import { processScheduledWhatsappQueue } from '@/app/actions/whatsappCampaigns';
+import { runAsTrustedServerJob } from '@/lib/serverAuthGuard';
 
 async function isAuthorizedRequest(request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -34,7 +35,7 @@ export async function GET(request) {
   if (!(await isAuthorizedRequest(request))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
-  const result = await processScheduledWhatsappQueue({ maxPerRun: 40 });
+  const result = await runAsTrustedServerJob(() => processScheduledWhatsappQueue({ maxPerRun: 40 }));
   return NextResponse.json(result, { status: result.success ? 200 : 500 });
 }
 
@@ -42,6 +43,6 @@ export async function POST(request) {
   if (!(await isAuthorizedRequest(request))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
-  const result = await processScheduledWhatsappQueue({ maxPerRun: 50 });
+  const result = await runAsTrustedServerJob(() => processScheduledWhatsappQueue({ maxPerRun: 50 }));
   return NextResponse.json(result, { status: result.success ? 200 : 500 });
 }

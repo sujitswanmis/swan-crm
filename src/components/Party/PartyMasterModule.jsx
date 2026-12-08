@@ -2630,67 +2630,41 @@ export default function PartyMasterModule({
       {activeTab === 'all_party_stage' && (
         <div>
           {/* Header Banner */}
-          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', marginBottom: '1.25rem', border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(139,92,246,0.2)', color: '#a78bfa' }}>STAGE PIPELINE MATRIX</span>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>📋 All Party Stage Pipeline</h2>
+          <div className="bg-surface p-4 sm:p-5 rounded-xl mb-5 border border-line flex justify-between items-center flex-wrap gap-4 shadow-xs">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-400 tracking-wide">
+                  STAGE PIPELINE MATRIX
+                </span>
+                <h2 className="text-lg sm:text-xl font-extrabold m-0 text-ink inline-flex items-center gap-2">
+                  <Layers size={20} className="text-violet-500 shrink-0" />
+                  <span>All Party Stage Pipeline</span>
+                </h2>
               </div>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', margin: '0.35rem 0 0 0' }}>
+              <p className="text-muted text-[13px] mt-1.5 mb-0">
                 End-to-end stage tracker across all onboarding phases (S00 to S08). Monitor progress, identify bottlenecks, and resume pending stages directly.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="flex gap-2.5 items-center flex-wrap">
               <button
                 type="button"
                 onClick={startNewPartyWizard}
-                style={{
-                  padding: '0.6rem 1.15rem',
-                  background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontWeight: 700,
-                  fontSize: '0.86rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 2px 8px rgba(16,185,129,0.3)'
-                }}
+                className="px-4 py-2.5 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white rounded-lg font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition"
               >
-                <Plus size={16} /> New Channel Partner
+                <Plus size={16} /> <span>New Channel Partner</span>
               </button>
               <button
                 type="button"
                 onClick={() => switchTab('report')}
-                style={{
-                  padding: '0.6rem 1rem',
-                  background: 'var(--bg-surface)',
-                  border: '1.5px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
+                className="px-4 py-2.5 bg-surface border border-line hover:border-accent/50 rounded-lg text-ink font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
               >
-                Party Master Report ➔
+                <span>Party Master Report</span> <ArrowRight size={14} className="shrink-0" />
               </button>
             </div>
           </div>
 
           {/* Stage Filter Navigation Pills */}
-          <div style={{
-            display: 'flex',
-            gap: '0.5rem',
-            overflowX: 'auto',
-            paddingBottom: '0.5rem',
-            marginBottom: '1rem'
-          }}>
+          <div className="flex gap-2 overflow-x-auto pb-2 mb-4">
             {[
               { id: 'ALL', label: 'All Parties', count: stageCounts.all, color: '#38bdf8' },
               { id: 'S00', label: 'S00 Transferred', count: stageCounts.s00, color: '#ef4444' },
@@ -2717,30 +2691,22 @@ export default function PartyMasterModule({
                     }
                   }}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    padding: '0.55rem 0.9rem',
-                    borderRadius: '8px',
                     border: isSelected ? `2px solid ${stage.color}` : '1px solid var(--border-light)',
                     background: isSelected ? `${stage.color}22` : 'var(--bg-surface)',
-                    color: isSelected ? stage.color : 'var(--text-secondary)',
-                    fontWeight: isSelected ? 800 : 600,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    transition: 'all 0.15s'
+                    color: isSelected ? stage.color : 'var(--text-secondary)'
                   }}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13px] cursor-pointer whitespace-nowrap transition shrink-0 ${
+                    isSelected ? 'font-extrabold' : 'font-semibold'
+                  }`}
                 >
                   <span>{stage.label}</span>
-                  <span style={{
-                    padding: '0.1rem 0.4rem',
-                    borderRadius: '12px',
-                    background: isSelected ? stage.color : 'var(--bg-primary)',
-                    color: isSelected ? '#ffffff' : 'var(--text-primary)',
-                    fontSize: '0.72rem',
-                    fontWeight: 800
-                  }}>
+                  <span
+                    style={{
+                      background: isSelected ? stage.color : 'var(--bg-primary)',
+                      color: isSelected ? '#ffffff' : 'var(--text-primary)'
+                    }}
+                    className="px-1.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums"
+                  >
                     {stage.count}
                   </span>
                 </button>

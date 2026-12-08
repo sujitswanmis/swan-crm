@@ -1,4 +1,19 @@
+@layer theme, base, components, utilities;
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source('../');
+
+@theme inline {
+  --color-canvas: var(--bg-primary);
+  --color-surface: var(--bg-surface);
+  --color-surface-subtle: var(--th-bg);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-line: var(--border-light);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent-color);
+  --color-accent-hover: var(--accent-hover);
+}
 
 :root {
   --bg-primary: #f8fafc;
@@ -115,6 +130,7 @@
    ENTERPRISE B2B SAAS DESIGN SYSTEM TOKENS & UTILITIES (Linear / Stripe / Vercel)
    ========================================================================== */
 
+@layer components {
 .saas-card {
   background-color: #ffffff;
   border: 1px solid rgba(226, 232, 240, 0.85);
@@ -228,6 +244,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+}
 }
 
 /* Modern Skeleton Shimmer Screen */
@@ -713,6 +730,7 @@
   --neumorphic-border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+@layer base {
 * {
   box-sizing: border-box;
   padding: 0;
@@ -802,6 +820,7 @@ select option {
 :where(button:not(.nav-item):not(.mobile-menu-toggle):not([data-flat="true"]):not(.btn-ghost):not(.btn-icon):active) {
   transform: scale(0.98) !important;
 }
+}
 
 .header-icon-btn:not([data-open="true"]):hover,
 .global-search-trigger-btn:hover {
@@ -870,8 +889,13 @@ select option {
   border-bottom: 1px solid var(--border-light) !important;
 }
 
+@layer base {
 .theme-dark td, .theme-m3-dark td, .theme-stylish-1 td, .theme-stylish-2 td, .theme-stylish-3 td, .theme-stylish-4 td, .theme-premium-1 td, .theme-premium-3 td, .theme-premium-4 td, .theme-aurora td, .theme-forest td, .theme-carbon td, .theme-sunset td {
   color: var(--text-primary);
+}
+}
+
+.theme-dark td, .theme-m3-dark td, .theme-stylish-1 td, .theme-stylish-2 td, .theme-stylish-3 td, .theme-stylish-4 td, .theme-premium-1 td, .theme-premium-3 td, .theme-premium-4 td, .theme-aurora td, .theme-forest td, .theme-carbon td, .theme-sunset td {
   border-bottom-color: var(--border-light) !important;
 }
 
@@ -908,8 +932,13 @@ select option {
   border-bottom: 1px solid var(--border-light) !important;
 }
 
+@layer base {
 .theme-light td, .theme-m3-light td, .theme-stylish-5 td, .theme-premium-2 td, .theme-premium-5 td, .theme-platina td {
   color: var(--text-primary);
+}
+}
+
+.theme-light td, .theme-m3-light td, .theme-stylish-5 td, .theme-premium-2 td, .theme-premium-5 td, .theme-platina td {
   border-bottom-color: var(--border-light) !important;
 }
 
@@ -927,6 +956,7 @@ select option {
   color: var(--text-primary) !important;
 }
 
+@layer base {
 .theme-dark h1, .theme-dark h2, .theme-dark h3, .theme-dark h4, .theme-dark h5, .theme-dark h6,
 .theme-m3-dark h1, .theme-m3-dark h2, .theme-m3-dark h3, .theme-m3-dark h4, .theme-m3-dark h5, .theme-m3-dark h6,
 .theme-stylish-1 h1, .theme-stylish-1 h2, .theme-stylish-1 h3, .theme-stylish-1 h4, .theme-stylish-1 h5, .theme-stylish-1 h6,
@@ -941,6 +971,7 @@ select option {
 .theme-forest h1, .theme-forest h2, .theme-forest h3, .theme-forest h4, .theme-forest h5, .theme-forest h6,
 .theme-sunset h1, .theme-sunset h2, .theme-sunset h3, .theme-sunset h4, .theme-sunset h5, .theme-sunset h6 {
   color: var(--text-primary);
+}
 }
 
 /* Ensure badges and light warning/alert containers retain dark, legible text across all themes */
@@ -1537,6 +1568,7 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
 }
 
 /* UI Elements */
+@layer components {
 .card {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
@@ -1604,6 +1636,7 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
 
 .btn-secondary:active {
   transform: translateY(0) scale(0.98);
+}
 }
 
 .page-title {
@@ -1815,33 +1848,36 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
   }
 
   .spc-workspace-home {
-    padding: 0.65rem !important;
-    gap: 0.75rem !important;
+    padding: 0 !important;
+    gap: 0.45rem !important;
   }
   .spc-home-greeting {
-    padding: 0.95rem 1rem !important;
-    gap: 0.75rem !important;
-    border-radius: 14px !important;
+    padding: 0.4rem 0.65rem !important;
+    gap: 0.35rem !important;
+    border-radius: 10px !important;
   }
   .spc-home-title {
-    font-size: 1.2rem !important;
+    font-size: 0.96rem !important;
     line-height: 1.2 !important;
   }
   .spc-home-meta {
     flex-wrap: wrap !important;
-    gap: 0.35rem 0.55rem !important;
-    font-size: 0.78rem !important;
+    gap: 0.2rem 0.4rem !important;
+    font-size: 0.7rem !important;
+  }
+  .spc-home-lead-sep {
+    display: none !important;
   }
   .spc-home-quick {
-    padding: 0.75rem 0.85rem !important;
-    gap: 0.6rem !important;
-    border-radius: 14px !important;
+    padding: 0.42rem 0.6rem !important;
+    gap: 0.36rem !important;
+    border-radius: 10px !important;
   }
   .spc-home-quick-label {
     flex-basis: 100%;
     min-width: 0 !important;
     margin-right: 0 !important;
-    font-size: 0.76rem !important;
+    font-size: 0.74rem !important;
   }
 
   .reg-mobile-outer {
@@ -2082,10 +2118,15 @@ table:not([data-plain-table="true"]) tbody tr:nth-child(even) {
 }
 
 /* Cell Borders & Numerical Formatting */
+@layer base {
+table:not([data-plain-table="true"]) tbody td {
+  color: var(--text-primary);
+}
+}
+
 table:not([data-plain-table="true"]) tbody td {
   border-bottom: 1px solid var(--border-light);
   border-right: 1px solid var(--border-light);
-  color: var(--text-primary);
   vertical-align: middle;
   transition: background-color 0.15s ease;
 }
@@ -2465,6 +2506,7 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
 }
 
+@layer components {
 .btn-action-primary {
   padding: 0.4rem 0.8rem;
   background-color: var(--nav-active-bg);
@@ -2519,6 +2561,7 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+}
 }
 
 
@@ -2608,6 +2651,11 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   --accent-color: var(--spc-avatar);
 }
 
+.page-content[data-spc-home="true"] {
+  --content-padding: 0.25rem;
+  padding: 0.25rem !important;
+}
+
 :is(.theme-spc-pearl, .theme-spc-midnight) .page-content[data-spc-home="true"] {
   background: var(--spc-canvas);
 }
@@ -2631,31 +2679,31 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-workspace-home {
   background: var(--spc-canvas);
   color: var(--spc-text) !important;
-  padding: clamp(0.875rem, 2.5vw, 2rem) !important;
-  gap: clamp(0.875rem, 2vw, 1.5rem) !important;
+  padding: 0 !important;
+  gap: 0.45rem !important;
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-greeting {
   background: var(--spc-hero) !important;
   border-color: var(--spc-line) !important;
-  border-radius: 18px !important;
+  border-radius: 10px !important;
   box-shadow: var(--spc-shadow) !important;
-  padding: clamp(1rem, 3vw, 2rem) !important;
+  padding: 0.38rem 0.7rem !important;
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-title {
   background: none !important;
   -webkit-text-fill-color: currentColor !important;
   color: var(--spc-text);
-  font-size: clamp(1.35rem, 2.5vw, 2rem) !important;
-  line-height: 1.15;
+  font-size: clamp(0.92rem, 1.08vw, 1rem) !important;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-meta {
   color: var(--spc-muted) !important;
   flex-wrap: wrap;
-  gap: 0.4rem 0.65rem !important;
+  gap: 0.22rem 0.45rem !important;
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-role {
@@ -2675,7 +2723,8 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-quick {
-  padding: clamp(0.875rem, 2vw, 1.35rem) !important;
+  padding: 0.45rem 0.7rem !important;
+  border-radius: 10px !important;
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-quick > div > div:first-child {
@@ -2692,7 +2741,11 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   border: 1px solid var(--spc-line) !important;
   box-shadow: none !important;
   color: var(--spc-text) !important;
-  min-height: 36px;
+  min-height: 26px;
+}
+
+:is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-quick .mobile-scroll-row > button {
+  min-height: 26px;
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-quick > div:first-child > button {
@@ -2700,7 +2753,7 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   color: var(--spc-accent) !important;
 }
 
-:is(.theme-spc-pearl, .theme-spc-midnight) :is(.spc-home-greeting > button, .spc-home-quick > div > button):hover {
+:is(.theme-spc-pearl, .theme-spc-midnight) :is(.spc-home-greeting > button, .spc-home-quick > div > button, .spc-home-quick .mobile-scroll-row > button):hover {
   border-color: var(--spc-accent) !important;
 }
 
@@ -2709,14 +2762,14 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-widgets {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22.5rem), 1fr)) !important;
-  gap: clamp(0.875rem, 2vw, 1.5rem) !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.75rem), 1fr)) !important;
+  gap: 0.5rem !important;
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-widgets > div {
   min-width: 0;
-  border-radius: 16px !important;
-  padding: clamp(0.875rem, 2vw, 1.25rem) !important;
+  border-radius: 11px !important;
+  padding: 0.7rem 0.8rem !important;
 }
 
 :is(.theme-spc-pearl, .theme-spc-midnight) .spc-home-widgets h3 {
@@ -2737,8 +2790,8 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
 }
 
 @media (max-width: 640px) {
-  :is(.theme-spc-pearl, .theme-spc-midnight) :is(.spc-home-greeting > button, .spc-home-quick > div > button) {
-    min-height: 40px;
+  :is(.theme-spc-pearl, .theme-spc-midnight) :is(.spc-home-greeting > button, .spc-home-quick > div > button, .spc-home-quick .mobile-scroll-row > button) {
+    min-height: 36px;
   }
 }
 

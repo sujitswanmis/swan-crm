@@ -322,7 +322,7 @@ async function runNotificationCronSweep() {
     if (!isSunday && ((nowMinutes >= 520 && nowMinutes <= 615) || (nowMinutes >= 1065 && nowMinutes <= 1200))) {
       const [{ data: todayAtt }, { data: shiftPolicies }] = await Promise.all([
         admin.from('attendance_records').select('email, in_time, out_time').eq('attendance_date', todayIST),
-        admin.from('attendance_shift_policies').select('tenant_id, shift_start_time, shift_end_time')
+        admin.from('attendance_shift_policies').select('tenant_id, start_time, end_time')
       ]);
 
       const attByEmail = new Map();
@@ -344,8 +344,8 @@ async function runNotificationCronSweep() {
         if (!tokenOwnerIds.has(u.user_id)) continue;
         const tId = u.effectiveTenantId || '';
         const pol = (tId && policyMap.get(String(tId))) || defaultPolicy;
-        const startMins = parseTimeToMinutes(pol?.shift_start_time || '09:00', 540);
-        const endMins = parseTimeToMinutes(pol?.shift_end_time || '18:00', 1080);
+        const startMins = parseTimeToMinutes(pol?.start_time || pol?.shift_start_time || '09:00', 540);
+        const endMins = parseTimeToMinutes(pol?.end_time || pol?.shift_end_time || '18:00', 1080);
         const rec = attByEmail.get(u.cleanEmail);
 
         if (nowMinutes >= startMins - 15 && nowMinutes <= startMins + 45 && !rec?.in_time) {

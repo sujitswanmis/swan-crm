@@ -46,122 +46,65 @@ export default function CustomizeHomeModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: '1rem'
-    }}>
-      <div style={{
-        backgroundColor: 'var(--bg-surface, #ffffff)',
-        color: 'var(--text-primary, #0f172a)',
-        borderRadius: '16px',
-        width: '100%',
-        maxWidth: '680px',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.08)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        overflow: 'hidden'
-      }}>
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-3 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Customize My Home Dashboard"
+        className="w-full max-w-[720px] max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl"
+      >
         {/* Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(99, 102, 241, 0.05) 100%)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <Sliders size={20} />
+        <div
+          className="px-4 sm:px-6 py-4 border-b border-line flex items-center justify-between gap-2"
+          style={{ background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(99, 102, 241, 0.06) 100%)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs"
+              style={{ background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)' }}
+            >
+              <Sliders size={18} />
             </div>
-            <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>
+            <div className="min-w-0">
+              <h2 className="m-0 text-base sm:text-lg font-bold text-ink leading-tight">
                 Customize My Home Dashboard
               </h2>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', margin: '2px 0 0 0' }}>
-                Select cards & widgets relevant to your daily workflow
+              <p className="mt-0.5 mb-0 text-xs text-muted">
+                Select cards &amp; widgets relevant to your daily workflow
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close customize modal"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary, #64748b)',
-              padding: '0.4rem',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
+            className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1.5 rounded-lg shrink-0"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Quick Toolbar */}
-        <div style={{
-          padding: '0.75rem 1.5rem',
-          backgroundColor: 'rgba(241, 245, 249, 0.6)',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: '0.82rem'
-        }}>
-          <span style={{ fontWeight: 600, color: 'var(--text-secondary, #64748b)' }}>
+        <div className="px-4 sm:px-6 py-2.5 bg-surface-subtle border-b border-line flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-muted tabular-nums">
             {selectedIds.length} of {permittedWidgets.length} widgets selected
           </span>
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={handleSelectAll}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#2563eb',
-                fontWeight: 600,
-                cursor: 'pointer',
-                fontSize: '0.8rem'
-              }}
+              className="bg-transparent border-0 text-accent font-semibold cursor-pointer text-xs hover:underline"
             >
               Select All
             </button>
-            <span style={{ color: 'var(--border-light, #cbd5e1)' }}>|</span>
+            <span className="text-line-strong">|</span>
             <button
               type="button"
               onClick={handleResetDefaults}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#64748b',
-                fontWeight: 600,
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.25rem'
-              }}
+              className="bg-transparent border-0 text-muted hover:text-ink font-semibold cursor-pointer text-xs flex items-center gap-1"
             >
               <RotateCcw size={12} />
               Reset Defaults
@@ -170,85 +113,53 @@ export default function CustomizeHomeModal({
         </div>
 
         {/* Widget Grid List */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          overflowY: 'auto',
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.75rem'
-        }}>
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
           {permittedWidgets.map(widget => {
             const isSelected = selectedIds.includes(widget.id);
             return (
               <div
                 key={widget.id}
                 onClick={() => toggleWidget(widget.id)}
+                className="flex items-start justify-between gap-3 p-3.5 rounded-xl cursor-pointer transition-all"
                 style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 1rem',
-                  borderRadius: '12px',
-                  border: isSelected ? `1.5px solid ${widget.color}` : '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: isSelected ? `${widget.color}0a` : 'var(--bg-card, #ffffff)',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
+                  border: isSelected ? `1.5px solid ${widget.color}` : '1px solid var(--border-light)',
+                  backgroundColor: isSelected ? `${widget.color}12` : 'var(--bg-primary)'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
-                  <div style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    backgroundColor: `${widget.color}18`,
-                    color: widget.color,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    marginTop: '2px'
-                  }}>
-                    <LayoutDashboard size={18} />
+                <div className="flex items-start gap-3 min-w-0">
+                  <div
+                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+                    style={{ backgroundColor: `${widget.color}1a`, color: widget.color }}
+                  >
+                    <LayoutDashboard size={17} />
                   </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontWeight: 650, fontSize: '0.92rem', color: 'var(--text-primary, #0f172a)' }}>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-sm text-ink leading-snug">
                         {widget.title}
                       </span>
-                      <span style={{
-                        fontSize: '0.68rem',
-                        fontWeight: 700,
-                        padding: '1px 6px',
-                        borderRadius: '999px',
-                        backgroundColor: `${widget.color}18`,
-                        color: widget.color
-                      }}>
+                      <span
+                        className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                        style={{ backgroundColor: `${widget.color}1a`, color: widget.color }}
+                      >
                         {widget.category}
                       </span>
                     </div>
-                    <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
+                    <p className="mt-1 mb-0 text-xs text-muted leading-snug">
                       {widget.description}
                     </p>
                   </div>
                 </div>
 
-                {/* Checkbox circle */}
-                <div style={{
-                  width: '22px',
-                  height: '22px',
-                  borderRadius: '6px',
-                  border: isSelected ? `2px solid ${widget.color}` : '2px solid #cbd5e1',
-                  backgroundColor: isSelected ? widget.color : 'transparent',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ffffff',
-                  flexShrink: 0,
-                  marginTop: '4px',
-                  transition: 'all 0.15s ease'
-                }}>
-                  {isSelected && <Check size={14} strokeWidth={3} />}
+                {/* Checkbox indicator */}
+                <div
+                  className="w-5.5 h-5.5 rounded-md flex items-center justify-center text-white shrink-0 mt-1 transition-all"
+                  style={{
+                    border: isSelected ? `2px solid ${widget.color}` : '2px solid var(--border-strong, #cbd5e1)',
+                    backgroundColor: isSelected ? widget.color : 'transparent'
+                  }}
+                >
+                  {isSelected && <Check size={13} strokeWidth={3} />}
                 </div>
               </div>
             );
@@ -256,45 +167,18 @@ export default function CustomizeHomeModal({
         </div>
 
         {/* Footer */}
-        <div style={{
-          padding: '1rem 1.5rem',
-          borderTop: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: '0.75rem',
-          backgroundColor: 'var(--bg-primary, #f8fafc)'
-        }}>
+        <div className="px-4 sm:px-6 py-3.5 border-t border-line bg-canvas flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            style={{
-              padding: '0.55rem 1.25rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              backgroundColor: 'var(--bg-surface, #ffffff)',
-              color: 'var(--text-primary, #1e293b)',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              cursor: 'pointer'
-            }}
+            className="px-4 py-2 rounded-lg border border-line bg-surface text-ink font-semibold text-xs sm:text-sm cursor-pointer hover:border-line-strong"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleSave}
-            style={{
-              padding: '0.55rem 1.5rem',
-              borderRadius: '8px',
-              border: 'none',
-              background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-              color: '#ffffff',
-              fontWeight: 700,
-              fontSize: '0.85rem',
-              cursor: 'pointer',
-              boxShadow: '0 4px 6px -1px rgba(37, 99, 235, 0.25)'
-            }}
+            className="px-5 py-2 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm cursor-pointer shadow-sm transition-colors"
           >
             Save Dashboard
           </button>

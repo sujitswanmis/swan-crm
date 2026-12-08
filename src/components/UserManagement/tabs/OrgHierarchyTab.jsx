@@ -1,15 +1,17 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Network, Users, ChevronDown, ChevronRight, UserCheck, AlertTriangle, Search, Building, Shield } from 'lucide-react';
+import { Network, Users, ChevronDown, ChevronRight, AlertTriangle, Search, Building, Shield, ChevronsUpDown, X, CheckCircle2 } from 'lucide-react';
 import { isMasterAdmin } from '../utils/userManagementUtils';
 import { getHodTeam } from '@/utils/reportingHierarchy';
+import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
 
 export default function OrgHierarchyTab({
   users = [],
   departments = [],
   onEditUser = () => {}
 }) {
+  const [selectedBranch, setSelectedBranch] = useState('All');
   const [selectedDept, setSelectedDept] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedManagers, setExpandedManagers] = useState({});
@@ -20,30 +22,64 @@ export default function OrgHierarchyTab({
     return (users || []).filter(u => u.role !== 'customer');
   }, [users]);
 
+  const branchOptions = useMemo(() => {
+    const map = new Map();
+    staff.forEach(u => {
+      const label = String(u.company || u.branch_name || u.work_location_name || '').trim();
+      if (!label) return;
+      map.set(label, (map.get(label) || 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [staff]);
+
+  const branchScopedStaff = useMemo(() => {
+    if (selectedBranch === 'All') return staff;
+    const aliases = expandCompanyAliases(selectedBranch).map(a => String(a || '').toLowerCase().trim()).filter(Boolean);
+    const targetLower = String(selectedBranch).toLowerCase().trim();
+    return staff.filter(u => {
+      const ma = u.module_access || {};
+      const tokens = [
+        u.company,
+        u.branch_name,
+        u.work_location_name,
+        ...(Array.isArray(u.assigned_branches) ? u.assigned_branches : []),
+        ...(Array.isArray(ma.assigned_branches) ? ma.assigned_branches : []),
+        ...(Array.isArray(u.assigned_branch_names) ? u.assigned_branch_names : []),
+        ...(Array.isArray(ma.assigned_branch_names) ? ma.assigned_branch_names : [])
+      ].map(v => String(v || '').trim()).filter(Boolean);
+      return tokens.some(tok => {
+        const low = tok.toLowerCase();
+        return low === targetLower || aliases.includes(low) || matchesCompanyToken(tok, aliases);
+      });
+    });
+  }, [staff, selectedBranch]);
+
   // Find unmapped staff (missing primary manager or HOD)
   const unmappedStaff = useMemo(() => {
-    return staff.filter(u => {
+    return branchScopedStaff.filter(u => {
       if (isMasterAdmin(u)) return false;
       return !u.primary_reporting_person || !u.hod_person;
     });
-  }, [staff]);
+  }, [branchScopedStaff]);
 
   // Group staff by Department
   const departmentGroups = useMemo(() => {
     const groups = {};
-    staff.forEach(u => {
+    branchScopedStaff.forEach(u => {
       const dept = u.emp_department || 'Unassigned Department';
       if (!groups[dept]) groups[dept] = [];
       groups[dept].push(u);
     });
     return groups;
-  }, [staff]);
+  }, [branchScopedStaff]);
 
   // Identify Managers and their Direct Reports
   const managerHierarchy = useMemo(() => {
     const managersMap = {};
 
-    staff.forEach(u => {
+    branchScopedStaff.forEach(u => {
       const mgrName = (u.primary_reporting_person || '').trim();
       if (mgrName) {
         if (!managersMap[mgrName]) {
@@ -54,346 +90,499 @@ export default function OrgHierarchyTab({
     });
 
     return managersMap;
-  }, [staff]);
+  }, [branchScopedStaff]);
 
-  const hodHierarchy = useMemo(() => staff.map(hod => ({
+  const hodHierarchy = useMemo(() => branchScopedStaff.map(hod => ({
     hod,
-    reports: getHodTeam(staff, hod)
-  })).filter(group => group.reports.length > 0), [staff]);
+    reports: getHodTeam(branchScopedStaff, hod)
+  })).filter(group => group.reports.length > 0), [branchScopedStaff]);
 
   const toggleManager = (mgrName) => {
     setExpandedManagers(prev => ({ ...prev, [mgrName]: !prev[mgrName] }));
   };
 
-  // Filtered managers
+  // Filter HOD & Manager chains by department + search query
   const filteredManagers = useMemo(() => {
     const mgrNames = Object.keys(managerHierarchy);
-    if (!searchQuery.trim()) return mgrNames;
     const q = searchQuery.toLowerCase().trim();
     return mgrNames.filter(mgr => {
+      const subs = managerHierarchy[mgr] || [];
+      if (selectedDept !== 'All') {
+        const hasDeptSub = subs.some(s => (s.emp_department || 'Unassigned Department') === selectedDept);
+        if (!hasDeptSub) return false;
+      }
+      if (!q) return true;
       const matchesMgr = mgr.toLowerCase().includes(q);
-      const matchesReports = managerHierarchy[mgr]?.some(sub => 
+      const matchesReports = subs.some(sub =>
         (sub.emp_name || '').toLowerCase().includes(q) || (sub.emp_id || '').toLowerCase().includes(q)
       );
       return matchesMgr || matchesReports;
     });
-  }, [managerHierarchy, searchQuery]);
+  }, [managerHierarchy, searchQuery, selectedDept]);
 
   const filteredHods = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
-    if (!query) return hodHierarchy;
-    return hodHierarchy.filter(({ hod, reports }) =>
-      (hod.emp_name || hod.email || '').toLowerCase().includes(query) ||
-      reports.some(report => (report.emp_name || report.email || '').toLowerCase().includes(query) ||
-        (report.emp_id || '').toLowerCase().includes(query))
-    );
-  }, [hodHierarchy, searchQuery]);
+    return hodHierarchy.filter(({ hod, reports }) => {
+      if (selectedDept !== 'All') {
+        const matchesDept = (hod.emp_department || 'Unassigned Department') === selectedDept ||
+          reports.some(r => (r.emp_department || 'Unassigned Department') === selectedDept);
+        if (!matchesDept) return false;
+      }
+      if (!query) return true;
+      return (hod.emp_name || hod.email || '').toLowerCase().includes(query) ||
+        reports.some(report => (report.emp_name || report.email || '').toLowerCase().includes(query) ||
+          (report.emp_id || '').toLowerCase().includes(query));
+    });
+  }, [hodHierarchy, searchQuery, selectedDept]);
+
+  const departmentList = useMemo(
+    () => Object.entries(departmentGroups).sort((a, b) => b[1].length - a[0].length),
+    [departmentGroups]
+  );
+
+  const handleExpandAll = () => {
+    const nextHods = {};
+    filteredHods.forEach(({ hod }) => {
+      nextHods[hod.user_id || hod.email || hod.emp_name] = true;
+    });
+    const nextMgrs = {};
+    filteredManagers.forEach(m => { nextMgrs[m] = true; });
+    setExpandedHods(nextHods);
+    setExpandedManagers(nextMgrs);
+  };
+
+  const handleCollapseAll = () => {
+    setExpandedHods({});
+    setExpandedManagers({});
+  };
+
+  const getInitials = (nameOrEmail = 'U') => {
+    const raw = String(nameOrEmail || 'U').split(/[-–—]/)[0].trim();
+    const words = raw.replace(/[^a-zA-Z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean);
+    return (words.length >= 2 ? words[0][0] + words[1][0] : (words[0]?.slice(0, 2) || 'U')).toUpperCase();
+  };
+
+  const maxDeptCount = departmentList.length > 0 ? Math.max(...departmentList.map(([, members]) => members.length), 1) : 1;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
-      {/* Intro Header */}
-      <div style={{
-        padding: '1.25rem 1.5rem',
-        borderRadius: '12px',
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem'
-      }}>
-        <div>
-          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Network size={20} style={{ color: '#2563eb' }} />
-            Organizational Reporting Hierarchy
-          </h3>
-          <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-            Supervise reporting managers, HOD approvals, department chains and resolve unassigned subordinates
-          </p>
+    <div className="flex flex-col gap-2.5 w-full">
+      {/* 4 Compact Org Health KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="rounded-xl border border-line bg-surface px-3 py-2 flex items-center justify-between gap-2.5 shadow-xs">
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Total Staff</div>
+            <div className="mt-0.5 text-lg font-extrabold text-ink tabular-nums leading-tight">{branchScopedStaff.length}</div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
+            <Users size={16} />
+          </div>
         </div>
 
-        {/* Unassigned Warning Banner */}
-        {unmappedStaff.length > 0 && (
-          <div style={{
-            padding: '0.5rem 0.85rem',
-            borderRadius: '8px',
-            backgroundColor: '#fffbeb',
-            border: '1px solid #fde68a',
-            color: '#b45309',
-            fontSize: '0.78rem',
-            fontWeight: 600,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <AlertTriangle size={16} />
-            <span>{unmappedStaff.length} employees have incomplete manager/HOD mapping</span>
+        <div className="rounded-xl border border-line bg-surface px-3 py-2 flex items-center justify-between gap-2.5 shadow-xs">
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">HOD Teams</div>
+            <div className="mt-0.5 text-lg font-extrabold text-violet-600 tabular-nums leading-tight">{hodHierarchy.length}</div>
           </div>
-        )}
+          <div className="w-8 h-8 rounded-lg bg-violet-500/12 text-violet-600 ring-1 ring-violet-500/20 flex items-center justify-center shrink-0">
+            <Shield size={16} />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-line bg-surface px-3 py-2 flex items-center justify-between gap-2.5 shadow-xs">
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Reporting Managers</div>
+            <div className="mt-0.5 text-lg font-extrabold text-sky-600 tabular-nums leading-tight">{Object.keys(managerHierarchy).length}</div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-600 ring-1 ring-sky-500/20 flex items-center justify-center shrink-0">
+            <Network size={16} />
+          </div>
+        </div>
+
+        <div className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 shadow-xs ${
+          unmappedStaff.length > 0 ? 'border-amber-500/35' : 'border-emerald-500/30'
+        }`}>
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Mapping Health</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className={`text-lg font-extrabold tabular-nums leading-tight ${
+                unmappedStaff.length > 0 ? 'text-amber-600' : 'text-emerald-600'
+              }`}>
+                {unmappedStaff.length}
+              </span>
+              <span className={`text-[10.5px] font-semibold ${
+                unmappedStaff.length > 0 ? 'text-amber-600' : 'text-emerald-600'
+              }`}>
+                {unmappedStaff.length > 0 ? 'Unmapped' : 'All Mapped'}
+              </span>
+            </div>
+          </div>
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ring-1 ${
+            unmappedStaff.length > 0
+              ? 'bg-amber-500/12 text-amber-600 ring-amber-500/25'
+              : 'bg-emerald-500/12 text-emerald-600 ring-emerald-500/25'
+          }`}>
+            {unmappedStaff.length > 0 ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+          </div>
+        </div>
       </div>
 
-      {/* Search & Filter */}
-      <div style={{
-        padding: '0.75rem 1rem',
-        borderRadius: '10px',
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        gap: '0.75rem',
-        alignItems: 'center'
-      }}>
-        <div style={{ position: 'relative', flex: 1 }}>
-          <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+      {/* Single-Row Command Bar: Search + Branch + Dept + Reset (Left) | Expand / Collapse (Right) */}
+      <div className="rounded-xl border border-line bg-surface px-3 py-2 shadow-xs flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[200px] sm:max-w-[300px]">
+          <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search manager, HOD or team member..."
-            style={{
-              width: '100%',
-              padding: '0.45rem 0.75rem 0.45rem 2.1rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-primary, #f8fafc)',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
+            className="w-full h-8 py-0 rounded-lg border border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
           />
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-          HOD Teams ({filteredHods.length})
-        </span>
-        {filteredHods.length === 0 ? (
-          <div style={{ padding: '1.2rem', color: 'var(--text-secondary)', backgroundColor: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-            No HOD teams found matching search query
-          </div>
-        ) : filteredHods.map(({ hod, reports }) => {
-          const key = hod.user_id || hod.email || hod.emp_name;
-          const isOpen = expandedHods[key] === true;
-          return (
-            <div key={key} style={{ borderRadius: '12px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', overflow: 'hidden' }}>
-              <button type="button" aria-expanded={isOpen} onClick={() => setExpandedHods(previous => ({ ...previous, [key]: !isOpen }))}
-                style={{ width: '100%', padding: '0.85rem 1rem', border: 0, borderBottom: isOpen ? '1px solid var(--border-light)' : 'none', backgroundColor: 'var(--bg-primary, #f8fafc)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', color: 'var(--text-primary)' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.88rem' }}>
-                  {isOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-                  <Shield size={16} /> {hod.emp_name || hod.email}
-                </span>
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#2563eb' }}>{reports.length} Reports</span>
-              </button>
-              {isOpen && reports.map(report => (
-                <div key={report.user_id || report.email} style={{ padding: '0.65rem 1rem 0.65rem 2rem', borderBottom: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                  <div>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>{report.emp_name || report.email}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{report.emp_id ? `#${report.emp_id} • ` : ''}{report.emp_department || 'Staff'}</div>
-                  </div>
-                  <button type="button" onClick={() => onEditUser(report)} style={{ padding: '0.2rem 0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'transparent', color: 'var(--text-secondary)', fontSize: '0.7rem', cursor: 'pointer' }}>Edit Mapping</button>
-                </div>
-              ))}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Reporting Hierarchy Tree */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.25rem' }}>
-        {/* Left: Manager Trees */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            Reporting Chains by Manager ({filteredManagers.length})
-          </span>
-
-          {filteredManagers.length === 0 ? (
-            <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-secondary)', backgroundColor: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-              No manager chains found matching search query
-            </div>
-          ) : (
-            filteredManagers.map(mgrName => {
-              const directReports = managerHierarchy[mgrName] || [];
-              const isOpen = expandedManagers[mgrName] === true;
-
-              return (
-                <div
-                  key={mgrName}
-                  style={{
-                    borderRadius: '12px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    overflow: 'hidden'
-                  }}
-                >
-                  {/* Manager Header */}
-                  <div
-                    onClick={() => toggleManager(mgrName)}
-                    style={{
-                      padding: '0.85rem 1rem',
-                      backgroundColor: 'var(--bg-primary, #f8fafc)',
-                      borderBottom: isOpen ? '1px solid var(--border-light)' : 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      userSelect: 'none'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      {isOpen ? <ChevronDown size={18} style={{ color: 'var(--text-secondary)' }} /> : <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />}
-                      <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>{mgrName}</span>
-                    </div>
-                    <span style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      backgroundColor: '#eff6ff',
-                      color: '#2563eb',
-                      padding: '0.15rem 0.55rem',
-                      borderRadius: '12px',
-                      border: '1px solid #bfdbfe'
-                    }}>
-                      {directReports.length} Direct Reports
-                    </span>
-                  </div>
-
-                  {/* Subordinates List */}
-                  {isOpen && (
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      {directReports.map((sub, idx) => (
-                        <div
-                          key={sub.user_id || idx}
-                          style={{
-                            padding: '0.65rem 1rem 0.65rem 2rem',
-                            borderBottom: idx === directReports.length - 1 ? 'none' : '1px solid var(--border-light)',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            fontSize: '0.8rem'
-                          }}
-                        >
-                          <div>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{sub.emp_name || sub.email}</div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                              {sub.emp_id ? `#${sub.emp_id} • ` : ''}{sub.emp_designation || sub.emp_department || 'Staff'}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onEditUser(sub)}
-                            style={{
-                              padding: '0.2rem 0.55rem',
-                              borderRadius: '6px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'transparent',
-                              color: 'var(--text-secondary)',
-                              fontSize: '0.7rem',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            Edit Mapping
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })
+          {searchQuery && (
+            <button
+              type="button"
+              data-flat="true"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 p-0 text-muted hover:text-ink cursor-pointer flex items-center"
+            >
+              <X size={13} />
+            </button>
           )}
         </div>
 
-        {/* Right: Department Overview & Unmapped Staff */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Department Breakdown */}
-          <div style={{
-            padding: '1.25rem 1.5rem',
-            borderRadius: '12px',
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.75rem'
-          }}>
-            <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Building size={16} style={{ color: 'var(--primary-color, #2563eb)' }} />
-              Department Headcounts
-            </h4>
+        <select
+          value={selectedBranch}
+          onChange={e => {
+            setSelectedBranch(e.target.value);
+            setSelectedDept('All');
+          }}
+          aria-label="Filter Hierarchy by Branch"
+          title="Filter by Branch"
+          className={`h-8 py-0 rounded-lg border px-2.5 text-[12px] font-semibold cursor-pointer outline-none transition max-w-[180px] ${
+            selectedBranch !== 'All'
+              ? 'border-accent bg-accent/10 text-accent'
+              : 'border-line bg-canvas text-ink'
+          }`}
+        >
+          <option value="All">All Branches ({staff.length})</option>
+          {branchOptions.map(b => (
+            <option key={b.name} value={b.name}>{b.name} ({b.count})</option>
+          ))}
+        </select>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: '260px', overflowY: 'auto' }}>
-              {Object.entries(departmentGroups).map(([dept, members]) => (
-                <div
-                  key={dept}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--bg-primary, #f8fafc)',
-                    fontSize: '0.78rem'
-                  }}
-                >
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{dept}</span>
-                  <span style={{ fontSize: '0.72rem', backgroundColor: 'var(--border-light)', padding: '0.1rem 0.45rem', borderRadius: '10px', color: 'var(--text-secondary)' }}>
-                    {members.length} members
-                  </span>
-                </div>
-              ))}
+        <select
+          value={selectedDept}
+          onChange={e => setSelectedDept(e.target.value)}
+          aria-label="Filter Hierarchy by Department"
+          title="Filter by Department"
+          className={`h-8 py-0 rounded-lg border px-2.5 text-[12px] font-semibold cursor-pointer outline-none transition max-w-[200px] ${
+            selectedDept !== 'All'
+              ? 'border-accent bg-accent/10 text-accent'
+              : 'border-line bg-canvas text-ink'
+          }`}
+        >
+          <option value="All">All Departments ({departmentList.length})</option>
+          {departmentList.map(([dept, members]) => (
+            <option key={dept} value={dept}>{dept} ({members.length})</option>
+          ))}
+        </select>
+
+        {(selectedBranch !== 'All' || selectedDept !== 'All' || searchQuery.trim() !== '') && (
+          <button
+            type="button"
+            data-flat="true"
+            onClick={() => {
+              setSelectedBranch('All');
+              setSelectedDept('All');
+              setSearchQuery('');
+            }}
+            className="h-8 px-2.5 rounded-lg border border-dashed border-rose-500/45 bg-rose-500/10 text-rose-600 text-[11.5px] font-semibold cursor-pointer hover:bg-rose-500/15 transition"
+          >
+            Reset
+          </button>
+        )}
+
+        <div className="flex items-center gap-1.5 flex-wrap sm:ml-auto shrink-0">
+          <button
+            type="button"
+            data-flat="true"
+            onClick={handleExpandAll}
+            className="h-8 px-2.5 rounded-lg border border-line bg-canvas/70 hover:bg-canvas hover:border-line-strong text-[11.5px] font-semibold text-ink cursor-pointer inline-flex items-center gap-1.5 transition"
+          >
+            <ChevronsUpDown size={13} />
+            <span>Expand All</span>
+          </button>
+          <button
+            type="button"
+            data-flat="true"
+            onClick={handleCollapseAll}
+            className="h-8 px-2.5 rounded-lg border border-line bg-canvas/70 hover:bg-canvas hover:border-line-strong text-[11.5px] font-semibold text-muted hover:text-ink cursor-pointer inline-flex items-center gap-1.5 transition"
+          >
+            <span>Collapse All</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2-Column Visual Org Workspace */}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)] gap-3.5 items-start">
+        {/* Left Column: HOD Teams & Manager Reporting Chains */}
+        <div className="flex flex-col gap-4 min-w-0">
+          {/* HOD Teams Section */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11.5px] font-bold text-muted uppercase tracking-wider inline-flex items-center gap-1.5">
+                <Shield size={13} className="text-violet-600" />
+                <span>HOD Teams</span>
+                <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-bold text-ink tabular-nums">
+                  {filteredHods.length}
+                </span>
+              </span>
+            </div>
+
+            {filteredHods.length === 0 ? (
+              <div className="p-6 text-center text-xs text-muted bg-surface rounded-xl border border-line">
+                No HOD teams found matching your filter.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {filteredHods.map(({ hod, reports }) => {
+                  const key = hod.user_id || hod.email || hod.emp_name;
+                  const isOpen = expandedHods[key] === true;
+                  const hodLabel = hod.emp_name || hod.email;
+                  return (
+                    <div key={key} className="rounded-xl border border-line bg-surface shadow-xs overflow-hidden">
+                      <button
+                        type="button"
+                        data-flat="true"
+                        aria-expanded={isOpen}
+                        onClick={() => setExpandedHods(previous => ({ ...previous, [key]: !isOpen }))}
+                        className={`w-full px-3.5 py-2.5 border-0 bg-canvas/40 hover:bg-canvas/70 flex items-center justify-between gap-2.5 cursor-pointer text-ink transition ${
+                          isOpen ? 'border-b border-line' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-muted shrink-0">
+                            {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                          </span>
+                          <div className="w-7 h-7 rounded-lg bg-violet-500/12 text-violet-600 ring-1 ring-violet-500/25 text-[11px] font-bold flex items-center justify-center shrink-0">
+                            {getInitials(hodLabel)}
+                          </div>
+                          <div className="min-w-0 text-left">
+                            <div className="font-bold text-[13px] text-ink truncate">{hodLabel}</div>
+                            {(hod.emp_designation || hod.emp_department) && (
+                              <div className="text-[11px] text-muted truncate">
+                                {hod.emp_designation || hod.emp_department}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <span className="rounded-full border border-violet-500/25 bg-violet-500/12 px-2.5 py-0.5 text-[11px] font-bold text-violet-600 tabular-nums shrink-0">
+                          {reports.length} Reports
+                        </span>
+                      </button>
+
+                      {isOpen && (
+                        <div className="ml-5 my-2 pl-3.5 pr-3 border-l-2 border-violet-500/30 flex flex-col gap-1.5">
+                          {reports.map(report => {
+                            const repLabel = report.emp_name || report.email;
+                            return (
+                              <div
+                                key={report.user_id || report.email}
+                                className="px-2.5 py-1.5 rounded-lg border border-line/70 bg-canvas/40 hover:border-line-strong flex items-center justify-between gap-2 transition"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className="w-6 h-6 rounded-md bg-surface border border-line text-[10px] font-bold text-ink flex items-center justify-center shrink-0">
+                                    {getInitials(repLabel)}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="text-[12px] font-semibold text-ink truncate">{repLabel}</div>
+                                    <div className="text-[11px] text-muted truncate">
+                                      {report.emp_id ? `#${report.emp_id} • ` : ''}{report.emp_designation || report.emp_department || 'Staff'}
+                                    </div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  data-flat="true"
+                                  onClick={() => onEditUser(report)}
+                                  className="px-2.5 py-1 rounded-md border border-line bg-surface hover:border-accent hover:text-accent text-muted text-[11px] font-semibold cursor-pointer transition shrink-0"
+                                >
+                                  Edit Mapping
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Manager Trees Section */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11.5px] font-bold text-muted uppercase tracking-wider inline-flex items-center gap-1.5">
+                <Network size={13} className="text-accent" />
+                <span>Reporting Chains by Manager</span>
+                <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] font-bold text-ink tabular-nums">
+                  {filteredManagers.length}
+                </span>
+              </span>
+            </div>
+
+            {filteredManagers.length === 0 ? (
+              <div className="p-8 text-center text-xs text-muted bg-surface rounded-xl border border-line">
+                No manager chains found matching your filter.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {filteredManagers.map(mgrName => {
+                  const directReports = managerHierarchy[mgrName] || [];
+                  const isOpen = expandedManagers[mgrName] === true;
+
+                  return (
+                    <div key={mgrName} className="rounded-xl border border-line bg-surface shadow-xs overflow-hidden">
+                      <button
+                        type="button"
+                        data-flat="true"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleManager(mgrName)}
+                        className={`w-full px-3.5 py-2.5 border-0 bg-canvas/40 hover:bg-canvas/70 flex items-center justify-between gap-2.5 cursor-pointer text-ink transition ${
+                          isOpen ? 'border-b border-line' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-muted shrink-0">
+                            {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                          </span>
+                          <div className="w-7 h-7 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/25 text-[11px] font-bold flex items-center justify-center shrink-0">
+                            {getInitials(mgrName)}
+                          </div>
+                          <span className="font-bold text-[13px] text-ink truncate">{mgrName}</span>
+                        </div>
+                        <span className="rounded-full border border-accent/25 bg-accent/10 px-2.5 py-0.5 text-[11px] font-bold text-accent tabular-nums shrink-0">
+                          {directReports.length} Direct Reports
+                        </span>
+                      </button>
+
+                      {isOpen && (
+                        <div className="ml-5 my-2 pl-3.5 pr-3 border-l-2 border-accent/30 flex flex-col gap-1.5">
+                          {directReports.map((sub, idx) => {
+                            const subLabel = sub.emp_name || sub.email;
+                            return (
+                              <div
+                                key={sub.user_id || idx}
+                                className="px-2.5 py-1.5 rounded-lg border border-line/70 bg-canvas/40 hover:border-line-strong flex justify-between items-center gap-2 transition"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className="w-6 h-6 rounded-md bg-surface border border-line text-[10px] font-bold text-ink flex items-center justify-center shrink-0">
+                                    {getInitials(subLabel)}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-[12px] text-ink truncate">{subLabel}</div>
+                                    <div className="text-[11px] text-muted truncate">
+                                      {sub.emp_id ? `#${sub.emp_id} • ` : ''}{sub.emp_designation || sub.emp_department || 'Staff'}
+                                    </div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  data-flat="true"
+                                  onClick={() => onEditUser(sub)}
+                                  className="px-2.5 py-1 rounded-md border border-line bg-surface hover:border-accent hover:text-accent text-muted text-[11px] font-semibold cursor-pointer transition shrink-0"
+                                >
+                                  Edit Mapping
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Column: Department Overview & Unmapped Staff */}
+        <div className="flex flex-col gap-3.5 min-w-0">
+          {/* Department Breakdown */}
+          <div className="rounded-xl border border-line bg-surface shadow-xs overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-line bg-canvas/40 flex items-center justify-between gap-2">
+              <h4 className="m-0 text-[13px] font-bold text-ink inline-flex items-center gap-1.5">
+                <Building size={15} className="text-accent" />
+                <span>Department Headcounts</span>
+              </h4>
+              <span className="text-[11px] font-semibold text-muted tabular-nums">{departmentList.length} Depts</span>
+            </div>
+
+            <div className="p-2.5 flex flex-col gap-1.5 max-h-[340px] overflow-y-auto">
+              {departmentList.map(([dept, members]) => {
+                const pct = Math.max(6, Math.round((members.length / maxDeptCount) * 100));
+                const isDeptActive = selectedDept === dept;
+                return (
+                  <button
+                    key={dept}
+                    type="button"
+                    data-flat="true"
+                    onClick={() => setSelectedDept(isDeptActive ? 'All' : dept)}
+                    className={`w-full text-left px-3 py-2 rounded-lg border cursor-pointer transition ${
+                      isDeptActive
+                        ? 'border-accent bg-accent/8'
+                        : 'border-transparent bg-canvas/60 hover:border-line hover:bg-canvas'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center gap-2 text-[12px]">
+                      <span className="font-semibold text-ink truncate">{dept}</span>
+                      <span className="text-[11px] font-bold text-accent bg-accent/10 border border-accent/20 px-2 py-0.5 rounded-full tabular-nums shrink-0">
+                        {members.length}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full rounded-full bg-surface overflow-hidden border border-line/60">
+                      <div
+                        className="h-full rounded-full bg-accent transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Unmapped Staff Card */}
           {unmappedStaff.length > 0 && (
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderRadius: '12px',
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid #fde68a',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.75rem'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: '#b45309', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <AlertTriangle size={16} />
-                  Unmapped Staff ({unmappedStaff.length})
+            <div className="rounded-xl border border-amber-500/35 bg-surface shadow-xs overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-amber-500/25 bg-amber-500/10 flex items-center justify-between gap-2">
+                <h4 className="m-0 text-[13px] font-bold text-amber-600 inline-flex items-center gap-1.5">
+                  <AlertTriangle size={15} />
+                  <span>Unmapped Staff ({unmappedStaff.length})</span>
                 </h4>
-                <span style={{ fontSize: '0.72rem', color: '#b45309' }}>Requires Manager/HOD Setup</span>
+                <span className="text-[11px] font-semibold text-amber-600">Needs Setup</span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '200px', overflowY: 'auto' }}>
+              <div className="p-2.5 flex flex-col gap-1.5 max-h-[260px] overflow-y-auto">
                 {unmappedStaff.map(u => (
                   <div
                     key={u.user_id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0.4rem 0.65rem',
-                      borderRadius: '6px',
-                      backgroundColor: '#fffbeb',
-                      fontSize: '0.76rem'
-                    }}
+                    className="flex justify-between items-center gap-2 px-3 py-2 rounded-lg border border-amber-500/20 bg-amber-500/8"
                   >
-                    <div>
-                      <div style={{ fontWeight: 600, color: '#92400e' }}>{u.emp_name || u.email}</div>
-                      <div style={{ fontSize: '0.68rem', color: '#b45309' }}>
-                        {!u.primary_reporting_person ? 'Missing Manager' : 'Missing HOD'}
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[12px] text-ink truncate">{u.emp_name || u.email}</div>
+                      <div className="text-[11px] font-medium text-amber-600">
+                        {!u.primary_reporting_person ? 'Missing Reporting Manager' : 'Missing HOD'}
                       </div>
                     </div>
                     <button
                       type="button"
+                      data-flat="true"
                       onClick={() => onEditUser(u)}
-                      style={{
-                        padding: '0.2rem 0.5rem',
-                        borderRadius: '6px',
-                        border: '1px solid #fde68a',
-                        backgroundColor: '#ffffff',
-                        color: '#b45309',
-                        fontSize: '0.7rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
+                      className="px-2.5 py-1 rounded-md border border-amber-500/35 bg-surface text-amber-600 hover:bg-amber-500/15 text-[11px] font-bold cursor-pointer transition shrink-0"
                     >
                       Assign
                     </button>

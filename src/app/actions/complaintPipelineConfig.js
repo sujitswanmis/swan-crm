@@ -2,6 +2,7 @@
 
 import fs from 'fs/promises';
 import path from 'path';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const CONFIG_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'complaint_pipeline_config.json');
 
@@ -23,10 +24,10 @@ function normalizeTenantCode(tenantId) {
  * 1. GET COMPLAINT PIPELINE CONFIG (Tenant & Branch Wise)
  */
 export async function getComplaintPipelineConfig(tenantId = 'TNT00002', branchName = 'All Branches') {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAuthenticatedUser();
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
     const allConfigs = JSON.parse(fileContent);
 
@@ -74,8 +75,8 @@ export async function getComplaintPipelineConfig(tenantId = 'TNT00002', branchNa
     console.error('getComplaintPipelineConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message,
       config: null
     };
@@ -86,10 +87,10 @@ export async function getComplaintPipelineConfig(tenantId = 'TNT00002', branchNa
  * 2. SAVE COMPLAINT PIPELINE CONFIG (Tenant & Branch Wise)
  */
 export async function saveComplaintPipelineConfig(tenantId = 'TNT00002', branchName = 'All Branches', updatedConfig = {}) {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['channel_ops', 'config_master', 'settings'], requireWrite: true });
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     let allConfigs = {};
     try {
       const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
@@ -120,8 +121,8 @@ export async function saveComplaintPipelineConfig(tenantId = 'TNT00002', branchN
     console.error('saveComplaintPipelineConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message
     };
   }
@@ -131,10 +132,10 @@ export async function saveComplaintPipelineConfig(tenantId = 'TNT00002', branchN
  * 3. RESET COMPLAINT PIPELINE CONFIG TO DEFAULTS
  */
 export async function resetComplaintPipelineConfig(tenantId = 'TNT00002', branchName = 'All Branches') {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['channel_ops', 'config_master', 'settings'], requireWrite: true });
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
     const allConfigs = JSON.parse(fileContent);
 
@@ -153,8 +154,8 @@ export async function resetComplaintPipelineConfig(tenantId = 'TNT00002', branch
     console.error('resetComplaintPipelineConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message
     };
   }

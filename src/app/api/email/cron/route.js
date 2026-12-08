@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
 import { processScheduledEmailQueue } from '@/app/actions/emailCampaigns';
+import { runAsTrustedServerJob } from '@/lib/serverAuthGuard';
+import { processDailyWorkDigestQueue } from '@/app/actions/emailDailyDigest';
 
 async function isAuthorizedRequest(request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -33,14 +35,26 @@ export async function GET(request) {
   if (!(await isAuthorizedRequest(request))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
-  const result = await processScheduledEmailQueue({ maxPerRun: 40 });
-  return NextResponse.json(result, { status: result.success ? 200 : 500 });
+  const result = await runAsTrustedServerJob(() => processScheduledEmailQueue({ maxPerRun: 40 }));
+  let dailyDigest = { success: true, skipped: true };
+  try {
+    dailyDigest = await runAsTrustedServerJob(() => processDailyWorkDigestQueue({ maxPerRun: 60 }));
+  } catch (err) {
+    dailyDigest = { success: false, error: err?.message || 'Daily digest failed' };
+  }
+  return NextResponse.json({ ...result, dailyDigest }, { status: result.success ? 200 : 500 });
 }
 
 export async function POST(request) {
   if (!(await isAuthorizedRequest(request))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
-  const result = await processScheduledEmailQueue({ maxPerRun: 50 });
-  return NextResponse.json(result, { status: result.success ? 200 : 500 });
+  const result = await runAsTrustedServerJob(() => processScheduledEmailQueue({ maxPerRun: 50 }));
+  let dailyDigest = { success: true, skipped: true };
+  try {
+    dailyDigest = await runAsTrustedServerJob(() => processDailyWorkDigestQueue({ maxPerRun: 60 }));
+  } catch (err) {
+    dailyDigest = { success: false, error: err?.message || 'Daily digest failed' };
+  }
+  return NextResponse.json({ ...result, dailyDigest }, { status: result.success ? 200 : 500 });
 }

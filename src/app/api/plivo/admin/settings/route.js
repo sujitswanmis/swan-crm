@@ -1,11 +1,17 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import {
+  requireAdminUser,
+  requireMasterAdmin,
+  authErrorResponse,
+} from '@/lib/serverAuthGuard';
 
 // GET /api/plivo/admin/settings - Fetch current Plivo app settings
 export async function GET(req) {
   try {
     // ── Master Admin: Fetch All Tenants Telephony & Seats Overview ──
     if (req.nextUrl?.searchParams?.get('all_tenants') === 'true') {
+      await requireMasterAdmin();
       const { getAllTenantsWithSubscriptions } = await import('@/app/actions/saasSubscription');
       const { getWorkspaceCallingSeatQuota } = await import('@/utils/telephonyConfig');
       const tenantsRes = await getAllTenantsWithSubscriptions();
@@ -79,12 +85,14 @@ export async function GET(req) {
       });
     }
 
+    const actor = await requireAdminUser({ allowModuleKeys: ['calladmin'] });
     const authId = (process.env.PLIVO_AUTH_ID || '').trim().replace(/['"]/g, '');
     const authToken = (process.env.PLIVO_AUTH_TOKEN || '').trim().replace(/['"]/g, '');
     const b64 = Buffer.from(`${authId}:${authToken}`).toString('base64');
 
     const SWAN_COMPANIES = ['nsmlr', 'nstlp', 'nstl', 'new swan group', 'swan agro', 'nse-1', 'nse-2', 'nse-6', 'nscpl', 'nsacpl'];
-    const company = (req.nextUrl?.searchParams?.get('company') || '').toLowerCase().trim();
+    const reqCompany = (req.nextUrl?.searchParams?.get('company') || '').toLowerCase().trim();
+    const company = actor.isMaster ? reqCompany : (actor.company || '').toLowerCase().trim();
     const isSwan = !company || SWAN_COMPANIES.includes(company);
     const scopeSlug = isSwan ? '' : company.replace(/[^a-z0-9]/g, '_');
     const forwardKey = isSwan ? 'system_settings_forward' : `system_settings_forward_${scopeSlug}`;
@@ -181,6 +189,7 @@ export async function GET(req) {
       isSwan
     });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Admin settings error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -196,7 +205,7 @@ export async function POST(req) {
       routingMode,
       stickyAgent,
       inboundAgentIds,
-      company,
+      company: rawCompany,
       tenantId: rawTenantId,
       telephonyMode,
       plivoAuthId,
@@ -204,12 +213,13 @@ export async function POST(req) {
       callerId,
       callingSeatLimit
     } = body;
-    const tenantId = rawTenantId || body.tenant_id || null;
 
     // ── Master Admin: Save Tenant Telephony & Calling Seats ──
     if (action === 'save_tenant_telephony') {
+      await requireMasterAdmin();
+      const tenantId = rawTenantId || body.tenant_id || null;
       const { updateTenantTelephonyConfig } = await import('@/app/actions/saasSubscription');
-      const targetCompany = company || body.name || '';
+      const targetCompany = rawCompany || body.name || '';
       const res = await updateTenantTelephonyConfig(tenantId, targetCompany, {
         mode: telephonyMode,
         authId: plivoAuthId,
@@ -229,6 +239,10 @@ export async function POST(req) {
         config: res.config
       });
     }
+
+    const actor = await requireAdminUser({ allowModuleKeys: ['calladmin'], requireWrite: true });
+    const company = actor.isMaster ? rawCompany : (actor.company || '');
+    const tenantId = actor.isMaster ? (rawTenantId || body.tenant_id || null) : actor.tenantId;
 
     const SWAN_COMPANIES = ['nsmlr', 'nstlp', 'nstl', 'new swan group', 'swan agro', 'nse-1', 'nse-2', 'nse-6', 'nscpl', 'nsacpl'];
     const compLower = (company || '').toLowerCase().trim();
@@ -380,6 +394,7 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Save admin settings error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

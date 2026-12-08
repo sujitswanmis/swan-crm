@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getRawTenantAiConfig } from '@/app/actions/aiConfig';
+import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
 import {
   buildAiChatContext,
   getTodayIstDate,
@@ -7,6 +7,12 @@ import {
 } from '@/lib/aiChatContext';
 import { getToolsForContext, executeAiChatTool } from '@/lib/aiChatTools';
 import { runProviderChatWithTools } from '@/lib/aiChatProviders';
+import {
+  requireAuthenticatedUser,
+  checkRateLimit,
+  authErrorResponse,
+  AuthGuardError
+} from '@/lib/serverAuthGuard';
 
 const SWAN_DOC_IDENTIFIERS = [
   '00000000-0000-0000-0000-000000000001',
@@ -124,30 +130,41 @@ async function retrieveKnowledgeContext(supabase, messages, openAiEmbeddingKey, 
 
 export async function POST(req) {
   try {
-    const { messages, userId, selectedAiModel, company, tenantId } = await req.json();
+    const actor = await requireAuthenticatedUser();
+
+    const rate = checkRateLimit(`ai_chat:${actor.user.id}`, {
+      maxRequests: 40,
+      windowMs: 5 * 60_000,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many AI requests. Please wait a moment and try again.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    const { messages, userId, selectedAiModel, company, tenantId } = body || {};
 
     if (!messages || !Array.isArray(messages)) {
       return NextResponse.json({ error: 'Messages array is required' }, { status: 400 });
-    }
-
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID is required for AI usage tracking. Please refresh the page.' }, { status: 400 });
     }
 
     const selectedAiModelInput = selectedAiModel || 'gpt-4o-mini';
 
     // Build full authenticated + workspace + team hierarchy context
     const ctx = await buildAiChatContext({
-      reqUserId: userId,
+      reqUserId: userId || actor.user.id,
       reqCompany: company,
-      reqTenantId: tenantId
+      reqTenantId: tenantId,
+      verifiedActor: actor
     });
 
     const supabase = ctx.supabase;
     const effectiveUserId = ctx.user.userId;
 
-    // Load Workspace / Tenant AI Provider Config
-    const effectiveWorkspace = tenantId || company || ctx.user.company || ctx.tenant.tenantCode;
+    // Load Workspace / Tenant AI Provider Config (strictly scoped to verified ctx.tenant)
+    const effectiveWorkspace = ctx.tenant.tenantCode || ctx.tenant.dbTenantId || ctx.user.company;
     let tenantAiConfig = null;
     if (effectiveWorkspace) {
       try {
@@ -350,8 +367,14 @@ IMPORTANT BEHAVIORAL RULES:
       clientActions: Array.isArray(ctx.clientActions) ? ctx.clientActions : []
     });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return authErrorResponse(error);
+    }
     console.error('Chat API Error:', error);
     const statusCode = error?.status && Number.isInteger(error.status) ? error.status : 500;
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: statusCode });
+    return NextResponse.json(
+      { error: statusCode >= 500 ? 'Internal Server Error' : (error.message || 'Request failed') },
+      { status: statusCode }
+    );
   }
 }

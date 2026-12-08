@@ -444,73 +444,54 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
   const currentSelectedField = selectedFieldIdx !== null ? activeStageFields[selectedFieldIdx] : null;
 
   return (
-    <div data-spc-module-theme style={{ width: '100%', minHeight: 'calc(100vh - 120px)', background: 'var(--spc-view-canvas)', color: 'var(--spc-view-text)' }}>
+    <div data-spc-module-theme style={{ background: 'var(--spc-view-canvas)', color: 'var(--spc-view-text)' }} className="w-full min-h-[calc(100vh-120px)]">
 
       {/* VIEW MODE 1: FORMS CATALOG LIST */}
       {viewMode === 'list' && (
-        <div style={{ padding: '24px', maxWidth: 1400, margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-            <div>
-              <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: 'var(--spc-view-text)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Layers size={22} color="#2563eb" />
-                Custom Form Studio & Dynamic Data Tables
+        <div className="p-4 sm:p-6 max-w-[1400px] mx-auto">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+            <div className="min-w-0">
+              <h1 style={{ color: 'var(--spc-view-text)' }} className="text-xl font-bold m-0 flex items-center gap-2">
+                <Layers size={22} className="text-blue-600 shrink-0" />
+                <span>Custom Form Studio &amp; Dynamic Data Tables</span>
               </h1>
-              <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--spc-view-muted)' }}>
+              <p style={{ color: 'var(--spc-view-muted)' }} className="mt-1 mb-0 text-[13px]">
                 TrackWick-compatible multi-stage form designer (Assignee, Start, Complete) with 36 predefined field types.
               </p>
             </div>
             <button
+              type="button"
               onClick={() => handleOpenDesigner(null)}
-              style={{
-                background: 'var(--spc-view-action)',
-                color: '#ffffff',
-                border: 'none',
-                padding: '10px 18px',
-                borderRadius: 8,
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                boxShadow: '0 2px 4px rgba(37,99,235,0.2)'
-              }}
+              style={{ background: 'var(--spc-view-action)' }}
+              className="text-white px-4 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer inline-flex items-center gap-2 shadow-xs hover:opacity-95 transition shrink-0"
             >
-              <Plus size={16} /> + Create New Form
+              <Plus size={16} /> <span>Create New Form</span>
             </button>
           </div>
 
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--spc-view-muted)' }}>
-              <RefreshCw size={24} style={{ animation: 'spin 1s linear infinite' }} />
-              <div style={{ marginTop: 8, fontSize: 13 }}>Loading custom forms...</div>
+            <div style={{ color: 'var(--spc-view-muted)' }} className="text-center py-16">
+              <RefreshCw size={24} className="animate-spin inline-block" />
+              <div className="mt-2 text-[13px]">Loading custom forms...</div>
             </div>
           ) : forms.length === 0 ? (
-            <div style={{ background: 'var(--spc-view-surface)', borderRadius: 12, padding: '40px 20px', textAlign: 'center', border: '1px solid var(--spc-view-border)' }}>
-              <FileText size={48} color="#94a3b8" style={{ margin: '0 auto 12px' }} />
-              <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--spc-view-text)' }}>No Custom Forms Created Yet</div>
-              <div style={{ fontSize: 13, color: 'var(--spc-view-muted)', marginTop: 4 }}>
+            <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="rounded-xl py-10 px-5 text-center border">
+              <FileText size={48} className="text-slate-400 mx-auto mb-3" />
+              <div style={{ color: 'var(--spc-view-text)' }} className="text-base font-semibold">No Custom Forms Created Yet</div>
+              <div style={{ color: 'var(--spc-view-muted)' }} className="text-[13px] mt-1">
                 Design customized field visit inspection, verification, or service checklists.
               </div>
               <button
+                type="button"
                 onClick={() => handleOpenDesigner(null)}
-                style={{
-                  marginTop: 16,
-                  background: 'var(--spc-view-action)',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '9px 16px',
-                  borderRadius: 6,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                style={{ background: 'var(--spc-view-action)' }}
+                className="mt-4 text-white px-4 py-2 rounded-md text-[13px] font-semibold cursor-pointer hover:opacity-95 transition"
               >
                 Create Your First Form
               </button>
             </div>
           ) : (
-            <div style={{ background: 'var(--spc-view-surface)', borderRadius: 12, border: '1px solid var(--spc-view-border)', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+            <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="rounded-xl border overflow-x-auto shadow-xs">
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
                 <thead>
                   <tr style={{ background: 'var(--spc-view-canvas)', borderBottom: '1px solid var(--spc-view-border)', color: 'var(--spc-view-muted)', fontWeight: 600 }}>

@@ -421,113 +421,75 @@ export default function FieldDeviceHealthAudit({
     isMasterAdmin || ['masteradmin', 'master_admin', 'admin', 'superadmin', 'hr', 'manager', 'hod'].includes(String(userRole || '').toLowerCase());
 
   return (
-    <div data-spc-module-theme style={{ padding: '14px 18px', background: 'var(--spc-view-canvas)', minHeight: 'calc(100vh - 130px)' }}>
+    <div data-spc-module-theme style={{ background: 'var(--spc-view-canvas)' }} className="px-4 py-3.5 min-h-[calc(100vh-130px)]">
       {/* Header Banner */}
-      <div style={{
-        background: 'var(--spc-view-surface)',
-        border: '1px solid var(--spc-view-border)',
-        borderRadius: 12,
-        padding: '14px 18px',
-        marginBottom: 14,
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        boxShadow: '0 1px 3px rgba(15,23,42,0.04)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{
-            width: 42,
-            height: 42,
-            borderRadius: 10,
-            background: 'var(--spc-view-info-bg)',
-            border: '1px solid var(--spc-view-info-border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--spc-view-info)'
-          }}>
+      <div
+        style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }}
+        className="border rounded-xl px-4 py-3.5 mb-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            style={{ background: 'var(--spc-view-info-bg)', borderColor: 'var(--spc-view-info-border)', color: 'var(--spc-view-info)' }}
+            className="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0"
+          >
             <ShieldCheck size={22} />
           </div>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--spc-view-text)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              Universal App Version &amp; Field Device Health Audit
-              <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', border: '1px solid var(--spc-view-success-border)' }}>
-                🤖 APK: v{formatAppVersionTag(policy.latest_version_code)} ({policy.latest_version_name})
+          <div className="min-w-0">
+            <div style={{ color: 'var(--spc-view-text)' }} className="text-base font-extrabold flex items-center gap-2 flex-wrap">
+              <span>Universal App Version &amp; Field Device Health Audit</span>
+              <span
+                style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', borderColor: 'var(--spc-view-success-border)' }}
+                className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums"
+              >
+                APK: v{formatAppVersionTag(policy.latest_version_code)} ({policy.latest_version_name})
               </span>
-              <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', border: '1px solid var(--spc-view-info-border)' }}>
-                🪟 Windows: {allPolicies?.windows?.latest_version_name ? (allPolicies.windows.latest_version_name.startsWith('v') ? allPolicies.windows.latest_version_name : `v${allPolicies.windows.latest_version_name}`) : 'v3.0'}
+              <span
+                style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info-border)' }}
+                className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums"
+              >
+                Windows: {allPolicies?.windows?.latest_version_name ? (allPolicies.windows.latest_version_name.startsWith('v') ? allPolicies.windows.latest_version_name : `v${allPolicies.windows.latest_version_name}`) : 'v3.0'}
               </span>
-              <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--spc-view-violet-bg)', color: 'var(--spc-view-violet)', border: '1px solid #e9d5ff' }}>
-                🍎 iOS: {allPolicies?.ios?.latest_version_name || 'v1.0 (2.5.1486)'}
+              <span
+                style={{ background: 'var(--spc-view-violet-bg)', color: 'var(--spc-view-violet)' }}
+                className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-violet-500/30 tabular-nums"
+              >
+                iOS: {allPolicies?.ios?.latest_version_name || 'v1.0 (2.5.1486)'}
               </span>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--spc-view-muted)', marginTop: 2 }}>
+            <div style={{ color: 'var(--spc-view-muted)' }} className="text-xs mt-0.5">
               Multi-platform application governance (Android, Windows Desktop &amp; iOS) &amp; field battery/GPS diagnostics.
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2 flex-wrap">
           <a
             href={policy.download_url || '/api/public/android-apk'}
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 12px',
-              borderRadius: 8,
-              background: 'var(--spc-view-success-fill)',
-              color: '#ffffff',
-              fontSize: 12,
-              fontWeight: 700,
-              textDecoration: 'none'
-            }}
+            style={{ background: 'var(--spc-view-success-fill)' }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-bold no-underline hover:opacity-95 transition tabular-nums"
           >
-            <Download size={14} /> Download APK v{formatAppVersionTag(policy.latest_version_code)}
+            <Download size={14} /> <span>Download APK v{formatAppVersionTag(policy.latest_version_code)}</span>
           </a>
 
           <a
             href={allPolicies?.windows?.download_url || '/api/public/desktop-installer'}
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 12px',
-              borderRadius: 8,
-              background: 'var(--spc-view-action)',
-              color: '#ffffff',
-              fontSize: 12,
-              fontWeight: 700,
-              textDecoration: 'none'
-            }}
+            style={{ background: 'var(--spc-view-action)' }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-bold no-underline hover:opacity-95 transition"
           >
-            <Download size={14} /> Desktop Setup (.exe)
+            <Download size={14} /> <span>Desktop Setup (.exe)</span>
           </a>
 
           <a
             href={allPolicies?.ios?.download_url || '/api/public/ios-ipa'}
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 12px',
-              borderRadius: 8,
-              background: '#6d28d9',
-              color: '#ffffff',
-              fontSize: 12,
-              fontWeight: 700,
-              textDecoration: 'none'
-            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-700 hover:bg-violet-600 text-white text-xs font-bold no-underline transition tabular-nums"
           >
-            <Download size={14} /> Download iOS v{formatAppVersionTag(allPolicies?.ios?.latest_version_code || 1)} (.ipa)
+            <Download size={14} /> <span>Download iOS v{formatAppVersionTag(allPolicies?.ios?.latest_version_code || 1)} (.ipa)</span>
           </a>
 
           {isPrivilegedRole && (
@@ -535,20 +497,13 @@ export default function FieldDeviceHealthAudit({
               type="button"
               onClick={() => setShowPolicyEditor((prev) => !prev)}
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 12px',
-                borderRadius: 8,
                 background: showPolicyEditor ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                border: '1px solid var(--spc-view-border)',
-                color: 'var(--spc-view-text)',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer'
+                borderColor: 'var(--spc-view-border)',
+                color: 'var(--spc-view-text)'
               }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition"
             >
-              <SlidersHorizontal size={14} /> Release Policy
+              <SlidersHorizontal size={14} /> <span>Release Policy</span>
             </button>
           )}
 

@@ -4,13 +4,14 @@ import { createClient } from '@/utils/supabase/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
 import { revalidatePath } from 'next/cache';
 import * as adapter from './whatsappUnofficialAdapter';
-import { getAdminMessageConfig, saveAdminMessageConfig } from './adminMessageConfig';
+import { saveAdminMessageConfig } from './adminMessageConfig';
+import { getRawAdminMessageConfig } from '@/lib/adminEmailOtpInternal';
 
 // Helper to fetch Master Admin capacity limit and current connected instances
 export async function getInstanceLimitInfo() {
   try {
     const supabase = await createClient();
-    const configRes = await getAdminMessageConfig();
+    const configRes = await getRawAdminMessageConfig();
     const waConfig = configRes.data?.wa_unofficial || {};
     const maxLimit = typeof waConfig.max_scanned_instances === 'number' 
       ? waConfig.max_scanned_instances 
@@ -607,7 +608,7 @@ export async function getSaaSTenantsAndAllocations() {
       return { success: false, error: tErr.message, tenants: [] };
     }
 
-    const configRes = await getAdminMessageConfig();
+    const configRes = await getRawAdminMessageConfig();
     const wa = configRes?.data?.wa_unofficial || {};
     const tenantAllocations = wa.tenant_allocations || {};
 
@@ -642,7 +643,7 @@ export async function getSaaSTenantsAndAllocations() {
 
 export async function saveSaaSTenantAllocation(tenantId, allocationData) {
   try {
-    const configRes = await getAdminMessageConfig();
+    const configRes = await getRawAdminMessageConfig();
     const wa = configRes?.data?.wa_unofficial || {};
     const tenantAllocations = { ...(wa.tenant_allocations || {}) };
 
@@ -672,7 +673,7 @@ export async function saveSaaSTenantAllocation(tenantId, allocationData) {
 
 export async function saveCustomBspProvider(providerData) {
   try {
-    const configRes = await getAdminMessageConfig();
+    const configRes = await getRawAdminMessageConfig();
     const wa = configRes?.data?.wa_unofficial || {};
     const customProviders = Array.isArray(wa.custom_providers) ? [...wa.custom_providers] : [];
 
@@ -733,7 +734,7 @@ export async function getMyTenantGatewayConfig(requestedTenantId = null) {
       tenantDetails = tData;
     }
 
-    const configRes = await getAdminMessageConfig();
+    const configRes = await getRawAdminMessageConfig();
     const wa = configRes?.data?.wa_unofficial || {};
     const tenantAllocations = wa.tenant_allocations || {};
     const alloc = effectiveTenantId ? tenantAllocations[effectiveTenantId] : null;
@@ -811,7 +812,7 @@ export async function saveMyTenantGatewayConfig(payload) {
       }
     }
 
-    const configRes = await getAdminMessageConfig();
+    const configRes = await getRawAdminMessageConfig();
     const wa = configRes?.data?.wa_unofficial || {};
     const tenantAllocations = { ...(wa.tenant_allocations || {}) };
 

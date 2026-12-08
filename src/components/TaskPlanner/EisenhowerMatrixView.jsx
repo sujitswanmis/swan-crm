@@ -53,66 +53,39 @@ export default function EisenhowerMatrixView({
   onAddTaskInQuadrant
 }) {
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-      gap: '1.25rem'
-    }}>
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       {QUADRANTS.map((quad) => {
         const quadTasks = tasks.filter(t => t.priority === quad.id);
 
         return (
           <div
             key={quad.id}
-            style={{
-              background: 'var(--bg-surface, #ffffff)',
-              borderRadius: '12px',
-              border: `1px solid ${quad.border}`,
-              overflow: 'hidden',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-              display: 'flex',
-              flexDirection: 'column',
-              minHeight: '380px'
-            }}
+            style={{ borderColor: quad.border }}
+            className="bg-surface rounded-xl border overflow-hidden shadow-xs flex flex-col min-h-[380px]"
           >
             {/* Header */}
-            <div style={{
-              padding: '0.85rem 1rem',
-              background: quad.bg,
-              borderBottom: `1px solid ${quad.border}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
+            <div
+              style={{ background: quad.bg, borderColor: quad.border }}
+              className="px-4 py-3 border-b flex items-center justify-between gap-2"
+            >
               <div>
-                <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: quad.color }}>
+                <h4 style={{ color: quad.color }} className="m-0 text-sm font-semibold">
                   {quad.title}
                 </h4>
-                <p style={{ margin: '0.15rem 0 0', fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)' }}>
+                <p className="mt-0.5 mb-0 text-xs text-muted">
                   {quad.subtitle}
                 </p>
               </div>
-              <span style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '12px',
-                background: 'var(--bg-surface, #ffffff)',
-                color: quad.color,
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-              }}>
+              <span
+                style={{ color: quad.color }}
+                className="text-xs font-bold px-2 py-0.5 rounded-full bg-surface shadow-xs tabular-nums shrink-0"
+              >
                 {quadTasks.length}
               </span>
             </div>
 
             {/* Tasks in Quadrant */}
-            <div style={{
-              padding: '0.75rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.6rem',
-              flex: 1
-            }}>
+            <div className="p-3 flex flex-col gap-2.5 flex-1">
               {quadTasks.length === 0 ? (
                 <div style={{
                   textAlign: 'center',

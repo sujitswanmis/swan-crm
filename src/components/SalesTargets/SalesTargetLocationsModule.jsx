@@ -771,26 +771,22 @@ export default function SalesTargetLocationsModule({
   const fyOptions = useMemo(() => getISTFYOptions(), []);
 
   return (
-    <div style={{ minWidth: 0, padding: '0.75rem 1rem', display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--text-primary, #0f172a)' }}>
+    <div className="min-w-0 px-3 sm:px-4 py-3 flex flex-col gap-4 text-ink">
       {/* Toast Notification */}
       {toast && (
-        <div style={{
-          position: 'fixed', bottom: '1.5rem', right: '1.5rem', zIndex: 100000,
-          padding: '0.75rem 1.2rem', borderRadius: '10px', fontWeight: 600, fontSize: '0.86rem',
-          color: '#fff', boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-          background: toast.type === 'error' ? '#dc2626' : toast.type === 'info' ? '#0284c7' : '#0f766e'
-        }}>
+        <div
+          className={`fixed bottom-6 right-6 z-[100000] px-5 py-3 rounded-xl font-semibold text-sm text-white shadow-xl ${
+            toast.type === 'error' ? 'bg-red-600' : toast.type === 'info' ? 'bg-sky-600' : 'bg-teal-700'
+          }`}
+        >
           {toast.msg}
         </div>
       )}
 
       {/* Migration Pending Banner */}
       {migrationPending && (
-        <div style={{
-          background: 'rgba(245, 158, 11, 0.12)', border: '1px solid #f59e0b',
-          borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.85rem'
-        }}>
-          <AlertTriangle size={20} color="#d97706" />
+        <div className="bg-amber-500/12 border border-amber-500 rounded-xl px-4 py-3.5 flex items-center gap-3 text-[13px] text-ink">
+          <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400 shrink-0" />
           <div>
             <strong>Database Setup Pending:</strong> Please run <code>migrations/61_sales_target_locations_and_area_targets.sql</code> in Supabase SQL Editor, then click Refresh.
           </div>
@@ -798,12 +794,8 @@ export default function SalesTargetLocationsModule({
       )}
 
       {/* Top Header & Sub-Tabs */}
-      <div style={{
-        display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem',
-        background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)',
-        borderRadius: '12px', padding: '0.85rem 1rem'
-      }}>
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+      <div className="flex flex-wrap justify-between items-center gap-3 bg-surface border border-line rounded-xl px-4 py-3.5 shadow-xs">
+        <div className="flex gap-1.5 flex-wrap">
           {visibleTabs.map(tab => {
             const isActive = activeTab === tab.id;
             return (
@@ -811,16 +803,11 @@ export default function SalesTargetLocationsModule({
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectTab(tab.id)}
-                style={{
-                  padding: '0.5rem 0.9rem',
-                  borderRadius: '8px',
-                  border: isActive ? '1px solid #0f766e' : '1px solid var(--border-light, #e2e8f0)',
-                  background: isActive ? '#0f766e' : 'var(--bg-secondary, #f8fafc)',
-                  color: isActive ? '#ffffff' : 'var(--text-primary, #0f172a)',
-                  fontWeight: 600,
-                  fontSize: '0.84rem',
-                  cursor: 'pointer'
-                }}
+                className={`px-3.5 py-2 rounded-lg border font-semibold text-[13px] cursor-pointer transition ${
+                  isActive
+                    ? 'border-teal-700 bg-teal-700 text-white shadow-xs'
+                    : 'border-line bg-canvas text-ink hover:border-teal-600/40'
+                }`}
               >
                 {tab.label}
               </button>
@@ -828,29 +815,25 @@ export default function SalesTargetLocationsModule({
           })}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600 }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="text-xs text-muted font-semibold">
             Branch Scope: {adminCompanyFilter === 'All' ? 'All Branches' : formatBranchStandard(adminCompanyFilter, availableBranches)}
           </span>
           <button
             type="button"
             onClick={() => { syncAllData(true); if (activeTab === 'dashboard') loadDashboardMetrics(); }}
             disabled={syncing}
-            style={{
-              padding: '0.45rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-surface, #fff)', color: 'var(--text-primary, #0f172a)', cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 600
-            }}
+            className="px-3.5 py-2 rounded-lg border border-line bg-canvas text-ink hover:border-accent/50 cursor-pointer inline-flex items-center gap-1.5 text-[13px] font-semibold transition disabled:opacity-60"
           >
             <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
-            {syncing ? 'Syncing...' : 'Refresh'}
+            <span>{syncing ? 'Syncing...' : 'Refresh'}</span>
           </button>
         </div>
       </div>
 
       {/* Dashboard Summary KPI Cards */}
       {activeTab === 'dashboard' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {[
             { label: 'Leads Target vs Achieved', ach: dashboardSummary.totalAchievedLeads, tgt: dashboardSummary.totalTargetLeads, color: '#2563eb' },
             { label: 'Conversions (Won / Party)', ach: dashboardSummary.totalAchievedConversions, tgt: dashboardSummary.totalTargetConversions, color: '#7c3aed' },
@@ -860,15 +843,16 @@ export default function SalesTargetLocationsModule({
             const pct = card.tgt > 0 ? Math.round((card.ach / card.tgt) * 100) : 0;
             const fmt = (n) => card.isCurrency ? `₹${Number(n || 0).toLocaleString('en-IN')}` : Number(n || 0).toLocaleString('en-IN');
             return (
-              <div key={i} style={{
-                background: 'var(--bg-surface, #fff)', border: '1px solid var(--border-light, #e2e8f0)',
-                borderRadius: '12px', padding: '0.9rem 1rem', borderTop: `3px solid ${card.color}`
-              }}>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600 }}>{card.label}</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, marginTop: '0.25rem', color: 'var(--text-primary, #0f172a)' }}>
-                  {fmt(card.ach)} <span style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {fmt(card.tgt)}</span>
+              <div
+                key={i}
+                style={{ borderTop: `3px solid ${card.color}` }}
+                className="bg-surface border border-line rounded-xl px-4 py-3.5 shadow-xs"
+              >
+                <div className="text-xs text-muted font-semibold">{card.label}</div>
+                <div className="text-lg font-extrabold mt-1 text-ink tabular-nums">
+                  {fmt(card.ach)} <span className="text-xs font-medium text-muted">/ {fmt(card.tgt)}</span>
                 </div>
-                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: card.color, marginTop: '0.2rem' }}>{pct}% Achieved</div>
+                <div style={{ color: card.color }} className="text-xs font-bold mt-1 tabular-nums">{pct}% Achieved</div>
               </div>
             );
           })}
@@ -876,24 +860,16 @@ export default function SalesTargetLocationsModule({
       )}
 
       {/* Filter & Action Toolbar */}
-      <div style={{
-        display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.65rem',
-        background: 'var(--bg-surface, #fff)', border: '1px solid var(--border-light, #e2e8f0)',
-        borderRadius: '12px', padding: '0.75rem 1rem'
-      }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-          <div style={{ position: 'relative' }}>
-            <Search size={14} style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+      <div className="flex flex-wrap justify-between items-center gap-2.5 bg-surface border border-line rounded-xl px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search Location Name, Salesperson, District..."
-              style={{
-                padding: '0.45rem 0.75rem 0.45rem 2rem', borderRadius: '7px',
-                border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem', minWidth: '230px',
-                background: 'var(--bg-primary, #fff)', color: 'var(--text-primary)'
-              }}
+              className="py-1.5 pr-3 pl-8 rounded-lg border border-line text-[13px] min-w-[230px] bg-canvas text-ink outline-none focus:border-accent transition"
             />
           </div>
 

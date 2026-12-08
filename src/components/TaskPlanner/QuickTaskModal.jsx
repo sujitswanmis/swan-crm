@@ -309,151 +309,78 @@ export default function QuickTaskModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 9999,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(4px)',
-      padding: '1rem'
-    }}>
-      <div style={{
-        background: 'var(--bg-surface, #ffffff)',
-        color: 'var(--text-primary, #1e293b)',
-        borderRadius: '16px',
-        width: '100%',
-        maxWidth: '560px',
-        maxHeight: '90vh',
-        overflowY: 'auto',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-3 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="bg-surface text-ink border border-line rounded-2xl w-full max-w-[560px] max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col">
         {/* Modal Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: 'var(--task-accent-bg)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              background: 'var(--task-action)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
+        <div
+          style={{ background: 'var(--task-accent-bg)' }}
+          className="px-5 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              style={{ background: 'var(--task-action)' }}
+              className="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs"
+            >
               <Sparkles size={18} />
             </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 600 }}>
+            <div className="min-w-0">
+              <h3 className="m-0 text-lg font-semibold text-ink truncate">
                 {taskToEdit ? 'Edit Planned Task' : 'Schedule New Daily Task'}
               </h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p className="m-0 text-xs text-muted truncate">
                 Time-blocked planning in Indian Standard Time (IST)
               </p>
             </div>
           </div>
           <button
             type="button"
+            aria-label="Close modal"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary, #64748b)',
-              padding: '6px',
-              borderRadius: '8px'
-            }}
+            className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-surface/60 transition cursor-pointer shrink-0"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Modal Body / Form */}
-        <form onSubmit={handleSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 flex flex-col gap-5">
           {errorMsg && (
-            <div style={{
-              padding: '0.75rem 1rem',
-              borderRadius: '8px',
-              background: 'var(--task-danger-bg)',
-              color: 'var(--task-danger)',
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <AlertCircle size={16} />
+            <div
+              style={{ background: 'var(--task-danger-bg)', color: 'var(--task-danger)' }}
+              className="px-4 py-3 rounded-lg text-[13px] flex items-center gap-2"
+            >
+              <AlertCircle size={16} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {/* Top Segmented Mode Selector: Self vs Inward */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            background: 'var(--bg-subtle, #f1f5f9)',
-            padding: '4px',
-            borderRadius: '10px',
-            gap: '4px'
-          }}>
+          <div className="flex items-center bg-canvas border border-line p-1 rounded-xl gap-1">
             <button
               type="button"
               onClick={() => handleModeChange('SELF')}
-              style={{
-                flex: 1,
-                padding: '0.55rem 0.75rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: taskMode === 'SELF' ? 'var(--bg-surface, #ffffff)' : 'transparent',
-                color: taskMode === 'SELF' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                fontWeight: taskMode === 'SELF' ? 700 : 500,
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.45rem',
-                boxShadow: taskMode === 'SELF' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
+              className={`flex-1 py-2 px-3 rounded-lg text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                taskMode === 'SELF'
+                  ? 'bg-surface text-ink font-bold shadow-xs'
+                  : 'bg-transparent text-muted font-medium hover:text-ink'
+              }`}
             >
-              <span>🙋</span>
               <span>मेरा अपना काम (Self Task)</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleModeChange('INWARD')}
-              style={{
-                flex: 1,
-                padding: '0.55rem 0.75rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: taskMode === 'INWARD' ? 'var(--task-action)' : 'transparent',
-                color: taskMode === 'INWARD' ? '#ffffff' : 'var(--text-secondary)',
-                fontWeight: taskMode === 'INWARD' ? 700 : 500,
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.45rem',
-                boxShadow: taskMode === 'INWARD' ? '0 2px 6px rgba(99, 102, 241, 0.3)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
+              style={taskMode === 'INWARD' ? { background: 'var(--task-action)', color: '#ffffff' } : undefined}
+              className={`flex-1 py-2 px-3 rounded-lg text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                taskMode === 'INWARD'
+                  ? 'font-bold shadow-sm'
+                  : 'bg-transparent text-muted font-medium hover:text-ink'
+              }`}
             >
-              <span>📥</span>
               <span>किसी ने काम बताया (Inward)</span>
             </button>
           </div>
@@ -1060,47 +987,19 @@ export default function QuickTaskModal({
           </div>
 
           {/* Modal Actions */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: '0.75rem',
-            paddingTop: '1rem',
-            borderTop: '1px solid var(--border-light, #e2e8f0)',
-            marginTop: '0.5rem'
-          }}>
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line mt-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              style={{
-                padding: '0.6rem 1.25rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                background: 'transparent',
-                color: 'var(--text-primary, #1e293b)',
-                fontSize: '0.875rem',
-                cursor: 'pointer'
-              }}
+              className="px-5 py-2 rounded-lg border border-line bg-transparent text-muted hover:text-ink text-sm font-semibold cursor-pointer transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              style={{
-                padding: '0.6rem 1.5rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: 'var(--task-action)',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.875rem',
-                cursor: saving ? 'not-allowed' : 'pointer',
-                boxShadow: '0 2px 4px rgba(99, 102, 241, 0.25)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}
+              style={{ background: 'var(--task-action)' }}
+              className="px-6 py-2 rounded-lg text-white font-semibold text-sm cursor-pointer shadow-sm inline-flex items-center gap-2 hover:opacity-95 transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {saving ? 'Saving...' : (taskToEdit ? 'Update Task' : 'Add to Plan')}
             </button>

@@ -1,8 +1,26 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { checkRateLimit } from '@/lib/serverAuthGuard';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+function timingSafeEqualStr(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function extractClientIp(request) {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return request.headers.get('x-real-ip')?.trim() || 'unknown';
+}
 
 function normalizePhone(phone) {
   if (!phone) return '';
@@ -25,18 +43,35 @@ export async function POST(request) {
       );
     }
 
-    // 1. Authenticate Request
+    const clientIp = extractClientIp(request);
+    const rate = checkRateLimit(`lead_webhook:${clientIp}`, {
+      maxRequests: 60,
+      windowMs: 60_000,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many requests. Please slow down.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } }
+      );
+    }
+
+    // 1. Authenticate Request (strictly require configured CRM_WEBHOOK_API_KEY)
+    const validKey = String(process.env.CRM_WEBHOOK_API_KEY || '').trim();
+    if (!validKey) {
+      return NextResponse.json(
+        { success: false, error: 'Lead webhook API key is not configured on the server' },
+        { status: 503 }
+      );
+    }
+
     const authHeader = request.headers.get('authorization') || '';
     const xApiKey = request.headers.get('x-api-key') || '';
     const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
       ? authHeader.slice(7).trim()
       : '';
-    const token = bearerToken || xApiKey;
+    const token = String(bearerToken || xApiKey || '').trim();
 
-    const validKey = process.env.CRM_WEBHOOK_API_KEY || 'sk_crm_live_9b2a8d7e6f5c4b3a2910';
-
-    // Allow validation if token matches or has sk_crm_live prefix in dev
-    if (!token || (token !== validKey && !token.startsWith('sk_crm_live_'))) {
+    if (!token || !timingSafeEqualStr(token, validKey)) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Invalid or missing API Key' },
         { status: 401 }
@@ -53,15 +88,21 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid JSON payload' },
+        { status: 400 }
+      );
+    }
 
-    const name = (body.name || body.full_name || body.contact_name || '').trim();
-    const rawPhone = body.phone || body.mobile || body.contact_number || body.phone_number || '';
-    const email = (body.email || body.email_address || '').trim().toLowerCase();
-    const source = (body.source || body.lead_source || 'Website Webhook').trim();
-    const company = (body.company || body.firm_name || body.business_name || '').trim();
-    const city = (body.city || body.city_name || body.district || '').trim();
-    const state = (body.state || body.state_name || '').trim();
-    const notes = (body.notes || body.message || body.inquiry || body.requirement || '').trim();
+    const name = String(body.name || body.full_name || body.contact_name || '').trim().slice(0, 150);
+    const rawPhone = String(body.phone || body.mobile || body.contact_number || body.phone_number || '').trim().slice(0, 40);
+    const email = String(body.email || body.email_address || '').trim().toLowerCase().slice(0, 200);
+    const source = String(body.source || body.lead_source || 'Website Webhook').trim().slice(0, 100);
+    const company = String(body.company || body.firm_name || body.business_name || '').trim().slice(0, 200);
+    const city = String(body.city || body.city_name || body.district || '').trim().slice(0, 100);
+    const state = String(body.state || body.state_name || '').trim().slice(0, 100);
+    const notes = String(body.notes || body.message || body.inquiry || body.requirement || '').trim().slice(0, 4000);
 
     const normalizedPhone = normalizePhone(rawPhone);
 
@@ -201,7 +242,7 @@ export async function POST(request) {
   } catch (err) {
     console.error('Unhandled Webhook Error:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'Internal server error' },
+      { success: false, error: 'Internal server error' },
       { status: 500 }
     );
   }

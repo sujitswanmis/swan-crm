@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
-import { saasDateKey, saasInvoiceTotals, calculateSaasPrice, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
+import { saasDateKey, saasInvoiceTotals, calculateSaasPrice, computeRenewalPeriodDates, resolveSaasInvoicePeriodAndDiscount, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import {
   ShieldCheck,
   DollarSign,
@@ -53,7 +53,8 @@ import {
   Phone,
   Bell,
   BarChart3,
-  Mail
+  Mail,
+  ChevronDown
 } from 'lucide-react';
 import {
   getSaasMasterSnapshot,
@@ -124,6 +125,7 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
   const router = useRouter();
   const [localTab, setActiveTab] = useState(initialTab || 'pricing');
   const activeTab = activeSubTab || localTab;
+  const effectiveTab = (activeTab === 'modules' || activeTab === 'telephony') ? 'tenants' : activeTab;
   const operationRequests = useRef(new Map());
   const operationBusy = useRef(new Set());
   const requestFor = (operation, details) => {
@@ -140,6 +142,10 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
 
   const handleTabSwitch = (tab) => {
     setActiveTab(tab);
+    if (tab === 'modules' || tab === 'telephony') {
+      setCockpitSubTab(tab);
+      setWorkspaceMode('cockpit');
+    }
     if (tab === 'billing' || tab === 'requests' || tab === 'trials') {
       loadMasterInvoices();
     }
@@ -153,9 +159,62 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
   const [loading, setLoading] = useState(true);
   const [savingCode, setSavingCode] = useState(null);
   const [statusMessage, setStatusMessage] = useState(null);
-  const [tenantsView, setTenantsView] = useTableViewPreference('SaaS/tenants');
   const [pricingView, setPricingView] = useTableViewPreference('SaaS/pricing');
   const [billingView, setBillingView] = useTableViewPreference('SaaS/billing');
+
+  // Tenant 360° Cockpit State
+  const [workspaceMode, setWorkspaceMode] = useState('cockpit'); // 'cockpit' | 'directory'
+  const [selectedCockpitTenantId, setSelectedCockpitTenantId] = useState(null);
+  const [cockpitSubTabState, setCockpitSubTab] = useState(
+    initialTab === 'modules' ? 'modules' : initialTab === 'telephony' ? 'telephony' : 'overview'
+  );
+  const [cockpitUsersMap, setCockpitUsersMap] = useState({});
+  const [cockpitUsersLoading, setCockpitUsersLoading] = useState(false);
+  const [cockpitUserSearch, setCockpitUserSearch] = useState('');
+  const [cockpitInvoiceFilter, setCockpitInvoiceFilter] = useState('ALL');
+  const [tenantPickerOpen, setTenantPickerOpen] = useState(false);
+  const [tenantPickerQuery, setTenantPickerQuery] = useState('');
+  const [tenantPickerStatus, setTenantPickerStatus] = useState('ALL');
+  const [directorySearch, setDirectorySearch] = useState('');
+  const [directoryStatusFilter, setDirectoryStatusFilter] = useState('ALL');
+  const tenantPickerRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (ev) => {
+      if (tenantPickerRef.current && !tenantPickerRef.current.contains(ev.target)) {
+        setTenantPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  const activeCockpitTab = activeTab === 'modules'
+    ? 'modules'
+    : activeTab === 'telephony'
+      ? 'telephony'
+      : cockpitSubTabState;
+
+  const loadCockpitUsers = async (tId, force = false) => {
+    if (!tId || (!force && cockpitUsersMap[tId])) return;
+    setCockpitUsersLoading(true);
+    try {
+      const res = await getTenantActiveUsers(tId);
+      if (res?.success) {
+        setCockpitUsersMap(prev => ({
+          ...prev,
+          [tId]: {
+            active: res.activeUsers || [],
+            held: res.heldUsers || []
+          }
+        }));
+      }
+    } catch (err) {
+      console.warn('loadCockpitUsers error:', err);
+    } finally {
+      setCockpitUsersLoading(false);
+    }
+  };
 
   // Pricing & Discounts State
   const [catalog, setCatalog] = useState([]);
@@ -251,6 +310,7 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
   const [payMode, setPayMode] = useState('UPI');
   const [payUtr, setPayUtr] = useState('');
   const [payMonths, setPayMonths] = useState(12);
+  const [payDiscountPct, setPayDiscountPct] = useState(0);
   const [recordingPay, setRecordingPay] = useState(false);
   const [issuingProforma, setIssuingProforma] = useState(false);
 
@@ -690,6 +750,9 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
 
   const handleShareWhatsApp = (inv, tenant) => {
     const isNonGst = (inv?.gst_type === 'NON_GST') || (invoiceGstMode === 'NON_GST');
+    const resolvedMeta = inv
+      ? resolveSaasInvoicePeriodAndDiscount(inv, tenant?.subscription)
+      : invoiceMeta;
     const subtotal = inv?.amount ?? (Number(payAmount) || tenant?.subscription?.amount || 0);
     const tax = isNonGst ? 0 : (inv?.tax_amount != null ? inv.tax_amount : Math.round(Number(subtotal) * 0.18));
     const total = isNonGst ? Number(subtotal) : (inv?.total_payable != null ? inv.total_payable : Math.round(Number(subtotal) * 1.18));
@@ -699,6 +762,13 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
     if (isNonGst) {
       typeLabel = invoiceType === 'tax_invoice' ? 'COMMERCIAL INVOICE (NON-GST / PAID)' : 'PROFORMA BILL (NON-GST / ESTIMATE)';
     }
+    const fmtWaDate = (d) => d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : null;
+    const periodLine = (resolvedMeta?.startDate || resolvedMeta?.endDate)
+      ? `📅 *Subscription Period:* ${fmtWaDate(resolvedMeta.startDate) || '—'} → ${fmtWaDate(resolvedMeta.endDate) || '—'}\n`
+      : '';
+    const discountLine = resolvedMeta?.discountAmount > 0
+      ? `🏷️ *Gross Price:* ₹${Number(resolvedMeta.grossAmount).toLocaleString('en-IN')}\n🎁 *Discount (${resolvedMeta.discountPercent || 0}%):* - ₹${Number(resolvedMeta.discountAmount).toLocaleString('en-IN')}\n`
+      : '';
     const seatsDesc = inv?.category === 'ADDON_MODULE' && inv?.requested_users
       ? `${inv.requested_users} Module Users`
       : inv?.additional_seats
@@ -717,8 +787,8 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
 ━━━━━━━━━━━━━━━━━━━━━━
 🏢 *Client:* ${tenant?.name || ''}
 📄 *Invoice #:* ${invNo}
-👥 *Seats:* ${seatsDesc}
-💰 *Subtotal:* ₹${Number(subtotal).toLocaleString('en-IN')}
+${periodLine}👥 *Seats:* ${seatsDesc}
+${discountLine}💰 *Subtotal:* ₹${Number(subtotal).toLocaleString('en-IN')}
 🏛️ *GST:* ${isNonGst ? 'NIL (Non-GST Commercial Bill)' : `₹${Number(tax).toLocaleString('en-IN')} (18%)`}
 💵 *Total Payable:* ₹${Number(total).toLocaleString('en-IN')}
 📌 *Status:* ${invoiceType === 'tax_invoice' ? '✅ PAID & ACTIVE' : '⏳ PENDING PAYMENT'}
@@ -909,12 +979,8 @@ Thank you for choosing ${sellerProfile.company_name}!`;
     }
   };
 
-  const estimateTenantRenewalAmount = (tenant, months = 12) => {
-    if (!tenant) return 0;
-    const defaultMonths = SAAS_CYCLE_MONTHS[tenant.subscription?.billing_cycle] || 12;
-    if (Number(tenant.subscription?.amount) > 0 && months === defaultMonths) {
-      return Number(tenant.subscription.amount);
-    }
+  const estimateTenantRenewalBreakdown = (tenant, months = 12) => {
+    if (!tenant) return { grossAmount: 0, discountAmount: 0, discountPercent: 0, netAmount: 0 };
     const enabledKeys = new Set(tenant.entitlements || []);
     const hasComboLeadCalling = enabledKeys.has('LEADS_WITH_CALLING');
     const detailMap = new Map((tenant.entitlement_details || []).map(d => [d.module_key, d]));
@@ -925,29 +991,48 @@ Thank you for choosing ${sellerProfile.company_name}!`;
         !SAAS_INTERNAL_KEYS.has(p.process_code) &&
         !(hasComboLeadCalling && (p.process_code === 'LEADS_ONLY' || p.process_code === 'CALLING_STANDALONE'))
       );
-    if (items.length === 0) return 0;
     const matchedCycle = (cycles || []).find(c => (c.months_count ?? c.months) === months);
     const disc = Number(matchedCycle?.discount_percent || 0);
     const defaultSeats = Math.max(1, Number(tenant.user_seat_limit) || 5);
-    const total = items.reduce((sum, p) => {
+    const grossAmount = Math.round(items.reduce((sum, p) => {
       const rate = Number(tenant.module_rates?.[p.process_code] ?? p.monthly_rate_per_user ?? 0);
       const seats = detailMap.get(p.process_code)?.licensed_seats || defaultSeats;
-      const gross = Math.round(rate * seats * months * 100) / 100;
-      const net = Math.round(gross * (1 - disc / 100) * 100) / 100;
-      return sum + net;
-    }, 0);
-    return Math.round(total * 100) / 100;
+      return sum + Math.round(rate * seats * months * 100) / 100;
+    }, 0) * 100) / 100;
+
+    const defaultMonths = SAAS_CYCLE_MONTHS[tenant.subscription?.billing_cycle] || 12;
+    if (Number(tenant.subscription?.amount) > 0 && months === defaultMonths) {
+      const netAmount = Math.round(Number(tenant.subscription.amount) * 100) / 100;
+      const effGross = grossAmount >= netAmount ? grossAmount : netAmount;
+      const discountAmount = Math.max(0, Math.round((effGross - netAmount) * 100) / 100);
+      const discountPercent = effGross > 0 && discountAmount > 0 ? Math.round((discountAmount / effGross) * 10000) / 100 : disc;
+      return { grossAmount: effGross, discountAmount, discountPercent, netAmount };
+    }
+    if (items.length === 0) return { grossAmount: 0, discountAmount: 0, discountPercent: disc, netAmount: 0 };
+    const netAmount = Math.round(items.reduce((sum, p) => {
+      const rate = Number(tenant.module_rates?.[p.process_code] ?? p.monthly_rate_per_user ?? 0);
+      const seats = detailMap.get(p.process_code)?.licensed_seats || defaultSeats;
+      const g = Math.round(rate * seats * months * 100) / 100;
+      return sum + Math.round(g * (1 - disc / 100) * 100) / 100;
+    }, 0) * 100) / 100;
+    const discountAmount = Math.max(0, Math.round((grossAmount - netAmount) * 100) / 100);
+    return { grossAmount, discountAmount, discountPercent: disc, netAmount };
+  };
+
+  const estimateTenantRenewalAmount = (tenant, months = 12) => {
+    return estimateTenantRenewalBreakdown(tenant, months).netAmount;
   };
 
   const handleOpenInvoice = (tenant, type = 'proforma') => {
   const defaultMonths = SAAS_CYCLE_MONTHS[tenant.subscription?.billing_cycle] || 12;
-  const estimated = estimateTenantRenewalAmount(tenant, defaultMonths);
+  const brk = estimateTenantRenewalBreakdown(tenant, defaultMonths);
   setActiveInvoiceData(null);
   setInvoiceGstMode('IGST');
   setInvoiceTenant(tenant);
   setInvoiceType(type === 'tax_invoice' ? 'proforma' : type);
   setPayMonths(defaultMonths);
-  setPayAmount(estimated);
+  setPayDiscountPct(brk.discountPercent);
+  setPayAmount(brk.netAmount);
   setPayMode('UPI');
   setPayUtr('');
 };
@@ -966,7 +1051,8 @@ Thank you for choosing ${sellerProfile.company_name}!`;
         months: payMonths,
         amount: baseAmt,
         gstType: invoiceGstMode,
-        requestId: requestFor('renewal_proforma', [invoiceTenant.id, payMonths, baseAmt, invoiceGstMode])
+        discountPercent: payDiscountPct,
+        requestId: requestFor('renewal_proforma', [invoiceTenant.id, payMonths, baseAmt, invoiceGstMode, payDiscountPct])
       });
       if (!res.success) throw new Error(res.error);
       showNotification(res.message);
@@ -974,6 +1060,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       setInvoiceGstMode(res.invoice.gst_type);
       setInvoiceType('proforma');
       setPayAmount(res.invoice.amount ?? baseAmt);
+      if (res.invoice.discount_percent != null) setPayDiscountPct(res.invoice.discount_percent);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('saas-billing-updated'));
       }
@@ -1178,7 +1265,25 @@ Thank you for choosing ${sellerProfile.company_name}!`;
   };
 
   const invoiceBase = Number(activeInvoiceData?.amount ?? (payAmount === '' ? invoiceTenant?.subscription?.amount : payAmount)) || 0;
-  const invoiceTotals = saasInvoiceTotals(Math.max(0,invoiceBase),activeInvoiceData?.gst_type || invoiceGstMode,activeInvoiceData);
+  const invoiceTotals = saasInvoiceTotals(Math.max(0, invoiceBase), activeInvoiceData?.gst_type || invoiceGstMode, activeInvoiceData);
+  const draftBrk = invoiceTenant ? estimateTenantRenewalBreakdown(invoiceTenant, payMonths) : { grossAmount: 0, discountAmount: 0, discountPercent: 0, netAmount: 0 };
+  const draftPeriod = invoiceTenant ? computeRenewalPeriodDates(invoiceTenant.subscription?.valid_until, payMonths) : { startDate: null, endDate: null };
+  const invoiceMeta = activeInvoiceData
+    ? resolveSaasInvoicePeriodAndDiscount(activeInvoiceData, invoiceTenant?.subscription)
+    : (() => {
+        const net = Math.max(0, Math.round(invoiceBase * 100) / 100);
+        const gross = draftBrk.grossAmount >= net ? draftBrk.grossAmount : net;
+        const discAmt = Math.max(0, Math.round((gross - net) * 100) / 100);
+        const discPct = gross > 0 && discAmt > 0 ? Math.round((discAmt / gross) * 10000) / 100 : (Number(payDiscountPct) || 0);
+        return {
+          startDate: draftPeriod.startDate,
+          endDate: draftPeriod.endDate,
+          grossAmount: gross,
+          discountAmount: discAmt,
+          discountPercent: discPct,
+          netAmount: net
+        };
+      })();
 
   const activeTenants = tenants.filter(t => t.status !== 'DRAFT' && t.status !== 'DELETED');
   const draftTenants = tenants.filter(t => t.status === 'DRAFT');
@@ -1201,52 +1306,71 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             <CRMTabs
               id="saas-master"
               label="SaaS Master views"
-              value={activeTab}
+              value={effectiveTab}
               onChange={handleTabSwitch}
               items={[
-                { id: 'pricing', label: 'Pricing & Catalog', icon: DollarSign },
-                { id: 'tenants', label: 'Client Workspaces', icon: Building, count: tenants.length },
-                { id: 'billing', label: 'Master Invoices', icon: Receipt, count: masterInvoices.length },
-                { id: 'requests', label: 'Pending Requests', icon: Bell, count: pendingCnt },
-                { id: 'trials', label: 'Trials & Expiry Audit', icon: Clock, count: expiringCnt },
-                { id: 'analytics', label: 'Usage & Module Matrix', icon: BarChart3 }
+                { id: 'pricing', label: 'Pricing', icon: DollarSign },
+                { id: 'tenants', label: 'Workspaces 360°', icon: Building, count: tenants.length },
+                { id: 'billing', label: 'All Invoices', icon: Receipt, count: masterInvoices.length },
+                { id: 'requests', label: 'Requests', icon: Bell, count: pendingCnt },
+                { id: 'trials', label: 'Trials & Expiry', icon: Clock, count: expiringCnt },
+                { id: 'analytics', label: 'Matrix', icon: BarChart3 }
               ]}
             />
           </div>
         );
       })()}
 
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <h1 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0 }}>SaaS Master Control & Pricing Studio</h1>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.2rem 0.6rem', borderRadius: '12px', background: '#dbeafe', color: '#1d4ed8' }}>
-              Master Admin
-            </span>
+      {/* Header + Compact KPI Strip */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <h1 style={{ fontSize: '1.28rem', fontWeight: 700, margin: 0 }}>SaaS Master Studio</h1>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '12px', background: '#dbeafe', color: '#1d4ed8' }}>
+                Master Admin
+              </span>
+            </div>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: '0.15rem 0 0 0' }}>
+              Pricing, client workspaces, module quotas, telephony &amp; GST billing
+            </p>
           </div>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', margin: '0.3rem 0 0 0' }}>
-            Product pricing, module catalog, discount rules, and client workspace management
-          </p>
         </div>
 
-        <button
-          onClick={loadData}
-          disabled={loading}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            padding: '0.5rem 1rem',
-            borderRadius: '8px',
-            border: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)',
-            cursor: 'pointer',
-            fontSize: '0.85rem'
-          }}
-        >
-          <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.32rem 0.65rem', borderRadius: '8px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
+            🏢 <strong>{tenants.length}</strong> Workspaces
+          </span>
+          <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.32rem 0.65rem', borderRadius: '8px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
+            📦 <strong>{catalog.filter(p => p.is_active !== false).length || 16}</strong> Modules
+          </span>
+          {(() => {
+            const primaryClient = tenants.find(t => !t.is_master_hq && t.tenant_code === 'TNT00002') || tenants.find(t => !t.is_master_hq);
+            return (
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.32rem 0.65rem', borderRadius: '8px', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
+                ★ {primaryClient?.name || 'New Swan Group'} ({primaryClient?.branches?.length || 8}B • {primaryClient?.user_seat_limit || 200}u)
+              </span>
+            );
+          })()}
+          <button
+            onClick={loadData}
+            disabled={loading}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              padding: '0.38rem 0.8rem',
+              borderRadius: '8px',
+              border: '1px solid var(--border-light)',
+              background: 'var(--bg-surface)',
+              cursor: 'pointer',
+              fontSize: '0.8rem',
+              fontWeight: 600
+            }}
+          >
+            <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Status Toast */}
@@ -1268,45 +1392,6 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           {statusMessage.text}
         </div>
       )}
-
-      {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>
-            <span>Total Tenants (Workspaces)</span>
-            <Building size={18} style={{ color: '#3b82f6' }} />
-          </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 700 }}>{tenants.length}</div>
-          <div style={{ fontSize: '0.75rem', color: '#10b981', marginTop: '0.25rem' }}>1 Master + {Math.max(0, tenants.length - 1)} SaaS Workspaces</div>
-        </div>
-
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>
-            <span>Active Business Modules</span>
-            <Award size={18} style={{ color: '#8b5cf6' }} />
-          </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 700 }}>{catalog.filter(p => p.is_active !== false).length || 16} Modules</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>100% Decoupled À la Carte</div>
-        </div>
-
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>
-            <span>Primary Client Workspace</span>
-            <ShieldCheck size={18} style={{ color: '#10b981' }} />
-          </div>
-          {(() => {
-            const primaryClient = tenants.find(t => !t.is_master_hq && t.tenant_code === 'TNT00002') || tenants.find(t => !t.is_master_hq);
-            return (
-              <>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#10b981' }}>{primaryClient?.name || 'New Swan Group'}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-                  {primaryClient?.branches?.length || 8} Branches • {primaryClient?.user_seat_limit || 300} Seats
-                </div>
-              </>
-            );
-          })()}
-        </div>
-      </div>
 
       {/* TAB 1: PRICING & DISCOUNTS */}
       {activeTab === 'pricing' && (
@@ -1486,49 +1571,928 @@ Thank you for choosing ${sellerProfile.company_name}!`;
         </div>
       )}
 
-      {/* TAB 2: TENANTS & WORKSPACES */}
-      {activeTab === 'tenants' && (
-        <div className="card" style={{ padding: '1.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+      {/* TAB 2: CLIENT WORKSPACES (360° KUNDLI + DIRECTORY) */}
+      {effectiveTab === 'tenants' && (() => {
+        const selectedTenant =
+          tenants.find(t => t.id === selectedCockpitTenantId) ||
+          activeTenants.find(t => !t.is_master_hq && t.tenant_code === 'TNT00002') ||
+          activeTenants.find(t => !t.is_master_hq) ||
+          activeTenants[0] ||
+          tenants[0] ||
+          null;
+
+        const openTenantKundli = (t, targetSubTab = null) => {
+          if (!t?.id) return;
+          setSelectedCockpitTenantId(t.id);
+          setWorkspaceMode('cockpit');
+          const nextSub = targetSubTab || activeCockpitTab || 'overview';
+          setCockpitSubTab(nextSub);
+          if (activeTab === 'modules' || activeTab === 'telephony') {
+            setActiveTab('tenants');
+          }
+          if (nextSub === 'users') {
+            loadCockpitUsers(t.id);
+          }
+        };
+
+        return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Top Scalable Workspace Selector Bar (Searchable Combobox + Directory Switcher) */}
+          <div className="card" style={{ padding: '0.85rem 1.1rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', flex: '1 1 420px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTenantPickerOpen(false);
+                    setWorkspaceMode('directory');
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.46rem 0.85rem',
+                    borderRadius: '8px',
+                    border: workspaceMode === 'directory' ? '1px solid #1e1b4b' : '1px solid #cbd5e1',
+                    background: workspaceMode === 'directory' ? '#1e1b4b' : '#ffffff',
+                    color: workspaceMode === 'directory' ? '#ffffff' : '#334155',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  📋 All Workspaces ({tenants.length})
+                </button>
+
+                {/* Scalable Searchable Workspace Dropdown (Supports 1 to 1,000+ Tenants) */}
+                <div ref={tenantPickerRef} style={{ position: 'relative', flex: '1 1 280px', maxWidth: '460px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTenantPickerOpen(prev => !prev);
+                      setTenantPickerQuery('');
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.5rem',
+                      padding: '0.46rem 0.85rem',
+                      borderRadius: '9px',
+                      border: workspaceMode === 'cockpit' ? '2px solid #4338ca' : '1px solid #cbd5e1',
+                      background: workspaceMode === 'cockpit' ? '#eef2ff' : '#ffffff',
+                      color: '#0f172a',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minWidth: 0, overflow: 'hidden' }}>
+                      <Search size={14} color="#4338ca" style={{ flexShrink: 0 }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {selectedTenant ? `${selectedTenant.is_master_hq ? '👑 ' : '🏢 '}${selectedTenant.name}` : 'Select Workspace...'}
+                      </span>
+                      {selectedTenant?.tenant_code && (
+                        <span style={{ fontSize: '0.68rem', fontFamily: 'monospace', padding: '1px 5px', borderRadius: '4px', background: '#c7d2fe', color: '#1e1b4b', flexShrink: 0 }}>
+                          {selectedTenant.tenant_code}
+                        </span>
+                      )}
+                      {selectedTenant?.status && (
+                        <span style={{
+                          fontSize: '0.64rem',
+                          fontWeight: 800,
+                          padding: '1px 6px',
+                          borderRadius: '999px',
+                          flexShrink: 0,
+                          background: selectedTenant.is_master_hq ? '#dcfce7' : (selectedTenant.status === 'EXPIRED' || selectedTenant.subscription?.is_expired) ? '#fee2e2' : selectedTenant.status === 'TRIAL' ? '#fef3c7' : '#dcfce7',
+                          color: selectedTenant.is_master_hq ? '#15803d' : (selectedTenant.status === 'EXPIRED' || selectedTenant.subscription?.is_expired) ? '#b91c1c' : selectedTenant.status === 'TRIAL' ? '#b45309' : '#15803d'
+                        }}>
+                          {selectedTenant.is_master_hq ? 'HQ' : selectedTenant.status}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown size={15} color="#4338ca" style={{ flexShrink: 0, transform: tenantPickerOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+                  </button>
+
+                  {tenantPickerOpen && (() => {
+                    const pq = tenantPickerQuery.trim().toLowerCase();
+                    const pickerList = tenants.filter(item => {
+                      if (item.status === 'DELETED') return false;
+                      const st = String(item.status || '').toUpperCase();
+                      if (tenantPickerStatus === 'ACTIVE' && st !== 'ACTIVE') return false;
+                      if (tenantPickerStatus === 'TRIAL' && st !== 'TRIAL') return false;
+                      if (tenantPickerStatus === 'EXPIRING' && st !== 'EXPIRING_SOON' && st !== 'EXPIRING SOON' && !item.subscription?.is_expiring_soon) return false;
+                      if (tenantPickerStatus === 'EXPIRED' && st !== 'EXPIRED' && !item.subscription?.is_expired) return false;
+                      if (!pq) return true;
+                      return (
+                        String(item.name || '').toLowerCase().includes(pq) ||
+                        String(item.tenant_code || '').toLowerCase().includes(pq) ||
+                        String(item.primary_contact_email || '').toLowerCase().includes(pq)
+                      );
+                    });
+
+                    return (
+                      <div style={{
+                        position: 'absolute',
+                        top: 'calc(100% + 6px)',
+                        left: 0,
+                        width: 'min(480px, 92vw)',
+                        background: '#ffffff',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '12px',
+                        boxShadow: '0 20px 40px -12px rgba(15, 23, 42, 0.22)',
+                        zIndex: 120,
+                        overflow: 'hidden'
+                      }}>
+                        <div style={{ padding: '0.65rem', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                          <div style={{ position: 'relative' }}>
+                            <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+                            <input
+                              type="text"
+                              autoFocus
+                              value={tenantPickerQuery}
+                              onChange={(e) => setTenantPickerQuery(e.target.value)}
+                              placeholder="Search company name, TNT code, admin email..."
+                              style={{
+                                width: '100%',
+                                padding: '0.45rem 0.7rem 0.45rem 2rem',
+                                borderRadius: '8px',
+                                border: '1px solid #cbd5e1',
+                                fontSize: '0.82rem',
+                                background: '#ffffff',
+                                color: '#0f172a'
+                              }}
+                            />
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                            {[
+                              { id: 'ALL', label: 'All' },
+                              { id: 'ACTIVE', label: 'Active' },
+                              { id: 'TRIAL', label: 'Trial' },
+                              { id: 'EXPIRING', label: 'Expiring' },
+                              { id: 'EXPIRED', label: 'Expired' }
+                            ].map(f => (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => setTenantPickerStatus(f.id)}
+                                style={{
+                                  padding: '0.2rem 0.55rem',
+                                  borderRadius: '999px',
+                                  border: tenantPickerStatus === f.id ? '1px solid #4338ca' : '1px solid #cbd5e1',
+                                  background: tenantPickerStatus === f.id ? '#4338ca' : '#ffffff',
+                                  color: tenantPickerStatus === f.id ? '#ffffff' : '#475569',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {f.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div style={{ maxHeight: '320px', overflowY: 'auto' }}>
+                          {pickerList.length === 0 ? (
+                            <div style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8rem', color: '#64748b' }}>
+                              No workspace matches &quot;{tenantPickerQuery}&quot;.
+                            </div>
+                          ) : pickerList.map(item => {
+                            const isCurrent = selectedTenant?.id === item.id && workspaceMode === 'cockpit';
+                            const isExp = item.status === 'EXPIRED' || item.subscription?.is_expired;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  openTenantKundli(item);
+                                  setTenantPickerOpen(false);
+                                }}
+                                style={{
+                                  width: '100%',
+                                  textAlign: 'left',
+                                  padding: '0.58rem 0.85rem',
+                                  border: 'none',
+                                  borderBottom: '1px solid #f1f5f9',
+                                  background: isCurrent ? '#eef2ff' : '#ffffff',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: '0.5rem'
+                                }}
+                              >
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                    <span style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a' }}>
+                                      {item.is_master_hq ? '👑' : '🏢'} {item.name}
+                                    </span>
+                                    <span style={{ fontSize: '0.67rem', fontFamily: 'monospace', padding: '1px 5px', borderRadius: '4px', background: '#e0e7ff', color: '#3730a3', fontWeight: 700 }}>
+                                      {item.tenant_code}
+                                    </span>
+                                  </div>
+                                  <div style={{ fontSize: '0.71rem', color: '#64748b', marginTop: '2px' }}>
+                                    {item.primary_contact_email || '—'} • {item.active_users_count}/{item.user_seat_limit} Users
+                                  </div>
+                                </div>
+                                <span style={{
+                                  fontSize: '0.65rem',
+                                  fontWeight: 800,
+                                  padding: '2px 7px',
+                                  borderRadius: '999px',
+                                  flexShrink: 0,
+                                  background: item.is_master_hq ? '#dcfce7' : isExp ? '#fee2e2' : item.status === 'TRIAL' ? '#fef3c7' : '#dcfce7',
+                                  color: item.is_master_hq ? '#15803d' : isExp ? '#b91c1c' : item.status === 'TRIAL' ? '#b45309' : '#15803d'
+                                }}>
+                                  {item.is_master_hq ? 'HQ' : item.status}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                {(draftTenants.length > 0 || deletedTenants.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTenantPickerOpen(false);
+                      setWorkspaceMode('directory');
+                      setWorkspaceSubTab(draftTenants.length > 0 ? 'draft' : 'deleted');
+                    }}
+                    style={{ padding: '0.44rem 0.72rem', borderRadius: '8px', border: '1px dashed #cbd5e1', background: '#fff', color: '#64748b', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                  >
+                    📝 Drafts ({draftTenants.length}) • 🗑️ ({deletedTenants.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateTenantModal(true);
+                    setCreateStep(1);
+                    setCreateError(null);
+                    setCreateSuccess(null);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    backgroundColor: '#4338ca',
+                    color: '#ffffff',
+                    padding: '0.46rem 0.95rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <PlusCircle size={15} /> + Create Client Workspace
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* MODE A: SELECTED TENANT 360° COCKPIT ("SAARI KUNDLI") */}
+          {workspaceMode === 'cockpit' && selectedTenant && (() => {
+            const t = selectedTenant;
+            const isDefault = t.id === '00000000-0000-0000-0000-000000000001';
+            const sub = t.subscription;
+            const expiryFormatted = sub?.valid_until
+              ? new Date(sub.valid_until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
+              : 'N/A';
+            const allDetails = Array.isArray(t.entitlement_details) ? t.entitlement_details : [];
+            const billableDetails = allDetails.filter(d => !d.included_in_combo);
+            const overLimitMods = billableDetails.filter(d => Number(d.licensed_seats || 0) > 0 && Number(d.used_seats ?? 0) > Number(d.licensed_seats || 0));
+            const tenantInvoices = masterInvoices.filter(inv => inv.tenant_id === t.id);
+            const filteredTenantInvoices = tenantInvoices.filter(inv => {
+              const st = String(inv.status || '').toUpperCase();
+              if (cockpitInvoiceFilter === 'PAID') return st === 'PAID';
+              if (cockpitInvoiceFilter === 'PENDING') return st === 'PENDING';
+              if (cockpitInvoiceFilter === 'VOID') return st === 'VOID' || st === 'CANCELLED';
+              return true;
+            });
+            const tel = t.telephony_config || {};
+            const isByoc = (t.calling_mode || tel.mode) === 'byoc';
+            const cachedUsers = cockpitUsersMap[t.id] || { active: [], held: [] };
+
+            return (
+              <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {/* Selected Tenant Top Banner */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.85rem', paddingBottom: '0.9rem', borderBottom: '1px solid var(--border-light)' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>{t.name}</h2>
+                      <span style={{ fontSize: '0.74rem', fontFamily: 'monospace', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#e0e7ff', color: '#3730a3', border: '1px solid #c7d2fe' }}>
+                        {t.tenant_code}
+                      </span>
+                      <span style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        padding: '2px 9px',
+                        borderRadius: '999px',
+                        background: (t.status === 'EXPIRED' || sub?.is_expired) ? '#fee2e2' : t.status === 'TRIAL' ? '#fef3c7' : '#dcfce7',
+                        color: (t.status === 'EXPIRED' || sub?.is_expired) ? '#b91c1c' : t.status === 'TRIAL' ? '#b45309' : '#15803d'
+                      }}>
+                        {t.status}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.28rem', display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
+                      {t.primary_contact_email && <span>✉️ <strong>{t.primary_contact_email}</strong></span>}
+                      {t.primary_contact_mobile && <span>📱 {t.primary_contact_mobile}</span>}
+                      <span>🏢 {(t.branches || []).length} Branch{(t.branches || []).length === 1 ? '' : 'es'}</span>
+                    </div>
+                  </div>
+
+                  {/* Quick Primary Actions */}
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenImpersonateWorkspace(t)}
+                      style={{ padding: '0.38rem 0.72rem', borderRadius: '7px', border: '1px solid #10b981', background: '#ecfdf5', color: '#047857', fontSize: '0.77rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <LogIn size={13} /> Login as User
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenInvoice(t, sub?.status === 'ACTIVE' ? 'tax_invoice' : 'proforma')}
+                      style={{ padding: '0.38rem 0.72rem', borderRadius: '7px', border: '1px solid #8b5cf6', background: '#f5f3ff', color: '#6d28d9', fontSize: '0.77rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <FileText size={13} /> New Invoice / PI
+                    </button>
+                    {!t.is_master_hq && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => { setTrialModalTenant(t); setTrialDaysInput(7); setCustomTrialInput(''); }}
+                          style={{ padding: '0.38rem 0.65rem', borderRadius: '7px', border: '1px solid #f59e0b', background: '#fffbeb', color: '#b45309', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          🎁 Trial
+                        </button>
+                        <button type="button" onClick={() => handleExtend(t.id, 1)} disabled={extendingId === t.id} style={{ padding: '0.38rem 0.55rem', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>+1M</button>
+                        <button type="button" onClick={() => handleExtend(t.id, 6)} disabled={extendingId === t.id} style={{ padding: '0.38rem 0.55rem', borderRadius: '7px', border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>+6M</button>
+                        <button type="button" onClick={() => handleExtend(t.id, 12)} disabled={extendingId === t.id} style={{ padding: '0.38rem 0.55rem', borderRadius: '7px', border: 'none', background: '#10b981', color: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>+1Y</button>
+                      </>
+                    )}
+                    {!isDefault && !t.is_master_hq && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleteConfirmTenant(t)}
+                        style={{ padding: '0.38rem 0.55rem', borderRadius: '7px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                        title="Move to Deleted Archive"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 4 Quick Summary Tiles for Selected Tenant */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+                  <div style={{ padding: '0.75rem 0.9rem', borderRadius: '9px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>User Seats (Active / Limit)</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' }}>
+                      <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>{t.active_users_count} / {t.user_seat_limit}</span>
+                      <button type="button" onClick={() => handleOpenEditSeats(t)} style={{ border: 'none', background: 'none', color: '#2563eb', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Edit Seats</button>
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '0.75rem 0.9rem', borderRadius: '9px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Validity &amp; Expiry (IST)</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' }}>
+                      <span style={{ fontSize: '1rem', fontWeight: 800, color: t.is_master_hq ? '#059669' : sub?.is_expired ? '#dc2626' : '#0f172a' }}>
+                        {t.is_master_hq || sub?.never_expires ? 'Lifetime HQ' : expiryFormatted}
+                      </span>
+                      {!t.is_master_hq && (
+                        <button type="button" onClick={() => handleOpenEditValidity(t)} style={{ border: 'none', background: 'none', color: '#4338ca', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Edit Date</button>
+                      )}
+                    </div>
+                    {!t.is_master_hq && sub?.billing_cycle && (
+                      <div style={{ fontSize: '0.71rem', color: '#64748b', marginTop: '2px' }}>
+                        {sub.days_remaining > 0 ? `${sub.days_remaining} days left` : 'Expired'} • {sub.billing_cycle}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ padding: '0.75rem 0.9rem', borderRadius: '9px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Calling &amp; SMTP Quotas</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' }}>
+                      <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0369a1' }}>
+                        📞 {t.calling_seats_limit || 5} ({isByoc ? 'BYOC' : 'Managed'})
+                      </span>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#92400e', background: '#fef3c7', padding: '1px 6px', borderRadius: '5px' }}>
+                        📧 {t.is_master_hq ? '999' : (t.smtp_accounts_limit || 1)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '0.75rem 0.9rem', borderRadius: '9px', background: overLimitMods.length > 0 ? '#fef2f2' : '#f8fafc', border: `1px solid ${overLimitMods.length > 0 ? '#fecaca' : '#e2e8f0'}` }}>
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Modules &amp; Pending PI</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' }}>
+                      <span style={{ fontSize: '1rem', fontWeight: 800, color: '#3730a3' }}>{billableDetails.length || (t.entitlements || []).length} Modules</span>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: overLimitMods.length > 0 ? '#dc2626' : '#d97706' }}>
+                        {overLimitMods.length > 0 ? `⚠️ ${overLimitMods.length} Over` : `${(t.pending_requests || []).length} Pending`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Inside-Tenant 5 Clean Sub-Tabs */}
+                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.65rem' }}>
+                  {[
+                    { id: 'overview', label: '📊 Overview & Branches' },
+                    { id: 'modules', label: `📦 Modules & Usage (${billableDetails.length || (t.entitlements || []).length})` },
+                    { id: 'telephony', label: '📞 Telephony & SMTP' },
+                    { id: 'invoices', label: `🧾 Invoices & Ledger (${tenantInvoices.length})` },
+                    { id: 'users', label: `👥 Users & Login (${t.active_users_count})` }
+                  ].map(st => {
+                    const isAct = activeCockpitTab === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          setCockpitSubTab(st.id);
+                          if (activeTab === 'modules' || activeTab === 'telephony') setActiveTab('tenants');
+                          if (st.id === 'users') loadCockpitUsers(t.id);
+                        }}
+                        style={{
+                          padding: '0.45rem 0.9rem',
+                          borderRadius: '8px',
+                          border: isAct ? '1px solid #4338ca' : '1px solid #cbd5e1',
+                          background: isAct ? '#4338ca' : '#ffffff',
+                          color: isAct ? '#ffffff' : '#334155',
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {st.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* SUB-TAB 1: OVERVIEW & BRANCHES */}
+                {activeCockpitTab === 'overview' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+                    <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#ffffff' }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.6rem' }}>
+                        🏢 Registered Branches ({(t.branches || []).length})
+                      </div>
+                      {(t.branches || []).length === 0 ? (
+                        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>No separate branches configured.</div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', maxHeight: '240px', overflowY: 'auto' }}>
+                          {t.branches.map((b, i) => (
+                            <div key={b} style={{ fontSize: '0.78rem', padding: '0.4rem 0.65rem', borderRadius: '6px', background: '#f8fafc', border: '1px solid #e2e8f0', fontWeight: 600 }}>
+                              {i + 1}. {b}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#ffffff' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>
+                          ⏳ Pending Requests &amp; Proforma Bills ({(t.pending_requests || []).length})
+                        </span>
+                        <button type="button" onClick={() => setCockpitSubTab('invoices')} style={{ border: 'none', background: 'none', color: '#4338ca', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
+                          Open All Invoices →
+                        </button>
+                      </div>
+                      {(t.pending_requests || []).length === 0 ? (
+                        <div style={{ fontSize: '0.8rem', color: '#64748b', padding: '1rem', textAlign: 'center', background: '#f8fafc', borderRadius: '8px' }}>
+                          No pending proforma requests for {t.name}.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                          {t.pending_requests.map(req => {
+                            const matchedInv = tenantInvoices.find(i => i.invoice_number === req.invoice_number);
+                            return (
+                              <div key={req.invoice_number} style={{ padding: '0.65rem', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fde68a', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                <div>
+                                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#92400e', fontFamily: 'monospace' }}>{req.invoice_number}</div>
+                                  <div style={{ fontSize: '0.75rem', color: '#78350f' }}>{req.description || req.category}</div>
+                                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#b45309' }}>₹{Number(req.total_payable || req.amount || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                {matchedInv && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveInvoiceData(matchedInv);
+                                      setInvoiceTenant(t);
+                                      setInvoiceType('proforma');
+                                      setInvoiceGstMode(matchedInv.gst_type || (matchedInv.tax_amount === 0 ? 'NON_GST' : 'IGST'));
+                                      setPayAmount(matchedInv.amount ?? 0);
+                                      setPayMonths(matchedInv.months_added || 12);
+                                      setPayUtr('');
+                                    }}
+                                    style={{ padding: '0.35rem 0.7rem', borderRadius: '6px', border: 'none', background: '#d97706', color: '#fff', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                                  >
+                                    Record Payment
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* SUB-TAB 2: MODULES & PER-MODULE USAGE */}
+                {activeCockpitTab === 'modules' && (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                      <span style={{ fontSize: '0.82rem', color: '#475569' }}>
+                        Showing all licensed business modules, monthly rate/user, and live Staff + Admin usage for <strong>{t.name}</strong>.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenModulesModal(t)}
+                        style={{ padding: '0.45rem 0.9rem', borderRadius: '8px', border: 'none', background: '#4338ca', color: '#fff', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        ⚙️ Manage Modules &amp; Custom Seats
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '0.65rem' }}>
+                      {allDetails.length > 0 ? allDetails.map(det => {
+                        const usedSeats = Number(det.used_seats ?? 0);
+                        const licensedSeats = Number(det.licensed_seats || 0);
+                        const pct = licensedSeats > 0 ? Math.min(100, Math.round((usedSeats / licensedSeats) * 100)) : 0;
+                        const isOver = !det.included_in_combo && licensedSeats > 0 && usedSeats > licensedSeats;
+                        return (
+                          <div
+                            key={det.module_key}
+                            style={{
+                              padding: '0.7rem 0.85rem',
+                              borderRadius: '9px',
+                              background: det.included_in_combo ? '#f8fafc' : isOver ? '#fef2f2' : '#ffffff',
+                              border: `1px solid ${det.included_in_combo ? '#e2e8f0' : isOver ? '#fecaca' : '#cbd5e1'}`,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.35rem'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem' }}>
+                              <span style={{ fontWeight: 700, fontSize: '0.8rem', color: '#0f172a' }}>{det.display_name}</span>
+                              <span style={{
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                                padding: '2px 7px',
+                                borderRadius: '999px',
+                                background: det.included_in_combo ? '#e2e8f0' : isOver ? '#fee2e2' : '#eef2ff',
+                                color: det.included_in_combo ? '#475569' : isOver ? '#b91c1c' : '#3730a3',
+                                whiteSpace: 'nowrap'
+                              }}>
+                                {det.included_in_combo ? `Combo (${usedSeats}u)` : `${usedSeats}/${licensedSeats}u`}
+                              </span>
+                            </div>
+                            {!det.included_in_combo && (
+                              <div style={{ height: '5px', width: '100%', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
+                                <div style={{ height: '100%', width: `${pct}%`, background: isOver ? '#dc2626' : '#4338ca' }} />
+                              </div>
+                            )}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.71rem', color: '#64748b' }}>
+                              <span>{det.staff_used_seats ?? 0} Staff • {det.admin_used_seats ?? 0} Admin</span>
+                              <span style={{ fontWeight: 700, color: '#0f172a' }}>₹{det.monthly_rate_per_user}/u/mo</span>
+                            </div>
+                          </div>
+                        );
+                      }) : (
+                        <div style={{ fontSize: '0.82rem', color: '#64748b' }}>No modules enabled yet. Click &quot;Manage Modules&quot; above.</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* SUB-TAB 3: TELEPHONY & SMTP */}
+                {activeCockpitTab === 'telephony' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+                    <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid #bae6fd', background: '#f0f9ff' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.7rem' }}>
+                        <span style={{ fontWeight: 800, color: '#0369a1', fontSize: '0.9rem' }}>📞 Cloud Calling &amp; Plivo Config</span>
+                        <button type="button" onClick={() => handleOpenTelephonyModal(t)} style={{ padding: '0.35rem 0.75rem', borderRadius: '7px', border: 'none', background: '#0284c7', color: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>
+                          Configure Telephony
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.82rem', color: '#0f172a' }}>
+                        <div>Mode: <strong>{isByoc ? 'BYOC (Client Own Plivo)' : 'Managed Pool'}</strong></div>
+                        <div>Calling Seat Limit: <strong>{t.calling_seats_limit || 5} Seats</strong></div>
+                        <div>Caller ID / From Number: <strong style={{ fontFamily: 'monospace' }}>{tel.from_number || '—'}</strong></div>
+                        <div>Default Forward: <strong style={{ fontFamily: 'monospace' }}>{tel.default_forward || '—'}</strong></div>
+                        <div>Custom Auth Credentials: <strong>{tel.has_custom_token ? 'Configured' : 'Using Platform Default'}</strong></div>
+                      </div>
+                    </div>
+
+                    <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid #fde68a', background: '#fffbeb' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.7rem' }}>
+                        <span style={{ fontWeight: 800, color: '#92400e', fontSize: '0.9rem' }}>📧 Email &amp; SMTP Server Quota</span>
+                        <button type="button" onClick={() => handleOpenModulesModal(t)} style={{ padding: '0.35rem 0.75rem', borderRadius: '7px', border: 'none', background: '#d97706', color: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>
+                          Edit SMTP Limit
+                        </button>
+                      </div>
+                      <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#b45309' }}>
+                        {t.is_master_hq ? '999 (Unlimited)' : `${t.smtp_accounts_limit || 1} Account(s)`}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: '#78350f', marginTop: '0.35rem' }}>
+                        Maximum outgoing SMTP profiles allowed inside {t.name}&apos;s Email Settings.
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* SUB-TAB 4: TENANT INVOICES & LEDGER */}
+                {activeCockpitTab === 'invoices' && (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {['ALL', 'PAID', 'PENDING', 'VOID'].map(st => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => setCockpitInvoiceFilter(st)}
+                            style={{
+                              padding: '0.32rem 0.7rem',
+                              borderRadius: '7px',
+                              border: cockpitInvoiceFilter === st ? '1px solid #4338ca' : '1px solid #cbd5e1',
+                              background: cockpitInvoiceFilter === st ? '#eef2ff' : '#fff',
+                              color: cockpitInvoiceFilter === st ? '#3730a3' : '#475569',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenInvoice(t, sub?.status === 'ACTIVE' ? 'tax_invoice' : 'proforma')}
+                        style={{ padding: '0.4rem 0.85rem', borderRadius: '7px', border: 'none', background: '#6d28d9', color: '#fff', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        + Create Proforma / Tax Invoice
+                      </button>
+                    </div>
+
+                    <SaasDataTable id={`cockpit-inv-${t.id}`} hideToggle={true}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                        <thead>
+                          <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                            <th style={{ padding: '0.6rem', width: 165 }}>Invoice #</th>
+                            <th style={{ padding: '0.6rem', width: 260 }}>Description</th>
+                            <th style={{ padding: '0.6rem', width: 110, textAlign: 'right' }}>Total</th>
+                            <th style={{ padding: '0.6rem', width: 100, textAlign: 'center' }}>Status</th>
+                            <th style={{ padding: '0.6rem', width: 195, textAlign: 'center' }}>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredTenantInvoices.length === 0 ? (
+                            <tr><td colSpan={5} style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>No invoices match this filter for {t.name}.</td></tr>
+                          ) : filteredTenantInvoices.map((inv, idx) => {
+                            const statusUpper = String(inv.status || '').toUpperCase();
+                            const isPaid = statusUpper === 'PAID';
+                            const isVoid = statusUpper === 'VOID' || statusUpper === 'CANCELLED';
+                            const isLog = ['TRIAL_LOG', 'LOGGED', 'COMPLETED'].includes(statusUpper) || inv.category === 'SEAT_REDUCTION';
+                            return (
+                              <tr key={inv.invoice_number || idx} style={{ borderBottom: '1px solid #f1f5f9', opacity: isVoid ? 0.65 : 1 }}>
+                                <td style={{ padding: '0.6rem' }}>
+                                  <div style={{ fontWeight: 700, fontFamily: 'monospace', color: '#1e1b4b' }}>{inv.invoice_number}</div>
+                                  <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                    {inv.created_at ? new Date(inv.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                                  </div>
+                                </td>
+                                <td style={{ padding: '0.6rem' }}>{inv.description || inv.category}</td>
+                                <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: 800 }}>₹{Number(inv.total_payable || inv.amount || 0).toLocaleString('en-IN')}</td>
+                                <td style={{ padding: '0.6rem', textAlign: 'center' }}>
+                                  <span style={{
+                                    padding: '2px 8px',
+                                    borderRadius: '999px',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 800,
+                                    background: isVoid ? '#fef2f2' : isPaid ? '#dcfce7' : isLog ? '#f1f5f9' : '#fef3c7',
+                                    color: isVoid ? '#dc2626' : isPaid ? '#15803d' : isLog ? '#475569' : '#b45309'
+                                  }}>
+                                    {statusUpper}
+                                  </span>
+                                </td>
+                                <td style={{ padding: '0.6rem', textAlign: 'center' }}>
+                                  <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                    {!isLog && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActiveInvoiceData(inv);
+                                          setInvoiceTenant(t);
+                                          setInvoiceType(inv.invoice_type || (isPaid ? 'tax_invoice' : 'proforma'));
+                                          setInvoiceGstMode(inv.gst_type || (inv.tax_amount === 0 ? 'NON_GST' : 'IGST'));
+                                          setPayAmount(inv.amount ?? 0);
+                                          setPayMonths(inv.months_added || 12);
+                                          setPayUtr('');
+                                        }}
+                                        style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#4338ca', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer' }}
+                                      >
+                                        View / Print
+                                      </button>
+                                    )}
+                                    {!isVoid && !isLog && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleShareWhatsApp(inv, t)}
+                                        style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #86efac', background: '#f0fdf4', color: '#16a34a', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer' }}
+                                        title="Share on WhatsApp"
+                                      >
+                                        WA
+                                      </button>
+                                    )}
+                                    {statusUpper === 'PENDING' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCancelMasterProforma(inv.tenant_id, inv.invoice_number)}
+                                        style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer' }}
+                                      >
+                                        Cancel
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </SaasDataTable>
+                  </div>
+                )}
+
+                {/* SUB-TAB 5: USERS & IMPERSONATION */}
+                {activeCockpitTab === 'users' && (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                      <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: '340px' }}>
+                        <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                        <input
+                          type="text"
+                          value={cockpitUserSearch}
+                          onChange={(e) => setCockpitUserSearch(e.target.value)}
+                          placeholder={`Search users in ${t.name}...`}
+                          style={{ width: '100%', padding: '0.42rem 0.7rem 0.42rem 2rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => loadCockpitUsers(t.id, true)}
+                        disabled={cockpitUsersLoading}
+                        style={{ padding: '0.4rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                      >
+                        <RefreshCw size={13} className={cockpitUsersLoading ? 'spin' : ''} /> Refresh Users
+                      </button>
+                    </div>
+
+                    {cockpitUsersLoading && !cockpitUsersMap[t.id] ? (
+                      <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b', fontSize: '0.85rem' }}>Loading workspace users...</div>
+                    ) : (() => {
+                      const combined = [
+                        ...(cachedUsers.active || []).map(u => ({ ...u, _held: false })),
+                        ...(cachedUsers.held || []).map(u => ({ ...u, _held: true }))
+                      ];
+                      const q = cockpitUserSearch.trim().toLowerCase();
+                      const filteredU = q
+                        ? combined.filter(u =>
+                            String(u.emp_name || '').toLowerCase().includes(q) ||
+                            String(u.email || u.emp_official_mail_id || '').toLowerCase().includes(q) ||
+                            String(u.role || '').toLowerCase().includes(q) ||
+                            String(u.emp_id || '').toLowerCase().includes(q)
+                          )
+                        : combined;
+
+                      return (
+                        <SaasDataTable id={`cockpit-users-${t.id}`} hideToggle={true}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                            <thead>
+                              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                                <th style={{ padding: '0.6rem', width: 200 }}>Employee</th>
+                                <th style={{ padding: '0.6rem', width: 220 }}>Email / ID</th>
+                                <th style={{ padding: '0.6rem', width: 110 }}>Role</th>
+                                <th style={{ padding: '0.6rem', width: 100 }}>Status</th>
+                                <th style={{ padding: '0.6rem', width: 150, textAlign: 'right' }}>Impersonate</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredU.length === 0 ? (
+                                <tr><td colSpan={5} style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>No users found for this workspace.</td></tr>
+                              ) : filteredU.map(u => (
+                                <tr key={u.user_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                  <td style={{ padding: '0.6rem', fontWeight: 700 }}>{u.emp_name || 'Staff Member'}</td>
+                                  <td style={{ padding: '0.6rem', color: '#475569' }}>
+                                    {u.emp_official_mail_id || u.email || '—'}{u.emp_id ? ` (${u.emp_id})` : ''}
+                                  </td>
+                                  <td style={{ padding: '0.6rem', textTransform: 'capitalize' }}>{u.role || 'staff'}</td>
+                                  <td style={{ padding: '0.6rem' }}>
+                                    <span style={{
+                                      padding: '2px 8px',
+                                      borderRadius: '999px',
+                                      fontSize: '0.7rem',
+                                      fontWeight: 700,
+                                      background: u._held ? '#fee2e2' : '#dcfce7',
+                                      color: u._held ? '#b91c1c' : '#15803d'
+                                    }}>
+                                      {u._held ? (u.emp_status || 'On Hold') : 'Active'}
+                                    </span>
+                                  </td>
+                                  <td style={{ padding: '0.6rem', textAlign: 'right' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleLaunchImpersonation(u)}
+                                      disabled={launchingUserId === u.user_id}
+                                      style={{ padding: '0.28rem 0.65rem', borderRadius: '6px', border: 'none', background: '#2563eb', color: '#fff', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                                    >
+                                      {launchingUserId === u.user_id ? 'Opening...' : 'Login in New Tab'}
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </SaasDataTable>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* MODE B: ALL WORKSPACES DIRECTORY TABLE (Click any row -> Open 360° Kundli) */}
+          {workspaceMode === 'directory' && (() => {
+            const dq = directorySearch.trim().toLowerCase();
+            const filteredDirectoryTenants = displayedTenants.filter(item => {
+              const st = String(item.status || '').toUpperCase();
+              if (workspaceSubTab === 'active') {
+                if (directoryStatusFilter === 'ACTIVE' && st !== 'ACTIVE') return false;
+                if (directoryStatusFilter === 'TRIAL' && st !== 'TRIAL') return false;
+                if (directoryStatusFilter === 'EXPIRING' && st !== 'EXPIRING_SOON' && st !== 'EXPIRING SOON' && !item.subscription?.is_expiring_soon) return false;
+                if (directoryStatusFilter === 'EXPIRED' && st !== 'EXPIRED' && !item.subscription?.is_expired) return false;
+              }
+              if (!dq) return true;
+              return (
+                String(item.name || '').toLowerCase().includes(dq) ||
+                String(item.tenant_code || '').toLowerCase().includes(dq) ||
+                String(item.primary_contact_email || '').toLowerCase().includes(dq)
+              );
+            });
+            return (
+        <div className="card" style={{ padding: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 600, margin: 0 }}>Client Workspaces & Active Plans</h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.2rem 0 0 0' }}>
-                Manage client workspaces, extend subscription validity, and configure seat limits.
+              <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>All Client Workspaces Directory</h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: '0.18rem 0 0 0' }}>
+                Click &quot;Open 360°&quot; on any workspace to inspect its complete Modules, Telephony, Users &amp; Invoices.
               </p>
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCreateTenantModal(true);
-                  setCreateStep(1);
-                  setCreateError(null);
-                  setCreateSuccess(null);
-                }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  backgroundColor: '#4338ca',
-                  color: '#ffffff',
-                  padding: '0.6rem 1.15rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  fontWeight: 700,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 6px rgba(67, 56, 202, 0.25)'
-                }}
-              >
-                <PlusCircle size={16} /> + Create Client Workspace
-              </button>
-              <TableViewToggle view={tenantsView} onChange={setTenantsView} style={{ marginLeft: 0 }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div style={{ position: 'relative', minWidth: '240px' }}>
+                <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+                <input
+                  type="text"
+                  value={directorySearch}
+                  onChange={(e) => setDirectorySearch(e.target.value)}
+                  placeholder="Search workspace, code, email..."
+                  style={{ width: '100%', padding: '0.42rem 0.7rem 0.42rem 2rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                />
+              </div>
+              {workspaceSubTab === 'active' && (
+                <select
+                  value={directoryStatusFilter}
+                  onChange={(e) => setDirectoryStatusFilter(e.target.value)}
+                  style={{ padding: '0.42rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600 }}
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="TRIAL">Trial</option>
+                  <option value="EXPIRING">Expiring</option>
+                  <option value="EXPIRED">Expired</option>
+                </select>
+              )}
             </div>
           </div>
 
           {/* Sub-tab switcher */}
-          <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.7rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <button
               type="button"
               onClick={() => setWorkspaceSubTab('active')}
@@ -1591,21 +2555,20 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           </div>
 
           <div style={{ overflowX: 'auto' }}>
-            <SaasDataTable id="tenants" key={workspaceSubTab} view={tenantsView} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+            <SaasDataTable id="tenants-v3" key={`${workspaceSubTab}:${directorySearch}:${directoryStatusFilter}`} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-light)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                  <th style={{ padding: '0.75rem 1rem' }}>Company / Workspace</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Seats (Active / Limit)</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Active Modules</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Expiry Date (IST)</th>
-                  <th style={{ padding: '0.75rem 1rem', width: '380px' }}>
-                    {workspaceSubTab === 'deleted' ? 'Archive Management' : 'Quick Actions'}
+                  <th style={{ padding: '0.7rem 0.85rem', width: 280 }}>Company / Workspace</th>
+                  <th style={{ padding: '0.7rem 0.85rem', width: 115 }}>Status</th>
+                  <th style={{ padding: '0.7rem 0.85rem', width: 120 }}>User Seats</th>
+                  <th style={{ padding: '0.7rem 0.85rem', width: 190 }}>Expiry Date (IST)</th>
+                  <th style={{ padding: '0.7rem 0.85rem', width: 325 }}>
+                    {workspaceSubTab === 'deleted' ? 'Archive Management' : 'Workspace Actions'}
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {displayedTenants.map(t => {
+                {filteredDirectoryTenants.map(t => {
                   const isDefault = t.id === '00000000-0000-0000-0000-000000000001';
                   const sub = t.subscription;
                   const expiryFormatted = sub?.valid_until
@@ -1619,30 +2582,38 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                   return (
                     <tr key={t.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 600, fontSize: '0.92rem' }}>{t.name}</span>
-                          <span style={{ fontSize: '0.72rem', background: '#e0e7ff', color: '#3730a3', padding: '1px 6px', borderRadius: '4px', fontWeight: 700, fontFamily: 'monospace', letterSpacing: '0.5px', border: '1px solid #c7d2fe' }}>
+                      <td style={{ padding: '0.7rem 0.85rem', verticalAlign: 'middle' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{t.name}</span>
+                          <span style={{ fontSize: '0.69rem', background: '#e0e7ff', color: '#3730a3', padding: '1px 6px', borderRadius: '4px', fontWeight: 700, fontFamily: 'monospace', border: '1px solid #c7d2fe' }}>
                             {t.tenant_code || 'TNT00001'}
                           </span>
                         </div>
                         {t.primary_contact_email && (
-                          <div style={{ fontSize: '0.74rem', color: '#4f46e5', marginTop: '0.2rem', fontWeight: 500 }}>
-                            Admin: {t.primary_contact_email}
+                          <div style={{ fontSize: '0.74rem', color: '#4f46e5', marginTop: '0.18rem', fontWeight: 500 }}>
+                            {t.primary_contact_email}
                           </div>
                         )}
                         {t.branches && t.branches.length > 0 && (
-                          <div style={{ display: 'flex', gap: '0.3rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
-                            {t.branches.map(b => (
-                              <span key={b} style={{ fontSize: '0.68rem', background: '#f8fafc', color: '#1e293b', padding: '1px 6px', borderRadius: '4px', fontWeight: 600, border: '1px solid #cbd5e1' }}>
+                          <div style={{ display: 'flex', gap: '0.3rem', marginTop: '0.3rem', flexWrap: 'wrap' }}>
+                            {t.branches.slice(0, 2).map(b => (
+                              <span key={b} style={{ fontSize: '0.67rem', background: '#f8fafc', color: '#1e293b', padding: '1px 6px', borderRadius: '4px', fontWeight: 600, border: '1px solid #cbd5e1', maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={b}>
                                 🏢 {b}
                               </span>
                             ))}
+                            {t.branches.length > 2 && (
+                              <span
+                                title={t.branches.join('\n')}
+                                style={{ fontSize: '0.67rem', background: '#eef2ff', color: '#3730a3', padding: '1px 6px', borderRadius: '4px', fontWeight: 700, border: '1px solid #c7d2fe' }}
+                              >
+                                +{t.branches.length - 2} branches
+                              </span>
+                            )}
                           </div>
                         )}
                       </td>
 
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td style={{ padding: '0.7rem 0.85rem', verticalAlign: 'middle' }}>
                         {(() => {
                           const status = t.status || (sub?.is_expired ? 'EXPIRED' : (sub?.is_expiring_soon ? 'EXPIRING SOON' : 'ACTIVE'));
                           let bg = '#dbeafe';
@@ -1652,7 +2623,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           if (status === 'TRIAL') {
                             bg = '#fef3c7';
                             color = '#b45309';
-                            label = '🎁 FREE TRIAL';
+                            label = '🎁 TRIAL';
                           } else if (status === 'DRAFT') {
                             bg = '#f3f4f6';
                             color = '#4b5563';
@@ -1660,7 +2631,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           } else if (status === 'DELETED') {
                             bg = '#fee2e2';
                             color = '#991b1b';
-                            label = '🗑️ DELETED (ARCHIVE)';
+                            label = '🗑️ DELETED';
                           } else if (status === 'EXPIRED' || sub?.is_expired) {
                             bg = '#fee2e2';
                             color = '#991b1b';
@@ -1668,7 +2639,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           } else if (status === 'EXPIRING SOON' || sub?.is_expiring_soon) {
                             bg = '#fef3c7';
                             color = '#92400e';
-                            label = 'EXPIRING SOON';
+                            label = 'EXPIRING';
                           } else {
                             bg = '#dcfce7';
                             color = '#15803d';
@@ -1677,9 +2648,9 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                           return (
                             <span style={{
-                              fontSize: '0.75rem',
+                              fontSize: '0.73rem',
                               fontWeight: 700,
-                              padding: '0.25rem 0.65rem',
+                              padding: '0.22rem 0.6rem',
                               borderRadius: '12px',
                               background: bg,
                               color: color,
@@ -1692,118 +2663,38 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         })()}
                       </td>
 
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <strong>{t.active_users_count}</strong> / {t.user_seat_limit}
+                      <td style={{ padding: '0.7rem 0.85rem', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontSize: '0.86rem' }}>
+                          <strong>{t.active_users_count}</strong> / {t.user_seat_limit}
+                        </div>
                         <button
                           onClick={() => handleOpenEditSeats(t)}
                           style={{
-                            marginLeft: '0.5rem',
+                            marginTop: '0.15rem',
+                            padding: 0,
                             border: 'none',
                             background: 'none',
                             color: '#2563eb',
                             cursor: 'pointer',
-                            fontSize: '0.78rem',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
                             textDecoration: 'underline'
                           }}
                         >
-                          Edit
+                          Edit Seats
                         </button>
                       </td>
 
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                          {(t.entitlement_details && t.entitlement_details.length > 0) ? (
-                            t.entitlement_details.map(det => {
-                              const usedSeats = Number(det.used_seats ?? 0);
-                              const licensedSeats = Number(det.licensed_seats || 0);
-                              const isOverLimit = !det.included_in_combo && licensedSeats > 0 && usedSeats > licensedSeats;
-                              return (
-                                <span
-                                  key={det.module_key}
-                                  title={det.included_in_combo
-                                    ? `Included inside Lead + Direct Calling Combo (${usedSeats} active users)`
-                                    : `Used: ${usedSeats} / Licensed: ${licensedSeats} users (${det.staff_used_seats ?? 0} staff + ${det.admin_used_seats ?? 0} admin) @ ₹${det.monthly_rate_per_user}/user/mo`}
-                                  style={{
-                                    fontSize: '0.71rem',
-                                    background: det.included_in_combo ? '#f8fafc' : isOverLimit ? '#fef2f2' : det.has_custom_seats ? '#eef2ff' : '#ecfdf5',
-                                    color: det.included_in_combo ? '#64748b' : isOverLimit ? '#b91c1c' : det.has_custom_seats ? '#3730a3' : '#047857',
-                                    padding: '0.16rem 0.45rem',
-                                    borderRadius: '4px',
-                                    border: `1px solid ${det.included_in_combo ? '#e2e8f0' : isOverLimit ? '#fecaca' : det.has_custom_seats ? '#c7d2fe' : '#a7f3d0'}`,
-                                    fontWeight: 600
-                                  }}
-                                >
-                                  {det.display_name} • {det.included_in_combo ? `Combo (${usedSeats}u)` : `${usedSeats}/${det.licensed_seats}u (₹${det.monthly_rate_per_user})`}
-                                </span>
-                              );
-                            })
-                          ) : (
-                            (t.entitlements || []).map(mod => (
-                              <span key={mod} style={{ fontSize: '0.72rem', background: 'var(--bg-muted)', padding: '0.15rem 0.4rem', borderRadius: '4px', border: '1px solid var(--border-light)' }}>
-                                {mod}
-                              </span>
-                            ))
-                          )}
-                          <span style={{ fontSize: '0.72rem', background: '#fef3c7', color: '#92400e', padding: '0.15rem 0.4rem', borderRadius: '4px', border: '1px solid #fde68a', fontWeight: 600 }} title="Allowed SMTP server account connections">
-                            📧 SMTP: {t.smtp_accounts_limit || 1}
-                          </span>
-                          <span style={{ fontSize: '0.72rem', background: '#e0f2fe', color: '#0369a1', padding: '0.15rem 0.4rem', borderRadius: '4px', border: '1px solid #bae6fd', fontWeight: 600 }} title="Calling Seats Limit and Telephony Mode">
-                            📞 Calling: {t.calling_seats_limit || 5} Seats ({t.calling_mode === 'byoc' ? 'BYOC' : 'Managed'})
-                          </span>
-                          <button
-                            onClick={() => handleOpenModulesModal(t)}
-                            style={{
-                              padding: '2px 8px',
-                              border: '1px solid #93c5fd',
-                              borderRadius: '4px',
-                              background: '#eff6ff',
-                              color: '#1d4ed8',
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              cursor: 'pointer'
-                            }}
-                            title="Edit active business modules and SMTP quota for this company"
-                          >
-                            ⚙️ Edit
-                          </button>
-                        </div>
-                        {Array.isArray(t.pending_requests) && t.pending_requests.length > 0 && (
-                          <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>
-                            {t.pending_requests.map(req => (
-                              <span
-                                key={req.invoice_number}
-                                title={req.description}
-                                style={{
-                                  fontSize: '0.69rem',
-                                  background: '#fffbeb',
-                                  color: '#b45309',
-                                  border: '1px solid #fde68a',
-                                  padding: '0.14rem 0.45rem',
-                                  borderRadius: '4px',
-                                  fontWeight: 700
-                                }}
-                              >
-                                ⏳ {req.category === 'ADDON_MODULE'
-                                  ? `Req: ${req.module_name || req.module_key || 'Module'} (${req.requested_users || t.user_seat_limit}u)`
-                                  : req.category === 'ADDON_SEATS'
-                                    ? `Req: +${req.additional_seats} Seats`
-                                    : 'Renewal PI'} • ₹{Number(req.total_payable || req.amount || 0).toLocaleString('en-IN')}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-
-                      <td style={{ padding: '0.75rem 1rem', fontSize: '0.85rem' }}>
+                      <td style={{ padding: '0.7rem 0.85rem', fontSize: '0.84rem', verticalAlign: 'middle' }}>
                         {t.is_master_hq || sub?.never_expires ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                             <span style={{ fontWeight: 700, color: '#059669' }}>Lifetime (Master HQ)</span>
-                            <span style={{ fontSize: '0.73rem', color: '#047857', fontWeight: 600 }}>Never Expires</span>
+                            <span style={{ fontSize: '0.72rem', color: '#047857', fontWeight: 600 }}>Never Expires</span>
                           </div>
                         ) : (
                           <>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                              <span style={{ fontWeight: 600 }}>{expiryFormatted}</span>
+                              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{expiryFormatted}</span>
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditValidity(t)}
@@ -1814,85 +2705,99 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                   background: '#eff6ff',
                                   color: '#3730a3',
                                   cursor: 'pointer',
-                                  fontSize: '0.72rem',
+                                  fontSize: '0.7rem',
                                   fontWeight: 600,
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: '2px'
+                                  gap: '2px',
+                                  whiteSpace: 'nowrap'
                                 }}
-                                title="Edit exact validity date or revert accidental +1M/+6M/+1Y clicks"
+                                title="Edit exact validity date"
                               >
-                                <Edit3 size={11} /> Edit Date
+                                <Edit3 size={10} /> Edit
                               </button>
                             </div>
                             {sub && sub.days_remaining != null && (
-                              <div style={{ fontSize: '0.75rem', color: sub.days_remaining <= 7 ? '#dc2626' : 'var(--text-secondary)', marginTop: '2px' }}>
-                                {sub.days_remaining > 0 ? `(${sub.days_remaining} days left)` : '(Expired)'}
-                              </div>
-                            )}
-                            {sub?.billing_cycle && (
-                              <div style={{ fontSize: '0.7rem', color: '#6366f1', fontWeight: 600, marginTop: '2px' }}>
-                                {sub.billing_cycle}
+                              <div style={{ fontSize: '0.74rem', color: sub.days_remaining <= 7 ? '#dc2626' : 'var(--text-secondary)', marginTop: '2px' }}>
+                                {sub.days_remaining > 0 ? `${sub.days_remaining} days left` : 'Expired'}
+                                {sub?.billing_cycle ? ` • ${sub.billing_cycle}` : ''}
                               </div>
                             )}
                           </>
                         )}
                       </td>
 
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <td style={{ padding: '0.7rem 0.85rem', verticalAlign: 'middle' }}>
+                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
                           {workspaceSubTab === 'deleted' ? (
                             <>
                               <button
                                 type="button"
                                 onClick={() => handleRestore(t)}
                                 style={{
-                                  padding: '0.35rem 0.75rem',
+                                  padding: '0.32rem 0.65rem',
                                   borderRadius: '6px',
                                   border: '1px solid #10b981',
                                   background: '#ecfdf5',
                                   color: '#047857',
-                                  fontSize: '0.78rem',
+                                  fontSize: '0.76rem',
                                   cursor: 'pointer',
                                   fontWeight: 600,
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: '4px'
+                                  gap: '4px',
+                                  whiteSpace: 'nowrap'
                                 }}
-                                title="Restore this workspace back to Active"
                               >
-                                <RotateCcw size={13} /> Restore
+                                <RotateCcw size={12} /> Restore
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => setPermanentDeleteConfirmTenant(t)}
                                 style={{
-                                  padding: '0.35rem 0.75rem',
+                                  padding: '0.32rem 0.65rem',
                                   borderRadius: '6px',
                                   border: '1px solid #dc2626',
                                   background: '#fef2f2',
                                   color: '#b91c1c',
-                                  fontSize: '0.78rem',
+                                  fontSize: '0.76rem',
                                   cursor: 'pointer',
                                   fontWeight: 600,
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: '4px'
+                                  gap: '4px',
+                                  whiteSpace: 'nowrap'
                                 }}
-                                title="Permanently remove this workspace from database"
                               >
-                                <Trash2 size={13} /> Permanent Delete
+                                <Trash2 size={12} /> Permanent Delete
                               </button>
                             </>
                           ) : (
                             <>
-                              {/* Login as User / Impersonate Workspace */}
+                              <button
+                                type="button"
+                                onClick={() => openTenantKundli(t, 'overview')}
+                                style={{
+                                  padding: '0.32rem 0.7rem',
+                                  borderRadius: '6px',
+                                  border: '1px solid #4338ca',
+                                  background: '#eef2ff',
+                                  color: '#3730a3',
+                                  fontSize: '0.76rem',
+                                  cursor: 'pointer',
+                                  fontWeight: 800,
+                                  whiteSpace: 'nowrap'
+                                }}
+                              >
+                                Open 360° →
+                              </button>
+
                               <button
                                 type="button"
                                 onClick={() => handleOpenImpersonateWorkspace(t)}
                                 style={{
-                                  padding: '0.3rem 0.65rem',
+                                  padding: '0.32rem 0.65rem',
                                   borderRadius: '6px',
                                   border: '1px solid #10b981',
                                   background: '#ecfdf5',
@@ -1903,18 +2808,16 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   gap: '4px',
-                                  boxShadow: '0 1px 2px rgba(16, 185, 129, 0.1)'
+                                  whiteSpace: 'nowrap'
                                 }}
-                                title={`Login directly as Admin or User of ${t.name}`}
                               >
-                                <LogIn size={12} /> Login as User
+                                <LogIn size={12} /> Login
                               </button>
 
-                              {/* Invoice Button */}
                               <button
                                 onClick={() => handleOpenInvoice(t, sub?.status === 'ACTIVE' ? 'tax_invoice' : 'proforma')}
                                 style={{
-                                  padding: '0.3rem 0.6rem',
+                                  padding: '0.32rem 0.65rem',
                                   borderRadius: '6px',
                                   border: '1px solid #8b5cf6',
                                   background: '#f5f3ff',
@@ -1924,139 +2827,19 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                   fontWeight: 600,
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: '3px'
+                                  gap: '4px',
+                                  whiteSpace: 'nowrap'
                                 }}
-                                title="Generate Proforma or Paid Tax Invoice"
                               >
                                 <FileText size={12} /> Invoice
                               </button>
 
-                              {/* Billing History Ledger Button */}
-                              <button
-                                onClick={() => handleOpenBillingHistory(t)}
-                                style={{
-                                  padding: '0.3rem 0.6rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #0284c7',
-                                  background: '#f0f9ff',
-                                  color: '#0369a1',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 600,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '3px'
-                                }}
-                                title="View complete billing ledger and all past invoices"
-                              >
-                                <FolderClock size={12} /> Ledger
-                              </button>
-
-                              {/* Telephony & Calling Seats Config Button */}
-                              <button
-                                type="button"
-                                onClick={() => handleOpenTelephonyModal(t)}
-                                style={{
-                                  padding: '0.3rem 0.6rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #0284c7',
-                                  background: '#f0f9ff',
-                                  color: '#0369a1',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 600,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '3px'
-                                }}
-                                title="Configure Telephony mode (Managed/BYOC), Auth ID & Token, and Calling Seat Quota"
-                              >
-                                <Phone size={12} /> Telephony
-                              </button>
-
-                              {/* Free Trial Button */}
-                              <button
-                                onClick={() => {
-                                  setTrialModalTenant(t);
-                                  setTrialDaysInput(7);
-                                  setCustomTrialInput('');
-                                }}
-                                style={{
-                                  padding: '0.3rem 0.6rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #f59e0b',
-                                  background: '#fffbeb',
-                                  color: '#b45309',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 600
-                                }}
-                                title="Assign 1, 3, 7, 10 or custom days trial"
-                              >
-                                🎁 Trial
-                              </button>
-
-                              {/* Extend Buttons */}
-                              <button
-                                onClick={() => handleExtend(t.id, 1)}
-                                disabled={extendingId === t.id}
-                                style={{
-                                  padding: '0.3rem 0.55rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #d1d5db',
-                                  background: '#fff',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 500
-                                }}
-                                title="Add 1 Month"
-                              >
-                                +1M
-                              </button>
-
-                              <button
-                                onClick={() => handleExtend(t.id, 6)}
-                                disabled={extendingId === t.id}
-                                style={{
-                                  padding: '0.3rem 0.55rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #2563eb',
-                                  background: '#eff6ff',
-                                  color: '#1d4ed8',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 500
-                                }}
-                                title="Add 6 Months"
-                              >
-                                +6M
-                              </button>
-
-                              <button
-                                onClick={() => handleExtend(t.id, 12)}
-                                disabled={extendingId === t.id}
-                                style={{
-                                  padding: '0.3rem 0.55rem',
-                                  borderRadius: '6px',
-                                  border: 'none',
-                                  background: '#10b981',
-                                  color: '#fff',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 500
-                                }}
-                                title="Add 1 Year"
-                              >
-                                +1Y
-                              </button>
-
-                              {/* Soft Delete Button (Protected for Master Default Tenant) */}
                               {!isDefault && (
                                 <button
                                   type="button"
                                   onClick={() => setDeleteConfirmTenant(t)}
                                   style={{
-                                    padding: '0.3rem 0.55rem',
+                                    padding: '0.32rem 0.55rem',
                                     borderRadius: '6px',
                                     border: '1px solid #fecaca',
                                     background: '#fef2f2',
@@ -2066,7 +2849,8 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                     fontWeight: 600,
                                     display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: '3px'
+                                    gap: '3px',
+                                    whiteSpace: 'nowrap'
                                   }}
                                   title="Move to Deleted Archive (90-Day Safe Retention)"
                                 >
@@ -2081,14 +2865,14 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   );
                 })}
 
-                {displayedTenants.length === 0 && (
+                {filteredDirectoryTenants.length === 0 && (
                   <tr>
-                    <td colSpan={6} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                    <td colSpan={5} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
                       {workspaceSubTab === 'deleted'
                         ? 'No workspaces in Deleted Archive.'
                         : workspaceSubTab === 'draft'
                           ? 'No draft workspaces found. Save client onboarding as draft to see them here.'
-                          : 'No active client workspaces found.'}
+                          : 'No workspaces match your search or status filter.'}
                     </td>
                   </tr>
                 )}
@@ -2096,7 +2880,11 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             </table></SaasDataTable>
           </div>
         </div>
-      )}
+            );
+          })()}
+        </div>
+        );
+      })()}
 
       {/* TAB 3: MASTER BILLING & INVOICES */}
       {activeTab === 'billing' && (
@@ -2795,7 +3583,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           <th style={{ padding: '0.7rem', textAlign: 'left', width: 120 }}>Status</th>
                           <th style={{ padding: '0.7rem', textAlign: 'left', width: 150 }}>Expiry Date (IST)</th>
                           <th style={{ padding: '0.7rem', textAlign: 'right', width: 145 }}>Est. Renewal Base</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'center', width: 260 }}>Quick Lifecycle Actions</th>
+                          <th style={{ padding: '0.7rem', textAlign: 'center', width: 345 }}>Quick Lifecycle Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2849,8 +3637,34 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                       onClick={() => handleExtend(t.id, 1)}
                                       disabled={extendingId === t.id}
                                       style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      title="Add 1 Month"
                                     >
                                       +1M
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleExtend(t.id, 6)}
+                                      disabled={extendingId === t.id}
+                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      title="Add 6 Months"
+                                    >
+                                      +6M
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleExtend(t.id, 12)}
+                                      disabled={extendingId === t.id}
+                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: 'none', background: '#10b981', color: '#fff', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      title="Add 1 Year"
+                                    >
+                                      +1Y
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditValidity(t)}
+                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #c7d2fe', background: '#eef2ff', color: '#3730a3', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                    >
+                                      Edit Date
                                     </button>
                                     <button
                                       type="button"
@@ -4788,21 +5602,30 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                 <div style={{ background: '#fff', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
                   <div style={{ fontWeight: 700, color: '#374151', textTransform: 'uppercase', fontSize: '0.72rem', marginBottom: '0.3rem' }}>
-                    SUBSCRIPTION PERIOD & STATUS:
+                    SUBSCRIPTION PERIOD &amp; STATUS:
                   </div>
                   <div style={{ color: '#111827' }}>
-                    Cycle: <strong>{invoiceTenant.subscription?.billing_cycle || 'YEARLY'}</strong>
+                    Cycle / Term: <strong>{activeInvoiceData?.months_added ? `${activeInvoiceData.months_added} Month${activeInvoiceData.months_added > 1 ? 's' : ''}` : (!activeInvoiceData ? `${payMonths} Month${payMonths > 1 ? 's' : ''}` : (invoiceTenant.subscription?.billing_cycle || 'YEARLY'))}</strong>
                   </div>
                   <div style={{ color: '#4b5563' }}>
-                    Valid Till: {activeInvoiceData?.valid_until
-                      ? new Date(activeInvoiceData.valid_until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
-                      : invoiceTenant.subscription?.valid_until
-                        ? new Date(invoiceTenant.subscription.valid_until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
+                    Subscription Start:{' '}
+                    <strong>
+                      {invoiceMeta.startDate
+                        ? new Date(invoiceMeta.startDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
                         : 'N/A'}
+                    </strong>
+                  </div>
+                  <div style={{ color: '#4b5563' }}>
+                    Subscription End:{' '}
+                    <strong>
+                      {invoiceMeta.endDate
+                        ? new Date(invoiceMeta.endDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
+                        : 'N/A'}
+                    </strong>
                   </div>
                   <div style={{ marginTop: '0.3rem' }}>
                     Status: <span style={{ fontWeight: 700, color: invoiceType === 'tax_invoice' ? '#059669' : '#d97706' }}>
-                      {invoiceType === 'tax_invoice' ? 'PAID & ACTIVE' : (invoiceTenant.subscription?.status || 'TRIAL / UNPAID')}
+                      {invoiceType === 'tax_invoice' ? 'PAID & ACTIVE' : (activeInvoiceData?.status || invoiceTenant.subscription?.status || 'PENDING')}
                     </span>
                   </div>
                 </div>
@@ -4894,8 +5717,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   ) : (() => {
                     const enabledKeys = new Set(invoiceTenant.entitlements || []);
                     const hasCombo = enabledKeys.has('LEADS_WITH_CALLING');
-                    const matchedCycle = (cycles || []).find(c => (c.months_count ?? c.months) === payMonths);
-                    const discPct = Number(matchedCycle?.discount_percent || 0);
+                    const discPct = Number(invoiceMeta.discountPercent ?? payDiscountPct ?? 0);
                     const detailMap = new Map((invoiceTenant.entitlement_details || []).map(d => [d.module_key, d]));
                     const previewMods = (catalog || []).filter(p =>
                       enabledKeys.has(p.process_code) &&
@@ -4935,7 +5757,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         })}
                         <tr style={{ background: '#f8fafc' }}>
                           <td colSpan={4} style={{ padding: '0.45rem 0.7rem', fontSize: '0.72rem', color: '#4338ca', fontWeight: 600 }}>
-                            Calculation Basis: {previewMods.length} Active Modules • {payMonths} Month{payMonths > 1 ? 's' : ''}{discPct > 0 ? ` • ${discPct}% Cycle Discount` : ''}
+                            Calculation Basis: {previewMods.length} Active Modules • {payMonths} Month{payMonths > 1 ? 's' : ''}{discPct > 0 ? ` • ${discPct}% Discount` : ''}
                           </td>
                         </tr>
                       </>
@@ -5014,8 +5836,24 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
-                    <span style={{ color: '#6b7280' }}>Subtotal:</span>
-                    <span>₹{invoiceTotals.amount.toLocaleString('en-IN')}</span>
+                    <span style={{ color: '#6b7280' }}>Gross Price (List Total):</span>
+                    <span>₹{Number(invoiceMeta.grossAmount || invoiceTotals.amount).toLocaleString('en-IN')}</span>
+                  </div>
+
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    padding: '2px 0',
+                    color: invoiceMeta.discountAmount > 0 ? '#059669' : '#64748b',
+                    fontWeight: invoiceMeta.discountAmount > 0 ? 700 : 500
+                  }}>
+                    <span>Discount ({invoiceMeta.discountPercent || 0}%):</span>
+                    <span>- ₹{Number(invoiceMeta.discountAmount || 0).toLocaleString('en-IN')}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', borderTop: '1px dashed #e2e8f0', marginTop: '2px', paddingTop: '4px' }}>
+                    <span style={{ color: '#374151', fontWeight: 600 }}>Taxable Subtotal (Net):</span>
+                    <span style={{ fontWeight: 700 }}>₹{invoiceTotals.amount.toLocaleString('en-IN')}</span>
                   </div>
 
                   {invoiceGstMode === 'NON_GST' ? (
@@ -5064,8 +5902,10 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           value={payMonths}
                           onChange={(e) => {
                             const nextMonths = Number(e.target.value) || 12;
+                            const nextBrk = estimateTenantRenewalBreakdown(invoiceTenant, nextMonths);
                             setPayMonths(nextMonths);
-                            setPayAmount(estimateTenantRenewalAmount(invoiceTenant, nextMonths));
+                            setPayDiscountPct(nextBrk.discountPercent);
+                            setPayAmount(nextBrk.netAmount);
                           }}
                           style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #a5b4fc', fontSize: '0.82rem', background: '#fff', fontWeight: 600 }}
                         >
@@ -5074,6 +5914,25 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           <option value={6}>6 Months (Half-Yearly)</option>
                           <option value={12}>12 Months (Yearly)</option>
                         </select>
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#3730a3' }}>Discount (%)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.5"
+                          value={payDiscountPct}
+                          onChange={(e) => {
+                            const rawPct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                            setPayDiscountPct(rawPct);
+                            const gross = draftBrk.grossAmount;
+                            if (gross > 0) {
+                              setPayAmount(Math.round(gross * (1 - rawPct / 100) * 100) / 100);
+                            }
+                          }}
+                          style={{ width: '82px', padding: '0.35rem 0.55rem', borderRadius: '6px', border: '1px solid #a5b4fc', fontSize: '0.82rem', background: '#fff', fontWeight: 700 }}
+                        />
                       </div>
                       <div style={{ fontSize: '0.76rem', color: '#4338ca' }}>
                         Save official <strong>Pending Proforma Invoice (PI)</strong> to client&apos;s billing ledger without extending validity yet.
@@ -5112,7 +5971,14 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         min="1"
                         value={payAmount}
                         disabled={!!activeInvoiceData}
-                        onChange={(e) => setPayAmount(e.target.value)}
+                        onChange={(e) => {
+                          const rawVal = e.target.value;
+                          setPayAmount(rawVal);
+                          const num = Number(rawVal);
+                          if (draftBrk.grossAmount > 0 && Number.isFinite(num) && num >= 0) {
+                            setPayDiscountPct(num < draftBrk.grossAmount ? Math.round(((draftBrk.grossAmount - num) / draftBrk.grossAmount) * 10000) / 100 : 0);
+                          }
+                        }}
                         placeholder="Amount (> 0)"
                         style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #6ee7b7', fontSize: '0.85rem' }}
                       />

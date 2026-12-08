@@ -2,6 +2,7 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createPartyMaster, updatePartyMeta } from './partyMaster';
+import { requireAuthenticatedUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 function parsePartyMeta(businessNature) {
   if (!businessNature || typeof businessNature !== 'string') return {};
@@ -31,6 +32,7 @@ const getAdminClient = () => {
 };
 
 export async function sendLeadToParty(leadId, userId, tenantId = null) {
+  const actor = await requireAuthenticatedUser();
   const adminClient = getAdminClient();
 
   // 1. Fetch Lead
@@ -42,7 +44,13 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
 
   if (leadErr || !lead) throw new Error('Lead not found');
 
-  const effectiveTenantId = tenantId || lead.tenant_id || DEFAULT_TENANT_ID;
+  if (!actor.isMaster && lead.tenant_id && lead.tenant_id !== actor.tenantId) {
+    throw new Error('Cross-tenant lead transfer is not permitted');
+  }
+
+  const effectiveTenantId = actor.isMaster
+    ? (tenantId || lead.tenant_id || DEFAULT_TENANT_ID)
+    : actor.tenantId;
 
   // Verify Stage 07 / S08 / Final Stage or status containing transfer / party master
   const st = lead.status || '';
@@ -327,6 +335,8 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
  * Fetch all leads transferred to Party Master (S00) scoped to workspace tenant
  */
 export async function getTransferredLeads(tenantId = DEFAULT_TENANT_ID, enableAutoHeal = false) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   try {
     // 0. Auto-Heal: Only run heavy scan if explicitly requested (prevents 30s polling from pegging DB CPU at 100%)
@@ -536,7 +546,14 @@ export async function getTransferredLeads(tenantId = DEFAULT_TENANT_ID, enableAu
  * Confirm transferred lead in S00 and advance to S01
  */
 export async function confirmLeadTransfer(handoffId, partyId, userId) {
+  const actor = await requireAuthenticatedUser();
   const adminClient = getAdminClient();
+  if (!actor.isMaster && partyId) {
+    const { data: pCheck } = await adminClient.from('party_master').select('tenant_id').eq('id', partyId).maybeSingle();
+    if (pCheck?.tenant_id && pCheck.tenant_id !== actor.tenantId) {
+      throw new Error('Cross-tenant party confirmation is not permitted');
+    }
+  }
 
   // 1. Update handoff status
   if (handoffId) {
@@ -590,6 +607,13 @@ export async function confirmLeadTransfer(handoffId, partyId, userId) {
 export async function confirmAndPurgeLeadTransfer(handoffId, partyId, leadId, userId) {
   const adminClient = getAdminClient();
   try {
+    const actor = await requireAuthenticatedUser();
+    if (!actor.isMaster && partyId) {
+      const { data: pCheck } = await adminClient.from('party_master').select('tenant_id').eq('id', partyId).maybeSingle();
+      if (pCheck?.tenant_id && pCheck.tenant_id !== actor.tenantId) {
+        return { success: false, error: 'Cross-tenant operation is not permitted' };
+      }
+    }
     // 1. Fetch lead details to enrich party
     let lead = null;
     if (leadId) {
@@ -695,6 +719,13 @@ export async function confirmAndPurgeLeadTransfer(handoffId, partyId, leadId, us
 export async function revertLeadTransferToStage08(handoffId, partyId, leadId, userId) {
   const adminClient = getAdminClient();
   try {
+    const actor = await requireAuthenticatedUser();
+    if (!actor.isMaster && partyId) {
+      const { data: pCheck } = await adminClient.from('party_master').select('tenant_id').eq('id', partyId).maybeSingle();
+      if (pCheck?.tenant_id && pCheck.tenant_id !== actor.tenantId) {
+        return { success: false, error: 'Cross-tenant operation is not permitted' };
+      }
+    }
     // 1. Reset status in leads table back to Pending Confirmation in Stage 08
     if (leadId) {
       await adminClient

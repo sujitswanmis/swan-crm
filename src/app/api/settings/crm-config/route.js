@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import {
+  requireAuthenticatedUser,
+  requireAdminUser,
+  authErrorResponse,
+} from '@/lib/serverAuthGuard';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -140,9 +145,12 @@ function getTenantConfigId(company, tenantId = '') {
 
 export async function GET(request) {
   try {
+    const actor = await requireAuthenticatedUser();
     const { searchParams } = new URL(request.url);
-    const company = searchParams.get('company') || '';
-    const tenantId = searchParams.get('tenantId') || searchParams.get('tenant_id') || '';
+    const reqCompany = searchParams.get('company') || '';
+    const reqTenantId = searchParams.get('tenantId') || searchParams.get('tenant_id') || '';
+    const company = actor.isMaster ? reqCompany : (actor.company || '');
+    const tenantId = actor.isMaster ? reqTenantId : (actor.tenantId || '');
     const { primaryId, tenantFallbackId } = resolveConfigIds(company, tenantId);
 
     let data = null;
@@ -244,6 +252,7 @@ export async function GET(request) {
       config
     });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Error in GET /api/settings/crm-config:', error);
     return NextResponse.json({
       success: true,
@@ -255,13 +264,17 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const actor = await requireAdminUser({
+      allowModuleKeys: ['config_master', 'settings'],
+      requireWrite: true,
+    });
     const body = await request.json();
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ success: false, error: 'Invalid payload' }, { status: 400 });
     }
 
-    const company = body.company || '';
-    const tenantId = body.tenantId || body.tenant_id || '';
+    const company = actor.isMaster ? (body.company || '') : (actor.company || '');
+    const tenantId = actor.isMaster ? (body.tenantId || body.tenant_id || '') : (actor.tenantId || '');
     const { primaryId, isSwan } = resolveConfigIds(company, tenantId);
     const configId = primaryId;
 
@@ -324,8 +337,8 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
-    // Dual-sync: keep crm_main_config and crm_config_new_swan_group in sync for workspace-level updates
-    if (configId === 'crm_config_new_swan_group' || (!company || company.toLowerCase() === 'all' || isSwan)) {
+    // Dual-sync: keep crm_main_config and crm_config_new_swan_group in sync for workspace-level updates (Master Admin or Swan Admin only)
+    if (actor.isMaster && (configId === 'crm_config_new_swan_group' || (!company || company.toLowerCase() === 'all' || isSwan))) {
       try {
         await supabase
           .from('global_role_permissions')
@@ -343,6 +356,7 @@ export async function POST(request) {
       config: updatedConfig
     });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Error in POST /api/settings/crm-config:', error);
     return NextResponse.json({ success: false, error: error.message || 'Internal error' }, { status: 500 });
   }

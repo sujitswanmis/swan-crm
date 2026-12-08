@@ -2,6 +2,12 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { logAuditAction } from '@/app/actions/audit';
+import {
+  requireAuthenticatedUser,
+  requireAdminUser,
+  resolveScopedTenantId,
+  assertSameTenantOrMaster,
+} from '@/lib/serverAuthGuard';
 
 function getAdminClient() {
   return createSupabaseClient(
@@ -16,6 +22,10 @@ function getAdminClient() {
 export async function getTenantCustomForms(company = 'TNT00001') {
   const supabase = getAdminClient();
   try {
+    const actor = await requireAuthenticatedUser();
+    if (!actor.isMaster && company) {
+      assertSameTenantOrMaster(actor, company, company);
+    }
     const { data, error } = await supabase
       .from('tenant_custom_forms')
       .select('*')
@@ -43,6 +53,7 @@ export async function getPublishedForms(company = 'TNT00001') {
 export async function saveCustomForm(formPayload) {
   const supabase = getAdminClient();
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['field_force', 'settings'], requireWrite: true });
     const {
       id = null,
       company = 'TNT00001',
@@ -56,6 +67,10 @@ export async function saveCustomForm(formPayload) {
       stages_config = { start: true, complete: true },
       created_by = null
     } = formPayload;
+    const scopedTenantId = resolveScopedTenantId(actor, tenant_id);
+    if (!actor.isMaster && company) {
+      assertSameTenantOrMaster(actor, company, company);
+    }
 
     if (!title || !title.trim()) {
       return { success: false, error: 'Form Title is required.' };
@@ -67,7 +82,7 @@ export async function saveCustomForm(formPayload) {
     const payload = {
       company,
       branch_code,
-      tenant_id,
+      tenant_id: scopedTenantId,
       form_code: formCode,
       title: title.trim(),
       description,
@@ -117,10 +132,14 @@ export async function saveCustomForm(formPayload) {
 export async function getFormSubmissions(formId, options = {}) {
   const supabase = getAdminClient();
   try {
+    const actor = await requireAuthenticatedUser();
     let query = supabase
       .from('field_form_submissions')
       .select('*')
       .order('created_at', { ascending: false });
+    if (!actor.isMaster) {
+      query = query.eq('tenant_id', actor.tenantId);
+    }
 
     if (formId) {
       // Find tasks that used this formId

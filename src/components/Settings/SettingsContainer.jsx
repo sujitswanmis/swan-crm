@@ -142,17 +142,17 @@ export default function SettingsContainer({
 
   if (visibleTabs.length === 0) {
     return (
-      <div className="card" style={{ padding: '3rem', margin: '2rem auto', maxWidth: '600px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <h3 style={{ color: '#ef4444', marginBottom: '0.5rem' }}>Access Denied</h3>
-        <p>You do not have permission to view any settings pages.</p>
+      <div className="card p-8 sm:p-12 my-8 mx-auto max-w-[600px] text-center text-muted rounded-xl border border-line bg-surface">
+        <h3 className="text-red-500 font-bold text-lg mb-2 m-0">Access Denied</h3>
+        <p className="text-sm m-0">You do not have permission to view any settings pages.</p>
       </div>
     );
   }
 
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
+    <div className="w-full h-full flex flex-col">
       {/* Settings Content Area (Full Clean Width) */}
-      <div className="card" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', width: '100%', borderRadius: 0, border: 'none', boxShadow: 'none' }}>
+      <div className="card flex-1 overflow-y-auto flex flex-col w-full rounded-none border-none shadow-none">
         {activeTab === 'business' && <BusinessProfile userCompany={userCompany} />}
         {activeTab === 'subscription_billing' && (
           <TenantBillingConfig

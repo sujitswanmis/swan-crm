@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
+import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS, integrationTabHref, resolveIntegrationTab } from '@/config/integrationsConfig';
 import {
   LEGACY_THEME_KEY,
   THEME_CONFIG_ID,
@@ -117,26 +117,122 @@ const ModulePermissionPromptModal = dynamic(() => import('./common/ModulePermiss
 
 markLeadStartupTiming('crm-module-ready');
 
-const SETTINGS_MODULE_ITEMS = [
-  { id: 'business', label: 'Business Profile & Branches', icon: Building2 },
-  { id: 'subscription_billing', label: 'Plan & Billing History', icon: CreditCard },
-  { id: 'products', label: 'Product List', icon: Package },
-  { id: 'party_config', label: 'Party Master Config', icon: Users },
-  { id: 'order_pipeline', label: 'Order to Delivery Config', icon: Truck },
-  { id: 'complaints_config', label: 'Complaint Management Config', icon: AlertTriangle },
-  { id: 'crm', label: 'CRM & Lead Config', icon: Settings2 },
-  { id: 'recruiter_config', label: 'Recruiter Config', icon: UserCheck },
-  { id: 'recruiter_workload', label: 'Recruiter Workload Limits', icon: Sliders },
-  { id: 'notifications', label: 'Notifications & Alerts', icon: Bell },
-  { id: 'departments', label: 'Manage Departments', icon: Layers },
-  { id: 'targets', label: 'Targets & Performance', icon: Target },
-  { id: 'sessions', label: 'Session & Break Rules', icon: Monitor },
-  { id: 'holidays', label: 'Holidays Calendar Config', icon: Calendar },
-  { id: 'data', label: 'Data Management', icon: Database },
-  { id: 'media', label: 'File & Media Settings', icon: FileType },
-  { id: THEME_CONFIG_ID, label: 'Theme Config', icon: Palette },
-  { ...INTEGRATION_PAGE, icon: Network }
+const SETTINGS_NAV_GROUPS = [
+  {
+    id: 'company',
+    label: 'Company & Billing',
+    icon: Building2,
+    color: '#4f46e5',
+    items: [
+      { id: 'business', label: 'Business Profile & Branches', icon: Building2, color: '#4f46e5' },
+      { id: 'departments', label: 'Manage Departments', icon: Layers, color: '#6366f1' },
+      { id: 'subscription_billing', label: 'Plan & Billing History', icon: CreditCard, color: '#7c3aed' },
+    ],
+  },
+  {
+    id: 'sales',
+    label: 'Sales & CRM Setup',
+    icon: Target,
+    color: '#2563eb',
+    items: [
+      { id: 'crm', label: 'CRM & Lead Config', icon: Settings2, color: '#2563eb' },
+      { id: 'products', label: 'Product List', icon: Package, color: '#0284c7' },
+      { id: 'targets', label: 'Targets & Performance', icon: Target, color: '#0ea5e9' },
+    ],
+  },
+  {
+    id: 'channel',
+    label: 'Channel, Orders & Complaints',
+    icon: Truck,
+    color: '#ea580c',
+    items: [
+      { id: 'party_config', label: 'Party Master Config', icon: Users, color: '#ea580c' },
+      { id: 'order_pipeline', label: 'Order to Delivery Config', icon: Truck, color: '#d97706' },
+      { id: 'complaints_config', label: 'Complaint Management Config', icon: AlertTriangle, color: '#ef4444' },
+    ],
+  },
+  {
+    id: 'hr',
+    label: 'HR, Recruitment & Work Rules',
+    icon: UserCheck,
+    color: '#0d9488',
+    items: [
+      { id: 'recruiter_config', label: 'Recruiter Config', icon: UserCheck, color: '#0d9488', matchIds: ['recruiter_config', 'recruiter_workload'] },
+      { id: 'holidays', label: 'Holidays Calendar Config', icon: Calendar, color: '#10b981' },
+      { id: 'sessions', label: 'Session & Break Rules', icon: Monitor, color: '#059669' },
+    ],
+  },
+  {
+    id: 'appearance',
+    label: 'Appearance & Alerts',
+    icon: Palette,
+    color: '#db2777',
+    items: [
+      { id: 'notifications', label: 'Notifications & Alerts', icon: Bell, color: '#ec4899' },
+      { id: THEME_CONFIG_ID, label: 'Theme Config', icon: Palette, color: '#db2777' },
+    ],
+  },
+  {
+    id: 'integrations',
+    label: 'Integrations & API',
+    icon: Network,
+    color: '#0284c7',
+    items: [
+      { id: 'integrations', label: 'Overview', icon: LayoutDashboard, color: '#0284c7' },
+      { id: 'integrations_api', label: 'API Access', icon: ShieldCheck, color: '#0ea5e9' },
+      { id: 'integrations_connections', label: 'Connections', icon: GitMerge, color: '#2563eb' },
+      { id: 'integrations_incoming', label: 'Incoming Webhooks', icon: Upload, color: '#0891b2' },
+      { id: 'integrations_outgoing', label: 'Outgoing Webhooks', icon: Send, color: '#0284c7' },
+      { id: 'integrations_meta', label: 'Meta Leads', icon: Megaphone, color: '#4f46e5' },
+      { id: 'integrations_logs', label: 'Logs', icon: FileText, color: '#64748b' },
+    ],
+  },
+  {
+    id: 'data',
+    label: 'Data & Media Storage',
+    icon: Database,
+    color: '#475569',
+    items: [
+      { id: 'data', label: 'Data Management', icon: Database, color: '#475569' },
+      { id: 'media', label: 'File & Media Settings', icon: FileType, color: '#64748b' },
+    ],
+  },
 ];
+
+const SETTINGS_MODULE_ITEMS = SETTINGS_NAV_GROUPS.flatMap(group => group.items);
+
+const getSettingsGroupIdForSubTab = (subTabId) => {
+  const cleanId = String(subTabId || '').trim().toLowerCase();
+  const group = SETTINGS_NAV_GROUPS.find(g =>
+    g.items.some(item => item.id === cleanId || item.matchIds?.includes(cleanId))
+  );
+  return group?.id || null;
+};
+
+const normalizeSettingSubTab = (rawToken) => {
+  const token = String(rawToken || '').trim().toLowerCase();
+  if (!token) return null;
+  if (token === THEME_CONFIG_ID) return THEME_CONFIG_ID;
+  if (INTEGRATION_PAGE_IDS.includes(token)) return INTEGRATION_PAGE.id;
+  if (['products', 'product-list', 'products-list'].includes(token)) return 'products';
+  if (['party-config', 'party_config', 'party-master-config', 'party_master_config', 'party'].includes(token)) return 'party_config';
+  if (['order-pipeline', 'order_pipeline', 'order-config', 'order_config'].includes(token)) return 'order_pipeline';
+  if (['complaints', 'complaint-config', 'complaint_config', 'complaints_config', 'complaint-pipeline'].includes(token)) return 'complaints_config';
+  if (['crm-config', 'crm_config', 'crm'].includes(token)) return 'crm';
+  if (['recruiter-workload', 'recruiter_workload', 'workload-limits', 'workload'].includes(token)) return 'recruiter_workload';
+  if (['recruiter-config', 'recruiter_config', 'recruiter-pipeline', 'recruitment-config'].includes(token)) return 'recruiter_config';
+  if (['custom-fields', 'custom_fields', 'message-templates', 'whatsapp-templates'].includes(token)) return 'business';
+  if (['business', 'business-profile', 'branches', 'branch', 'headoffice', 'head-office'].includes(token)) return 'business';
+  if (['subscription_billing', 'subscription-billing', 'billing', 'plan', 'invoices', 'saas_master'].includes(token)) return 'subscription_billing';
+  if (['alerts', 'notification', 'notifications'].includes(token)) return 'notifications';
+  if (['manage-departments', 'dept', 'departments'].includes(token)) return 'departments';
+  if (['performance', 'target', 'targets'].includes(token)) return 'targets';
+  if (['sessions', 'active-sessions', 'work-session', 'breaks', 'shift-monitoring', 'shift-analytics', 'breakdown'].includes(token)) return 'sessions';
+  if (['holidays', 'holiday-calendar', 'holiday_master', 'holiday'].includes(token)) return 'holidays';
+  if (['data-management', 'data'].includes(token)) return 'data';
+  if (['file-media', 'files', 'media'].includes(token)) return 'media';
+  return null;
+};
 
 // Helper to map DB status to Team Management Stage format
 export const getStageFromStatus = (status) => {
@@ -1102,9 +1198,9 @@ export default function CRMContainer({
       if (sub === 'approvals') return 'requests';
       if (sub === 'radar' || sub === 'renewals') return 'trials';
       if (sub === 'usage' || sub === 'matrix') return 'analytics';
-      if (['pricing', 'tenants', 'billing', 'requests', 'trials', 'analytics'].includes(sub)) return sub;
+      if (['pricing', 'tenants', 'modules', 'telephony', 'billing', 'requests', 'trials', 'analytics'].includes(sub)) return sub;
     }
-    if (queryTab && ['pricing', 'tenants', 'workspaces', 'billing', 'invoices', 'requests', 'approvals', 'trials', 'renewals', 'analytics', 'usage', 'matrix'].includes(queryTab)) {
+    if (queryTab && ['pricing', 'tenants', 'workspaces', 'modules', 'telephony', 'billing', 'invoices', 'requests', 'approvals', 'trials', 'renewals', 'analytics', 'usage', 'matrix'].includes(queryTab)) {
       if (queryTab === 'workspaces') return 'tenants';
       if (queryTab === 'invoices') return 'billing';
       if (queryTab === 'approvals') return 'requests';
@@ -1172,49 +1268,75 @@ export default function CRMContainer({
     let cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
     let queryTab = (searchParams?.get('setting') || searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.setting || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
     if (cleanPath && cleanPath.startsWith('settings/')) {
-      const sub = cleanPath.split('/')[1];
-      if (sub === THEME_CONFIG_ID) return THEME_CONFIG_ID;
-      if (INTEGRATION_PAGE_IDS.includes(sub)) return INTEGRATION_PAGE.id;
-      if (['products', 'product-list', 'products-list'].includes(sub)) return 'products';
-      if (['crm-config', 'crm_config'].includes(sub)) return 'crm';
-      if (['custom-fields', 'custom_fields', 'message-templates', 'whatsapp-templates'].includes(sub)) return 'business';
-      if (['business', 'business-profile', 'branches', 'branch', 'headoffice', 'head-office'].includes(sub)) return 'business';
-      if (['alerts', 'notification'].includes(sub)) return 'notifications';
-      if (['manage-departments', 'dept'].includes(sub)) return 'departments';
-      if (['performance', 'target'].includes(sub)) return 'targets';
-      if (['data-management'].includes(sub)) return 'data';
-      if (['file-media', 'files'].includes(sub)) return 'media';
-      if (['business', 'products', 'crm', 'notifications', 'departments', 'targets', 'data', 'media'].includes(sub)) {
-        return sub;
-      }
+      const resolved = normalizeSettingSubTab(cleanPath.split('/')[1]);
+      if (resolved) return resolved;
+    }
+    if (['sessions', 'shift-monitoring', 'shift-analytics', 'breakdown'].includes(cleanPath)) {
+      return 'sessions';
     }
     if (queryTab) {
-      if (queryTab === THEME_CONFIG_ID) return THEME_CONFIG_ID;
-      if (INTEGRATION_PAGE_IDS.includes(queryTab)) return INTEGRATION_PAGE.id;
-      if (['products', 'product-list', 'products-list'].includes(queryTab)) return 'products';
-      if (['crm-config', 'crm_config'].includes(queryTab)) return 'crm';
-      if (['custom-fields', 'custom_fields', 'message-templates', 'whatsapp-templates'].includes(queryTab)) return 'business';
-      if (['business', 'business-profile', 'branches', 'branch', 'headoffice', 'head-office'].includes(queryTab)) return 'business';
-      if (['alerts', 'notification'].includes(queryTab)) return 'notifications';
-      if (['manage-departments', 'dept'].includes(queryTab)) return 'departments';
-      if (['performance', 'target'].includes(queryTab)) return 'targets';
-      if (['data-management'].includes(queryTab)) return 'data';
-      if (['file-media', 'files'].includes(queryTab)) return 'media';
-      if (['business', 'products', 'crm', 'notifications', 'departments', 'targets', 'data', 'media'].includes(queryTab)) {
-        return queryTab;
-      }
+      const resolved = normalizeSettingSubTab(queryTab);
+      if (resolved) return resolved;
     }
     return 'business';
   });
+  const [expandedSettingsGroups, setExpandedSettingsGroups] = useState(() => {
+    const raw = (initialRoute || pathname || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (raw === 'settings' || raw.startsWith('settings/') || ['sessions', 'shift-monitoring', 'shift-analytics', 'breakdown'].includes(raw)) {
+      const grpId = getSettingsGroupIdForSubTab(currentSettingSubTab);
+      return grpId ? { [grpId]: true } : {};
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    if (activeTab !== 'settings') return;
+    const grpId = getSettingsGroupIdForSubTab(currentSettingSubTab);
+    if (!grpId) return;
+    setExpandedSettingsGroups(prev => (prev[grpId] ? prev : { ...prev, [grpId]: true }));
+  }, [activeTab, currentSettingSubTab]);
+
+  const [activeIntegrationSubTab, setActiveIntegrationSubTab] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const qTab = searchParams?.get('integration_tab') || initialSearchParams?.integration_tab || searchParams?.get('setting') || initialSearchParams?.setting || searchParams?.get('subtab') || initialSearchParams?.subtab || searchParams?.get('tab') || initialSearchParams?.tab || '';
+    return resolveIntegrationTab(raw, qTab ? `?integration_tab=${encodeURIComponent(qTab)}` : '');
+  });
+
+  useEffect(() => {
+    const syncIntegrationTab = (e) => {
+      if (e?.type === 'integration_tab_change' && e.detail && INTEGRATION_PAGE_IDS.includes(e.detail)) {
+        setActiveIntegrationSubTab(e.detail);
+        return;
+      }
+      if (e?.type === 'setting_subtab_change' && e.detail && INTEGRATION_PAGE_IDS.includes(e.detail)) {
+        setActiveIntegrationSubTab(e.detail);
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        const resolved = resolveIntegrationTab(window.location.pathname, window.location.search);
+        if (INTEGRATION_PAGE_IDS.includes(resolved)) {
+          setActiveIntegrationSubTab(resolved);
+        }
+      }
+    };
+    window.addEventListener('integration_tab_change', syncIntegrationTab);
+    window.addEventListener('setting_subtab_change', syncIntegrationTab);
+    window.addEventListener('popstate', syncIntegrationTab);
+    return () => {
+      window.removeEventListener('integration_tab_change', syncIntegrationTab);
+      window.removeEventListener('setting_subtab_change', syncIntegrationTab);
+      window.removeEventListener('popstate', syncIntegrationTab);
+    };
+  }, []);
   const [emailSubTab, setEmailSubTab] = useState(() => {
     const raw = (initialRoute || pathname || '');
     let cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
     let queryTab = (searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
     if (cleanPath && (cleanPath.startsWith('email-config/') || cleanPath.startsWith('email_config/') || cleanPath.startsWith('email/'))) {
       const sub = cleanPath.split('/')[1];
-      if (['smtp', 'templates', 'automations', 'campaigns', 'test', 'logs'].includes(sub)) return sub;
+      if (['smtp', 'templates', 'automations', 'campaigns', 'daily_digest', 'test', 'logs'].includes(sub)) return sub;
     }
-    if (queryTab && ['smtp', 'templates', 'automations', 'campaigns', 'test', 'logs'].includes(queryTab)) {
+    if (queryTab && ['smtp', 'templates', 'automations', 'campaigns', 'daily_digest', 'test', 'logs'].includes(queryTab)) {
       return queryTab;
     }
     return 'smtp';
@@ -1292,12 +1414,8 @@ export default function CRMContainer({
         } else if (param) {
           sub = param;
         }
-        let cleanSub = (sub || 'business').toLowerCase();
-        if (cleanSub === 'products' || cleanSub === 'product-list' || cleanSub === 'products-list') cleanSub = 'products';
-        if (cleanSub === 'crm-config' || cleanSub === 'crm_config') cleanSub = 'crm';
-        if (cleanSub === 'custom-fields' || cleanSub === 'custom_fields' || cleanSub === 'message-templates' || cleanSub === 'whatsapp-templates') cleanSub = 'business';
-        if (cleanSub === 'business-profile' || cleanSub === 'branches') cleanSub = 'business';
-        if (cleanSub) setCurrentSettingSubTab(INTEGRATION_PAGE_IDS.includes(cleanSub) ? INTEGRATION_PAGE.id : cleanSub);
+        const cleanSub = normalizeSettingSubTab(sub) || (sub || 'business').toLowerCase();
+        if (cleanSub) setCurrentSettingSubTab(cleanSub);
       }
       const attTab = search.get('tab') || search.get('subtab');
       if (attTab && (path === 'attendance' || (path && path.startsWith('attendance/')))) {
@@ -1896,7 +2014,8 @@ export default function CRMContainer({
   useEffect(() => {
     const handleSubTabChange = (e) => {
       if (e.detail) {
-        setCurrentSettingSubTab(INTEGRATION_PAGE_IDS.includes(e.detail) ? INTEGRATION_PAGE.id : e.detail);
+        const normalized = normalizeSettingSubTab(e.detail);
+        setCurrentSettingSubTab(normalized || e.detail);
       }
     };
     const handleOpenBilling = () => {
@@ -3542,13 +3661,9 @@ export default function CRMContainer({
       } else {
         sub = params.get('setting') || (params.get('sessionTab') ? 'sessions' : null) || 'business';
       }
-      let cleanSub = (sub || 'business').toLowerCase();
-      if (cleanSub === 'products' || cleanSub === 'product-list' || cleanSub === 'products-list') cleanSub = 'products';
-      if (cleanSub === 'crm-config' || cleanSub === 'crm_config') cleanSub = 'crm';
-      if (cleanSub === 'custom-fields' || cleanSub === 'custom_fields' || cleanSub === 'message-templates' || cleanSub === 'whatsapp-templates') cleanSub = 'business';
-      if (cleanSub === 'business-profile' || cleanSub === 'branches') cleanSub = 'business';
+      const cleanSub = normalizeSettingSubTab(sub) || (sub || 'business').toLowerCase();
       tab = 'settings';
-      setCurrentSettingSubTab(INTEGRATION_PAGE_IDS.includes(cleanSub) ? INTEGRATION_PAGE.id : cleanSub);
+      setCurrentSettingSubTab(cleanSub);
     } else if (tab === 'location-master' || tab === 'location_territory') {
       tab = 'location_master';
     } else if (tab === 'sales-target-locations') {
@@ -3643,6 +3758,15 @@ export default function CRMContainer({
       }
       tab = 'workplace';
       setWorkflowMenuExpanded(true);
+    } else if (['email', 'email-config', 'email_config', 'email-campaigns', 'email_campaigns'].includes(tab) || (tab && (tab.startsWith('email-config/') || tab.startsWith('email_config/') || tab.startsWith('email/')))) {
+      const rawSub = tab.includes('/') ? (tab.split('/')[1] || '') : (params.get('tab') || params.get('subtab') || '');
+      const cleanSub = String(rawSub || '').toLowerCase();
+      if (cleanSub && ['smtp', 'templates', 'automations', 'campaigns', 'daily_digest', 'test', 'logs'].includes(cleanSub)) {
+        setEmailSubTab(cleanSub);
+      }
+      tab = 'email_config';
+      setMessageMenuExpanded(true);
+      setEmailConfigMenuExpanded(true);
     } else if (['saas-master', 'saas_master', 'saas-studio', 'saas_studio', 'saasstudio'].includes(tab) || (tab && (tab.startsWith('saas-master/') || tab.startsWith('saas_master/') || tab.startsWith('saas-studio/') || tab.startsWith('saas_studio/')))) {
       let sub = '';
       if (tab.includes('/')) {
@@ -3735,13 +3859,9 @@ export default function CRMContainer({
         } else {
           sub = params.get('setting') || (params.get('sessionTab') ? 'sessions' : null) || 'business';
         }
-        let cleanSub = (sub || 'business').toLowerCase();
-        if (cleanSub === 'products' || cleanSub === 'product-list' || cleanSub === 'products-list') cleanSub = 'products';
-        if (cleanSub === 'crm-config' || cleanSub === 'crm_config') cleanSub = 'crm';
-        if (cleanSub === 'custom-fields' || cleanSub === 'custom_fields' || cleanSub === 'message-templates' || cleanSub === 'whatsapp-templates') cleanSub = 'business';
-        if (cleanSub === 'business-profile' || cleanSub === 'branches') cleanSub = 'business';
+        const cleanSub = normalizeSettingSubTab(sub) || (sub || 'business').toLowerCase();
         tab = 'settings';
-        setCurrentSettingSubTab(INTEGRATION_PAGE_IDS.includes(cleanSub) ? INTEGRATION_PAGE.id : cleanSub);
+        setCurrentSettingSubTab(cleanSub);
       } else if (tab === 'location-master' || tab === 'location_territory') {
         tab = 'location_master';
       } else if (tab === 'sales-target-locations') {
@@ -3845,6 +3965,15 @@ export default function CRMContainer({
         tab = 'whatsapp_official';
         setMessageMenuExpanded(true);
         setWaOfficialMenuExpanded(true);
+      } else if (['email', 'email-config', 'email_config', 'email-campaigns', 'email_campaigns'].includes(tab) || (tab && (tab.startsWith('email-config/') || tab.startsWith('email_config/') || tab.startsWith('email/')))) {
+        const rawSub = tab.includes('/') ? (tab.split('/')[1] || '') : (params.get('tab') || params.get('subtab') || '');
+        const cleanSub = String(rawSub || '').toLowerCase();
+        if (cleanSub && ['smtp', 'templates', 'automations', 'campaigns', 'daily_digest', 'test', 'logs'].includes(cleanSub)) {
+          setEmailSubTab(cleanSub);
+        }
+        tab = 'email_config';
+        setMessageMenuExpanded(true);
+        setEmailConfigMenuExpanded(true);
       } else if (['saas-master', 'saas_master', 'saas-studio', 'saas_studio', 'saasstudio'].includes(tab) || (tab && (tab.startsWith('saas-master/') || tab.startsWith('saas_master/') || tab.startsWith('saas-studio/') || tab.startsWith('saas_studio/')))) {
         let sub = '';
         if (tab.includes('/')) {
@@ -4193,7 +4322,10 @@ export default function CRMContainer({
       }
       setActiveTab('settings');
       const targetSub = currentSettingSubTab || 'business';
-      window.history.pushState(null, '', `/settings/${targetSub}`);
+      const targetUrl = targetSub === INTEGRATION_PAGE.id
+        ? integrationTabHref(activeIntegrationSubTab)
+        : `/settings/${targetSub}`;
+      window.history.pushState(null, '', targetUrl);
       if (window.innerWidth <= 768) {
         setIsSidebarOpen(false);
       }
@@ -4601,14 +4733,27 @@ export default function CRMContainer({
   }, []);
 
   const handleSettingSubTabChange = (subTabId) => {
-    let cleanSub = subTabId;
-    if (INTEGRATION_PAGE_IDS.includes(cleanSub)) cleanSub = INTEGRATION_PAGE.id;
-    if (cleanSub === 'products' || cleanSub === 'product-list' || cleanSub === 'products-list') cleanSub = 'products';
-    if (cleanSub === 'order_pipeline' || cleanSub === 'order-pipeline' || cleanSub === 'order-config' || cleanSub === 'order_config') cleanSub = 'order_pipeline';
-    if (cleanSub === 'crm-config' || cleanSub === 'crm_config') cleanSub = 'crm';
-    if (cleanSub === 'custom-fields' || cleanSub === 'custom_fields' || cleanSub === 'message-templates' || cleanSub === 'whatsapp-templates') cleanSub = 'business';
-    if (cleanSub === 'business-profile' || cleanSub === 'branches') cleanSub = 'business';
-    if (cleanSub === 'sessions' || cleanSub === 'active-sessions' || cleanSub === 'breaks' || cleanSub === 'work-session') cleanSub = 'sessions';
+    if (INTEGRATION_PAGE_IDS.includes(subTabId)) {
+      setCurrentSettingSubTab(INTEGRATION_PAGE.id);
+      setActiveIntegrationSubTab(subTabId);
+      if (activeTab !== 'settings') {
+        setActiveTab('settings');
+      }
+      const currentPathClean = typeof window !== 'undefined'
+        ? window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase()
+        : '';
+      const currentSubSeg = currentPathClean.startsWith('settings/') ? currentPathClean.split('/')[1] : '';
+      const preserveSearch = INTEGRATION_PAGE_IDS.includes(currentSubSeg) ? window.location.search : '';
+      const newPath = integrationTabHref(subTabId, preserveSearch);
+      window.history.pushState(null, '', newPath);
+      window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: subTabId }));
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+      return;
+    }
+
+    const cleanSub = normalizeSettingSubTab(subTabId) || subTabId;
 
     setCurrentSettingSubTab(cleanSub);
     if (activeTab !== 'settings') {
@@ -4798,6 +4943,8 @@ export default function CRMContainer({
     if (canonical === 'approvals') canonical = 'requests';
     if (canonical === 'radar' || canonical === 'renewals') canonical = 'trials';
     if (canonical === 'usage' || canonical === 'matrix') canonical = 'analytics';
+    if (canonical === 'quotas' || canonical === 'modules-quotas') canonical = 'modules';
+    if (canonical === 'telephony-smtp') canonical = 'telephony';
     setSaasSubTab(canonical);
     if (activeTab !== 'saas_master' && activeTab !== 'saas_studio') {
       setActiveTab('saas_master');
@@ -6505,7 +6652,21 @@ export default function CRMContainer({
                           className="submenu-item"
                           data-active={(activeTab === 'saas_master' || activeTab === 'saas_studio') && (saasSubTab === 'tenants' || saasSubTab === 'workspaces')}
                         >
-                          🏢 Client Workspaces
+                          🏢 Workspaces 360°
+                        </button>
+                        <button
+                          onClick={() => handleSaasSubTabChange('modules')}
+                          className="submenu-item"
+                          data-active={(activeTab === 'saas_master' || activeTab === 'saas_studio') && saasSubTab === 'modules'}
+                        >
+                          📦 Modules &amp; Quotas
+                        </button>
+                        <button
+                          onClick={() => handleSaasSubTabChange('telephony')}
+                          className="submenu-item"
+                          data-active={(activeTab === 'saas_master' || activeTab === 'saas_studio') && saasSubTab === 'telephony'}
+                        >
+                          📞 Telephony &amp; SMTP
                         </button>
                         <button
                           onClick={() => handleSaasSubTabChange('billing')}
@@ -8544,6 +8705,18 @@ export default function CRMContainer({
                               </button>
                             )}
 
+                            {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'daily_digest', ssrSafePlatformKey).view && (
+                              <button
+                                onClick={() => handleEmailSubTabChange('daily_digest')}
+                                className="submenu-item"
+                                data-active={activeTab === 'email_config' && emailSubTab === 'daily_digest'}
+                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
+                              >
+                                {renderMiniSubBadge(<Calendar />, '#0ea5e9')}
+                                <span>Daily Work Digest</span>
+                              </button>
+                            )}
+
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'test', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('test')}
@@ -8628,30 +8801,102 @@ export default function CRMContainer({
                 suppressHydrationWarning
               >
                 <div className="category-modules-inner">
-                  {SETTINGS_MODULE_ITEMS.filter(item => {
-                    if (item.id === THEME_CONFIG_ID) return canViewThemeConfig;
-                    if (!canShowExistingSettings) return false;
-                    if (isMounted && !isPlatformEntryAllowed(moduleAccess?.settings?.sub_items?.[item.id]?.platforms, moduleAccess?.settings?.platforms)) return false;
-                    if (userRole === 'admin' || userRole === 'Admin') return true;
-                    if (item.id === INTEGRATION_PAGE.id) return canViewIntegrations(moduleAccess, userRole);
-                    return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id, ssrSafePlatformKey)?.view !== false;
-                  }).map(item => {
-                    const IconComponent = item.icon;
-                    const isItemActive = activeTab === 'settings' && currentSettingSubTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => handleSettingSubTabChange(item.id)}
-                        className="nav-item"
-                        data-active={isItemActive}
-                        title={isSidebarCollapsed ? item.label : undefined}
-                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
-                      >
-                        {renderNavIconBadge(<IconComponent />, '#64748b')}
-                        <span>{item.label}</span>
-                      </button>
-                    );
-                  })}
+                  {(() => {
+                    const isSettingItemVisible = (item) => {
+                      if (item.id === THEME_CONFIG_ID) return canViewThemeConfig;
+                      if (!canShowExistingSettings) return false;
+                      if (isMounted && !isPlatformEntryAllowed(moduleAccess?.settings?.sub_items?.[item.id]?.platforms, moduleAccess?.settings?.platforms)) return false;
+                      if (userRole === 'admin' || userRole === 'Admin') return true;
+                      if (INTEGRATION_PAGE_IDS.includes(item.id)) {
+                        return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id, ssrSafePlatformKey).view === true;
+                      }
+                      return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id, ssrSafePlatformKey)?.view !== false;
+                    };
+
+                    return SETTINGS_NAV_GROUPS.map(group => {
+                      const visibleItems = group.items.filter(isSettingItemVisible);
+                      if (visibleItems.length === 0) return null;
+
+                      if (group.standalone) {
+                        const standaloneItem = visibleItems[0];
+                        const IconComponent = standaloneItem.icon;
+                        const isItemActive = activeTab === 'settings' && (
+                          currentSettingSubTab === standaloneItem.id || Boolean(standaloneItem.matchIds?.includes(currentSettingSubTab))
+                        );
+                        return (
+                          <button
+                            key={group.id}
+                            onClick={() => handleSettingSubTabChange(standaloneItem.id)}
+                            className="nav-item"
+                            data-active={isItemActive}
+                            title={isSidebarCollapsed ? standaloneItem.label : undefined}
+                            style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                          >
+                            {renderNavIconBadge(<IconComponent />, group.color)}
+                            <span>{standaloneItem.label}</span>
+                          </button>
+                        );
+                      }
+
+                      const GroupIcon = group.icon;
+                      const isGroupExpanded = Boolean(expandedSettingsGroups[group.id]);
+                      const isGroupActive = activeTab === 'settings' && (
+                        group.id === INTEGRATION_PAGE.id
+                          ? currentSettingSubTab === INTEGRATION_PAGE.id
+                          : visibleItems.some(item => item.id === currentSettingSubTab || Boolean(item.matchIds?.includes(currentSettingSubTab)))
+                      );
+
+                      return (
+                        <SidebarSubmenu key={group.id} collapsed={isSidebarCollapsed}>
+                          <button
+                            onClick={() => {
+                              if (isSidebarCollapsed) {
+                                setIsSidebarCollapsed(false);
+                                setExpandedSettingsGroups(prev => ({ ...prev, [group.id]: true }));
+                              } else {
+                                setExpandedSettingsGroups(prev => ({ ...prev, [group.id]: !prev[group.id] }));
+                              }
+                            }}
+                            className="nav-item"
+                            data-active={isGroupActive}
+                            title={isSidebarCollapsed ? group.label : undefined}
+                            style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                          >
+                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
+                              {isGroupExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                            </span>
+                            {renderNavIconBadge(<GroupIcon />, group.color)}
+                            <span>{group.label}</span>
+                          </button>
+
+                          <div className={`submenu-list ${isGroupExpanded ? 'expanded' : ''}`}>
+                            <div className="submenu-inner">
+                              {visibleItems.map(item => {
+                                const ItemIcon = item.icon;
+                                const isItemActive = activeTab === 'settings' && (
+                                  INTEGRATION_PAGE_IDS.includes(item.id)
+                                    ? (currentSettingSubTab === INTEGRATION_PAGE.id && activeIntegrationSubTab === item.id)
+                                    : (currentSettingSubTab === item.id || Boolean(item.matchIds?.includes(currentSettingSubTab)))
+                                );
+                                return (
+                                  <button
+                                    key={item.id}
+                                    onClick={() => handleSettingSubTabChange(item.id)}
+                                    className="submenu-item"
+                                    data-active={isItemActive}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
+                                  >
+                                    {renderMiniSubBadge(<ItemIcon />, item.color)}
+                                    <span>{item.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </SidebarSubmenu>
+                      );
+                    });
+                  })()}
                 </div>
               </div>
             </div>
@@ -8832,11 +9077,13 @@ export default function CRMContainer({
                   {activeTab === 'settings' && 'Enterprise Settings'}
                   {(activeTab === 'saas_master' || activeTab === 'saas_studio') && (
                     saasSubTab === 'pricing' ? 'SaaS Master — Dynamic Pricing & Catalog' :
+                    saasSubTab === 'modules' ? 'SaaS Master — Workspace 360° (Modules)' :
+                    saasSubTab === 'telephony' ? 'SaaS Master — Workspace 360° (Telephony & SMTP)' :
                     saasSubTab === 'billing' ? 'SaaS Master — Master Invoices & Billing Ledger' :
                     saasSubTab === 'requests' ? 'SaaS Master — Pending Approvals & Requests' :
                     saasSubTab === 'trials' ? 'SaaS Master — Trials, Renewals & Expiry Audit' :
                     saasSubTab === 'analytics' ? 'SaaS Master — Client Module Matrix & Usage Quotas' :
-                    'SaaS Master — Client Workspaces & Subscriptions'
+                    'SaaS Master — Client Workspaces 360°'
                   )}
                   {activeTab === 'config_master' && (
                     configMasterSubTab === 'notifications' ? 'Config Master — User Notifications' :

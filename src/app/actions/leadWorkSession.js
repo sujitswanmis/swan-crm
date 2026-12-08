@@ -2,6 +2,7 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { getLeadFieldAssignmentSummaries } from './fieldTasks';
+import { requireAuthenticatedUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const DEFAULT_ACTIONS_SUMMARY = {
   status_changed: false,
@@ -123,6 +124,10 @@ export async function startLeadWorkSession({
   tenantId
 }) {
   try {
+    const actor = await requireAuthenticatedUser();
+    tenantId = resolveScopedTenantId(actor, tenantId);
+    userId = actor.user.id;
+    userName = actor.roleRow?.emp_name || actor.user.email || userName;
     if (!leadId || !userName) {
       return { success: false, data: null, error: 'Missing leadId or userName' };
     }
@@ -218,12 +223,23 @@ export async function heartbeatLeadWorkSession({
   actionsSummary
 }) {
   try {
+    const actor = await requireAuthenticatedUser();
     if (!sessionId) {
       return { success: false, data: null, error: 'Missing sessionId' };
     }
     const admin = getAdminClient();
     if (!admin) {
       return { success: false, data: null, error: 'Supabase admin client unavailable' };
+    }
+    if (!actor.isMaster && !actor.isAdmin) {
+      const { data: ownCheck } = await admin
+        .from('lead_work_sessions')
+        .select('user_id')
+        .eq('id', sessionId)
+        .maybeSingle();
+      if (ownCheck?.user_id && String(ownCheck.user_id) !== String(actor.user.id)) {
+        return { success: false, data: null, error: 'Forbidden' };
+      }
     }
 
     const nowIso = new Date().toISOString();
@@ -276,6 +292,7 @@ export async function endLeadWorkSession({
   actionsSummary
 }) {
   try {
+    const actor = await requireAuthenticatedUser();
     if (!sessionId) {
       return { success: false, data: null, error: 'Missing sessionId' };
     }
@@ -289,6 +306,9 @@ export async function endLeadWorkSession({
       .select('*')
       .eq('id', sessionId)
       .maybeSingle();
+    if (!actor.isMaster && !actor.isAdmin && existing?.user_id && String(existing.user_id) !== String(actor.user.id)) {
+      return { success: false, data: null, error: 'Forbidden' };
+    }
 
     if (fetchErr) {
       return {
@@ -362,6 +382,8 @@ export async function endLeadWorkSession({
 
 export async function getLeadWorkSessions({ leadId, tenantId, limit = 50 }) {
   try {
+    const actor = await requireAuthenticatedUser();
+    tenantId = resolveScopedTenantId(actor, tenantId);
     if (!leadId) {
       return {
         success: true,
@@ -430,6 +452,8 @@ export async function getLeadWorkSessionSummary({
   userName
 }) {
   try {
+    const actor = await requireAuthenticatedUser();
+    tenantId = resolveScopedTenantId(actor, tenantId);
     const admin = getAdminClient();
     if (!admin) {
       return { success: false, summary: [], sessions: [], error: 'Supabase admin client unavailable' };
@@ -532,6 +556,8 @@ export async function getLeadWorkSessionSummary({
 
 export async function getLeadWorkSessionSummariesForLeads({ leadIds = [], tenantId }) {
   try {
+    const actor = await requireAuthenticatedUser();
+    tenantId = resolveScopedTenantId(actor, tenantId);
     const cleanIds = Array.from(
       new Set((Array.isArray(leadIds) ? leadIds : []).map(id => String(id || '').trim()).filter(Boolean))
     );
@@ -601,6 +627,8 @@ export async function getLeadWorkSessionSummariesForLeads({ leadIds = [], tenant
 
 export async function getAllLeadWorkSessionSummaries({ tenantId }) {
   try {
+    const actor = await requireAuthenticatedUser();
+    tenantId = resolveScopedTenantId(actor, tenantId);
     const admin = getAdminClient();
     if (!admin) {
       return { success: false, map: {}, error: 'Supabase admin client unavailable' };
@@ -666,6 +694,8 @@ export async function getAllLeadWorkSessionSummaries({ tenantId }) {
 export async function getDeltaLeadWorkSessionSummaries({ tenantId, sinceIso }) {
   const serverNowIso = new Date().toISOString();
   try {
+    const actor = await requireAuthenticatedUser();
+    tenantId = resolveScopedTenantId(actor, tenantId);
     if (!sinceIso) {
       const fullRes = await getAllLeadWorkSessionSummaries({ tenantId });
       const map = fullRes?.map || {};
@@ -740,6 +770,8 @@ export async function getDeltaLeadWorkSessionSummaries({ tenantId, sinceIso }) {
 export async function getDeltaLeadFieldAssignmentSummaries({ tenantId, sinceIso }) {
   const serverNowIso = new Date().toISOString();
   try {
+    const actor = await requireAuthenticatedUser();
+    tenantId = resolveScopedTenantId(actor, tenantId);
     const admin = getAdminClient();
     if (!admin) {
       return { success: false, map: {}, serverNowIso, isFullSync: !sinceIso, deltaCount: 0, error: 'Supabase admin client unavailable' };

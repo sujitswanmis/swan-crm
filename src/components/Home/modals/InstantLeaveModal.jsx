@@ -117,148 +117,96 @@ export default function InstantLeaveModal({
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 9999,
-      background: 'rgba(15, 23, 42, 0.6)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backdropFilter: 'blur(4px)',
-      padding: '1rem'
-    }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{
-        background: 'var(--bg-surface, #ffffff)',
-        borderRadius: '16px',
-        boxShadow: '0 20px 50px rgba(0, 0, 0, 0.2)',
-        width: '100%',
-        maxWidth: '560px',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        border: '1px solid var(--border-light, #e2e8f0)'
-      }}>
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Apply Leave"
+        className="w-full max-w-[560px] max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+      >
         {/* Header */}
-        <div style={{
-          padding: '1.15rem 1.4rem',
-          background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-          color: '#ffffff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: 34, height: 34, borderRadius: '8px',
-              background: 'rgba(255, 255, 255, 0.2)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
+        <div
+          className="px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-2"
+          style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8.5 h-8.5 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
               <Calendar size={18} color="#ffffff" />
             </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 750, color: '#ffffff' }}>
-                🌴 Apply Leave (Chhuti)
+            <div className="min-w-0">
+              <h2 className="m-0 text-base font-bold text-white leading-tight">
+                Apply Leave (Chhuti)
               </h2>
-              <p style={{ margin: 0, fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.88)' }}>
+              <p className="m-0 text-xs text-white/85">
                 Submit formal leave application directly for HOD / Manager approval
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close leave modal"
             onClick={onClose}
             disabled={submitting}
-            style={{
-              background: 'rgba(255, 255, 255, 0.15)',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#ffffff',
-              padding: '6px',
-              borderRadius: '8px'
-            }}
+            className="bg-white/15 hover:bg-white/25 border-0 cursor-pointer text-white p-1.5 rounded-lg shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Body Form */}
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.35rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-6 flex flex-col gap-4">
           {errorMsg && (
-            <div style={{
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              fontSize: '0.82rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem'
-            }}>
-              <AlertCircle size={15} />
+            <div className="px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-500 text-xs flex items-center gap-2 font-medium">
+              <AlertCircle size={15} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div style={{
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              color: '#16a34a',
-              fontSize: '0.82rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontWeight: 650
-            }}>
-              <Check size={16} />
+            <div className="px-3.5 py-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs flex items-center gap-2 font-semibold">
+              <Check size={16} className="shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {/* Leave Type Grid */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.45rem' }}>
+            <label className="block text-xs font-bold text-ink mb-2">
               Select Leave Type *
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.45rem' }}>
-              {LEAVE_TYPES.map(opt => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setForm(prev => ({ ...prev, leaveType: opt.id }))}
-                  style={{
-                    padding: '0.55rem 0.4rem',
-                    borderRadius: '8px',
-                    border: form.leaveType === opt.id ? '2px solid #059669' : '1px solid var(--border-light, #cbd5e1)',
-                    background: form.leaveType === opt.id ? '#ecfdf5' : 'var(--bg-surface, #ffffff)',
-                    color: form.leaveType === opt.id ? '#047857' : 'var(--text-primary, #0f172a)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '2px',
-                    textAlign: 'center'
-                  }}
-                >
-                  <span style={{ fontSize: '0.78rem', fontWeight: 700 }}>{opt.label}</span>
-                  <span style={{ fontSize: '0.65rem', color: '#64748b' }}>{opt.desc}</span>
-                </button>
-              ))}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {LEAVE_TYPES.map(opt => {
+                const isSelected = form.leaveType === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setForm(prev => ({ ...prev, leaveType: opt.id }))}
+                    className={`px-2.5 py-2 rounded-lg cursor-pointer flex flex-col items-center gap-0.5 text-center transition-colors ${
+                      isSelected
+                        ? 'border-2 border-emerald-500 bg-emerald-500/12 text-emerald-600'
+                        : 'border border-line bg-canvas text-ink hover:border-line-strong'
+                    }`}
+                  >
+                    <span className="text-xs font-bold leading-snug">{opt.label}</span>
+                    <span className="text-[11px] text-muted leading-tight">{opt.desc}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Half Day Session Selector (if HALF_DAY) */}
           {form.leaveType === 'HALF_DAY' && (
-            <div style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#047857', marginBottom: '0.35rem' }}>
+            <div className="px-3.5 py-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+              <label className="block text-xs font-bold text-emerald-600 mb-1.5">
                 Half Day Shift Session *
               </label>
-              <div style={{ display: 'flex', gap: '0.75rem' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', cursor: 'pointer', color: '#065f46', fontWeight: 600 }}>
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-1.5 text-xs cursor-pointer text-ink font-semibold">
                   <input
                     type="radio"
                     name="halfDaySession"
@@ -267,7 +215,7 @@ export default function InstantLeaveModal({
                   />
                   <span>First Half (Morning)</span>
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', cursor: 'pointer', color: '#065f46', fontWeight: 600 }}>
+                <label className="flex items-center gap-1.5 text-xs cursor-pointer text-ink font-semibold">
                   <input
                     type="radio"
                     name="halfDaySession"
@@ -281,10 +229,10 @@ export default function InstantLeaveModal({
           )}
 
           {/* Date Range */}
-          <div style={{ display: 'grid', gridTemplateColumns: form.leaveType === 'HALF_DAY' ? '1fr' : '1fr 1fr', gap: '0.85rem' }}>
+          <div className={`grid gap-3 ${form.leaveType === 'HALF_DAY' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-                <Calendar size={13} color="#059669" />
+              <label className="flex items-center gap-1.5 text-xs font-bold text-ink mb-1.5">
+                <Calendar size={13} className="text-emerald-500" />
                 <span>{form.leaveType === 'HALF_DAY' ? 'Leave Date *' : 'From Date *'}</span>
               </label>
               <input
@@ -299,22 +247,14 @@ export default function InstantLeaveModal({
                     toDate: prev.toDate && prev.toDate < val ? val : prev.toDate
                   }));
                 }}
-                style={{
-                  width: '100%',
-                  padding: '0.58rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  fontSize: '0.85rem',
-                  color: 'var(--text-primary, #0f172a)',
-                  background: 'var(--bg-surface, #ffffff)'
-                }}
+                className="w-full px-3 py-2 rounded-lg border border-line text-sm text-ink bg-surface outline-none focus:ring-2 focus:ring-emerald-500/30"
               />
             </div>
 
             {form.leaveType !== 'HALF_DAY' && (
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-                  <Calendar size={13} color="#059669" />
+                <label className="flex items-center gap-1.5 text-xs font-bold text-ink mb-1.5">
+                  <Calendar size={13} className="text-emerald-500" />
                   <span>To Date *</span>
                 </label>
                 <input
@@ -323,15 +263,7 @@ export default function InstantLeaveModal({
                   min={form.fromDate}
                   value={form.toDate || form.fromDate}
                   onChange={e => setForm(prev => ({ ...prev, toDate: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.58rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    fontSize: '0.85rem',
-                    color: 'var(--text-primary, #0f172a)',
-                    background: 'var(--bg-surface, #ffffff)'
-                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-line text-sm text-ink bg-surface outline-none focus:ring-2 focus:ring-emerald-500/30"
                 />
               </div>
             )}
@@ -339,7 +271,7 @@ export default function InstantLeaveModal({
 
           {/* Reason */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
+            <label className="block text-xs font-bold text-ink mb-1.5">
               Reason for Leave *
             </label>
             <textarea
@@ -348,64 +280,27 @@ export default function InstantLeaveModal({
               placeholder="Explain the reason for leave (e.g. Family function, unwell, urgent bank work)..."
               value={form.reason}
               onChange={e => setForm(prev => ({ ...prev, reason: e.target.value }))}
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.8rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                fontSize: '0.84rem',
-                color: 'var(--text-primary, #0f172a)',
-                background: 'var(--bg-surface, #ffffff)',
-                outline: 'none',
-                resize: 'vertical'
-              }}
+              className="w-full px-3 py-2 rounded-lg border border-line text-sm text-ink bg-surface outline-none resize-y focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
 
           {/* Footer Submit */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: '0.65rem',
-            paddingTop: '0.75rem',
-            borderTop: '1px solid var(--border-light, #e2e8f0)',
-            marginTop: '0.5rem'
-          }}>
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line mt-1">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                background: 'none',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--text-secondary, #64748b)',
-                fontWeight: 650,
-                fontSize: '0.84rem',
-                cursor: 'pointer'
-              }}
+              className="px-4 py-2 rounded-lg bg-surface border border-line text-muted hover:text-ink font-semibold text-xs sm:text-sm cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.55rem 1.35rem',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                color: '#ffffff',
-                fontWeight: 700,
-                fontSize: '0.84rem',
-                border: 'none',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
-              }}
+              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-lg border-0 text-white font-bold text-xs sm:text-sm shadow-sm ${
+                submitting ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+              }`}
+              style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
             >
               {submitting ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
               <span>{submitting ? 'Applying...' : 'Apply Leave Now'}</span>

@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -20,6 +21,8 @@ const SEED_TERRITORIES = [
 ];
 
 export async function getTerritories(tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   let { data, error } = await adminClient
     .from('territories')
@@ -41,6 +44,8 @@ export async function getTerritories(tenantId = DEFAULT_TENANT_ID) {
 }
 
 export async function createTerritory(territoryData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['location_master', 'party', 'field_force', 'settings'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const territoryCode = territoryData.territory_code || `TERR-${Date.now().toString(36).toUpperCase()}`;
 
@@ -55,6 +60,8 @@ export async function createTerritory(territoryData, tenantId = DEFAULT_TENANT_I
 }
 
 export async function assignTerritoryEmployee(territoryId, employeeId, roleInTerritory = 'RSM', tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['location_master', 'party', 'field_force', 'settings'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('territory_employee_assignments')

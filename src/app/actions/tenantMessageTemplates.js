@@ -3,6 +3,9 @@
 import { createClient } from '@supabase/supabase-js';
 import fs from 'fs/promises';
 import path from 'path';
+import { requireAuthenticatedOrTrustedJob, requireAdminUser } from '@/lib/serverAuthGuard';
+
+const TEMPLATE_ADMIN_MODULES = ['settings', 'whatsapp_official', 'whatsapp_unofficial', 'config_master'];
 
 const TEMPLATES_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'tenant_message_templates.json');
 
@@ -73,6 +76,7 @@ async function writeLocalTemplates(data) {
  * Fetch workspace message templates
  */
 export async function getTenantMessageTemplates(companyOrTenantId = 'Default') {
+  await requireAuthenticatedOrTrustedJob();
   try {
     const key = String(companyOrTenantId || 'Default').trim();
     const admin = getAdminClient();
@@ -130,6 +134,7 @@ export async function saveTenantMessageTemplates({
   senderPhone = '',
   senderEmail = ''
 }) {
+  await requireAdminUser({ allowModuleKeys: TEMPLATE_ADMIN_MODULES });
   try {
     const key = String(company || 'Default').trim();
     const nowIso = new Date().toISOString();
@@ -288,6 +293,7 @@ async function writeLocalWaTemplates(templates) {
 const UNOFFICIAL_CAMPAIGN_TAG = 'UNOFFICIAL_WA_TEMPLATE';
 
 export async function getWhatsAppTemplates(companyOrTenantId = 'Default') {
+  await requireAuthenticatedOrTrustedJob();
   try {
     const admin = getAdminClient();
     let dbTemplates = null;
@@ -366,6 +372,7 @@ export async function getWhatsAppTemplates(companyOrTenantId = 'Default') {
 }
 
 export async function saveWhatsAppTemplate({ company = 'Default', template }) {
+  await requireAdminUser({ allowModuleKeys: TEMPLATE_ADMIN_MODULES });
   try {
     if (!template || !template.title?.trim()) {
       return { success: false, error: 'Template title is required.' };
@@ -465,6 +472,7 @@ export async function saveWhatsAppTemplate({ company = 'Default', template }) {
 }
 
 export async function deleteWhatsAppTemplate({ company = 'Default', templateId }) {
+  await requireAdminUser({ allowModuleKeys: TEMPLATE_ADMIN_MODULES });
   try {
     if (!templateId) return { success: false, error: 'Template ID required' };
 
@@ -595,6 +603,7 @@ function compileTemplateVariables(rawText, variables = {}) {
 // SEND TEST WHATSAPP TEMPLATE (Text, Image, Video, Docs, Poll, Event)
 // -------------------------------------------------------------
 export async function sendTestWhatsAppTemplate({ template, toNumber, instanceId, sampleData = {} }) {
+  await requireAdminUser({ allowModuleKeys: TEMPLATE_ADMIN_MODULES });
   try {
     const adapter = await import('./whatsappUnofficialAdapter');
     const cleanNumber = await adapter.formatWhatsAppNumber(toNumber);

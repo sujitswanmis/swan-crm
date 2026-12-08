@@ -1,5 +1,55 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
+import { checkRateLimit } from '@/lib/serverAuthGuard';
+
+const MAX_WEBHOOK_BYTES = 2 * 1024 * 1024; // 2 MB
+
+function timingSafeEqualStr(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function verifyWebhookSecret(request) {
+  const configuredSecret = String(process.env.WA_WEBHOOK_SECRET || '').trim();
+  if (!configuredSecret) {
+    return { configured: false, valid: false };
+  }
+
+  const authHeader = request.headers.get('authorization') || '';
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  const { searchParams } = new URL(request.url);
+
+  const candidates = [
+    request.headers.get('x-webhook-secret') || '',
+    request.headers.get('x-hub-signature') || '',
+    request.headers.get('x-api-key') || '',
+    bearerToken,
+    searchParams.get('secret') || '',
+    searchParams.get('token') || '',
+    searchParams.get('hub.verify_token') || '',
+  ]
+    .map((v) => String(v).trim())
+    .filter(Boolean);
+
+  const valid = candidates.some((candidate) => timingSafeEqualStr(candidate, configuredSecret));
+  return { configured: true, valid };
+}
+
+function extractClientIp(request) {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return request.headers.get('x-real-ip')?.trim() || 'unknown';
+}
 
 // Helper to format 10-digit Indian numbers with 91 prefix
 function formatContactNumber(phone) {
@@ -133,10 +183,22 @@ function parseWebhookPayload(payload) {
 
 export async function GET(request) {
   try {
+    const secretCheck = verifyWebhookSecret(request);
+    if (secretCheck.configured && !secretCheck.valid) {
+      return NextResponse.json({ error: 'Unauthorized webhook verification' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const challenge = searchParams.get('hub.challenge') || searchParams.get('challenge');
     if (challenge) {
-      return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain' } });
+      const safeChallenge = String(challenge).replace(/[^\w.\-]/g, '').slice(0, 256);
+      return new Response(safeChallenge, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
     }
     return NextResponse.json({
       status: 'active',
@@ -144,14 +206,47 @@ export async function GET(request) {
       timestamp: new Date().toISOString()
     });
   } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('Webhook GET error:', err);
+    return NextResponse.json({ error: 'Webhook verification failed' }, { status: 500 });
   }
 }
 
 export async function POST(request) {
   try {
-    const payload = await request.json().catch(() => null);
-    if (!payload) {
+    const clientIp = extractClientIp(request);
+    const rate = checkRateLimit(`wa_webhook:${clientIp}`, {
+      maxRequests: 120,
+      windowMs: 60_000,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Rate limit exceeded' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } }
+      );
+    }
+
+    const contentLength = Number(request.headers.get('content-length') || 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BYTES) {
+      return NextResponse.json({ error: 'Payload too large' }, { status: 413 });
+    }
+
+    const secretCheck = verifyWebhookSecret(request);
+    if (secretCheck.configured && !secretCheck.valid) {
+      return NextResponse.json({ error: 'Unauthorized webhook request' }, { status: 401 });
+    }
+
+    const rawBody = await request.text().catch(() => '');
+    if (!rawBody || Buffer.byteLength(rawBody, 'utf8') > MAX_WEBHOOK_BYTES) {
+      return NextResponse.json({ error: rawBody ? 'Payload too large' : 'Invalid or missing JSON payload' }, { status: rawBody ? 413 : 400 });
+    }
+
+    let payload = null;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      payload = null;
+    }
+    if (!payload || typeof payload !== 'object') {
       return NextResponse.json({ error: 'Invalid or missing JSON payload' }, { status: 400 });
     }
 
@@ -160,6 +255,7 @@ export async function POST(request) {
 
     // 1. Resolve Target Instance from DB
     let instance = null;
+    let matchedByExplicitKey = false;
     if (parsed.instanceKey) {
       const cleanKey = String(parsed.instanceKey).trim();
       const isUuidKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanKey);
@@ -171,10 +267,28 @@ export async function POST(request) {
         : instQuery.eq('instance_key', cleanKey);
       const { data: matched } = await instQuery.maybeSingle();
       instance = matched;
+      matchedByExplicitKey = Boolean(matched);
+
+      // Security rule: never fall back to a random connected instance if caller supplied an unknown instanceKey
+      if (!instance) {
+        return NextResponse.json({
+          error: 'WhatsApp instance not found for webhook dispatch',
+          receivedKey: parsed.instanceKey
+        }, { status: 404 });
+      }
     }
 
-    // Fallback: If instanceKey was not provided or matched, pick the active connected instance
+    const isStatusEvent =
+      parsed.event === 'status_update' ||
+      parsed.event === 'connection.update' ||
+      Boolean(parsed.status && !parsed.text && !parsed.cleanNumber);
+
+    // Fallback: If instanceKey was omitted, allow latest connected instance only when verified or structured incoming message
     if (!instance) {
+      const hasWasenderMsgShape = Boolean(payload?.data?.messages?.key);
+      if (!secretCheck.valid && (isStatusEvent || !hasWasenderMsgShape)) {
+        return NextResponse.json({ error: 'Unauthorized or unrecognized webhook payload' }, { status: 401 });
+      }
       const { data: fallback } = await adminDb
         .from('whatsapp_instances')
         .select('id, instance_key, instance_name, status')
@@ -195,9 +309,12 @@ export async function POST(request) {
 
     const nowIso = new Date().toISOString();
 
-    // 2. Handle Connection / Status Updates
-    if (parsed.event === 'status_update' || parsed.event === 'connection.update' || (parsed.status && !parsed.text && !parsed.cleanNumber)) {
+    // 2. Handle Connection / Status Updates (require verified secret or explicit DB instanceKey match)
+    if (isStatusEvent) {
       if (parsed.status) {
+        if (!secretCheck.valid && !matchedByExplicitKey) {
+          return NextResponse.json({ error: 'Unauthorized status update' }, { status: 401 });
+        }
         await adminDb
           .from('whatsapp_instances')
           .update({
@@ -311,6 +428,6 @@ export async function POST(request) {
     });
   } catch (error) {
     console.error('Webhook Execution Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Webhook processing error' }, { status: 500 });
   }
 }

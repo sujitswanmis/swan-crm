@@ -51,8 +51,6 @@ export async function updateSession(request) {
 
   const isPublicPage = 
     pathname === '/chat' || 
-    pathname === '/' || 
-    pathname === '/home' || 
     pathname.startsWith('/apply') || 
     pathname === '/manifest.json' || 
     pathname === '/sw.js' || 

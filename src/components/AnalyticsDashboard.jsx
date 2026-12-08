@@ -1792,71 +1792,60 @@ export default function AnalyticsDashboard({
       data-spc-module-theme={useReportTheme || undefined}
       data-analytics-report-theme={useReportTheme ? activeTab : undefined}
       data-analytics-phase31={phase31 ? activeTab : undefined}
-      style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+      className="flex flex-col gap-5 min-w-0"
     >
 
       {/* ========================================================================= */}
-      {/* 🔝 FIXED / STICKY TOP CONTROL BAR + EXECUTIVE TABS                        */}
+      {/* FIXED / STICKY TOP CONTROL BAR + EXECUTIVE TABS                           */}
       {/* ========================================================================= */}
-      <div className={phase31 ? 'an-phase-toolbar' : undefined} style={{
-        position: 'sticky', top: 0, zIndex: 30,
-        backgroundColor: 'var(--bg-surface)',
-        borderRadius: '12px', border: '1px solid var(--border-light)',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.04)',
-        padding: '0.85rem 1.15rem',
-        display: 'flex', flexDirection: 'column', gap: '0.85rem'
-      }}>
+      <div className={`${phase31 ? 'an-phase-toolbar ' : ''}sticky top-0 z-30 flex flex-col gap-3.5 rounded-xl border border-line bg-surface px-3.5 py-3 sm:px-5 sm:py-3.5 shadow-sm`}>
         {/* Row 1: Header title, Scope switch, Employee select, Date preset, Refresh */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <TrendingUp size={20} style={{ color: 'var(--accent-color)' }} />
-              Performance & Analytics Dashboard
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="m-0 flex items-center gap-2 text-base sm:text-lg font-bold tracking-tight text-ink">
+              <TrendingUp size={20} className="shrink-0 text-accent" />
+              <span className="truncate">Performance & Analytics Dashboard</span>
             </h2>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-              Viewing: <strong style={{ color: 'var(--accent-color)' }}>{viewingLabel}</strong>
+            <div className="mt-0.5 text-xs text-muted">
+              Viewing: <strong className="text-accent">{viewingLabel}</strong>
               {' · '}{dateFilterLabel}
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             {/* My Work / All Team switch */}
-            <div style={{ display: 'flex', backgroundColor: 'var(--th-bg)', padding: '0.18rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-surface-subtle p-0.5">
               {myTeamMember && (
                 <button
+                  type="button"
                   onClick={() => {
                     const myEmail = myTeamMember.email || userEmail;
                     if (myEmail) setSelectedEmployeeEmails([myEmail]);
                   }}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '0.3rem',
-                    padding: '0.3rem 0.65rem', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 600,
-                    border: isMyWorkSelected ? '1px solid var(--accent-color)' : '1px solid transparent',
-                    backgroundColor: isMyWorkSelected ? 'rgba(59, 130, 246, 0.12)' : 'transparent',
-                    color: isMyWorkSelected ? 'var(--accent-color)' : 'var(--text-primary)', cursor: 'pointer',
-                    transition: 'all 0.15s'
-                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                    isMyWorkSelected
+                      ? 'border border-accent/40 bg-blue-500/12 text-accent'
+                      : 'border border-transparent bg-transparent text-ink hover:bg-surface/60'
+                  }`}
                 >
                   <User size={13} /> My Work
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => setSelectedEmployeeEmails([])}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '0.3rem',
-                  padding: '0.3rem 0.65rem', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 600,
-                  border: selectedEmployeeEmails.length === 0 ? '1px solid var(--accent-color)' : '1px solid transparent',
-                  backgroundColor: selectedEmployeeEmails.length === 0 ? 'rgba(59, 130, 246, 0.12)' : 'transparent',
-                  color: selectedEmployeeEmails.length === 0 ? 'var(--accent-color)' : 'var(--text-primary)', cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                  selectedEmployeeEmails.length === 0
+                    ? 'border border-accent/40 bg-blue-500/12 text-accent'
+                    : 'border border-transparent bg-transparent text-ink hover:bg-surface/60'
+                }`}
               >
                 <Users size={13} /> All Team
               </button>
             </div>
 
             {/* Searchable Employee Selector (Supports Single & Multi-Employee Selection) */}
-            <div style={{ minWidth: '240px', maxWidth: '360px' }}>
+            <div className="w-full sm:w-auto sm:min-w-[240px] sm:max-w-[360px]">
               <SearchableEmployeeSelect
                 employees={formattedEmployees}
                 isMulti={true}
@@ -1864,7 +1853,7 @@ export default function AnalyticsDashboard({
                 onMultiSelect={(selectedObjs, selectedEmailList) => {
                   setSelectedEmployeeEmails(selectedEmailList || []);
                 }}
-                placeholder="👥 All Team Members (Click to filter)"
+                placeholder="All Team Members (Click to filter)"
               />
             </div>
 
@@ -1881,27 +1870,17 @@ export default function AnalyticsDashboard({
 
             {/* Local DB / Delta Sync Status Badge */}
             {isSyncing ? (
-              <span 
-                title="Delta Sync in progress: Checking and merging recent changes..." 
-                style={{ 
-                  display: 'inline-flex', alignItems: 'center', gap: '0.35rem', 
-                  fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent-color, #3b82f6)', 
-                  padding: '0.35rem 0.65rem', borderRadius: '8px', 
-                  backgroundColor: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.2)' 
-                }}
+              <span
+                title="Delta Sync in progress: Checking and merging recent changes..."
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/25 bg-blue-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-accent"
               >
                 <RefreshCw size={12} className="animate-spin" />
                 <span>Delta Syncing…</span>
               </span>
             ) : (
-              <span 
-                title="Analytics is fully synced with Local DB (IndexedDB) for instant 0ms analytics with zero network lag" 
-                style={{ 
-                  display: 'inline-flex', alignItems: 'center', gap: '0.35rem', 
-                  fontSize: '0.72rem', fontWeight: 600, color: '#10b981', 
-                  padding: '0.35rem 0.65rem', borderRadius: '8px', 
-                  backgroundColor: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.2)' 
-                }}
+              <span
+                title="Analytics is fully synced with Local DB (IndexedDB) for instant 0ms analytics with zero network lag"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-600"
               >
                 <Database size={12} />
                 <span>Local DB Active</span>
@@ -1909,14 +1888,11 @@ export default function AnalyticsDashboard({
             )}
 
             <button
+              type="button"
               onClick={handleRefreshAll}
+              aria-label="Refresh analytics metrics"
               title={isSyncing ? "Syncing delta with database..." : "Refresh all metrics and sync delta"}
-              style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                padding: '0.45rem 0.65rem', borderRadius: '8px',
-                border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)', cursor: 'pointer'
-              }}
+              className="inline-flex items-center justify-center rounded-lg border border-line bg-surface p-2 text-ink cursor-pointer hover:border-accent hover:text-accent transition-colors"
             >
               <RefreshCw size={15} className={(loadingAssignedWork || loadingSummaries || isSyncing) ? 'animate-spin' : ''} />
             </button>
@@ -1942,110 +1918,113 @@ export default function AnalyticsDashboard({
             <div className="card an-card-hover p-4 border-l-4 border-l-blue-500 flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]">
               <div className="flex justify-between items-center">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                  {isAllTime ? '🎯 Assigned Leads' : `🎯 Leads Active (${dateFilterLabel})`}
+                  {isAllTime ? 'Assigned Leads' : `Leads Active (${dateFilterLabel})`}
                 </span>
                 <Target size={15} className="text-[var(--an-report-info)]" />
               </div>
-              <div className="text-3xl font-extrabold text-[var(--text-primary)] leading-none">{kpis.total.toLocaleString('en-IN')}</div>
-              <div className="text-xs flex gap-2 flex-wrap items-center">
-                <span className="text-[var(--an-report-warning)] font-bold">⚡ {kpis.actionNeeded} Need Action</span>
-                <span className="text-[var(--an-report-success)] font-semibold">🏆 {kpis.won} Won</span>
+              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.total.toLocaleString('en-IN')}</div>
+              <div className="text-xs flex gap-2.5 flex-wrap items-center">
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-warning)] font-bold"><Zap size={12} /> {kpis.actionNeeded} Need Action</span>
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><Award size={12} /> {kpis.won} Won</span>
                 {!isAllTime && <span className="text-[var(--text-secondary)] font-medium">({leads.length.toLocaleString('en-IN')} in CRM)</span>}
               </div>
-              <button onClick={() => onNavigateTab?.('leads')} className="flex items-center gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-info)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:text-[var(--an-report-info)] transition-colors">
-                Open Leads <ArrowRight size={11} />
+              <button onClick={() => onNavigateTab?.('leads')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-info)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
+                <span>Open Leads</span> <ArrowRight size={12} />
               </button>
             </div>
 
             {/* KPI 2: Follow-ups */}
             <div className={`card an-card-hover p-4 border-l-4 ${kpis.overdueFollowups > 0 ? 'border-l-red-500' : 'border-l-amber-500'} flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">📞 Follow-ups</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Follow-ups</span>
                 <CalendarClock size={15} className={kpis.overdueFollowups > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-warning)]'} />
               </div>
-              <div className="text-3xl font-extrabold text-[var(--text-primary)] leading-none">{kpis.followUps.toLocaleString('en-IN')}</div>
-              <div className="text-xs flex gap-2 flex-wrap items-center">
-                {kpis.overdueFollowups > 0 && <span className="text-[var(--an-report-danger)] font-bold">🚨 {kpis.overdueFollowups} Overdue</span>}
-                <span className="text-[var(--an-report-warning)] font-semibold">📅 {kpis.todayFollowups} Today</span>
+              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.followUps.toLocaleString('en-IN')}</div>
+              <div className="text-xs flex gap-2.5 flex-wrap items-center">
+                {kpis.overdueFollowups > 0 && <span className="inline-flex items-center gap-1 text-[var(--an-report-danger)] font-bold"><AlertTriangle size={12} /> {kpis.overdueFollowups} Overdue</span>}
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-warning)] font-semibold"><Clock size={12} /> {kpis.todayFollowups} Today</span>
               </div>
-              <button onClick={() => onNavigateTab?.('leads')} className="flex items-center gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-warning)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:text-[var(--an-report-warning)] transition-colors">
-                Open Leads <ArrowRight size={11} />
+              <button onClick={() => onNavigateTab?.('leads')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-warning)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
+                <span>Open Leads</span> <ArrowRight size={12} />
               </button>
             </div>
 
             {/* KPI 3: Deals Won */}
             <div className="card an-card-hover p-4 border-l-4 border-l-emerald-500 flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]">
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">🏆 Deals Won</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Deals Won</span>
                 <CheckCircle2 size={15} className="text-[var(--an-report-success)]" />
               </div>
-              <div className="text-3xl font-extrabold text-[var(--text-primary)] leading-none">{kpis.won}</div>
+              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.won}</div>
               <div className="text-xs text-[var(--text-secondary)]">{kpis.inPipeline} in active pipeline</div>
-              <button onClick={() => setActiveTab('lead-data')} className="flex items-center gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-success)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:text-[var(--an-report-success)] transition-colors">
-                Lead Data View <ArrowRight size={11} />
+              <button onClick={() => setActiveTab('lead-data')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-success)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
+                <span>Lead Data View</span> <ArrowRight size={12} />
               </button>
             </div>
 
             {/* KPI 4: Delegated Tasks */}
             <div className={`card an-card-hover p-4 border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-purple-500'} flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">📋 Delegated Tasks</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Delegated Tasks</span>
                 {loadingAssignedWork ? <Loader2 size={14} className="animate-spin text-[var(--an-report-violet)]" /> : <CheckSquare size={15} className="text-[var(--an-report-violet)]" />}
               </div>
-              <div className="text-3xl font-extrabold text-[var(--text-primary)] leading-none">
+              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">
                 {loadingAssignedWork ? '—' : delegation.total}
               </div>
-              <div className="text-xs flex gap-2 flex-wrap items-center">
-                <span className={delegation.overdue > 0 ? 'text-[var(--an-report-danger)] font-bold' : 'text-[var(--text-secondary)] font-medium'}>
-                  {delegation.overdue > 0 ? `🚨 ${delegation.overdue} Overdue` : `⏳ ${delegation.pending + delegation.inProgress} Pending`}
+              <div className="text-xs flex gap-2.5 flex-wrap items-center">
+                <span className={`inline-flex items-center gap-1 ${delegation.overdue > 0 ? 'text-[var(--an-report-danger)] font-bold' : 'text-[var(--text-secondary)] font-medium'}`}>
+                  {delegation.overdue > 0 ? <><AlertTriangle size={12} /> {delegation.overdue} Overdue</> : <><Clock size={12} /> {delegation.pending + delegation.inProgress} Pending</>}
                 </span>
-                <span className="text-[var(--an-report-success)] font-semibold">✅ {delegation.completed} Done</span>
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><CheckCircle2 size={12} /> {delegation.completed} Done</span>
               </div>
-              <button onClick={() => setActiveTab('delegation')} className="flex items-center gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-violet)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:text-[var(--an-report-violet)] transition-colors">
-                Task Manager <ArrowRight size={11} />
+              <button onClick={() => setActiveTab('delegation')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-violet)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
+                <span>Task Manager</span> <ArrowRight size={12} />
               </button>
             </div>
 
             {/* KPI 5: Work Health */}
             <div className={`card an-card-hover p-4 border-l-4 ${workHealthScore >= 75 ? 'border-l-emerald-500' : workHealthScore >= 45 ? 'border-l-amber-500' : 'border-l-red-500'} flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">⚡ Work Health</span>
-              <div className="text-3xl font-extrabold text-[var(--text-primary)] leading-none">{workHealthScore}%</div>
+              <div className="flex justify-between items-center">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Work Health</span>
+                <Zap size={15} className={workHealthScore >= 75 ? 'text-[var(--an-report-success)]' : workHealthScore >= 45 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'} />
+              </div>
+              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{workHealthScore}%</div>
               <div className="w-full h-1.5 bg-[var(--border-light)] rounded-full overflow-hidden">
                 <div 
                   className={`h-full transition-all duration-500 rounded-full ${workHealthScore >= 75 ? 'bg-emerald-500' : workHealthScore >= 45 ? 'bg-amber-500' : 'bg-red-500'}`} 
                   style={{ width: `${workHealthScore}%` }} 
                 />
               </div>
-              <div className={`text-xs font-bold ${workHealthScore >= 75 ? 'text-[var(--an-report-success)]' : workHealthScore >= 45 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'}`}>
-                {workHealthScore >= 80 ? '🌟 Outstanding' : workHealthScore >= 50 ? '👍 On Track' : '⚠️ Needs Attention'}
+              <div className={`text-xs font-bold inline-flex items-center gap-1 ${workHealthScore >= 75 ? 'text-[var(--an-report-success)]' : workHealthScore >= 45 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'}`}>
+                {workHealthScore >= 80 ? <><Award size={12} /> Outstanding</> : workHealthScore >= 50 ? <><CheckCircle2 size={12} /> On Track</> : <><AlertTriangle size={12} /> Needs Attention</>}
               </div>
             </div>
           </div>
 
           {/* Action Required Banner */}
           {(kpis.overdueFollowups > 0 || kpis.todayFollowups > 0 || delegation.overdue > 0 || (checklists.pending > 0)) && (
-            <div className="flex flex-wrap gap-2.5 items-center px-4.5 py-3 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
-              <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider shrink-0">
-                ⚡ Action Required
+            <div className="flex flex-wrap gap-2.5 items-center px-4 py-3 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider shrink-0">
+                <Zap size={13} className="text-[var(--an-report-warning)]" /> Action Required
               </span>
               {kpis.overdueFollowups > 0 && (
-                <button onClick={() => onNavigateTab?.('leads')} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-red-500/30 hover:bg-[var(--an-report-danger-bg)] cursor-pointer transition-colors">
-                  <AlertTriangle size={12} /> {kpis.overdueFollowups} Overdue Follow-ups → Open Leads
+                <button onClick={() => onNavigateTab?.('leads')} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-red-500/30 cursor-pointer transition-colors hover:brightness-95">
+                  <AlertTriangle size={12} /> {kpis.overdueFollowups} Overdue Follow-ups <ArrowRight size={11} /> Leads
                 </button>
               )}
               {kpis.todayFollowups > 0 && (
-                <button onClick={() => onNavigateTab?.('leads')} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-amber-500/30 hover:bg-[var(--an-report-warning-bg)] cursor-pointer transition-colors">
-                  📅 {kpis.todayFollowups} Follow-ups Due Today → Open Leads
+                <button onClick={() => onNavigateTab?.('leads')} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-amber-500/30 cursor-pointer transition-colors hover:brightness-95">
+                  <CalendarClock size={12} /> {kpis.todayFollowups} Follow-ups Due Today <ArrowRight size={11} /> Leads
                 </button>
               )}
               {delegation.overdue > 0 && (
-                <button onClick={() => setActiveTab('delegation')} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-red-500/30 hover:bg-[var(--an-report-danger-bg)] cursor-pointer transition-colors">
-                  🚨 {delegation.overdue} Tasks Overdue → Task Manager
+                <button onClick={() => setActiveTab('delegation')} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-red-500/30 cursor-pointer transition-colors hover:brightness-95">
+                  <AlertTriangle size={12} /> {delegation.overdue} Tasks Overdue <ArrowRight size={11} /> Tasks
                 </button>
               )}
               {checklists.pending > 0 && (
-                <button onClick={() => setActiveTab('checklist')} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-success-bg)] text-[var(--an-report-success)] border border-emerald-500/30 hover:bg-[var(--an-report-success-bg)] cursor-pointer transition-colors">
-                  ✅ {checklists.pending} Checklists Pending → Open Checklist
+                <button onClick={() => setActiveTab('checklist')} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-success-bg)] text-[var(--an-report-success)] border border-emerald-500/30 cursor-pointer transition-colors hover:brightness-95">
+                  <CheckSquare size={12} /> {checklists.pending} Checklists Pending <ArrowRight size={11} /> Checklist
                 </button>
               )}
             </div>
@@ -2063,18 +2042,18 @@ export default function AnalyticsDashboard({
                   View Ops →
                 </span>
               </div>
-              <div className="text-xl font-extrabold text-[var(--text-primary)]">
+              <div className="text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {attendanceStats.effectivePresent} / {attendanceStats.total} Staff Active
               </div>
-              <div className="text-xs flex gap-2 flex-wrap items-center">
-                <span className="text-[var(--an-report-success)] font-semibold">✅ {attendanceStats.punched} Punched</span>
-                <span className="text-[var(--an-report-info)] font-semibold">⚡ {attendanceStats.crmActiveOnly} CRM Active</span>
-                <span className="text-[var(--an-report-danger)] font-semibold">🚫 {attendanceStats.absent} Absent</span>
+              <div className="text-xs flex gap-2.5 flex-wrap items-center">
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><CheckCircle2 size={11} /> {attendanceStats.punched} Punched</span>
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-info)] font-semibold"><Zap size={11} /> {attendanceStats.crmActiveOnly} CRM Active</span>
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-danger)] font-semibold"><AlertCircle size={11} /> {attendanceStats.absent} Absent</span>
               </div>
             </div>
 
             {/* Pulse 2: Checklist */}
-            <div className="flex flex-col gap-1.5 md:border-r md:border-[var(--border-light)] md:pr-4">
+            <div className="flex flex-col gap-1.5 xl:border-r xl:border-[var(--border-light)] xl:pr-4">
               <div className="flex justify-between items-center">
                 <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
                   <ClipboardList size={14} className="text-[var(--an-report-success)]" /> Checklist Compliance
@@ -2083,14 +2062,14 @@ export default function AnalyticsDashboard({
                   View Ops →
                 </span>
               </div>
-              <div className="text-xl font-extrabold text-[var(--text-primary)]">
+              <div className="text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {dashboardSummaries.checklistSummary?.complianceRate ?? checklists.complianceRate}% Completed
               </div>
-              <div className="text-xs flex gap-2 flex-wrap items-center">
-                <span className="text-[var(--an-report-success)] font-semibold">✅ {dashboardSummaries.checklistSummary?.completed ?? checklists.completed} Done</span>
-                <span className="text-[var(--an-report-warning)] font-semibold">⏳ {dashboardSummaries.checklistSummary?.pending ?? checklists.pending} Pending</span>
+              <div className="text-xs flex gap-2.5 flex-wrap items-center">
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><CheckCircle2 size={11} /> {dashboardSummaries.checklistSummary?.completed ?? checklists.completed} Done</span>
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-warning)] font-semibold"><Clock size={11} /> {dashboardSummaries.checklistSummary?.pending ?? checklists.pending} Pending</span>
                 {(dashboardSummaries.checklistSummary?.late || checklists.completedLate) > 0 && (
-                  <span className="text-[var(--an-report-danger)] font-semibold">⚠️ {dashboardSummaries.checklistSummary?.late || checklists.completedLate} Late</span>
+                  <span className="inline-flex items-center gap-1 text-[var(--an-report-danger)] font-semibold"><AlertTriangle size={11} /> {dashboardSummaries.checklistSummary?.late || checklists.completedLate} Late</span>
                 )}
               </div>
             </div>
@@ -2106,10 +2085,10 @@ export default function AnalyticsDashboard({
                 </span>
               </div>
               <div className="text-xl font-extrabold text-[var(--text-primary)] truncate">
-                {teamScorecardData[0]?.empName || 'Team'} 🏆 #{1}
+                {teamScorecardData[0]?.empName || 'Team'} · #1
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
-                Score: <strong className="text-[var(--an-report-success)]">{teamScorecardData[0]?.totalScore || 0}%</strong> · {teamScorecardData[0]?.updatesCount || 0} updates logged today
+                Score: <strong className="text-[var(--an-report-success)] tabular-nums">{teamScorecardData[0]?.totalScore || 0}%</strong> · {teamScorecardData[0]?.updatesCount || 0} updates logged today
               </div>
             </div>
 
@@ -2123,13 +2102,13 @@ export default function AnalyticsDashboard({
                   View Talent →
                 </span>
               </div>
-              <div className="text-xl font-extrabold text-[var(--text-primary)]">
+              <div className="text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {dashboardSummaries.recruitmentSummary?.openPositions || 0} Open Positions
               </div>
-              <div className="text-xs flex gap-2 flex-wrap items-center">
-                <span className="text-[var(--an-report-violet)] font-semibold">👥 {dashboardSummaries.recruitmentSummary?.totalCandidates || 0} Pipeline</span>
-                <span className="text-[var(--an-report-info)] font-semibold">🎯 {dashboardSummaries.recruitmentSummary?.inInterview || 0} Interview</span>
-                <span className="text-[var(--an-report-success)] font-semibold">🎉 {dashboardSummaries.recruitmentSummary?.hired || 0} Hired</span>
+              <div className="text-xs flex gap-2.5 flex-wrap items-center">
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-violet)] font-semibold"><Users size={11} /> {dashboardSummaries.recruitmentSummary?.totalCandidates || 0} Pipeline</span>
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-info)] font-semibold"><Target size={11} /> {dashboardSummaries.recruitmentSummary?.inInterview || 0} Interview</span>
+                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><CheckCircle2 size={11} /> {dashboardSummaries.recruitmentSummary?.hired || 0} Hired</span>
               </div>
             </div>
           </div>
@@ -2224,14 +2203,14 @@ export default function AnalyticsDashboard({
               </p>
             </div>
 
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-3 flex-wrap w-full lg:w-auto">
               {/* Role filter buttons */}
               <div className="an-phase-filters flex gap-1.5 bg-[var(--bg-primary)] p-1 rounded-lg border border-[var(--border-light)]" role="group" aria-label="Filter scorecard by role">
                 {[
                   { key: 'ALL', label: 'All Roles', count: teamScorecardData.length },
-                  { key: 'SALES', label: '📞 Sales & Calls', count: teamScorecardData.filter(s => s.roleCategory === 'SALES').length },
-                  { key: 'RECRUITER', label: '🧑‍💼 Recruiter & HR', count: teamScorecardData.filter(s => s.roleCategory === 'RECRUITER').length },
-                  { key: 'OPERATIONS', label: '⚙️ Operations', count: teamScorecardData.filter(s => s.roleCategory === 'OPERATIONS').length }
+                  { key: 'SALES', label: 'Sales & Calls', count: teamScorecardData.filter(s => s.roleCategory === 'SALES').length },
+                  { key: 'RECRUITER', label: 'Recruiter & HR', count: teamScorecardData.filter(s => s.roleCategory === 'RECRUITER').length },
+                  { key: 'OPERATIONS', label: 'Operations', count: teamScorecardData.filter(s => s.roleCategory === 'OPERATIONS').length }
                 ].map(tab => (
                   <button
                     key={tab.key}
@@ -2244,13 +2223,13 @@ export default function AnalyticsDashboard({
                         : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                     }`}
                   >
-                    {tab.label} <span className="opacity-80 text-[11px]">({tab.count})</span>
+                    {tab.label} <span className="opacity-80 text-[11px] tabular-nums">({tab.count})</span>
                   </button>
                 ))}
               </div>
 
               {/* Search Box */}
-              <div className="relative w-56">
+              <div className="relative w-full sm:w-56">
                 <input
                   type="text"
                   aria-label="Search executive or department"
@@ -2545,10 +2524,10 @@ export default function AnalyticsDashboard({
 
             <div className="card an-card-hover p-4 border-l-4 border-l-amber-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
               <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Priority Split</div>
-              <div className="text-xs flex flex-col gap-1 mt-2">
-                <span className="text-[var(--an-report-danger)] font-bold">🔴 High: {delegation.priorityBreakdown?.high || 0}</span>
-                <span className="text-[var(--an-report-warning)] font-semibold">🟡 Medium: {delegation.priorityBreakdown?.medium || 0}</span>
-                <span className="text-[var(--an-report-success)] font-semibold">🟢 Low: {delegation.priorityBreakdown?.low || 0}</span>
+              <div className="text-xs flex flex-col gap-1.5 mt-2 tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-[var(--an-report-danger)] font-bold"><span className="w-2 h-2 rounded-full bg-red-500 shrink-0" /> High: {delegation.priorityBreakdown?.high || 0}</span>
+                <span className="inline-flex items-center gap-1.5 text-[var(--an-report-warning)] font-semibold"><span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" /> Medium: {delegation.priorityBreakdown?.medium || 0}</span>
+                <span className="inline-flex items-center gap-1.5 text-[var(--an-report-success)] font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" /> Low: {delegation.priorityBreakdown?.low || 0}</span>
               </div>
             </div>
           </div>
@@ -2561,18 +2540,22 @@ export default function AnalyticsDashboard({
                 <span className="text-xs text-[var(--text-secondary)]">Status & Deadline Tracking</span>
               </div>
 
-              <div className="an-phase-filters flex items-center gap-2">
-                <input
-                  type="text"
-                  aria-label="Filter tasks"
-                  placeholder="Filter tasks..."
-                  value={taskSearch}
-                  onChange={(e) => setTaskSearch(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
-                />
+              <div className="an-phase-filters flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div className="relative w-full sm:w-52">
+                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
+                  <input
+                    type="text"
+                    aria-label="Filter tasks"
+                    placeholder="Filter tasks..."
+                    value={taskSearch}
+                    onChange={(e) => setTaskSearch(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
+                  />
+                </div>
                 <button
+                  type="button"
                   onClick={() => onNavigateTab?.('delegation')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--an-report-info-bg)] text-[var(--accent-color,#2563eb)] border border-[var(--accent-color,#2563eb)]/30 cursor-pointer hover:bg-[var(--an-report-info-bg)] transition-colors shadow-xs"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--an-report-info-bg)] text-[var(--accent-color,#2563eb)] border border-[var(--accent-color,#2563eb)]/30 cursor-pointer hover:brightness-95 transition-colors shadow-xs"
                 >
                   Open Task Manager <ArrowRight size={12} />
                 </button>
@@ -2697,17 +2680,22 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* Search & Direct Link */}
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder={checklistViewMode === 'BY_EMPLOYEE' ? "Search team member..." : "Filter checklist title..."}
-                  value={checklistSearch}
-                  onChange={(e) => setChecklistSearch(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] min-w-[180px] focus:outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
-                />
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div className="relative w-full sm:w-56">
+                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
+                  <input
+                    type="text"
+                    aria-label="Search checklist"
+                    placeholder={checklistViewMode === 'BY_EMPLOYEE' ? "Search team member..." : "Filter checklist title..."}
+                    value={checklistSearch}
+                    onChange={(e) => setChecklistSearch(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
+                  />
+                </div>
                 <button
+                  type="button"
                   onClick={() => onNavigateTab?.('checklist')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--an-report-success-bg)] text-[var(--an-report-success)]  border border-[var(--an-report-success-line)] cursor-pointer hover:bg-[var(--an-report-success-bg)] transition-colors shadow-xs"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--an-report-success-bg)] text-[var(--an-report-success)] border border-[var(--an-report-success-line)] cursor-pointer hover:brightness-95 transition-colors shadow-xs"
                 >
                   Open Checklist Module <ArrowRight size={12} />
                 </button>
@@ -2830,16 +2818,20 @@ export default function AnalyticsDashboard({
                             {item.department || 'General'}
                           </td>
                           <td className="px-3.5 py-2.5 text-[var(--an-report-muted)] text-[11px]">
-                            {item.assigned_type === 'ALL' ? '👥 All Team Staff' : (item.assigned_employee_email || 'General Staff')}
+                            {item.assigned_type === 'ALL' ? (
+                              <span className="inline-flex items-center gap-1"><Users size={11} /> All Team Staff</span>
+                            ) : (item.assigned_employee_email || 'General Staff')}
                           </td>
-                          <td className="text-center px-2.5 py-2.5 font-semibold whitespace-nowrap">
-                            ⏰ {item.due_time || '18:00'}
+                          <td className="text-center px-2.5 py-2.5 font-semibold tabular-nums whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1"><Clock size={11} className="text-[var(--an-report-muted)]" /> {item.due_time || '18:00'}</span>
                           </td>
                           <td className="text-center px-2.5 py-2.5">
-                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                            <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                               item.status === 'COMPLETED' ? 'bg-[var(--an-report-success-bg)] text-[var(--an-report-success)]' : item.status === 'PARTIAL' ? 'bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)]' : 'bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)]'
                             }`}>
-                              {item.status === 'COMPLETED' ? (item.isDelayed ? '✅ Done (Late)' : '✅ Completed') : '⏳ Pending'}
+                              {item.status === 'COMPLETED'
+                                ? <><CheckCircle2 size={11} /> {item.isDelayed ? 'Done (Late)' : 'Completed'}</>
+                                : <><Clock size={11} /> Pending</>}
                             </span>
                           </td>
                         </tr>
@@ -2881,8 +2873,9 @@ export default function AnalyticsDashboard({
             </div>
 
             <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
-                {isAttendanceRange ? 'Working Days in Period' : '⚡ Active on CRM'}
+              <div className="inline-flex items-center gap-1 text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
+                {!isAttendanceRange && <Zap size={12} className="text-[var(--an-report-info)]" />}
+                {isAttendanceRange ? 'Working Days in Period' : 'Active on CRM'}
               </div>
               <div className="text-2xl sm:text-3xl font-extrabold text-[var(--an-report-info)]  my-1">
                 {isAttendanceRange ? `${attendanceWorkingDays} Days` : attendanceStats.crmActiveOnly}
@@ -2917,7 +2910,7 @@ export default function AnalyticsDashboard({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <select
                   value={attendanceFilter}
                   onChange={(e) => setAttendanceFilter(e.target.value)}
@@ -3187,18 +3180,18 @@ export default function AnalyticsDashboard({
 
           {/* Lead Source Breakdown Cards */}
           {sourceBreakdown.length > 0 && (
-            <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div className="card an-card-hover p-5 flex flex-col gap-3.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Filter size={16} style={{ color: 'var(--accent-color)' }} />
+                  <h3 className="m-0 flex items-center gap-1.5 text-base font-bold text-[var(--text-primary)]">
+                    <Filter size={16} className="text-[var(--accent-color)]" />
                     Lead Acquisition Sources Breakdown
                   </h3>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                  <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
                     Origin channel distribution across active leads
                   </div>
                 </div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
                   {sourceBreakdown.length} Sources Tracked
                 </span>
               </div>
@@ -3242,8 +3235,8 @@ export default function AnalyticsDashboard({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="relative">
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                <div className="relative w-full sm:w-48">
                   <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
                   <input
                     type="text"
@@ -3251,7 +3244,7 @@ export default function AnalyticsDashboard({
                     placeholder="Filter representative..."
                     value={leadBreakdownSearch}
                     onChange={(e) => setLeadBreakdownSearch(e.target.value)}
-                    className="pl-7 pr-2.5 py-1.5 rounded-lg border border-[var(--border-light)] bg-[var(--th-bg)] text-[var(--text-primary)] text-xs outline-none w-40 focus:ring-1 focus:ring-[var(--accent-color)]"
+                    className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-[var(--border-light)] bg-[var(--th-bg)] text-[var(--text-primary)] text-xs outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
                   />
                 </div>
 
@@ -3317,11 +3310,11 @@ export default function AnalyticsDashboard({
                         </td>
                       );
                     })}
-                    <td className="px-3 py-2 text-right font-bold text-[var(--an-report-info)] border-r border-[var(--border-light)]">
-                      📦 {row.leadsAssigned.toLocaleString('en-IN')}
+                    <td className="px-3 py-2 text-right font-bold tabular-nums text-[var(--an-report-info)] border-r border-[var(--border-light)]">
+                      {row.leadsAssigned.toLocaleString('en-IN')}
                     </td>
-                    <td className="px-3 py-2 text-right font-bold text-[var(--an-report-success)] border-r border-[var(--border-light)]">
-                      🎯 {row.leadsAssigned > 0 ? row.leadsTouched.toLocaleString('en-IN') : '—'}
+                    <td className="px-3 py-2 text-right font-bold tabular-nums text-[var(--an-report-success)] border-r border-[var(--border-light)]">
+                      {row.leadsAssigned > 0 ? row.leadsTouched.toLocaleString('en-IN') : '—'}
                     </td>
                     <td className={`px-3 py-2 text-right font-bold border-r border-[var(--border-light)] ${contactRate >= 70 ? 'text-[var(--an-report-success)]' : contactRate >= 40 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'}`}>
                       {row.leadsAssigned > 0 ? `${contactRate}%` : '—'}
@@ -3545,15 +3538,15 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* Filters & Search Toolbar */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="relative">
-                  <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--an-report-muted)]" />
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                <div className="relative w-full sm:w-56">
+                  <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--an-report-muted)] pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Search candidate, role, phone..."
                     value={recruiterSearch}
                     onChange={(e) => setRecruiterSearch(e.target.value)}
-                    className="pl-7 pr-7 py-1.5 text-xs rounded-md border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] outline-none focus:ring-1 focus:ring-[var(--accent-color)] w-52"
+                    className="w-full pl-8 pr-7 py-1.5 text-xs rounded-md border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
                   />
                   {recruiterSearch && (
                     <button

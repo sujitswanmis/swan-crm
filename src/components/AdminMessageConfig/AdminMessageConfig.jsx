@@ -129,30 +129,18 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
   const emailPreview = getEmailPreview();
 
   return (
-    <div style={{ width: '100%' }}>
+    <div className="w-full">
       
       {/* Header Banner */}
-      <div style={{
-        background: 'linear-gradient(135deg, #312e81 0%, #4338ca 100%)',
-        padding: '1.75rem 2rem',
-        borderRadius: '16px',
-        color: '#ffffff',
-        marginBottom: '1.5rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem',
-        boxShadow: '0 10px 25px -5px rgba(67, 56, 202, 0.3)'
-      }}>
+      <div className="bg-gradient-to-br from-indigo-900 to-indigo-700 p-5 sm:p-7 rounded-2xl text-white mb-6 flex justify-between items-center flex-wrap gap-4 shadow-lg">
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(255,255,255,0.15)', padding: '0.2rem 0.6rem', borderRadius: '99px', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.5px', marginBottom: '0.5rem' }}>
-            <ShieldCheck size={14} /> SUPUJA CREATIONS &bull; ADMIN INFRASTRUCTURE
+          <div className="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide mb-2">
+            <ShieldCheck size={14} /> <span>SUPUJA CREATIONS &bull; ADMIN INFRASTRUCTURE</span>
           </div>
-          <h1 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0, letterSpacing: '-0.5px' }}>
+          <h1 className="text-2xl font-extrabold m-0 tracking-tight">
             Admin Message Configuration
           </h1>
-          <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.9rem', opacity: 0.9 }}>
+          <p className="mt-1.5 mb-0 text-sm text-white/90">
             Configure internal system messaging channels for Employee Account Creation, Password Reset Links, Verification OTPs, and Staff Security Alerts.
           </p>
         </div>
@@ -160,40 +148,31 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
 
       {/* Tabs Navigation */}
       {visibleTabs.length === 0 ? (
-        <div className="card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-          <h3 style={{ color: '#ef4444', marginBottom: '0.5rem' }}>Access Denied</h3>
-          <p>You do not have permission to view any sub-tabs under Admin Message Config.</p>
+        <div className="card p-10 text-center text-muted rounded-xl border border-line bg-surface">
+          <h3 className="text-red-500 font-bold text-lg mb-2 m-0">Access Denied</h3>
+          <p className="text-sm m-0">You do not have permission to view any sub-tabs under Admin Message Config.</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-light)', marginBottom: '1.5rem', overflowX: 'auto' }}>
+        <div className="flex gap-2 border-b border-line mb-6 overflow-x-auto">
           {visibleTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => {
                   setActiveTab(tab.id);
                   setTestResponse(null);
                 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.75rem 1.25rem',
-                  border: 'none',
-                  background: 'none',
-                  borderBottom: isActive ? '3px solid #4338ca' : '3px solid transparent',
-                  color: isActive ? '#4338ca' : 'var(--text-secondary)',
-                  fontWeight: isActive ? 700 : 500,
-                  fontSize: '0.92rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  whiteSpace: 'nowrap'
-                }}
+                className={`flex items-center gap-2 px-4 sm:px-5 py-3 bg-transparent border-b-[3px] text-[14px] cursor-pointer whitespace-nowrap transition shrink-0 ${
+                  isActive
+                    ? 'border-indigo-700 dark:border-indigo-400 text-indigo-700 dark:text-indigo-400 font-bold'
+                    : 'border-transparent text-muted hover:text-ink font-medium'
+                }`}
               >
                 <Icon size={18} />
-                {tab.label}
+                <span>{tab.label}</span>
               </button>
             );
           })}
@@ -204,7 +183,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
       {/* 1. EMAIL SETUP TAB (SuPuja Creations Admin SMTP) */}
       {/* ========================================================================= */}
       {activeTab === 'email' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', alignItems: 'start' }}>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           
           {/* SMTP Credentials Card */}
           <div className="card" style={{ padding: '1.5rem', borderRadius: '12px' }}>

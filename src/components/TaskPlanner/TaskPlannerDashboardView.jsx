@@ -91,53 +91,29 @@ export default function TaskPlannerDashboardView({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%' }}>
+    <div className="flex flex-col gap-3 w-full">
       {/* Top Banner / Filter Info */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.5rem',
-        padding: '0.65rem 1rem',
-        borderRadius: '10px',
-        background: 'var(--bg-surface, #ffffff)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <div style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '8px',
-            background: 'var(--task-accent-bg, #ede9fe)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--task-accent, #6366f1)'
-          }}>
+      <div className="flex items-center justify-between flex-wrap gap-2.5 px-4 py-3 rounded-xl bg-surface border border-line shadow-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div style={{ background: 'var(--task-accent-bg)', color: 'var(--task-accent)' }} className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0">
             <BarChart3 size={18} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              Executive Task Analytics & Performance MIS
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-ink truncate">
+              Executive Task Analytics &amp; Performance MIS
             </div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-              Live metrics across time-allocation, completion velocity, work sources & channels
+            <div className="text-xs text-muted truncate">
+              Live metrics across time-allocation, completion velocity, work sources &amp; channels
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="flex items-center gap-2">
           <span style={{
-            padding: '0.25rem 0.6rem',
-            borderRadius: '6px',
-            fontSize: '0.74rem',
-            fontWeight: 600,
             background: healthLabel.bg,
             color: healthLabel.color,
             border: `1px solid ${healthLabel.color}30`
-          }}>
+          }} className="px-2.5 py-1 rounded-md text-xs font-semibold">
             ● {healthLabel.text}
           </span>
           {onRefresh && (
@@ -145,140 +121,88 @@ export default function TaskPlannerDashboardView({
               type="button"
               onClick={onRefresh}
               title="Refresh Analytics"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.32rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                background: 'transparent',
-                color: 'var(--text-secondary, #475569)',
-                fontSize: '0.74rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-line bg-canvas text-muted hover:text-ink text-xs font-semibold cursor-pointer transition"
             >
-              <RefreshCw size={13} /> Refresh
+              <RefreshCw size={13} /> <span>Refresh</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Row 1: High Level KPI Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: '0.6rem'
-      }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Total Tasks */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.85rem 1rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Planned Workload</span>
-            <div style={{ padding: '0.3rem', borderRadius: '6px', background: 'var(--bg-subtle, #f1f5f9)', color: 'var(--text-secondary)' }}>
+        <div className="bg-surface rounded-xl border border-line px-4 py-3.5 shadow-xs flex flex-col justify-between">
+          <div className="flex justify-between items-center">
+            <span className="text-xs font-semibold text-muted">Planned Workload</span>
+            <div className="p-1.5 rounded-md bg-canvas text-muted">
               <CalendarCheck size={16} />
             </div>
           </div>
-          <div style={{ marginTop: '0.4rem' }}>
-            <div style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+          <div className="mt-1.5">
+            <div className="text-2xl font-bold text-ink tabular-nums">
               {stats.total}
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-              Est. Duration: <strong>{estHours} hrs</strong> ({stats.totalEstMinutes} mins)
+            <div className="text-xs text-muted mt-0.5 tabular-nums">
+              Est. Duration: <strong className="text-ink">{estHours} hrs</strong> ({stats.totalEstMinutes} mins)
             </div>
           </div>
         </div>
 
         {/* Completed Rate */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.85rem 1rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--task-success, #047857)' }}>Completed Tasks</span>
-            <div style={{ padding: '0.3rem', borderRadius: '6px', background: 'var(--task-success-bg, #ecfdf5)', color: 'var(--task-success, #047857)' }}>
+        <div className="bg-surface rounded-xl border border-line px-4 py-3.5 shadow-xs flex flex-col justify-between">
+          <div className="flex justify-between items-center">
+            <span style={{ color: 'var(--task-success)' }} className="text-xs font-semibold">Completed Tasks</span>
+            <div style={{ background: 'var(--task-success-bg)', color: 'var(--task-success)' }} className="p-1.5 rounded-md">
               <CheckCircle2 size={16} />
             </div>
           </div>
-          <div style={{ marginTop: '0.4rem' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-              <span style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--task-success, #047857)' }}>
+          <div className="mt-1.5">
+            <div className="flex items-baseline gap-1.5 tabular-nums">
+              <span style={{ color: 'var(--task-success)' }} className="text-2xl font-bold">
                 {stats.completed}
               </span>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--task-success, #047857)' }}>
+              <span style={{ color: 'var(--task-success)' }} className="text-sm font-semibold">
                 ({stats.completionRate}%)
               </span>
             </div>
-            <div style={{ height: '5px', background: 'var(--task-success-bg, #d1fae5)', borderRadius: '3px', overflow: 'hidden', marginTop: '0.4rem' }}>
-              <div style={{ height: '100%', width: `${stats.completionRate}%`, background: 'var(--task-success, #047857)', borderRadius: '3px' }} />
+            <div style={{ background: 'var(--task-success-bg)' }} className="h-1.5 rounded-full overflow-hidden mt-1.5">
+              <div style={{ width: `${stats.completionRate}%`, background: 'var(--task-success)' }} className="h-full rounded-full transition-all" />
             </div>
           </div>
         </div>
 
         {/* In Progress */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.85rem 1rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--task-warning, #d97706)' }}>In Progress</span>
-            <div style={{ padding: '0.3rem', borderRadius: '6px', background: 'var(--task-warning-bg, #fffbeb)', color: 'var(--task-warning, #d97706)' }}>
+        <div className="bg-surface rounded-xl border border-line px-4 py-3.5 shadow-xs flex flex-col justify-between">
+          <div className="flex justify-between items-center">
+            <span style={{ color: 'var(--task-warning)' }} className="text-xs font-semibold">In Progress</span>
+            <div style={{ background: 'var(--task-warning-bg)', color: 'var(--task-warning)' }} className="p-1.5 rounded-md">
               <Clock size={16} />
             </div>
           </div>
-          <div style={{ marginTop: '0.4rem' }}>
-            <div style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--task-warning, #d97706)' }}>
+          <div className="mt-1.5">
+            <div style={{ color: 'var(--task-warning)' }} className="text-2xl font-bold tabular-nums">
               {stats.inProgress}
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+            <div className="text-xs text-muted mt-0.5">
               Active execution in current period
             </div>
           </div>
         </div>
 
         {/* Carried Forward */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.85rem 1rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--task-violet, #8b5cf6)' }}>Carried Forward</span>
-            <div style={{ padding: '0.3rem', borderRadius: '6px', background: 'var(--task-violet-bg, #f5f3ff)', color: 'var(--task-violet, #8b5cf6)' }}>
+        <div className="bg-surface rounded-xl border border-line px-4 py-3.5 shadow-xs flex flex-col justify-between">
+          <div className="flex justify-between items-center">
+            <span style={{ color: 'var(--task-violet)' }} className="text-xs font-semibold">Carried Forward</span>
+            <div style={{ background: 'var(--task-violet-bg)', color: 'var(--task-violet)' }} className="p-1.5 rounded-md">
               <ArrowUpRight size={16} />
             </div>
           </div>
-          <div style={{ marginTop: '0.4rem' }}>
-            <div style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--task-violet, #8b5cf6)' }}>
+          <div className="mt-1.5">
+            <div style={{ color: 'var(--task-violet)' }} className="text-2xl font-bold tabular-nums">
               {stats.carriedForward}
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+            <div className="text-xs text-muted mt-0.5">
               Spillover tasks rescheduled
             </div>
           </div>

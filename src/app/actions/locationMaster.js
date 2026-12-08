@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -15,6 +16,7 @@ const getAdminClient = () => {
  */
 
 export async function getStates() {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('location_states')
@@ -30,6 +32,7 @@ export async function getStates() {
 }
 
 export async function createState(stateData) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const stateCode = stateData.code ? stateData.code.toUpperCase() : stateData.name.slice(0, 3).toUpperCase();
   const nameNorm = stateData.name.trim().toLowerCase();
@@ -52,6 +55,7 @@ export async function createState(stateData) {
 }
 
 export async function getDistricts(stateId) {
+  await requireAuthenticatedUser();
   if (!stateId) return [];
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
@@ -69,6 +73,7 @@ export async function getDistricts(stateId) {
 }
 
 export async function createDistrict(districtData) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const distCode = districtData.code ? districtData.code.toUpperCase() : `DIST-${Date.now().toString(36).toUpperCase()}`;
   const nameNorm = districtData.name.trim().toLowerCase();
@@ -91,6 +96,7 @@ export async function createDistrict(districtData) {
 }
 
 export async function createSubdistrict(subdistrictData) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const subCode = subdistrictData.code ? subdistrictData.code.toUpperCase() : `SUB-${Date.now().toString(36).toUpperCase()}`;
   const nameNorm = subdistrictData.name.trim().toLowerCase();
@@ -115,6 +121,7 @@ export async function createSubdistrict(subdistrictData) {
 }
 
 export async function resolveLocationAlias(rawName) {
+  await requireAuthenticatedUser();
   if (!rawName) return null;
   const adminClient = getAdminClient();
   const norm = rawName.trim().toLowerCase();
@@ -133,6 +140,7 @@ export async function resolveLocationAlias(rawName) {
 }
 
 export async function createLocationRequest(reqData) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('location_requests')

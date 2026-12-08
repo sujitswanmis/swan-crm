@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -22,6 +23,7 @@ export function normalizeMobile(phone) {
 }
 
 export async function getAtomicNextLeadId() {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data, error } = await adminClient.rpc('generate_atomic_lead_id');
   if (error || !data) {
@@ -33,6 +35,7 @@ export async function getAtomicNextLeadId() {
 }
 
 export async function checkDuplicateLead({ phone, email, firmName, district }) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const normalized = normalizeMobile(phone);
 
@@ -59,6 +62,7 @@ export async function checkDuplicateLead({ phone, email, firmName, district }) {
 }
 
 export async function getLeadsPaginated({ page = 1, pageSize = 100, stageFilter, search, assignedTo, sortBy = 'created_at', sortOrder = 'desc' }) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
@@ -97,6 +101,7 @@ export async function getLeadsPaginated({ page = 1, pageSize = 100, stageFilter,
 }
 
 export async function executeBulkAssignment({ selectedLeadIds, source, sourceName, targetEmployeeId, targetEmployeeName, assignmentMode = 'REASSIGN_ALL', remarks = '' }) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'registration'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!selectedLeadIds || selectedLeadIds.length === 0) {
     throw new Error('No leads selected for assignment');

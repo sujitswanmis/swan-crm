@@ -4757,113 +4757,44 @@ export default function AttendanceModule({
         <div
           role="dialog"
           aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 99999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'rgba(15, 23, 42, 0.90)',
-            backdropFilter: 'blur(8px)',
-            padding: '1rem',
-            fontFamily: 'system-ui, -apple-system, sans-serif'
-          }}
+          className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 font-sans"
         >
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: '20px',
-              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.45)',
-              padding: '1.75rem 1.75rem',
-              width: '100%',
-              maxWidth: '430px',
-              textAlign: 'center',
-              border: '1px solid #e2e8f0',
-              animation: 'fadeInScale 0.18s ease'
-            }}
-          >
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                background: '#fef3c7',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 1.15rem auto'
-              }}
-            >
-              <ShieldAlert size={34} color="#d97706" />
+          <div className="bg-surface border border-line rounded-2xl shadow-2xl p-6 sm:p-7 w-full max-w-[430px] text-center">
+            <div className="w-16 h-16 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto mb-4">
+              <ShieldAlert size={34} />
             </div>
 
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
-              ⚠️ Live Tracking (Field Force)
+            <h2 className="text-lg font-extrabold text-ink m-0 mb-2">
+              Live Tracking (Field Force)
             </h2>
 
-            <div
-              style={{
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                margin: '0 0 1rem 0'
-              }}
-            >
-              <p style={{ margin: '0 0 6px 0', fontSize: '0.92rem', fontWeight: 700, color: '#dc2626', lineHeight: 1.45 }}>
-                Official duty ke liye "Allow all the time" permission anivarya hai.
+            <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-3.5 py-3 mb-4">
+              <p className="m-0 mb-1.5 text-sm font-bold text-red-600 dark:text-red-400 leading-snug">
+                Official duty ke liye &quot;Allow all the time&quot; permission anivarya hai.
               </p>
-              <p style={{ margin: 0, fontSize: '0.82rem', fontWeight: 600, color: '#991b1b', lineHeight: 1.45 }}>
-                Aapke account par 🚗 Live Tracking policy active hai. Punch In/Out aur field tracking ke liye phone settings me jakar Location ko "Allow all the time" (Hamesha allow) karna zaroori hai.
+              <p className="m-0 text-xs font-semibold text-red-600/90 dark:text-red-300 leading-snug">
+                Aapke account par Live Tracking policy active hai. Punch In/Out aur field tracking ke liye phone settings me jakar Location ko &quot;Allow all the time&quot; (Hamesha allow) karna zaroori hai.
               </p>
             </div>
 
-            <div
-              style={{
-                textAlign: 'left',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                margin: '0 0 1.25rem 0',
-                fontSize: '0.83rem',
-                color: '#334155',
-                lineHeight: 1.6
-              }}
-            >
-              <p style={{ margin: '0 0 6px 0', fontWeight: 700, color: '#0f172a' }}>
+            <div className="text-left bg-canvas border border-line rounded-xl px-3.5 py-3 mb-5 text-[13px] text-muted leading-relaxed">
+              <p className="m-0 mb-1.5 font-bold text-ink">
                 Settings allow karne ke 3 asaan steps:
               </p>
-              <ol style={{ margin: 0, paddingLeft: '18px' }}>
-                <li style={{ marginBottom: '4px' }}>Neeche <strong>"Open App Settings"</strong> button dabayein</li>
-                <li style={{ marginBottom: '4px' }}>Settings me <strong>Permissions ➔ Location</strong> kholein</li>
-                <li><strong>"Allow all the time"</strong> select karein aur wapas app me aayein</li>
+              <ol className="m-0 pl-4 space-y-1">
+                <li>Neeche <strong className="text-ink">&quot;Open App Settings&quot;</strong> button dabayein</li>
+                <li>Settings me <strong className="text-ink">Permissions ➔ Location</strong> kholein</li>
+                <li><strong className="text-ink">&quot;Allow all the time&quot;</strong> select karein aur wapas app me aayein</li>
               </ol>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div className="flex flex-col gap-2">
               <button
                 type="button"
                 onClick={handleOpenLocationSettings}
-                style={{
-                  width: '100%',
-                  padding: '12px 18px',
-                  borderRadius: '10px',
-                  background: '#2563eb',
-                  color: '#ffffff',
-                  fontSize: '0.94rem',
-                  fontWeight: 700,
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)'
-                }}
+                className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow-md flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <Settings size={17} /> Open App Settings (Settings Kholein)
+                <Settings size={17} /> <span>Open App Settings (Settings Kholein)</span>
               </button>
 
               <button
@@ -4878,37 +4809,15 @@ export default function AttendanceModule({
                     handleOpenLocationSettings();
                   }
                 }}
-                style={{
-                  width: '100%',
-                  padding: '11px 16px',
-                  borderRadius: '10px',
-                  background: '#f1f5f9',
-                  color: '#334155',
-                  fontSize: '0.86rem',
-                  fontWeight: 600,
-                  border: '1px solid #cbd5e1',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px'
-                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-canvas border border-line text-ink hover:border-accent/50 text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
-                <RefreshCw size={14} /> Maine "Allow all the time" kar diya — Recheck &amp; Punch
+                <RefreshCw size={14} /> <span>Maine &quot;Allow all the time&quot; kar diya — Recheck &amp; Punch</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowLiveTrackingPermissionModal(false)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#64748b',
-                  fontSize: '0.78rem',
-                  cursor: 'pointer',
-                  marginTop: '4px',
-                  textDecoration: 'underline'
-                }}
+                className="bg-transparent text-muted hover:text-ink text-xs cursor-pointer mt-1 underline"
               >
                 Close (Punch blocked until permission granted)
               </button>

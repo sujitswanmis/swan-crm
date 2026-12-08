@@ -2,13 +2,36 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/utils/supabase/server';
-import { sendAdminAccountEmailOtp } from './adminMessageConfig';
+import { randomInt } from 'node:crypto';
+import { sendAdminAccountEmailOtp } from '@/lib/adminEmailOtpInternal';
 import { logAuditAction } from './audit';
 import { saveImpersonateToken } from '@/lib/impersonateStore';
 import { getReportingFields } from '@/utils/reportingHierarchy';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import { assertTenantWorkspaceSeatAvailable, assertTenantModuleSeatsAvailable } from '@/lib/saasSeatLimits';
+import {
+  requireAuthenticatedUser,
+  requireAdminUser,
+  requireMasterAdmin,
+  getOptionalAuthenticatedUser,
+  assertCanManageTargetUser,
+  checkRateLimit,
+  resolveUserTenantId,
+  isSwanTenantOrCompany,
+  isAdminRole,
+} from '@/lib/serverAuthGuard';
+
+const safeEmailIlike = (cleanEmail) => JSON.stringify(String(cleanEmail || '').replace(/[\\%_]/g, (c) => `\\${c}`));
+
+async function fetchTargetUserRole(adminClient, userId) {
+  const { data } = await adminClient
+    .from('user_roles')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+  return data || null;
+}
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -97,7 +120,19 @@ function extractBranchModuleMetadata(details = {}, prevAccess = {}) {
 }
 
 export async function getTeamMembers(requesterCompany = null, tenantId = null, branchScope = null) {
+  const actor = await requireAuthenticatedUser();
   const adminClient = getAdminClient();
+
+  if (!actor.isMaster) {
+    const actorIsSwan = isSwanTenantOrCompany(actor.tenantId, actor.company);
+    const reqCompNorm = String(requesterCompany || '').toLowerCase().trim();
+    const keepingSwanSubFilter =
+      actorIsSwan &&
+      (!reqCompNorm || reqCompNorm === 'all' || reqCompNorm === 'all companies' || isSwanTenantOrCompany('', reqCompNorm));
+    requesterCompany = keepingSwanSubFilter ? requesterCompany : actor.company;
+    tenantId = actor.tenantId;
+  }
+
   const { data, error } = await adminClient
     .from('user_roles')
     .select('*')
@@ -232,6 +267,14 @@ export async function getTeamMembers(requesterCompany = null, tenantId = null, b
 }
 
 export async function getRecruitersList(company = null) {
+  const actor = await requireAuthenticatedUser();
+  if (!actor.isMaster) {
+    const actorIsSwan = isSwanTenantOrCompany(actor.tenantId, actor.company);
+    const reqCompNorm = String(company || '').toLowerCase().trim();
+    if (!(actorIsSwan && (!reqCompNorm || isSwanTenantOrCompany('', reqCompNorm)))) {
+      company = actor.company;
+    }
+  }
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('user_roles')
@@ -275,8 +318,13 @@ export async function getRecruitersList(company = null) {
 }
 
 export async function updateUserRole(userId, newRole) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
-  const { data: userRole } = await adminClient.from('user_roles').select('*').eq('user_id', userId).maybeSingle();
+  const userRole = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, userRole);
+  if (!actor.isMaster && ['masteradmin', 'master_admin'].includes(String(newRole || '').toLowerCase().trim())) {
+    throw new Error('Only Master Admin can assign the Master Admin role.');
+  }
   if (userRole && String(userRole.role || '').toLowerCase() !== 'customer' && String(newRole || '').toLowerCase() !== 'customer') {
     await assertTenantModuleSeatsAvailable(
       adminClient,
@@ -301,9 +349,11 @@ export async function updateUserRole(userId, newRole) {
 }
 
 export async function toggleUserApproval(userId, isApproved) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
+  const existingRow = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, existingRow);
   if (isApproved === true) {
-    const { data: existingRow } = await adminClient.from('user_roles').select('*').eq('user_id', userId).maybeSingle();
     if (existingRow && String(existingRow.role || '').toLowerCase() !== 'customer') {
       const tHint = existingRow.tenant_id || existingRow.module_access?._tenantId;
       await assertTenantWorkspaceSeatAvailable(adminClient, tHint, { activatingUserId: userId, sampleUser: existingRow });
@@ -320,6 +370,7 @@ export async function toggleUserApproval(userId, isApproved) {
 }
 
 export async function updateUserApprovalStatus(userId, approvalStatus, meta = {}) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
   const nowIso = new Date().toISOString();
   const statusStr = String(approvalStatus || 'Pending');
@@ -331,11 +382,8 @@ export async function updateUserApprovalStatus(userId, approvalStatus, meta = {}
     ? `Approval: ${statusStr} — ${remarks}`
     : `Approval: ${statusStr}`;
 
-  const { data: user } = await adminClient
-    .from('user_roles')
-    .select('*')
-    .eq('user_id', userId)
-    .maybeSingle();
+  const user = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, user);
 
   if (isApproved && user && String(user.role || '').toLowerCase() !== 'customer') {
     const tHint = user.tenant_id || user.module_access?._tenantId;
@@ -387,7 +435,10 @@ export async function updateUserApprovalStatus(userId, approvalStatus, meta = {}
 }
 
 export async function toggleUserPermissions(userId, canImportExport) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
+  const target = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, target);
   const { error } = await adminClient
     .from('user_roles')
     .update({ can_import_export: canImportExport })
@@ -398,7 +449,10 @@ export async function toggleUserPermissions(userId, canImportExport) {
 }
 
 export async function toggleReadPermissions(userId, canRead) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
+  const target = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, target);
   const { error } = await adminClient
     .from('user_roles')
     .update({ can_read: canRead })
@@ -408,7 +462,10 @@ export async function toggleReadPermissions(userId, canRead) {
 }
 
 export async function toggleWritePermissions(userId, canWrite) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
+  const target = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, target);
   const { error } = await adminClient
     .from('user_roles')
     .update({ can_write: canWrite })
@@ -420,7 +477,41 @@ export async function toggleWritePermissions(userId, canWrite) {
 export async function registerEmployeeDetails(userId, email, details) {
   details = { ...details, ...getReportingFields(details) };
   const adminClient = getAdminClient();
+  const actor = await getOptionalAuthenticatedUser({ allowCustomer: true, allowUnapproved: true });
+  const isAdminCaller = Boolean(actor && (actor.isMaster || actor.isAdmin || actor.roleRow?.module_access?.user_management_new?.write === true));
+
+  if (!isAdminCaller) {
+    // Public self-registration path (/login or /chat): verify userId belongs to a real matching auth user
+    if (!userId || !email) {
+      return { success: false, error: 'Invalid registration request.' };
+    }
+    const { data: authLookup, error: authLookupErr } = await adminClient.auth.admin.getUserById(userId);
+    const authUser = authLookup?.user;
+    if (authLookupErr || !authUser) {
+      return { success: false, error: 'Authentication account not found.' };
+    }
+    const cleanReqEmail = String(email || '').trim().toLowerCase();
+    const cleanAuthEmail = String(authUser.email || '').trim().toLowerCase();
+    if (!cleanAuthEmail || cleanAuthEmail !== cleanReqEmail) {
+      return { success: false, error: 'Email mismatch during registration.' };
+    }
+    const isSelfSession = Boolean(actor?.user?.id && String(actor.user.id) === String(userId));
+    const createdAgeMs = Date.now() - Date.parse(authUser.created_at || '');
+    if (!isSelfSession && !(Number.isFinite(createdAgeMs) && createdAgeMs >= 0 && createdAgeMs <= 15 * 60 * 1000)) {
+      return { success: false, error: 'Registration window expired. Please sign in to continue.' };
+    }
+  } else if (!actor.isMaster) {
+    // Tenant admins cannot register users into another tenant or as Master Admin
+    if (['masteradmin', 'master_admin'].includes(String(details.role || '').toLowerCase().trim())) {
+      return { success: false, error: 'Only Master Admin can assign the Master Admin role.' };
+    }
+    details.tenant_id = actor.tenantId;
+  }
+
   const isCustomer = details.role === 'customer';
+  if (!isAdminCaller) {
+    details.role = isCustomer ? 'customer' : 'agent';
+  }
   
   if (isCustomer) {
     // Auto-confirm the user's email in Supabase Auth to allow instant login!
@@ -434,9 +525,21 @@ export async function registerEmployeeDetails(userId, email, details) {
   // First check if the user already exists (e.g. created by auth trigger)
   const { data: existingUser } = await adminClient
     .from('user_roles')
-    .select('role, is_approved, emp_id, tenant_id, module_access')
+    .select('user_id, role, is_approved, emp_id, tenant_id, company, email, module_access')
     .eq('user_id', userId)
-    .single();
+    .maybeSingle();
+
+  if (!isAdminCaller && existingUser) {
+    const existingRoleLower = String(existingUser.role || '').toLowerCase();
+    if (existingRoleLower !== 'customer' && existingUser.is_approved === true) {
+      return { success: false, error: 'Account is already registered and approved.' };
+    }
+    if (['admin', 'superadmin', 'masteradmin', 'master_admin'].includes(existingRoleLower)) {
+      return { success: false, error: 'Cannot modify privileged account via self-registration.' };
+    }
+  } else if (isAdminCaller && existingUser) {
+    assertCanManageTargetUser(actor, existingUser);
+  }
 
   let resolvedEmpId = details.emp_id;
   if (isCustomer) {
@@ -593,7 +696,7 @@ export async function registerEmployeeDetails(userId, email, details) {
       vehicle_type: resolvedVehicle,
       conveyance_rate_per_km: resolvedRate,
       can_read: isCustomer ? false : true,
-      can_write: isCustomer ? false : true,
+      can_write: isCustomer ? false : isAdminCaller,
       can_import_export: false,
       module_access: {
         _tenantId: targetTenantId,
@@ -643,14 +746,15 @@ export async function registerEmployeeDetails(userId, email, details) {
 }
 
 export async function updateEmployeeDetailsAdmin(userId, details) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   details = { ...details, ...getReportingFields(details) };
   const adminClient = getAdminClient();
 
-  let currentAuth = null;
-  try {
-    const { data } = await adminClient.from('user_roles').select('email, module_access').eq('user_id', userId).maybeSingle();
-    currentAuth = data;
-  } catch (_) {}
+  const currentAuth = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, currentAuth);
+  if (!actor.isMaster) {
+    details.tenant_id = resolveUserTenantId(currentAuth, currentAuth.email);
+  }
 
   // If email is provided and is different, update it in auth.users
   if (details.email) {
@@ -823,6 +927,7 @@ export async function updateEmployeeDetailsAdmin(userId, details) {
 }
 
 export async function updateEmpStatus(userId, empStatus, meta = {}) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
   const nowIso = new Date().toISOString();
   const effectiveDate = meta.effectiveDate || null;
@@ -833,11 +938,8 @@ export async function updateEmpStatus(userId, empStatus, meta = {}) {
     ? `Status: ${empStatus} (Eff: ${effectiveDate || 'Immediate'}) — ${remarks}`
     : `Status: ${empStatus}`;
 
-  const { data: user } = await adminClient
-    .from('user_roles')
-    .select('*')
-    .eq('user_id', userId)
-    .maybeSingle();
+  const user = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, user);
 
   const normalizedNextStatus = String(empStatus || '').trim().toLowerCase();
   const isActivating = !['inactive', 'trash', 'resigned', 'terminated', 'hold', 'suspended', 'deleted', 'draft'].includes(normalizedNextStatus);
@@ -893,20 +995,21 @@ export async function updateEmpStatus(userId, empStatus, meta = {}) {
 }
 
 export async function updateModuleAccess(userId, accessData) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
 
   let mergedAccess = { ...(accessData || {}) };
-  let existingRow = null;
-  try {
-    const { data } = await adminClient.from('user_roles').select('*').eq('user_id', userId).maybeSingle();
-    existingRow = data || null;
-    const prevAccess = existingRow?.module_access || {};
-    for (const metaKey of PRESERVED_ACCESS_METADATA_KEYS) {
-      if (mergedAccess[metaKey] === undefined && prevAccess[metaKey] !== undefined) {
-        mergedAccess[metaKey] = prevAccess[metaKey];
-      }
+  if (!actor.isMaster) {
+    delete mergedAccess.is_master_admin;
+  }
+  const existingRow = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, existingRow);
+  const prevAccess = existingRow?.module_access || {};
+  for (const metaKey of PRESERVED_ACCESS_METADATA_KEYS) {
+    if (mergedAccess[metaKey] === undefined && prevAccess[metaKey] !== undefined) {
+      mergedAccess[metaKey] = prevAccess[metaKey];
     }
-  } catch (_) {}
+  }
 
   if (existingRow && String(existingRow.role || '').toLowerCase() !== 'customer') {
     try {
@@ -961,6 +1064,7 @@ export async function updateModuleAccess(userId, accessData) {
 }
 
 export async function createAccountAdmin(emailOrData, maybePassword, maybeDetails) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   let email, password, details;
   if (emailOrData && typeof emailOrData === 'object' && !maybePassword) {
     email = emailOrData.email;
@@ -971,6 +1075,16 @@ export async function createAccountAdmin(emailOrData, maybePassword, maybeDetail
     email = emailOrData;
     password = maybePassword;
     details = maybeDetails || {};
+  }
+  if (!actor.isMaster) {
+    if (['masteradmin', 'master_admin'].includes(String(details?.role || '').toLowerCase().trim())) {
+      return { success: false, error: 'Only Master Admin can create a Master Admin account.' };
+    }
+    details = {
+      ...details,
+      tenant_id: actor.tenantId,
+      company: details.company || actor.company,
+    };
   }
   const adminClient = getAdminClient();
   const isCustCreate = String(details?.role || '').toLowerCase() === 'customer';
@@ -1013,6 +1127,7 @@ export async function createAccountAdmin(emailOrData, maybePassword, maybeDetail
         .maybeSingle();
 
       if (!findError && existingUser) {
+        assertCanManageTargetUser(actor, existingUser);
         // Smart Upsert: Update existing employee details
         const updateRes = await updateEmployeeDetailsAdmin(existingUser.user_id, {
           ...details,
@@ -1072,6 +1187,7 @@ export async function createAccountAdmin(emailOrData, maybePassword, maybeDetail
 }
 
 export async function bulkImportEmployeesFast(records = []) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   if (!records || records.length === 0) {
     return { success: true, createdCount: 0, updatedCount: 0, failCount: 0, results: [] };
   }
@@ -1081,7 +1197,7 @@ export async function bulkImportEmployeesFast(records = []) {
   // 1. Fetch all existing users from user_roles once in 1 lightning fast query
   const { data: existingRoles } = await adminClient
     .from('user_roles')
-    .select('user_id, email, emp_id, role, is_approved, module_access');
+    .select('user_id, email, emp_id, role, is_approved, company, tenant_id, module_access');
 
   const byEmail = new Map();
   const byEmpId = new Map();
@@ -1135,8 +1251,16 @@ export async function bulkImportEmployeesFast(records = []) {
 
     // Check if user already exists
     const existing = byEmail.get(emailKey) || (empIdKey ? byEmpId.get(empIdKey) : null);
+    const effectiveCompany = actor.isMaster
+      ? company
+      : (isSwanTenantOrCompany(actor.tenantId, actor.company) && isSwanTenantOrCompany('', company) ? company : actor.company);
 
     if (existing) {
+      try {
+        assertCanManageTargetUser(actor, existing);
+      } catch (permErr) {
+        return { success: false, error: permErr.message, emp_id, emp_name, email, rowIndex };
+      }
       // Existing User -> Directly update user_roles (1 fast DB update)
       const updateData = {
         emp_id: emp_id || existing.emp_id,
@@ -1146,7 +1270,7 @@ export async function bulkImportEmployeesFast(records = []) {
         emp_designation,
         emp_mobile,
         emp_alt_mobile,
-        company,
+        company: effectiveCompany,
         work_location_type,
         work_location_name,
         emp_status: emp_status || 'Active',
@@ -1196,11 +1320,13 @@ export async function bulkImportEmployeesFast(records = []) {
     }
 
     // New User -> Pre-check workspace seat limit before creating auth user
-    const targetTenantId = await resolveEmployeeTenantId(adminClient, { company }, null);
+    const targetTenantId = actor.isMaster
+      ? await resolveEmployeeTenantId(adminClient, { company: effectiveCompany }, null)
+      : actor.tenantId;
     try {
       await assertTenantWorkspaceSeatAvailable(adminClient, targetTenantId, {
         incomingCount: 1,
-        sampleUser: { tenant_id: targetTenantId, company }
+        sampleUser: { tenant_id: targetTenantId, company: effectiveCompany }
       });
     } catch (seatErr) {
       return { success: false, error: seatErr.message, emp_id, emp_name, email, rowIndex };
@@ -1217,9 +1343,14 @@ export async function bulkImportEmployeesFast(records = []) {
       if (authError.message.includes('already been registered') || authError.status === 422) {
         const { data: userRole } = await adminClient.from('user_roles').select('*').eq('email', email).maybeSingle();
         if (userRole) {
+          try {
+            assertCanManageTargetUser(actor, userRole);
+          } catch (permErr) {
+            return { success: false, error: permErr.message, emp_id, emp_name, email, rowIndex };
+          }
           await adminClient.from('user_roles').update({
             emp_id, emp_name, emp_department, emp_sub_department, emp_designation,
-            emp_mobile, emp_alt_mobile, company, work_location_type, work_location_name,
+            emp_mobile, emp_alt_mobile, company: effectiveCompany, work_location_type, work_location_name,
             emp_status: emp_status || 'Active', primary_reporting_person, secondary_reporting_person, hod_person
           }).eq('user_id', userRole.user_id);
           return { success: true, updated: true, emp_id, emp_name, email, rowIndex };
@@ -1230,7 +1361,7 @@ export async function bulkImportEmployeesFast(records = []) {
 
     const regRes = await registerEmployeeDetails(authData.user.id, email, {
       emp_id, emp_name, emp_department, emp_sub_department, emp_designation,
-      emp_mobile, emp_alt_mobile, company, work_location_type, work_location_name,
+      emp_mobile, emp_alt_mobile, company: effectiveCompany, tenant_id: targetTenantId, work_location_type, work_location_name,
       emp_status: emp_status || 'Active', primary_reporting_person, secondary_reporting_person, hod_person
     });
 
@@ -1278,6 +1409,11 @@ const plivoCredentialsMap = {
 };
 
 export async function getCallAdminData(company = null, tenantId = null) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['calladmin'] });
+  if (!actor.isMaster) {
+    company = actor.company;
+    tenantId = actor.tenantId;
+  }
   const adminClient = getAdminClient();
   const [{ data: endpoints }, { data: agents }, { data: users }] = await Promise.all([
     adminClient.from('agent_endpoint_registry').select('*').order('alias'),
@@ -1467,6 +1603,7 @@ export async function setCallAgentAuthorizationAdmin(agentId, authorized) {
 
 export async function updateCallAgentAdmin(agentId, updates) {
   const adminClient = getAdminClient();
+  await requireManagedCallAgent(adminClient, agentId);
 
   if (updates.plivo_username !== undefined) {
     if (updates.plivo_username === null) {
@@ -1484,12 +1621,17 @@ export async function updateCallAgentAdmin(agentId, updates) {
 
 export async function autoProvisionCallAgent(userId, company = '') {
   try {
+    const actor = await requireAuthenticatedUser();
     const adminClient = getAdminClient();
+    const targetUserId = userId || actor.user.id;
+    if (String(targetUserId) !== String(actor.user.id)) {
+      await requireCallAdminUser(adminClient, targetUserId, 'add');
+    }
     // 1. Check if agent already exists
     const { data: existing } = await adminClient
       .from('call_agents')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', targetUserId)
       .maybeSingle();
 
     if (existing?.is_active === false) {
@@ -1503,10 +1645,10 @@ export async function autoProvisionCallAgent(userId, company = '') {
     const { data: user } = await adminClient
       .from('user_roles')
       .select('emp_name, emp_mobile, company')
-      .eq('user_id', userId)
+      .eq('user_id', targetUserId)
       .maybeSingle();
 
-    const userComp = company || user?.company || '';
+    const userComp = (actor.isMaster ? company : actor.company) || user?.company || '';
     const { getWorkspaceCallingSeatQuota } = await import('@/utils/telephonyConfig');
     const quota = await getWorkspaceCallingSeatQuota(userComp);
     if (!quota.canAdd) {
@@ -1523,7 +1665,7 @@ export async function autoProvisionCallAgent(userId, company = '') {
     const { data: created, error } = await adminClient
       .from('call_agents')
       .insert({
-        user_id: userId,
+        user_id: targetUserId,
         display_name: displayName,
         mobile_number: mobile,
         default_calling_mode: 'browser_webrtc',
@@ -1633,11 +1775,21 @@ export async function getSoftphoneAgentProfile(userId = null) {
 }
 
 export async function getAgentProfile(userId) {
+  const actor = await requireAuthenticatedUser();
   const adminClient = getAdminClient();
+  const targetUserId = userId || actor.user.id;
+  if (String(targetUserId) !== String(actor.user.id)) {
+    const targetRole = await fetchTargetUserRole(adminClient, targetUserId);
+    if (!actor.isAdmin && !actor.isMaster) {
+      await requireCallAdminUser(adminClient, targetUserId);
+    } else {
+      assertCanManageTargetUser(actor, targetRole);
+    }
+  }
   const { data: agentData, error: agentError } = await adminClient
     .from('call_agents')
     .select('*')
-    .eq('user_id', userId)
+    .eq('user_id', targetUserId)
     .maybeSingle();
     
   if (agentError) return { data: null, error: agentError.message };
@@ -1650,14 +1802,14 @@ export async function getAgentProfile(userId) {
     let { data: roleData, error: roleError } = await adminClient
       .from('user_roles')
       .select('emp_mobile, emp_alt_mobile, module_access')
-      .eq('user_id', userId)
+      .eq('user_id', targetUserId)
       .maybeSingle();
 
     // Older databases keep Alternate Mobile inside module_access instead of
     // a dedicated column, matching the User Manage read/write fallback.
     if (roleError?.code === '42703') {
       const legacyRole = await adminClient.from('user_roles')
-        .select('emp_mobile, module_access').eq('user_id', userId).maybeSingle();
+        .select('emp_mobile, module_access').eq('user_id', targetUserId).maybeSingle();
       roleData = legacyRole.data;
       roleError = legacyRole.error;
     }
@@ -1678,7 +1830,25 @@ export async function getAgentProfile(userId) {
 
 export async function getRecentCalls(agentId, options = {}) {
   try {
+    const actor = await requireAuthenticatedUser();
     const adminClient = getAdminClient();
+    if (!actor.isMaster) {
+      const { data: agentRow } = await adminClient
+        .from('call_agents')
+        .select('user_id')
+        .eq('id', agentId)
+        .maybeSingle();
+      if (!agentRow?.user_id) {
+        return { data: [], total: 0, error: 'Agent not found' };
+      }
+      if (String(agentRow.user_id) !== String(actor.user.id)) {
+        if (!actor.isAdmin) {
+          return { data: [], total: 0, error: 'Forbidden' };
+        }
+        const targetRole = await fetchTargetUserRole(adminClient, agentRow.user_id);
+        assertCanManageTargetUser(actor, targetRole);
+      }
+    }
     const limit = options.limit !== undefined ? options.limit : 10;
     const offset = options.offset || 0;
     const { startDate, endDate, search } = options;
@@ -1719,6 +1889,7 @@ export async function getRecentCalls(agentId, options = {}) {
 
 export async function getLeadCallHistory(phoneNumbers = []) {
   try {
+    await requireAuthenticatedUser();
     if (!Array.isArray(phoneNumbers) || phoneNumbers.length === 0) {
       return { success: true, data: [] };
     }
@@ -1777,7 +1948,13 @@ export async function restoreUserFromTrash(userId, targetStatus = 'Active') {
 }
 
 export async function deleteUserAdmin(userId) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
+  if (String(userId) === String(actor.user.id)) {
+    return { success: false, error: 'You cannot delete your own account.' };
+  }
   const adminClient = getAdminClient();
+  const target = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, target);
 
   // 1. Delete from user_roles
   const { error: roleError } = await adminClient
@@ -1810,6 +1987,7 @@ export async function deleteUserAdmin(userId) {
 }
 
 export async function cleanupDummyImportAccounts() {
+  await requireMasterAdmin();
   const adminClient = getAdminClient();
   const { data: allUsers, error } = await adminClient
     .from('user_roles')
@@ -1846,7 +2024,10 @@ const OTP_STORE = global.__SWAN_OTP_CACHE || new Map();
 if (!global.__SWAN_OTP_CACHE) global.__SWAN_OTP_CACHE = OTP_STORE;
 
 export async function toggleSelfPasswordReset(userId, currentStatus) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
+  const target = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, target);
   const nextStatus = !currentStatus;
 
   const { error } = await adminClient
@@ -1882,18 +2063,29 @@ export async function toggleSelfPasswordReset(userId, currentStatus) {
 
 export async function requestPasswordResetOtp(email) {
   const cleanEmail = (email || '').trim().toLowerCase();
-  if (!cleanEmail) return { success: false, error: 'Please provide a valid email address.' };
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) {
+    return { success: false, error: 'Please provide a valid email address.' };
+  }
+
+  const rate = checkRateLimit(`reset_otp_req:${cleanEmail}`, { maxRequests: 5, windowMs: 10 * 60 * 1000 });
+  if (!rate.allowed) {
+    return { success: false, error: `Too many OTP requests. Please wait ${rate.retryAfterSec}s before trying again.` };
+  }
 
   const adminClient = getAdminClient();
+  const emailFilter = safeEmailIlike(cleanEmail);
 
   // Find user by email
   const { data: user, error } = await adminClient
     .from('user_roles')
     .select('*')
-    .or(`email.ilike.${cleanEmail},emp_official_mail_id.ilike.${cleanEmail}`)
+    .or(`email.ilike.${emailFilter},emp_official_mail_id.ilike.${emailFilter}`)
     .maybeSingle();
 
-  if (error || !user) {
+  const exactMatch = [user?.email, user?.emp_official_mail_id].some(
+    (addr) => typeof addr === 'string' && addr.trim().toLowerCase() === cleanEmail
+  );
+  if (error || !user || !exactMatch) {
     return { success: false, error: 'No employee account found with this email address.' };
   }
 
@@ -1908,8 +2100,8 @@ export async function requestPasswordResetOtp(email) {
     };
   }
 
-  // Generate 6-digit OTP
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  // Generate cryptographically secure 6-digit OTP
+  const otp = randomInt(100000, 1000000).toString();
   const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
   OTP_STORE.set(cleanEmail, {
@@ -1944,6 +2136,11 @@ export async function verifyPasswordResetOtpAndSetPassword(email, otp, newPasswo
 
   if (!cleanEmail || !cleanOtp || !newPassword) {
     return { success: false, error: 'All fields are required.' };
+  }
+
+  const rate = checkRateLimit(`reset_otp_verify:${cleanEmail}`, { maxRequests: 10, windowMs: 10 * 60 * 1000 });
+  if (!rate.allowed) {
+    return { success: false, error: `Too many verification attempts. Please wait ${rate.retryAfterSec}s.` };
   }
 
   if (newPassword.length < 6) {
@@ -2000,14 +2197,12 @@ export async function verifyPasswordResetOtpAndSetPassword(email, otp, newPasswo
 }
 
 export async function sendAdminPasswordResetLink(userId) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'team'], requireWrite: true });
   const adminClient = getAdminClient();
-  const { data: user, error } = await adminClient
-    .from('user_roles')
-    .select('*')
-    .eq('user_id', userId)
-    .single();
+  const user = await fetchTargetUserRole(adminClient, userId);
+  assertCanManageTargetUser(actor, user);
 
-  if (error || !user) {
+  if (!user) {
     return { success: false, error: 'User not found.' };
   }
 
@@ -2016,7 +2211,7 @@ export async function sendAdminPasswordResetLink(userId) {
     return { success: false, error: 'User does not have an official email address.' };
   }
 
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  const otp = randomInt(100000, 1000000).toString();
   const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
 
   OTP_STORE.set(email.toLowerCase(), {
@@ -2057,20 +2252,29 @@ export async function sendAdminPasswordResetLink(userId) {
  */
 export async function requestLoginOtp(email) {
   const cleanEmail = (email || '').trim().toLowerCase();
-  if (!cleanEmail || !cleanEmail.includes('@')) {
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 254) {
     return { success: false, error: 'Please provide a valid official email address.' };
   }
 
+  const rate = checkRateLimit(`login_otp_req:${cleanEmail}`, { maxRequests: 5, windowMs: 10 * 60 * 1000 });
+  if (!rate.allowed) {
+    return { success: false, error: `Too many login OTP requests. Please wait ${rate.retryAfterSec}s.` };
+  }
+
   const adminClient = getAdminClient();
+  const emailFilter = safeEmailIlike(cleanEmail);
 
   // Find user by email in user_roles
   const { data: user, error } = await adminClient
     .from('user_roles')
     .select('*')
-    .or(`email.ilike.${cleanEmail},emp_official_mail_id.ilike.${cleanEmail}`)
+    .or(`email.ilike.${emailFilter},emp_official_mail_id.ilike.${emailFilter}`)
     .maybeSingle();
 
-  if (error || !user) {
+  const exactMatch = [user?.email, user?.emp_official_mail_id].some(
+    (addr) => typeof addr === 'string' && addr.trim().toLowerCase() === cleanEmail
+  );
+  if (error || !user || !exactMatch) {
     return { success: false, error: 'No workplace account found with this email. Please register or contact administrator.' };
   }
 
@@ -2091,8 +2295,8 @@ export async function requestLoginOtp(email) {
     return { success: false, error: 'Authentication service temporarily unavailable. Please sign in with password.' };
   }
 
-  // Generate 6-digit user-facing OTP
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  // Generate cryptographically secure 6-digit user-facing OTP
+  const otp = randomInt(100000, 1000000).toString();
   const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
   OTP_STORE.set(`login_${cleanEmail}`, {
@@ -2136,6 +2340,11 @@ export async function verifyLoginOtp(email, otp) {
     return { success: false, error: 'Email and 6-digit OTP are required.' };
   }
 
+  const rate = checkRateLimit(`login_otp_verify:${cleanEmail}`, { maxRequests: 10, windowMs: 10 * 60 * 1000 });
+  if (!rate.allowed) {
+    return { success: false, error: `Too many verification attempts. Please wait ${rate.retryAfterSec}s.` };
+  }
+
   const key = `login_${cleanEmail}`;
   const record = OTP_STORE.get(key);
 
@@ -2173,35 +2382,27 @@ export async function verifyLoginOtp(email, otp) {
  */
 export async function impersonateUserAdmin(targetUserId) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return { success: false, error: 'Unauthorized. Please sign in.' };
-    }
-
-    const adminClient = getAdminClient();
-    // Verify caller is admin
-    const { data: callerRole } = await adminClient
-      .from('user_roles')
-      .select('role, emp_name, email')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    const isAdmin = callerRole?.role === 'admin' || callerRole?.role === 'Admin';
-    if (!isAdmin) {
+    const actor = await requireAdminUser();
+    if (!actor.isMaster && !actor.isAdmin) {
       return { success: false, error: 'Permission denied. Only administrators can log in as other users.' };
     }
 
-    // Retrieve target user
+    const adminClient = getAdminClient();
+    // Retrieve target user including tenant/module_access for cross-tenant & Master Admin shield
     const { data: targetUser, error: targetError } = await adminClient
       .from('user_roles')
-      .select('user_id, email, emp_official_mail_id, emp_name, role, emp_id, emp_department, emp_designation')
+      .select('user_id, email, emp_official_mail_id, emp_name, role, emp_id, emp_department, emp_designation, company, tenant_id, module_access')
       .eq('user_id', targetUserId)
       .maybeSingle();
 
     if (targetError || !targetUser) {
       return { success: false, error: 'Target employee not found.' };
     }
+
+    assertCanManageTargetUser(actor, targetUser, { allowCustomer: false });
+
+    const callerRole = actor.roleRow;
+    const user = actor.user;
 
     const targetEmail = targetUser.email || targetUser.emp_official_mail_id;
     if (!targetEmail) {
@@ -2299,6 +2500,7 @@ export async function restoreAdminSession(restoreToken) {
  * Grant Smart Checklist (My Checklists) & Delegation Tasks (To Me, By Me) to all approved users
  */
 export async function grantChecklistAndDelegationToAllApprovedUsers() {
+  await requireMasterAdmin();
   const adminClient = getAdminClient();
   try {
     const { data: users, error } = await adminClient

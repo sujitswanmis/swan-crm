@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { RefreshCw, Download, Sparkles, X, Smartphone } from 'lucide-react';
+import { RefreshCw, Download, Sparkles, X, Smartphone, Monitor, Copy, Check, ArrowDown, Zap } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { getOfflineRules } from '@/utils/offlineSync';
 import pkg from '../../../package.json';
@@ -586,16 +586,18 @@ export default function AppLiveUpdateBanner() {
               Installed: v{apkInfo.currentCode ?? '?'} → New Version: v{apkInfo.latest_version_code || 10}
             </div>
 
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.4rem', textAlign: 'left' }}>
-              ✨ New Features. Smarter Tools. Better Experience!
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 mb-1.5 text-left">
+              <Sparkles size={14} className="text-blue-600 shrink-0" />
+              <span>New Features. Smarter Tools. Better Experience!</span>
             </div>
 
-            <p style={{ fontSize: '0.80rem', color: '#475569', lineHeight: 1.5, marginBottom: '0.45rem', textAlign: 'left' }}>
+            <p className="text-xs text-slate-600 leading-relaxed mb-1.5 text-left">
               SPC Workspace is now upgraded with <strong>exciting new features, enhanced functionality, and smoother performance.</strong>
             </p>
 
-            <p style={{ fontSize: '0.80rem', color: '#1e293b', fontWeight: 600, lineHeight: 1.45, marginBottom: '1.1rem', textAlign: 'left' }}>
-              ⚡ Update now to unlock the latest improvements and continue using the app.
+            <p className="flex items-center gap-1.5 text-xs text-slate-800 font-semibold leading-snug mb-4 text-left">
+              <Zap size={13} className="text-amber-500 shrink-0" />
+              <span>Update now to unlock the latest improvements and continue using the app.</span>
             </p>
 
             {/* ACTION 1: Download & Update Button (1-Click Direct Download) */}
@@ -604,51 +606,24 @@ export default function AppLiveUpdateBanner() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleDownloadApk}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem',
-                width: '100%',
-                padding: '0.85rem 1rem',
-                background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
-                color: '#ffffff',
-                borderRadius: '12px',
-                fontSize: '0.95rem',
-                fontWeight: 800,
-                textDecoration: 'none',
-                boxShadow: '0 8px 20px rgba(220, 38, 38, 0.4)',
-                cursor: 'pointer',
-                marginBottom: '0.65rem'
-              }}
+              className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl text-sm font-extrabold text-white no-underline cursor-pointer mb-2.5 shadow-lg transition-transform active:scale-[0.98]"
+              style={{ background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)', boxShadow: '0 8px 20px rgba(220, 38, 38, 0.35)' }}
             >
               <Download size={18} />
-              🔴 DOWNLOAD & UPDATE NOW
+              <span>DOWNLOAD &amp; UPDATE NOW</span>
             </a>
 
             {/* ACTION 2: Backup 1-Tap Copy Link Button */}
             <button
               type="button"
               onClick={handleCopyLink}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.4rem',
-                width: '100%',
-                padding: '0.60rem 0.8rem',
-                background: copiedLink ? '#dcfce7' : '#f8fafc',
-                border: copiedLink ? '1px solid #86efac' : '1px solid #cbd5e1',
-                color: copiedLink ? '#15803d' : '#475569',
-                borderRadius: '10px',
-                fontSize: '0.80rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                marginBottom: '0.75rem'
-              }}
+              className={`flex items-center justify-center gap-1.5 w-full py-2.5 px-3 rounded-xl text-xs font-bold cursor-pointer mb-3 border transition-colors ${
+                copiedLink
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  : 'bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100'
+              }`}
             >
-              {copiedLink ? '✅ Official Link Copied!' : '📋 Copy Direct Download Link'}
+              {copiedLink ? <><Check size={14} /> Official Link Copied!</> : <><Copy size={14} /> Copy Direct Download Link</>}
             </button>
 
             {/* Direct Link Readout */}
@@ -669,96 +644,66 @@ export default function AppLiveUpdateBanner() {
 
       {/* Pull-to-refresh deliberate feedback indicator */}
       {(pullProgress > 0 || isPullRefreshing) && (
-        <div style={{
-          position: 'fixed',
-          top: '12px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 99999,
-          background: isReadyToRefresh ? '#ecfdf5' : '#ffffff',
-          border: isReadyToRefresh ? '1.5px solid #10b981' : '1.5px solid #3b82f6',
-          borderRadius: '999px',
-          padding: '6px 16px',
-          boxShadow: isReadyToRefresh ? '0 6px 20px rgba(16, 185, 129, 0.35)' : '0 4px 16px rgba(59, 130, 246, 0.25)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '7px',
-          fontSize: '0.8rem',
-          fontWeight: 700,
-          color: isReadyToRefresh ? '#065f46' : '#1d4ed8',
-          pointerEvents: 'none',
-          transition: 'all 0.12s ease'
-        }}>
-          <RefreshCw size={14} style={{ animation: isPullRefreshing ? 'spin 0.8s linear infinite' : 'none' }} />
+        <div
+          className={`fixed top-3 left-1/2 -translate-x-1/2 z-[99999] flex items-center gap-2 rounded-full border-[1.5px] px-4 py-1.5 text-xs font-bold pointer-events-none shadow-lg transition-all whitespace-nowrap ${
+            isReadyToRefresh
+              ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+              : 'bg-white border-blue-500 text-blue-700'
+          }`}
+        >
+          {isPullRefreshing ? (
+            <RefreshCw size={14} className="animate-spin" />
+          ) : isReadyToRefresh ? (
+            <Check size={14} className="text-emerald-600" />
+          ) : (
+            <ArrowDown size={14} />
+          )}
           <span>
             {isPullRefreshing
-              ? '⚡ Workspace refresh ho raha hai...'
+              ? 'Workspace refresh ho raha hai...'
               : isReadyToRefresh
-                ? '🟢 Chhodein refresh karne ke liye!'
-                : `⬇️ Niche khichein (${pullProgress}%) — Chhodne par cancel`}
+                ? 'Chhodein refresh karne ke liye!'
+                : `Niche khichein (${pullProgress}%) — Chhodne par cancel`}
           </span>
         </div>
       )}
 
       {/* Banner 1: Native APK Upgrade Available (Non-blocking for optional updates) */}
       {!dismissed && !isForceUpgrade && hasNewApk && apkInfo && (
-        <div style={{
-          position: 'fixed',
-          bottom: '16px',
-          left: '16px',
-          right: '16px',
-          maxWidth: '480px',
-          margin: '0 auto',
-          zIndex: 99998,
-          background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)',
-          color: '#ffffff',
-          borderRadius: '12px',
-          padding: '0.75rem 1rem',
-          boxShadow: '0 8px 24px rgba(30, 58, 138, 0.35)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          border: '1px solid rgba(255, 255, 255, 0.2)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Smartphone size={22} style={{ color: '#60a5fa', flexShrink: 0 }} />
-            <div>
-              <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                📲 Naya Android App Update (v{apkInfo.latest_version_code})
+        <div
+          className="fixed inset-x-3 sm:inset-x-4 max-w-[480px] mx-auto z-[99998] flex items-center justify-between gap-3 rounded-xl border border-white/20 px-4 py-3 text-white shadow-xl"
+          style={{
+            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+            background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)'
+          }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Smartphone size={22} className="text-blue-300 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold truncate">
+                Naya Android App Update (v{apkInfo.latest_version_code})
               </div>
-              <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>
+              <div className="text-[11px] opacity-85">
                 Tap karein turant update install karne ke liye.
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+          <div className="flex items-center gap-1.5 shrink-0">
             <a
               href={apkInfo.download_url || 'https://app.supujacreations.com/api/public/android-apk'}
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleDownloadApk}
-              style={{
-                background: '#ffffff',
-                color: '#1e40af',
-                border: 'none',
-                padding: '0.4rem 0.75rem',
-                borderRadius: '6px',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                textDecoration: 'none'
-              }}
+              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-blue-800 no-underline shadow-sm hover:bg-blue-50"
             >
               <Download size={13} />
               Update
             </a>
             <button
+              type="button"
+              aria-label="Dismiss update banner"
               onClick={() => setDismissed(true)}
-              style={{ background: 'transparent', border: 'none', color: '#ffffff', opacity: 0.7, cursor: 'pointer', padding: '4px' }}
+              className="bg-transparent border-0 text-white/75 hover:text-white cursor-pointer p-1"
             >
               <X size={16} />
             </button>
@@ -768,61 +713,38 @@ export default function AppLiveUpdateBanner() {
 
       {/* Banner: Windows Desktop Upgrade Available */}
       {!dismissed && hasNewDesktop && desktopInfo && (
-        <div style={{
-          position: 'fixed',
-          bottom: '16px',
-          left: '16px',
-          right: '16px',
-          maxWidth: '520px',
-          margin: '0 auto',
-          zIndex: 99998,
-          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-          color: '#ffffff',
-          borderRadius: '12px',
-          padding: '0.75rem 1rem',
-          boxShadow: '0 8px 24px rgba(2, 132, 199, 0.35)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          border: '1px solid rgba(255, 255, 255, 0.2)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <span style={{ fontSize: '20px' }}>🪟</span>
-            <div>
-              <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+        <div
+          className="fixed inset-x-3 sm:inset-x-4 max-w-[520px] mx-auto z-[99998] flex items-center justify-between gap-3 rounded-xl border border-white/20 px-4 py-3 text-white shadow-xl"
+          style={{
+            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+            background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
+          }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Monitor size={20} className="text-sky-200 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold truncate">
                 Naya Windows Desktop Update ({desktopInfo.latest_version_name?.startsWith('v') ? desktopInfo.latest_version_name : `v${desktopInfo.latest_version_name}`})
               </div>
-              <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>
+              <div className="text-[11px] opacity-85">
                 Action Center notifications aur performance upgrade ke liye download karein.
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+          <div className="flex items-center gap-1.5 shrink-0">
             <a
               href={desktopInfo.download_url || '/api/public/desktop-installer'}
               download="SPC-Workspace-Setup.exe"
-              style={{
-                background: '#ffffff',
-                color: '#0369a1',
-                border: 'none',
-                padding: '0.4rem 0.75rem',
-                borderRadius: '6px',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                textDecoration: 'none'
-              }}
+              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-sky-800 no-underline shadow-sm hover:bg-sky-50"
             >
               <Download size={13} />
               Setup (.exe)
             </a>
             <button
+              type="button"
+              aria-label="Dismiss desktop update banner"
               onClick={() => setDismissed(true)}
-              style={{ background: 'transparent', border: 'none', color: '#ffffff', opacity: 0.7, cursor: 'pointer', padding: '4px' }}
+              className="bg-transparent border-0 text-white/75 hover:text-white cursor-pointer p-1"
             >
               <X size={16} />
             </button>
@@ -832,62 +754,39 @@ export default function AppLiveUpdateBanner() {
 
       {/* Banner: iOS App Update Available */}
       {!dismissed && hasNewIos && iosInfo && (
-        <div style={{
-          position: 'fixed',
-          bottom: '16px',
-          left: '16px',
-          right: '16px',
-          maxWidth: '480px',
-          margin: '0 auto',
-          zIndex: 99998,
-          background: 'linear-gradient(135deg, #111827 0%, #1f2937 100%)',
-          color: '#ffffff',
-          borderRadius: '12px',
-          padding: '0.75rem 1rem',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          border: '1px solid rgba(255, 255, 255, 0.2)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <span style={{ fontSize: '20px' }}>🍎</span>
-            <div>
-              <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+        <div
+          className="fixed inset-x-3 sm:inset-x-4 max-w-[480px] mx-auto z-[99998] flex items-center justify-between gap-3 rounded-xl border border-white/20 px-4 py-3 text-white shadow-xl"
+          style={{
+            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+            background: 'linear-gradient(135deg, #111827 0%, #1f2937 100%)'
+          }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Smartphone size={20} className="text-slate-300 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold truncate">
                 Naya iOS App Update (v{iosInfo.latest_version_name})
               </div>
-              <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>
+              <div className="text-[11px] opacity-85">
                 Apple App Store par naya update available hai.
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+          <div className="flex items-center gap-1.5 shrink-0">
             <a
               href={iosInfo.download_url || 'https://apps.apple.com'}
               target="_blank"
               rel="noopener noreferrer"
-              style={{
-                background: '#ffffff',
-                color: '#111827',
-                border: 'none',
-                padding: '0.4rem 0.75rem',
-                borderRadius: '6px',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                textDecoration: 'none'
-              }}
+              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-gray-900 no-underline shadow-sm hover:bg-gray-100"
             >
               <Download size={13} />
               App Store
             </a>
             <button
+              type="button"
+              aria-label="Dismiss iOS update banner"
               onClick={() => setDismissed(true)}
-              style={{ background: 'transparent', border: 'none', color: '#ffffff', opacity: 0.7, cursor: 'pointer', padding: '4px' }}
+              className="bg-transparent border-0 text-white/75 hover:text-white cursor-pointer p-1"
             >
               <X size={16} />
             </button>
@@ -897,49 +796,27 @@ export default function AppLiveUpdateBanner() {
 
       {/* Banner 2: Live CRM Web & Policy Hot-Update */}
       {!dismissedWebUpdate && !isForceUpgrade && hasNewVersion && (
-        <div style={{
-          position: 'fixed',
-          top: '12px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 99998,
-          background: 'linear-gradient(135deg, #047857 0%, #059669 100%)',
-          color: '#ffffff',
-          borderRadius: '999px',
-          padding: '0.45rem 1rem',
-          boxShadow: '0 6px 20px rgba(5, 150, 105, 0.35)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.65rem',
-          border: '1px solid rgba(255, 255, 255, 0.25)',
-          animation: 'slideDown 0.3s ease-out'
-        }}>
-          <Sparkles size={15} style={{ color: '#a7f3d0' }} />
-          <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>
-            ✨ Naye Features & Live Update Aaya Hai ({serverVersion || 'vLatest'})!
+        <div
+          className="fixed top-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 max-w-[94vw] sm:max-w-fit z-[99998] flex items-center justify-between sm:justify-center gap-2.5 rounded-full border border-white/25 px-3.5 py-2 text-white shadow-lg"
+          style={{ background: 'linear-gradient(135deg, #047857 0%, #059669 100%)' }}
+        >
+          <Sparkles size={15} className="text-emerald-200 shrink-0" />
+          <span className="text-xs font-semibold truncate">
+            Naye Features &amp; Live Update Aaya Hai ({serverVersion || 'vLatest'})!
           </span>
           <button
+            type="button"
             onClick={handleReload}
-            style={{
-              background: '#ffffff',
-              color: '#065f46',
-              border: 'none',
-              padding: '0.25rem 0.65rem',
-              borderRadius: '999px',
-              fontSize: '0.74rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.3rem'
-            }}
+            className="flex items-center gap-1 rounded-full border-0 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900 cursor-pointer shrink-0 hover:bg-emerald-50"
           >
             <RefreshCw size={12} />
             Refresh Now
           </button>
           <button
+            type="button"
+            aria-label="Dismiss web update notice"
             onClick={() => setDismissedWebUpdate(true)}
-            style={{ background: 'transparent', border: 'none', color: '#ffffff', opacity: 0.75, cursor: 'pointer', padding: '2px', display: 'flex' }}
+            className="bg-transparent border-0 text-white/80 hover:text-white cursor-pointer p-0.5 flex shrink-0"
           >
             <X size={14} />
           </button>

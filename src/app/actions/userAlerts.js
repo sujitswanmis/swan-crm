@@ -3,6 +3,7 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { getEmployeeChecklistDashboard } from './checklist';
 import { buildNotificationUrl } from '@/utils/notificationDeepLink';
+import { requireAuthenticatedUser } from '@/lib/serverAuthGuard';
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,7 +38,10 @@ export async function getUserPendingAlerts({
   userRole = '',
   userDepartment = ''
 } = {}) {
-  const emailClean = (userEmail || '').trim().toLowerCase();
+  const actor = await requireAuthenticatedUser();
+  const emailClean = (actor.isMaster || actor.isAdmin)
+    ? (userEmail || actor.user.email || '').trim().toLowerCase()
+    : (actor.user.email || '').trim().toLowerCase();
   const emptyResult = {
     success: true,
     delegationTasks: [],
@@ -559,12 +563,27 @@ export async function getUserPendingAlerts({
       try {
         const { data: teamRows } = await adminClient
           .from('user_roles')
-          .select('email, reporting_manager_email, primary_hod_email, hod_email')
+          .select('email, emp_name, primary_reporting_person, secondary_reporting_person, hod_person, module_access')
           .eq('tenant_id', effectiveTenantId);
         const matches = new Set();
+        const isMgrValMatch = (val) => {
+          const v = String(val || '').trim().toLowerCase();
+          if (!v) return false;
+          return v === emailClean
+            || (empNameLower && v === empNameLower)
+            || (empNameStripped && (v === empNameStripped || v.startsWith(`${empNameStripped} `) || empNameStripped.startsWith(`${v} `)));
+        };
         for (const tr of teamRows || []) {
-          const mgrMatch = [tr.reporting_manager_email, tr.primary_hod_email, tr.hod_email]
-            .some((v) => String(v || '').trim().toLowerCase() === emailClean);
+          const ma = tr.module_access || {};
+          const mgrMatch = [
+            tr.primary_reporting_person,
+            tr.secondary_reporting_person,
+            tr.hod_person,
+            ma.primary_reporting_person,
+            ma.reporting_manager_email,
+            ma.primary_hod_email,
+            ma.hod_email
+          ].some(isMgrValMatch);
           if (mgrMatch && tr.email) {
             matches.add(String(tr.email).trim().toLowerCase());
           }
@@ -816,9 +835,10 @@ export async function notifyAssignedLead({
   assignedBy = ''
 } = {}) {
   try {
+    const actor = await requireAuthenticatedUser();
     const cleanTarget = String(assignedTo || '').trim();
     if (!cleanTarget) return { success: true, sent: 0, reason: 'Unassigned lead' };
-    let resolvedTenantId = String(tenantId || '').trim();
+    let resolvedTenantId = actor.isMaster ? String(tenantId || '').trim() : actor.tenantId;
     let resolvedCompany = '';
     let resolvedStatus = String(status || '').trim();
     if ((!resolvedTenantId || !resolvedStatus) && leadId) {

@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
+import { requireAdminUser, authErrorResponse } from '@/lib/serverAuthGuard';
 
 // GET /api/plivo/admin/numbers - Fetch rented numbers and wallet credits for a workspace
 export async function GET(req) {
   try {
-    const company = req.nextUrl?.searchParams?.get('company') || '';
-    const tenantId = req.nextUrl?.searchParams?.get('tenant_id') || null;
+    const actor = await requireAdminUser({ allowModuleKeys: ['calladmin'] });
+    const reqCompany = req.nextUrl?.searchParams?.get('company') || '';
+    const reqTenantId = req.nextUrl?.searchParams?.get('tenant_id') || null;
+    const company = actor.isMaster ? reqCompany : (actor.company || '');
+    const tenantId = actor.isMaster ? reqTenantId : actor.tenantId;
 
     const { authId, authToken, isSwan } = await getWorkspaceTelephonyConfig(company, tenantId);
 
@@ -88,7 +92,7 @@ export async function GET(req) {
           const updatedJson = {
             ...ent.config_json,
             phone_numbers: formattedNumbers,
-            last_wallet_credits: credits,
+            last_wallet_credits: creditsUSD,
             wallet_synced_at: new Date().toISOString()
           };
           await adminClient
@@ -110,6 +114,7 @@ export async function GET(req) {
       isSwan
     });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Fetch Plivo numbers error:', error);
     return NextResponse.json({
       success: false,

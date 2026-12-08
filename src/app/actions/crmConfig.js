@@ -2,6 +2,7 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { logAuditAction } from '@/app/actions/audit';
+import { requireAuthenticatedUser, requireAdminUser } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -147,8 +148,11 @@ function getTenantConfigId(company, tenantId = '') {
  */
 export async function getCRMConfig(company = '', tenantId = '') {
   try {
+    const actor = await requireAuthenticatedUser();
+    const scopedCompany = actor.isMaster ? company : (actor.company || '');
+    const scopedTenantId = actor.isMaster ? tenantId : (actor.tenantId || '');
     const adminClient = getAdminClient();
-    const { primaryId, tenantFallbackId } = resolveConfigIds(company, tenantId);
+    const { primaryId, tenantFallbackId } = resolveConfigIds(scopedCompany, scopedTenantId);
     const configId = primaryId;
 
     let data = null;
@@ -244,8 +248,11 @@ export async function getCRMConfig(company = '', tenantId = '') {
  */
 export async function saveCRMConfig(newConfig, company = '', tenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['config_master', 'settings'], requireWrite: true });
+    const scopedCompany = actor.isMaster ? company : (actor.company || '');
+    const scopedTenantId = actor.isMaster ? tenantId : (actor.tenantId || '');
     const adminClient = getAdminClient();
-    const { primaryId, isSwan } = resolveConfigIds(company, tenantId);
+    const { primaryId, isSwan } = resolveConfigIds(scopedCompany, scopedTenantId);
     const configId = primaryId;
     
     // Fetch existing
@@ -278,8 +285,8 @@ export async function saveCRMConfig(newConfig, company = '', tenantId = '') {
       return { success: false, error: error.message };
     }
 
-    // Dual-sync: keep crm_main_config and crm_config_new_swan_group in sync for workspace-level updates
-    if (configId === 'crm_config_new_swan_group' || (!company || company.toLowerCase() === 'all' || isSwan)) {
+    // Dual-sync: keep crm_main_config and crm_config_new_swan_group in sync for workspace-level updates (Master Admin only)
+    if (actor.isMaster && (configId === 'crm_config_new_swan_group' || (!scopedCompany || scopedCompany.toLowerCase() === 'all' || isSwan))) {
       try {
         await adminClient
           .from('global_role_permissions')

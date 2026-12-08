@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -12,6 +13,8 @@ const getAdminClient = () => {
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 
 export async function recordQuantityTransaction(txData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const txRef = `QTY-${Date.now().toString(36).toUpperCase()}`;
 
@@ -30,6 +33,8 @@ export async function recordQuantityTransaction(txData, tenantId = DEFAULT_TENAN
 }
 
 export async function getQuantityTransactions(itemCode, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   let query = adminClient
     .from('quantity_transactions')
@@ -50,6 +55,8 @@ export async function getQuantityTransactions(itemCode, tenantId = DEFAULT_TENAN
 }
 
 export async function reserveInventory(reserveData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('inventory_reservations')

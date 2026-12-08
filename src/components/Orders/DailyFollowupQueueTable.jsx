@@ -786,42 +786,20 @@ export default function DailyFollowupQueueTable({
   };
 
   return (
-    <div style={{ width: '100%' }}>
+    <div className="w-full">
       {/* Top View Toggle: Calling Queue vs Today's Call Log Ledger */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        marginBottom: '1rem'
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.35rem',
-          background: 'var(--bg-surface)',
-          padding: '0.25rem',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light)'
-        }}>
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+        <div className="flex items-center gap-1 bg-surface p-1 rounded-xl border border-line">
           <button
             type="button"
             onClick={() => setViewMode('QUEUE')}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.5rem 1rem',
-              borderRadius: '8px',
-              border: 'none',
               background: viewMode === 'QUEUE' ? 'var(--channel-action-fill)' : 'transparent',
-              color: viewMode === 'QUEUE' ? '#fff' : 'var(--text-secondary)',
-              fontWeight: viewMode === 'QUEUE' ? 700 : 600,
-              fontSize: '0.84rem',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
+              color: viewMode === 'QUEUE' ? '#fff' : 'var(--text-secondary)'
             }}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] cursor-pointer transition tabular-nums ${
+              viewMode === 'QUEUE' ? 'font-bold' : 'font-semibold'
+            }`}
           >
             <Phone size={14} />
             <span>Order Desk Calling ({filteredQueue.length})</span>
@@ -831,61 +809,32 @@ export default function DailyFollowupQueueTable({
             type="button"
             onClick={() => setViewMode('LEDGER')}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.5rem 1rem',
-              borderRadius: '8px',
-              border: 'none',
               background: viewMode === 'LEDGER' ? 'var(--spc-view-success-fill)' : 'transparent',
-              color: viewMode === 'LEDGER' ? '#fff' : 'var(--text-secondary)',
-              fontWeight: viewMode === 'LEDGER' ? 700 : 600,
-              fontSize: '0.84rem',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
+              color: viewMode === 'LEDGER' ? '#fff' : 'var(--text-secondary)'
             }}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] cursor-pointer transition tabular-nums ${
+              viewMode === 'LEDGER' ? 'font-bold' : 'font-semibold'
+            }`}
           >
             <History size={14} />
             <span>{ledgerDatePreset === 'today' ? "Today's Call Log Ledger" : "Call Log Ledger"}{ledgerLoaded ? ` (${todayLedger.length})` : ''}</span>
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <div style={{
-            fontSize: '0.78rem',
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            background: 'var(--bg-surface)',
-            padding: '0.45rem 0.85rem',
-            borderRadius: '8px',
-            border: '1px solid var(--border-light)'
-          }}>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="text-xs text-muted inline-flex items-center gap-1.5 bg-surface px-3.5 py-2 rounded-lg border border-line">
             <User size={13} style={{ color: 'var(--spc-view-info)' }} />
-            <span>Logged in as: <strong style={{ color: 'var(--text-primary)' }}>{userName || 'Admin'}</strong></span>
+            <span>Logged in as: <strong className="text-ink">{userName || 'Admin'}</strong></span>
           </div>
 
           <button
             type="button"
             onClick={() => { if (onRefresh) onRefresh(); if (viewMode === 'LEDGER') void loadLedger(); }}
             disabled={loading || loadingLedger}
-            style={{
-              padding: '0.45rem 0.85rem',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: (loading || loadingLedger) ? 'not-allowed' : 'pointer',
-              fontSize: '0.82rem',
-              fontWeight: 600
-            }}
+            className="px-3.5 py-2 bg-surface border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={13} className={(loading || loadingLedger) ? 'animate-spin' : ''} />
-            Refresh Data
+            <span>Refresh Data</span>
           </button>
         </div>
       </div>
@@ -894,103 +843,67 @@ export default function DailyFollowupQueueTable({
       {viewMode === 'QUEUE' && (
         <>
           {/* KPI Ribbon for Queue */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '0.75rem',
-            marginBottom: '1rem'
-          }}>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--spc-view-info-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--spc-view-info)' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+              <div style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
                 <Phone size={20} />
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>Due Today (IST)</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{kpis.dueToday}</div>
+              <div className="min-w-0">
+                <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">Due Today (IST)</div>
+                <div className="text-xl font-extrabold text-ink tabular-nums">{kpis.dueToday}</div>
               </div>
             </div>
 
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--spc-view-danger-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--spc-view-danger)' }}>
+            <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+              <div style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
                 <Clock size={20} />
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-danger)', fontWeight: 600, textTransform: 'uppercase' }}>Overdue Calls</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--spc-view-danger)' }}>{kpis.overdue}</div>
+              <div className="min-w-0">
+                <div style={{ color: 'var(--spc-view-danger)' }} className="text-[11px] font-semibold uppercase tracking-wide">Overdue Calls</div>
+                <div style={{ color: 'var(--spc-view-danger)' }} className="text-xl font-extrabold tabular-nums">{kpis.overdue}</div>
               </div>
             </div>
 
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--spc-view-success-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--spc-view-success)' }}>
+            <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+              <div style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
                 <CheckCircle2 size={20} />
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-success)', fontWeight: 600, textTransform: 'uppercase' }}>Completed Today</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--spc-view-success)' }}>{kpis.completedToday}</div>
+              <div className="min-w-0">
+                <div style={{ color: 'var(--spc-view-success)' }} className="text-[11px] font-semibold uppercase tracking-wide">Completed Today</div>
+                <div style={{ color: 'var(--spc-view-success)' }} className="text-xl font-extrabold tabular-nums">{kpis.completedToday}</div>
               </div>
             </div>
 
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--spc-view-violet-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--spc-view-violet)' }}>
+            <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+              <div style={{ background: 'var(--spc-view-violet-bg)', color: 'var(--spc-view-violet)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
                 <Building2 size={20} />
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-violet)', fontWeight: 600, textTransform: 'uppercase' }}>Total Network</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{kpis.total}</div>
+              <div className="min-w-0">
+                <div style={{ color: 'var(--spc-view-violet)' }} className="text-[11px] font-semibold uppercase tracking-wide">Total Network</div>
+                <div className="text-xl font-extrabold text-ink tabular-nums">{kpis.total}</div>
               </div>
             </div>
           </div>
 
           {/* Filter and Search Bar */}
-          <div style={{
-            background: 'var(--bg-surface)',
-            padding: '0.85rem 1rem',
-            borderRadius: '10px',
-            marginBottom: '1rem',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.75rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 280px', maxWidth: '380px' }}>
-              <div style={{ position: 'relative', width: '100%' }}>
-                <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+          <div className="bg-surface px-4 py-3.5 rounded-xl mb-4 border border-line flex justify-between items-center flex-wrap gap-3">
+            <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[380px]">
+              <div className="relative w-full">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
                   placeholder="Search by Code, Firm, Phone, District, State..."
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 1.8rem 0.5rem 2.2rem',
-                    background: 'var(--bg-primary)',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: '8px',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.84rem'
-                  }}
+                  className="w-full py-2 pr-8 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
                 />
                 {searchTerm && (
                   <button
                     type="button"
                     onClick={() => setSearchTerm('')}
-                    style={{
-                      position: 'absolute',
-                      right: '8px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-secondary)',
-                      cursor: 'pointer',
-                      padding: '2px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center justify-center"
                     title="Clear search"
+                    aria-label="Clear search"
                   >
                     <X size={14} />
                   </button>

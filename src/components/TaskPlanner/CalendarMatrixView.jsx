@@ -58,47 +58,25 @@ export default function CalendarMatrixView({
   }, [tasks]);
 
   return (
-    <div style={{
-      background: 'var(--bg-surface, #ffffff)',
-      borderRadius: '12px',
-      border: '1px solid var(--border-light, #e2e8f0)',
-      overflow: 'hidden',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
+    <div className="bg-surface rounded-xl border border-line overflow-hidden shadow-xs flex flex-col">
       {/* Calendar Header */}
-      <div style={{
-        padding: '1rem 1.25rem',
-        borderBottom: '1px solid var(--border-light, #e2e8f0)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        background: 'var(--bg-page, #f8fafc)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Calendar size={18} style={{ color: 'var(--task-accent)' }} />
-          <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>
-            Weekly Planning Matrix & Workload Overview
+      <div className="px-4 sm:px-5 py-3.5 border-b border-line flex items-center justify-between flex-wrap gap-3 bg-canvas">
+        <div className="flex items-center gap-2">
+          <Calendar size={18} style={{ color: 'var(--task-accent)' }} className="shrink-0" />
+          <h4 className="m-0 text-base font-semibold text-ink">
+            Weekly Planning Matrix &amp; Workload Overview
           </h4>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
+        <div className="flex items-center gap-2">
+          <span className="text-[13px] text-muted">
             Showing 7 Days (Mon – Sun)
           </span>
         </div>
       </div>
 
       {/* 7-Day Matrix Columns */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(7, minmax(140px, 1fr))',
-        overflowX: 'auto',
-        minHeight: '480px'
-      }}>
+      <div className="grid grid-cols-[repeat(7,minmax(140px,1fr))] overflow-x-auto min-h-[480px]">
         {weekDays.map((day) => {
           const dayTasks = tasksByDate[day.iso] || [];
           const isSelected = day.iso === currentDate;

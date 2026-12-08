@@ -214,111 +214,56 @@ export default function InstantDelegationModal({
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 9999,
-      background: 'rgba(15, 23, 42, 0.6)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backdropFilter: 'blur(4px)',
-      padding: '1rem'
-    }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{
-        background: 'var(--bg-surface, #ffffff)',
-        borderRadius: '16px',
-        boxShadow: '0 20px 50px rgba(0, 0, 0, 0.2)',
-        width: '100%',
-        maxWidth: '620px',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        border: '1px solid var(--border-light, #e2e8f0)'
-      }}>
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="bg-surface border border-line rounded-2xl shadow-2xl w-full max-w-[620px] max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div style={{
-          padding: '1.15rem 1.4rem',
-          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-          color: '#ffffff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: 34, height: 34, borderRadius: '8px',
-              background: 'rgba(255, 255, 255, 0.2)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
-              <Users size={18} color="#ffffff" />
+        <div className="px-5 py-4 bg-gradient-to-br from-sky-600 to-sky-700 text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+              <Users size={18} className="text-white" />
             </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 750, color: '#ffffff' }}>
+            <div className="min-w-0">
+              <h2 className="m-0 text-base font-bold text-white truncate">
                 Assign New Delegation Task
               </h2>
-              <p style={{ margin: 0, fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.85)' }}>
-                Delegate work directly to any colleague with deadlines & checkpoints
+              <p className="m-0 text-xs text-white/85 truncate">
+                Delegate work directly to any colleague with deadlines &amp; checkpoints
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
             disabled={submitting}
-            style={{
-              background: 'rgba(255, 255, 255, 0.15)',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#ffffff',
-              padding: '6px',
-              borderRadius: '8px'
-            }}
+            className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition cursor-pointer disabled:opacity-50 shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.35rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-5 flex flex-col gap-4">
           {errorMsg && (
-            <div style={{
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              fontSize: '0.82rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem'
-            }}>
-              <AlertCircle size={15} />
+            <div className="px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-[13px] flex items-center gap-2">
+              <AlertCircle size={15} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div style={{
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              color: '#16a34a',
-              fontSize: '0.82rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontWeight: 650
-            }}>
-              <Check size={16} />
+            <div className="px-3.5 py-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[13px] font-semibold flex items-center gap-2">
+              <Check size={16} className="shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {/* Colleague Selection */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
+            <label className="block text-[13px] font-bold text-ink mb-1.5">
               Assign To Colleague *
             </label>
             <SearchableEmployeeSelect
@@ -344,15 +289,16 @@ export default function InstantDelegationModal({
               }}
             />
             {form.assigned_to_name && (
-              <p style={{ margin: '0.3rem 0 0 0', fontSize: '0.74rem', color: '#0284c7', fontWeight: 600 }}>
-                ✓ Selected: {form.assigned_to_name} ({form.assigned_to_email}) — {form.assigned_to_department}
+              <p className="mt-1.5 mb-0 text-xs text-sky-600 dark:text-sky-400 font-semibold flex items-center gap-1">
+                <Check size={13} className="shrink-0" />
+                <span>Selected: {form.assigned_to_name} ({form.assigned_to_email}) — {form.assigned_to_department}</span>
               </p>
             )}
           </div>
 
           {/* Task Title */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
+            <label className="block text-[13px] font-bold text-ink mb-1.5">
               Task Title *
             </label>
             <input
@@ -361,62 +307,35 @@ export default function InstantDelegationModal({
               placeholder="e.g. Prepare GST reconciliation & file return"
               value={form.title}
               onChange={e => setForm(prev => ({ ...prev, title: e.target.value }))}
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.8rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                fontSize: '0.86rem',
-                color: 'var(--text-primary, #0f172a)',
-                background: 'var(--bg-surface, #ffffff)',
-                outline: 'none'
-              }}
+              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition"
             />
           </div>
 
           {/* Description */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-              Instructions & Deliverables (SOP)
+            <label className="block text-[13px] font-bold text-ink mb-1.5">
+              Instructions &amp; Deliverables (SOP)
             </label>
             <textarea
               rows={3}
               placeholder="Provide context, required actions, expected outcome..."
               value={form.description}
               onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.8rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                fontSize: '0.84rem',
-                color: 'var(--text-primary, #0f172a)',
-                background: 'var(--bg-surface, #ffffff)',
-                outline: 'none',
-                resize: 'vertical'
-              }}
+              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none resize-y focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition"
             />
           </div>
 
           {/* Priority & Category Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-                <Flag size={13} color="#f59e0b" />
+              <label className="flex items-center gap-1.5 text-[13px] font-bold text-ink mb-1.5">
+                <Flag size={13} className="text-amber-500 shrink-0" />
                 <span>Priority Level *</span>
               </label>
               <select
                 value={form.priority}
                 onChange={e => setForm(prev => ({ ...prev, priority: e.target.value }))}
-                style={{
-                  width: '100%',
-                  padding: '0.58rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  fontSize: '0.84rem',
-                  color: 'var(--text-primary, #0f172a)',
-                  background: 'var(--bg-surface, #ffffff)'
-                }}
+                className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition"
               >
                 {DELEGATION_PRIORITY_ORDER.map(key => {
                   const cfg = DELEGATION_PRIORITY_CONFIG[key];
@@ -428,13 +347,13 @@ export default function InstantDelegationModal({
             </div>
 
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-                <Folder size={13} color="#0284c7" />
+              <label className="flex items-center gap-1.5 text-[13px] font-bold text-ink mb-1.5">
+                <Folder size={13} className="text-sky-600 dark:text-sky-400 shrink-0" />
                 <span>Category</span>
               </label>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.32rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #cbd5e1)', background: 'var(--bg-primary, #f8fafc)' }}>
-                  <Search size={12} color="#64748b" />
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-line bg-canvas focus-within:border-sky-500 transition">
+                  <Search size={12} className="text-muted shrink-0" />
                   <input
                     type="text"
                     placeholder="Search or type custom category..."
@@ -448,7 +367,7 @@ export default function InstantDelegationModal({
                         setForm(prev => ({ ...prev, category: firstMatch }));
                       }
                     }}
-                    style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '0.76rem', color: 'var(--text-primary, #0f172a)' }}
+                    className="border-none outline-none bg-transparent w-full text-xs text-ink"
                   />
                   {canAddCustomCat && (
                     <button
@@ -479,18 +398,7 @@ export default function InstantDelegationModal({
                           setAddingCustomCat(false);
                         }
                       }}
-                      style={{
-                        border: '1px solid #3b82f6',
-                        background: '#eff6ff',
-                        color: '#1d4ed8',
-                        borderRadius: '5px',
-                        padding: '0.15rem 0.45rem',
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                        cursor: addingCustomCat ? 'wait' : 'pointer',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0
-                      }}
+                      className="border border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded px-2 py-0.5 text-[11px] font-bold hover:bg-blue-500/20 transition whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-wait"
                     >
                       {addingCustomCat ? 'Adding...' : '+ Add'}
                     </button>
@@ -499,15 +407,7 @@ export default function InstantDelegationModal({
                 <select
                   value={form.category}
                   onChange={e => setForm(prev => ({ ...prev, category: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    fontSize: '0.84rem',
-                    color: 'var(--text-primary, #0f172a)',
-                    background: 'var(--bg-surface, #ffffff)'
-                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition"
                 >
                   {filteredCategoryGroups.length === 0 ? (
                     <option value={form.category}>Click + Add above to save &quot;{trimmedCategorySearch}&quot;</option>
@@ -524,10 +424,10 @@ export default function InstantDelegationModal({
           </div>
 
           {/* Deadline Date & Time */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-                <Calendar size={13} color="#0284c7" />
+              <label className="flex items-center gap-1.5 text-[13px] font-bold text-ink mb-1.5">
+                <Calendar size={13} className="text-sky-600 dark:text-sky-400 shrink-0" />
                 <span>Due Date (IST) *</span>
               </label>
               <input
@@ -535,72 +435,44 @@ export default function InstantDelegationModal({
                 required
                 value={form.deadlineDate}
                 onChange={e => setForm(prev => ({ ...prev, deadlineDate: e.target.value }))}
-                style={{
-                  width: '100%',
-                  padding: '0.58rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  fontSize: '0.84rem',
-                  color: 'var(--text-primary, #0f172a)',
-                  background: 'var(--bg-surface, #ffffff)'
-                }}
+                className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition"
               />
             </div>
 
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-                <Clock size={13} color="#0284c7" />
+              <label className="flex items-center gap-1.5 text-[13px] font-bold text-ink mb-1.5">
+                <Clock size={13} className="text-sky-600 dark:text-sky-400 shrink-0" />
                 <span>Cutoff Time (IST)</span>
               </label>
               <input
                 type="time"
                 value={form.deadlineTime}
                 onChange={e => setForm(prev => ({ ...prev, deadlineTime: e.target.value }))}
-                style={{
-                  width: '100%',
-                  padding: '0.58rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  fontSize: '0.84rem',
-                  color: 'var(--text-primary, #0f172a)',
-                  background: 'var(--bg-surface, #ffffff)'
-                }}
+                className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition"
               />
             </div>
           </div>
 
           {/* Subtasks / Milestones */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
-              <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[13px] font-bold text-ink tabular-nums">
                 Checkpoints / Steps ({form.subtasks.length})
               </label>
               <button
                 type="button"
                 onClick={handleAddSubtask}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  padding: '0.3rem 0.6rem',
-                  borderRadius: '6px',
-                  background: '#f1f5f9',
-                  border: '1px solid #cbd5e1',
-                  color: '#0284c7',
-                  fontSize: '0.76rem',
-                  fontWeight: 650,
-                  cursor: 'pointer'
-                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-canvas border border-line text-sky-600 dark:text-sky-400 text-xs font-semibold hover:border-sky-500/50 transition cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add Step</span>
               </button>
             </div>
             {form.subtasks.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <div className="flex flex-col gap-2">
                 {form.subtasks.map((st, idx) => (
-                  <div key={st.id || idx} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', width: '18px' }}>
+                  <div key={st.id || idx} className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-muted w-5 shrink-0 tabular-nums">
                       {idx + 1}.
                     </span>
                     <input
@@ -608,18 +480,13 @@ export default function InstantDelegationModal({
                       placeholder={`Step ${idx + 1}...`}
                       value={st.title}
                       onChange={e => handleSubtaskChange(idx, e.target.value)}
-                      style={{
-                        flex: 1,
-                        padding: '0.45rem 0.7rem',
-                        borderRadius: '6px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.82rem'
-                      }}
+                      className="flex-1 px-2.5 py-1.5 rounded-md border border-line bg-canvas text-ink text-[13px] outline-none focus:border-sky-500 transition"
                     />
                     <button
                       type="button"
+                      aria-label={`Remove step ${idx + 1}`}
                       onClick={() => handleRemoveSubtask(idx)}
-                      style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
+                      className="p-1 text-red-500 hover:bg-red-500/10 rounded transition cursor-pointer shrink-0"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -630,49 +497,19 @@ export default function InstantDelegationModal({
           </div>
 
           {/* Footer Submit */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: '0.65rem',
-            paddingTop: '0.75rem',
-            borderTop: '1px solid var(--border-light, #e2e8f0)',
-            marginTop: '0.5rem'
-          }}>
+          <div className="flex items-center justify-end gap-2.5 pt-3.5 mt-1 border-t border-line shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                background: 'none',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--text-secondary, #64748b)',
-                fontWeight: 650,
-                fontSize: '0.84rem',
-                cursor: 'pointer'
-              }}
+              className="px-4 py-2 rounded-lg border border-line bg-transparent text-muted hover:text-ink text-[13px] font-semibold transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.55rem 1.35rem',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                color: '#ffffff',
-                fontWeight: 700,
-                fontSize: '0.84rem',
-                border: 'none',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                boxShadow: '0 2px 8px rgba(2, 132, 199, 0.3)'
-              }}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-gradient-to-br from-sky-600 to-sky-700 hover:from-sky-500 hover:to-sky-600 text-white text-[13px] font-bold shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {submitting ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
               <span>{submitting ? 'Assigning...' : 'Assign Task Now'}</span>

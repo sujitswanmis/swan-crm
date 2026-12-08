@@ -657,42 +657,19 @@ export default function GlobalQuickAiCommand({
         ref={triggerBtnRef}
         type="button"
         onClick={togglePopover}
-        className="header-icon-btn"
+        className="header-icon-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer relative transition shadow-xs"
         data-open={isOpen ? 'true' : undefined}
         style={{
-          width: '36px',
-          height: '36px',
-          borderRadius: '10px',
           border: isListening ? '1px solid #ef4444' : '1px solid var(--border-light)',
           backgroundColor: isListening ? '#ef4444' : (isOpen ? 'var(--nav-active-bg)' : 'var(--bg-surface)'),
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          color: isListening ? '#ffffff' : (isOpen ? 'var(--accent-color)' : 'var(--text-primary)'),
-          transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-          boxShadow: 'var(--shadow-xs)',
-          position: 'relative'
+          color: isListening ? '#ffffff' : (isOpen ? 'var(--accent-color)' : 'var(--text-primary)')
         }}
         title="Quick AI Voice Command & Summary (Alt + A)"
       >
         {isListening ? <MicOff size={17} /> : <Mic size={17} />}
         <span
-          style={{
-            position: 'absolute',
-            top: '-3px',
-            right: '-3px',
-            width: '14px',
-            height: '14px',
-            borderRadius: '50%',
-            background: '#8b5cf6',
-            color: '#ffffff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: '2px solid var(--bg-surface)',
-            pointerEvents: 'none'
-          }}
+          style={{ borderColor: 'var(--bg-surface)' }}
+          className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-violet-500 text-white flex items-center justify-center border-2 pointer-events-none"
         >
           <Sparkles size={8} />
         </span>
@@ -701,46 +678,27 @@ export default function GlobalQuickAiCommand({
       {/* Floating Quick AI Popover */}
       {isOpen && (
         <div
-          className="qai-popover"
+          className="qai-popover fixed bg-surface border border-line rounded-2xl shadow-2xl z-[9500] flex flex-col overflow-hidden"
           style={{
-            position: 'fixed',
             top: `${popoverPos.top}px`,
             right: isMobile ? '10px' : `${popoverPos.right}px`,
             left: isMobile ? '10px' : 'auto',
             width: isMobile ? 'auto' : '460px',
             maxWidth: 'calc(100vw - 20px)',
-            maxHeight: `${popoverPos.maxHeight}px`,
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            boxShadow: '0 20px 50px rgba(15, 23, 42, 0.22)',
-            zIndex: 9500,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden'
+            maxHeight: `${popoverPos.maxHeight}px`
           }}
         >
           {/* Header */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.65rem 0.9rem',
-              background: 'var(--bg-primary)',
-              borderBottom: '1px solid var(--border-light)',
-              gap: '0.5rem'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-              <div style={{ width: '26px', height: '26px', borderRadius: '8px', background: '#8b5cf6', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <div className="flex items-center justify-between px-3.5 py-2.5 bg-canvas border-b border-line gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-violet-500 text-white flex items-center justify-center shrink-0">
                 <Bot size={15} />
               </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>
+              <div className="min-w-0">
+                <div className="text-[13px] font-bold text-ink leading-tight">
                   Quick AI Assistant
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[11px] text-muted truncate">
                   {isListening
                     ? (isLiveVoiceMode ? 'Voice ON... bolne ke 2.5s baad auto-send hoga' : 'Recording... pura bol kar Send (➤) dabayein')
                     : 'Assign task ya report puchhein (Alt + A)'}
@@ -748,7 +706,7 @@ export default function GlobalQuickAiCommand({
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -788,7 +746,8 @@ export default function GlobalQuickAiCommand({
               <button
                 type="button"
                 onClick={closePopover}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.15rem', display: 'flex' }}
+                aria-label="Close quick AI assistant"
+                className="p-1 text-muted hover:text-ink cursor-pointer flex items-center rounded"
                 title="Close (Esc)"
               >
                 <X size={16} />
@@ -798,43 +757,40 @@ export default function GlobalQuickAiCommand({
 
           {/* Live Call Safety Notice */}
           {callPausedMic && (
-            <div style={{ padding: '0.4rem 0.85rem', background: 'rgba(245, 158, 11, 0.12)', borderBottom: '1px solid rgba(245, 158, 11, 0.25)', fontSize: '0.73rem', color: '#b45309', fontWeight: 600 }}>
-              📞 Live call active — mic paused to protect your call. Type below.
+            <div className="px-3.5 py-1.5 bg-amber-500/15 border-b border-amber-500/30 text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center gap-1.5">
+              <PhoneCall size={13} className="shrink-0" />
+              <span>Live call active — mic paused to protect your call. Type below.</span>
             </div>
           )}
 
           {/* Quick Chips (Assign Task / Add Planner / Call / Page Summary) */}
-          <div style={{ display: 'flex', gap: '0.4rem', padding: '0.55rem 0.8rem', borderBottom: '1px solid var(--border-light)', overflowX: 'auto', flexShrink: 0 }}>
+          <div className="flex gap-1.5 px-3 py-2 border-b border-line overflow-x-auto shrink-0">
             <button
               type="button"
               onClick={() => applyQuickPrefix('Assign delegation task to ')}
-              className="qai-mini-btn"
-              style={{ flexShrink: 0, padding: '0.3rem 0.6rem', fontSize: '0.74rem', color: 'var(--text-primary)' }}
+              className="qai-mini-btn shrink-0 px-2.5 py-1 text-xs text-ink"
             >
-              ➕ Assign Task
+              Assign Task
             </button>
             <button
               type="button"
               onClick={() => applyQuickPrefix('Add to my task planner: ')}
-              className="qai-mini-btn"
-              style={{ flexShrink: 0, padding: '0.3rem 0.6rem', fontSize: '0.74rem', color: 'var(--text-primary)' }}
+              className="qai-mini-btn shrink-0 px-2.5 py-1 text-xs text-ink"
             >
-              📅 Add Planner
+              Add Planner
             </button>
             <button
               type="button"
               onClick={() => applyQuickPrefix('Call ')}
-              className="qai-mini-btn"
-              style={{ flexShrink: 0, padding: '0.3rem 0.6rem', fontSize: '0.74rem', color: '#059669', borderColor: 'rgba(16, 185, 129, 0.35)', background: 'rgba(16, 185, 129, 0.08)' }}
+              className="qai-mini-btn shrink-0 px-2.5 py-1 text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/35 bg-emerald-500/10"
             >
-              📞 Call
+              Call
             </button>
             <button
               type="button"
               disabled={isLoading}
               onClick={() => submitCommand(pageChip.prompt)}
-              className="qai-mini-btn"
-              style={{ flexShrink: 0, padding: '0.3rem 0.6rem', fontSize: '0.74rem', color: 'var(--accent-color)', borderColor: 'rgba(37, 99, 235, 0.3)', background: 'rgba(37, 99, 235, 0.06)' }}
+              className="qai-mini-btn shrink-0 px-2.5 py-1 text-xs text-accent border-blue-500/30 bg-blue-500/10"
             >
               {pageChip.label}
             </button>

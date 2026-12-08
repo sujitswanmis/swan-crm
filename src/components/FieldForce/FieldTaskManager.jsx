@@ -1333,30 +1333,24 @@ export default function FieldTaskManager({
   );
 
   return (
-    <div data-spc-module-theme style={{ padding: '1.25rem', background: 'var(--bg-canvas, #f8fafc)', color: 'var(--text-primary, #0f172a)', minHeight: 'calc(100vh - 120px)' }}>
+    <div data-spc-module-theme className="p-4 sm:p-5 bg-canvas text-ink min-h-[calc(100vh-120px)]">
       {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-        <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--spc-view-text)' }}>
-            <Calendar size={22} style={{ color: 'var(--accent-color, #2563eb)' }} />
-            Field Task Manager &amp; Visit Tracking
+      <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+        <div className="min-w-0">
+          <h2 style={{ color: 'var(--spc-view-text)' }} className="text-xl font-bold m-0 flex items-center gap-2">
+            <Calendar size={22} className="text-accent shrink-0" />
+            <span>Field Task Manager &amp; Visit Tracking</span>
           </h2>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.83rem', color: 'var(--spc-view-muted)' }}>
+          <p style={{ color: 'var(--spc-view-muted)' }} className="mt-1 mb-0 text-[13px]">
             Track every assigned visit task, inspect multiple tasks per lead/party, and edit/reassign active tasks.
           </p>
         </div>
         {!isCreating && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="flex items-center gap-2 flex-wrap">
             {/* View Mode Toggle: Table | Tiles */}
             <div
-              style={{
-                display: 'inline-flex',
-                background: 'var(--spc-view-raised)',
-                border: '1px solid var(--spc-view-border)',
-                borderRadius: 6,
-                padding: 2,
-                gap: 2,
-              }}
+              style={{ background: 'var(--spc-view-raised)', borderColor: 'var(--spc-view-border)' }}
+              className="inline-flex border rounded-md p-0.5 gap-0.5"
               title="Switch layout between Table view and Tiles view"
             >
               {[
@@ -1370,22 +1364,14 @@ export default function FieldTaskManager({
                     type="button"
                     onClick={() => handleToggleLayout(id)}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      padding: '0.38rem 0.65rem',
-                      borderRadius: 4,
-                      border: 'none',
                       background: active ? 'var(--spc-view-surface)' : 'transparent',
-                      color: active ? 'var(--spc-view-text)' : 'var(--spc-view-muted)',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      boxShadow: active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-                      transition: 'all 0.12s ease',
+                      color: active ? 'var(--spc-view-text)' : 'var(--spc-view-muted)'
                     }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-bold cursor-pointer transition ${
+                      active ? 'shadow-xs' : ''
+                    }`}
                   >
-                    <Icon size={13} color={active ? '#2563eb' : '#64748b'} />
+                    <Icon size={13} className={active ? 'text-blue-600' : 'text-muted'} />
                     <span>{label}</span>
                   </button>
                 );
@@ -1398,23 +1384,14 @@ export default function FieldTaskManager({
               onClick={handleExportExcel}
               disabled={exportingExcel || filteredTasks.length === 0}
               style={{
-                padding: '0.48rem 0.85rem',
                 background: 'var(--spc-view-surface)',
                 color: 'var(--spc-view-success)',
-                border: '1px solid var(--spc-view-success-border)',
-                borderRadius: '6px',
-                cursor: exportingExcel || filteredTasks.length === 0 ? 'not-allowed' : 'pointer',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                opacity: filteredTasks.length === 0 ? 0.6 : 1,
-                boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
+                borderColor: 'var(--spc-view-success-border)'
               }}
+              className="px-3.5 py-2 border rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 shadow-xs transition disabled:opacity-60 disabled:cursor-not-allowed"
               title={`Export ${filteredTasks.length} filtered field tasks to Excel (.xlsx)`}
             >
-              <FileSpreadsheet size={14} color="#15803d" />
+              <FileSpreadsheet size={14} className="text-emerald-600 dark:text-emerald-400" />
               <span>{exportingExcel ? 'Exporting...' : 'Export Excel'}</span>
             </button>
 
@@ -1423,41 +1400,22 @@ export default function FieldTaskManager({
               onClick={() => fetchTasks({ forceFull: true, includeMeta: true })}
               disabled={loading || syncing}
               style={{
-                padding: '0.48rem 0.85rem',
                 background: 'var(--spc-view-surface)',
                 color: 'var(--spc-view-text)',
-                border: '1px solid var(--spc-view-border)',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
+                borderColor: 'var(--spc-view-border)'
               }}
+              className="px-3.5 py-2 border rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 transition"
             >
-              <RefreshCw size={14} style={(loading || syncing) ? { animation: 'spin 1s linear infinite' } : undefined} />
-              Refresh
+              <RefreshCw size={14} className={(loading || syncing) ? 'animate-spin' : ''} />
+              <span>Refresh</span>
             </button>
             <button
               type="button"
               onClick={() => setIsCreating(true)}
-              style={{
-                padding: '0.5rem 1rem',
-                background: 'var(--accent-color, #2563eb)',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.85rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                boxShadow: '0 1px 3px rgba(37,99,235,0.2)',
-              }}
+              style={{ background: 'var(--accent-color, #2563eb)' }}
+              className="px-4 py-2 text-white rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 shadow-xs hover:opacity-95 transition"
             >
-              <Plus size={16} /> Create Task
+              <Plus size={16} /> <span>Create Task</span>
             </button>
           </div>
         )}

@@ -24,49 +24,49 @@ const OPERATIONS_TABS = [
   {
     id: 'frequency_rules',
     label: 'Order Frequency Master',
-    icon: '⚙️',
+    Icon: Settings,
     title: 'Order Frequency Master (Party-wise Rules)',
     subtitle: 'Party Master ke har distributor aur dealer ki repeat order frequency set karein (Daily, Weekly, Monthly, etc.)'
   },
   {
     id: 'order_followup',
     label: 'Order Desk Calling',
-    icon: '📞',
+    Icon: Phone,
     title: 'Order Desk Calling (Scheduled Partner Follow-up)',
     subtitle: 'Aaj due hone wale sabhi channel partners ki list — 1-click dial karein aur order punch karein'
   },
   {
     id: 'order_pipeline',
     label: 'Order to Delivery Pipeline',
-    icon: '🚚',
+    Icon: Truck,
     title: 'Order to Delivery Pipeline (End-to-End Tracking)',
     subtitle: 'Order Punch ➔ Confirmed ➔ Allocation ➔ Dispatched (LR & Bilty) ➔ Delivered (POD)'
   },
   {
     id: 'order_feedback',
     label: 'Post-Order Feedback',
-    icon: '⭐',
+    Icon: Star,
     title: 'Post-Delivery Satisfaction Feedback',
     subtitle: 'Delivery complete hone par partner ka 5-star review aur shortage/damage inspection'
   },
   {
     id: 'monthly_feedback',
     label: 'Monthly Health Checks',
-    icon: '📅',
+    Icon: Calendar,
     title: 'Monthly Partner Health Checks',
     subtitle: 'Inactivity tracking (>45 days dormancy alert) aur 5-dimension relationship audit'
   },
   {
     id: 'complaints',
     label: 'Complaint Management',
-    icon: '⚠️',
+    Icon: AlertTriangle,
     title: 'Complaint Management & SLA Tracking',
     subtitle: 'Plant QA, Logistics aur Accounts grievances ka resolution & verified closure'
   },
   {
     id: 'end_customers',
     label: 'End Customer Master',
-    icon: '🚜',
+    Icon: Package,
     title: 'End Customer Master Directory',
     subtitle: 'Retail machine owners, linked channel dealers, live warranty tracking & complaint history'
   }
@@ -241,10 +241,12 @@ export default function ChannelOperationsModule({
   }, [activeTab]);
 
   const useDashboardTheme = ['order_followup', 'order_pipeline', 'complaints'].includes(activeTab);
+  const CurrentTabIcon = currentTabMeta.Icon || Settings;
 
   return (
     <div
       data-spc-module-theme={useDashboardTheme || undefined}
+      className="w-full min-h-full min-w-0 px-2 pt-2 pb-6 text-ink"
       style={{
         ...(useDashboardTheme && {
           '--channel-action-fill': 'color-mix(in srgb, var(--accent-color) 33%, #1a1816)',
@@ -254,84 +256,58 @@ export default function ChannelOperationsModule({
           '--spc-view-danger': 'color-mix(in srgb, #dc2626 27%, var(--spc-view-text))',
           '--spc-view-violet': 'color-mix(in srgb, #7c3aed 27%, var(--spc-view-text))'
         }),
-        padding: '0.5rem 0.5rem 1.5rem',
-        color: 'var(--text-primary)',
-        background: useDashboardTheme ? 'var(--spc-view-canvas)' : 'var(--bg-primary)',
-        minHeight: '100%',
-        width: '100%'
+        background: useDashboardTheme ? 'var(--spc-view-canvas)' : 'var(--bg-primary)'
       }}
     >
       {/* Top Module Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: '12px',
-              background: 'var(--spc-view-info-bg, linear-gradient(135deg, rgba(37,99,235,0.2) 0%, rgba(59,130,246,0.3) 100%))',
-              border: '1px solid var(--spc-view-info-border, rgba(59,130,246,0.4))',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '1.4rem'
-            }}>
-              {currentTabMeta.icon}
-            </div>
-            <div>
-              <h1 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                {currentTabMeta.title}
-              </h1>
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                {currentTabMeta.subtitle}
-              </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+            style={{
+              background: 'var(--spc-view-info-bg, rgba(37, 99, 235, 0.14))',
+              border: '1px solid var(--spc-view-info-border, rgba(59, 130, 246, 0.35))',
+              color: 'var(--spc-view-info, var(--accent-color))'
+            }}
+          >
+            <CurrentTabIcon size={20} strokeWidth={1.8} />
+          </div>
+          <div className="min-w-0">
+            <h1 className="m-0 text-lg sm:text-2xl font-extrabold text-ink leading-tight">
+              {currentTabMeta.title}
+            </h1>
+            <div className="text-xs sm:text-sm text-muted mt-0.5">
+              {currentTabMeta.subtitle}
             </div>
           </div>
         </div>
 
         {activeTab === 'monthly_feedback' ? (
-          <div ref={setMonthlyHeaderTarget} style={{ marginInlineStart: 'auto', maxWidth: '100%', minWidth: 0 }} />
+          <div ref={setMonthlyHeaderTarget} className="ml-auto max-w-full min-w-0" />
         ) : (
           <button
+            type="button"
             onClick={loadOperationsData}
             disabled={loading}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.55rem 1rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontWeight: 600,
-              fontSize: '0.84rem',
-              cursor: loading ? 'not-allowed' : 'pointer'
-            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-line bg-surface text-ink text-xs sm:text-sm font-semibold shadow-xs transition-colors hover:border-accent ${
+              loading ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+            }`}
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            {loading ? 'Refreshing...' : 'Refresh'}
+            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
           </button>
         )}
       </div>
 
       {/* Main Subpage Switcher Navigation Bar */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.5rem',
-        padding: '0.45rem',
-        background: 'var(--bg-surface)',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light)',
-        marginBottom: '1rem',
-        overflowX: 'auto',
-        scrollbarWidth: 'thin',
-        minHeight: '52px',
-        boxSizing: 'border-box'
-      }}>
+      <div
+        role="tablist"
+        aria-label="Channel operations modules"
+        className="mobile-scroll-row flex items-center gap-1.5 p-1.5 bg-surface rounded-xl border border-line mb-4 overflow-x-auto min-h-[52px]"
+      >
         {visibleTabs.map(tab => {
           const isActive = activeTab === tab.id;
+          const TabIcon = tab.Icon || Settings;
           let badgeCount = 0;
           if (tab.id === 'order_followup') badgeCount = queueDueTodayCount;
           if (tab.id === 'order_pipeline') badgeCount = activePipelineCount;
@@ -340,39 +316,29 @@ export default function ChannelOperationsModule({
           return (
             <button
               key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => switchTab(tab.id)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.6rem 1.1rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: isActive ? 'var(--channel-action-fill, linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%))' : 'transparent',
-                color: isActive ? '#fff' : 'var(--text-secondary)',
-                fontWeight: isActive ? 700 : 600,
-                fontSize: '0.84rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                height: '38px',
-                lineHeight: 1
-              }}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border-0 text-xs sm:text-[13px] whitespace-nowrap shrink-0 h-9.5 cursor-pointer transition-all ${
+                isActive
+                  ? 'text-white font-bold shadow-xs'
+                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface-subtle font-semibold'
+              }`}
+              style={isActive ? { background: 'var(--channel-action-fill, var(--accent-color))' } : undefined}
             >
-              <span>{tab.icon}</span>
+              <TabIcon size={14} strokeWidth={1.9} />
               <span>{tab.label}</span>
               {badgeCount > 0 && (
-                <span style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 800,
-                  padding: '0.1rem 0.45rem',
-                  borderRadius: '10px',
-                  background: isActive
-                    ? (useDashboardTheme ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.25)')
-                    : 'var(--spc-view-info-bg, rgba(59,130,246,0.15))',
-                  color: isActive ? '#fff' : 'var(--spc-view-info, #60a5fa)'
-                }}>
+                <span
+                  className="text-[11px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-full leading-none"
+                  style={{
+                    background: isActive
+                      ? 'rgba(255, 255, 255, 0.22)'
+                      : 'var(--spc-view-info-bg, rgba(59, 130, 246, 0.14))',
+                    color: isActive ? '#ffffff' : 'var(--spc-view-info, var(--accent-color))'
+                  }}
+                >
                   {badgeCount}
                 </span>
               )}
@@ -383,12 +349,12 @@ export default function ChannelOperationsModule({
 
       {/* Access Denied Card if current tab is not allowed */}
       {!visibleTabs.some(vt => vt.id === activeTab) && (
-        <div style={{ textAlign: 'center', padding: '3.5rem 1.5rem', background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', margin: '2rem 0' }}>
-          <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem' }}>
+        <div className="text-center px-6 py-14 bg-surface rounded-xl border border-line my-6 shadow-sm">
+          <div className="w-14 h-14 rounded-full bg-red-500/15 text-red-500 flex items-center justify-center mx-auto mb-5">
             <Shield size={28} />
           </div>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Access Restricted</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', maxWidth: '420px', margin: '0 auto' }}>
+          <h3 className="text-lg font-bold mb-2 mt-0 text-ink">Access Restricted</h3>
+          <p className="text-muted text-sm max-w-[420px] mx-auto my-0">
             You do not have permission to view this section of Channel Operations. Please contact your administrator.
           </p>
         </div>

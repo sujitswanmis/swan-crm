@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { 
-  X, Bell, MonitorSmartphone, Play, Check, ShieldCheck
+  X, Bell, MonitorSmartphone, Play, Check, ShieldCheck, ArrowRight, Lock
 } from 'lucide-react';
 
 export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
@@ -175,57 +175,27 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.65)',
-      backdropFilter: 'blur(5px)',
-      zIndex: 100000,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1rem'
-    }}>
-      <div style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderRadius: '16px',
-        border: '1px solid var(--border-light)',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)',
-        width: '100%',
-        maxWidth: '540px',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        animation: 'fadeIn 0.15s ease-out'
-      }}>
+    <div
+      className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-3 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Screen Alert Preferences"
+        className="w-full max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+      >
         {/* Modal Header */}
-        <div style={{
-          padding: '1.1rem 1.4rem',
-          borderBottom: '1px solid var(--border-light)',
-          backgroundColor: 'var(--bg-primary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(59, 130, 246, 0.15)',
-              color: '#3b82f6',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
+        <div className="px-4 sm:px-5 py-4 border-b border-line bg-canvas flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0">
               <Bell size={20} />
             </div>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', lineHeight: 1.2 }}>
+            <div className="min-w-0">
+              <div className="font-extrabold text-base text-ink leading-tight">
                 Screen Alert Preferences
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+              <div className="text-xs text-muted mt-0.5">
                 Customize how work alerts pop up on your screen
               </div>
             </div>
@@ -233,34 +203,27 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.3rem', borderRadius: '6px' }}
+            className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1.5 rounded-lg"
             title="Close"
+            aria-label="Close"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div style={{ padding: '1.25rem 1.4rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="p-4 sm:p-5 overflow-y-auto flex flex-col gap-5">
           
           {/* Section 1: Desktop Browser / Native OS Permission */}
-          <div style={{
-            padding: '1rem',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)',
-            backgroundColor: 'var(--bg-primary)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.75rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <MonitorSmartphone size={20} style={{ color: 'var(--accent-color)' }} />
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+          <div className="p-4 rounded-xl border border-line bg-canvas flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <MonitorSmartphone size={20} className="text-accent shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-ink">
                     {isWindowsApp ? 'Windows Desktop App Notifications' : (isIosApp ? 'iOS Native App Notifications' : (isAndroidApp ? 'Android System Notifications' : 'Desktop Browser Notifications'))}
                   </div>
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                  <div className="text-xs text-muted">
                     {isWindowsApp 
                       ? 'Direct Windows 10/11 Action Center & Taskbar toast alerts'
                       : (isIosApp
@@ -269,90 +232,58 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
                           ? 'Status bar & lock screen system alerts even when app is closed'
                           : 'Receive alerts even when CRM tab is minimized or closed (Web / iOS PWA)'))}
                     {pushDevices.total > 0 && (
-                      <div style={{ color: '#10b981', fontWeight: 600, marginTop: '2px' }}>
+                      <div className="text-emerald-500 font-semibold mt-0.5">
                         ✓ {pushDevices.total} active push device(s) linked
                       </div>
                     )}
                     {pushResultMsg && (
-                      <div style={{ color: '#3b82f6', fontWeight: 600, marginTop: '2px' }}>
+                      <div className="text-blue-500 font-semibold mt-0.5">
                         {pushResultMsg}
                       </div>
                     )}
                   </div>
                 </div>
               </div>
-              <span style={{
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                padding: '0.2rem 0.6rem',
-                borderRadius: '6px',
-                backgroundColor: (isWindowsApp || browserPermission === 'granted') ? 'rgba(16, 185, 129, 0.15)' : (browserPermission === 'denied' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(234, 179, 8, 0.18)'),
-                color: (isWindowsApp || browserPermission === 'granted') ? '#10b981' : (browserPermission === 'denied' ? '#ef4444' : '#d97706'),
-                border: `1px solid ${(isWindowsApp || browserPermission === 'granted') ? '#10b981' : (browserPermission === 'denied' ? '#ef4444' : '#d97706')}40`
-              }}>
+              <span
+                className={`text-xs font-bold px-2.5 py-1 rounded-md border shrink-0 ${
+                  (isWindowsApp || browserPermission === 'granted')
+                    ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                    : (browserPermission === 'denied'
+                      ? 'bg-red-500/15 text-red-500 border-red-500/30'
+                      : 'bg-amber-500/15 text-amber-500 border-amber-500/30')
+                }`}
+              >
                 {isWindowsApp ? 'Native Active ✓' : (browserPermission === 'granted' ? 'Enabled ✓' : (browserPermission === 'denied' ? ((isAndroidApp || isIosApp) ? 'Blocked in App Settings ✕' : 'Blocked in Browser ✕') : 'Not Enabled'))}
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px dashed var(--border-light)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-dashed border-line">
               {isWindowsApp || ((isAndroidApp || isIosApp) && browserPermission === 'granted') ? (
                 <button
                   type="button"
                   onClick={handleTestNativeNotification}
-                  style={{
-                    padding: '0.45rem 0.95rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: 'var(--accent-color)',
-                    color: '#ffffff',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer transition-colors"
                 >
-                  <Bell size={14} /> Test {isWindowsApp ? 'Windows Toast' : (isIosApp ? 'iPhone Alert' : 'Android Notification')} 👉
+                  <Bell size={14} /> Test {isWindowsApp ? 'Windows Toast' : (isIosApp ? 'iPhone Alert' : 'Android Notification')} <ArrowRight size={13} />
                 </button>
               ) : (
                 browserPermission !== 'granted' ? (
                   <button
                     type="button"
                     onClick={handleRequestPermission}
-                    style={{
-                      padding: '0.45rem 0.95rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: 'var(--accent-color)',
-                      color: '#ffffff',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem'
-                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer transition-colors"
                   >
-                    <Bell size={14} /> Enable Desktop Notifications 👉
+                    <Bell size={14} /> Enable Desktop Notifications <ArrowRight size={13} />
                   </button>
                 ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <span style={{ fontSize: '0.78rem', color: '#10b981', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-xs text-emerald-500 font-semibold flex items-center gap-1.5">
                       <Check size={15} /> Desktop notification permission is active
                     </span>
                     <button
                       type="button"
                       onClick={handleTestNativeNotification}
-                      style={{
-                        padding: '0.25rem 0.6rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.74rem',
-                        cursor: 'pointer'
-                      }}
+                      className="px-2.5 py-1 rounded-md border border-line bg-surface text-ink text-xs font-medium cursor-pointer hover:border-accent"
                     >
                       Test Alert
                     </button>
@@ -361,8 +292,9 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
               )}
 
               {!isWindowsApp && !isAndroidApp && browserPermission === 'denied' && (
-                <span style={{ fontSize: '0.74rem', color: '#ef4444', lineHeight: 1.3 }}>
-                  Click the 🔒 icon in your browser URL address bar to change to &quot;Allow&quot;.
+                <span className="inline-flex items-center gap-1 text-xs text-red-500 leading-snug">
+                  <Lock size={12} className="shrink-0" />
+                  <span>Click the lock icon in your browser URL bar and allow notifications.</span>
                 </span>
               )}
             </div>
@@ -370,14 +302,14 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
 
           {/* Section 2: Screen Popup Style */}
           <div>
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+            <div className="font-bold text-sm text-ink mb-0.5">
               Screen Popup Alert Style
             </div>
-            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
+            <div className="text-xs text-muted mb-3">
               Choose how you want urgent alerts to appear on your screen:
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div className="flex flex-col gap-2.5">
               {[
                 {
                   id: 'both',
@@ -403,42 +335,33 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
                   <div
                     key={opt.id}
                     onClick={() => setPopupStyle(opt.id)}
-                    style={{
-                      padding: '0.85rem 1rem',
-                      borderRadius: '10px',
-                      border: isSelected ? '2px solid var(--accent-color)' : '1px solid var(--border-light)',
-                      backgroundColor: isSelected ? 'var(--nav-active-bg)' : 'var(--bg-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '0.75rem',
-                      transition: 'all 0.15s'
-                    }}
+                    className={`p-3.5 rounded-xl cursor-pointer flex items-start gap-3 transition-colors ${
+                      isSelected
+                        ? 'border-2 border-accent bg-[var(--nav-active-bg)]'
+                        : 'border border-line bg-canvas hover:border-line-strong'
+                    }`}
                   >
                     <input
                       type="radio"
                       name="popupStyle"
                       checked={isSelected}
                       onChange={() => setPopupStyle(opt.id)}
-                      style={{ marginTop: '0.2rem', accentColor: 'var(--accent-color)', cursor: 'pointer' }}
+                      className="mt-1 accent-[var(--accent-color)] cursor-pointer"
                     />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
-                        <span style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <span className="font-bold text-sm text-ink">
                           {opt.title}
                         </span>
-                        <span style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          padding: '0.12rem 0.45rem',
-                          borderRadius: '4px',
-                          backgroundColor: isSelected ? 'var(--accent-color)' : 'var(--th-bg)',
-                          color: isSelected ? '#ffffff' : 'var(--text-secondary)'
-                        }}>
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded ${
+                            isSelected ? 'bg-accent text-white' : 'bg-surface-subtle text-muted'
+                          }`}
+                        >
                           {opt.badge}
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.35 }}>
+                      <div className="text-xs text-muted leading-snug">
                         {opt.desc}
                       </div>
                     </div>
@@ -449,17 +372,9 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
           </div>
 
           {/* Section 3: Mandatory Delivery Protection Notice */}
-          <div style={{
-            padding: '0.8rem 1rem',
-            borderRadius: '10px',
-            backgroundColor: 'rgba(59, 130, 246, 0.08)',
-            border: '1px solid rgba(59, 130, 246, 0.22)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '0.65rem'
-          }}>
-            <ShieldCheck size={18} style={{ color: 'var(--accent-color)', marginTop: '0.15rem', flexShrink: 0 }} />
-            <div style={{ fontSize: '0.76rem', color: 'var(--text-primary)', lineHeight: 1.45 }}>
+          <div className="px-4 py-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-start gap-2.5">
+            <ShieldCheck size={18} className="text-accent mt-0.5 shrink-0" />
+            <div className="text-xs text-ink leading-relaxed">
               <strong>Mandatory Work Alerts:</strong> Checklist reminders, delegated tasks, and follow-ups are vital for company operations. Screen popups and audio chimes are always active to ensure you never miss a deadline.
             </div>
           </div>
@@ -467,37 +382,18 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
         </div>
 
         {/* Modal Footer */}
-        <div style={{
-          padding: '0.9rem 1.4rem',
-          borderTop: '1px solid var(--border-light)',
-          backgroundColor: 'var(--bg-primary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
+        <div className="px-4 sm:px-5 py-3.5 border-t border-line bg-canvas flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleTestAlert}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem'
-            }}
+            className="px-3.5 py-2 rounded-lg border border-line bg-surface text-ink text-xs font-semibold cursor-pointer flex items-center gap-1.5 hover:border-accent"
           >
-            <Play size={14} style={{ color: 'var(--accent-color)' }} /> Test Screen Alert
+            <Play size={14} className="text-accent" /> Test Screen Alert
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div className="flex items-center gap-2.5 ml-auto">
             {saveSuccess && (
-              <span style={{ fontSize: '0.78rem', color: '#10b981', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <span className="text-xs text-emerald-500 font-bold flex items-center gap-1">
                 <Check size={14} /> Saved!
               </span>
             )}
@@ -507,17 +403,7 @@ export default function UserNotificationPreferencesModal({ isOpen, onClose }) {
                 savePreferences(popupStyle);
                 onClose();
               }}
-              style={{
-                padding: '0.48rem 1.3rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: 'var(--accent-color)',
-                color: '#ffffff',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-              }}
+              className="px-5 py-2 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer shadow-sm transition-colors"
             >
               Save Preferences
             </button>

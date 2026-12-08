@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser } from '@/lib/serverAuthGuard';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (val) => Boolean(val && UUID_REGEX.test(String(val).trim()));
@@ -27,6 +28,7 @@ export async function normalizeLocationText(rawText) {
 
 // 1. COUNTRIES
 export async function getCountriesCentral() {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('location_countries')
@@ -39,6 +41,7 @@ export async function getCountriesCentral() {
 }
 
 export async function createCountryCentral(payload, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const nameNorm = await normalizeLocationText(payload.country_name);
 
@@ -100,6 +103,7 @@ const OFFICIAL_INDIAN_STATES = [
 
 // 2. STATES
 export async function getStatesCentral(countryId = null) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   let query = adminClient
     .from('location_states')
@@ -198,6 +202,7 @@ export async function getStatesCentral(countryId = null) {
 }
 
 export async function createStateCentral(payload, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const shortCode = payload.state_short_name || payload.state_code || (payload.state_name ? payload.state_name.slice(0, 3).toUpperCase() : 'ST');
   const lgdCode = payload.state_lgd_code || payload.official_code || '';
@@ -236,6 +241,7 @@ export async function createStateCentral(payload, userId = null) {
 }
 
 export async function updateStateCentral(id, payload, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
 
   const shortCode = payload.state_short_name || payload.state_code || '';
@@ -348,6 +354,7 @@ const STATE_DISTRICTS_MAP = {
  */
 export async function getLocationMasterHierarchyCentral() {
   try {
+    await requireAuthenticatedUser();
     const adminClient = getAdminClient();
     const { data: states, error: sErr } = await adminClient
       .from('location_states')
@@ -392,6 +399,7 @@ export async function getLocationMasterHierarchyCentral() {
 }
 
 export async function deleteStateCentral(id) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const { error } = await adminClient
     .from('location_states')
@@ -404,6 +412,7 @@ export async function deleteStateCentral(id) {
 
 // 3. DISTRICTS
 export async function getDistrictsCentral(stateId, stateName = null) {
+  await requireAuthenticatedUser();
   if (!stateId && !stateName) return [];
   const adminClient = getAdminClient();
 
@@ -503,6 +512,7 @@ export async function getDistrictsCentral(stateId, stateName = null) {
 }
 
 export async function createDistrictCentral(payload, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const shortCode = payload.district_code || payload.district_short_name || `DIST-${Date.now().toString(36).toUpperCase()}`;
   const lgdCode = payload.district_lgd_code || payload.official_code || payload.lgd_code || '';
@@ -533,6 +543,7 @@ export async function createDistrictCentral(payload, userId = null) {
 }
 
 export async function updateDistrictCentral(id, payload, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
 
   const updatePayload = {};
@@ -622,6 +633,7 @@ export async function updateDistrictCentral(id, payload, userId = null) {
 }
 
 export async function updateSubdistrictCentral(id, payload) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
 
   const updatePayload = {};
@@ -677,6 +689,7 @@ export async function updateSubdistrictCentral(id, payload) {
 }
 
 export async function updateBlockCentral(id, payload) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
 
   // Real columns: id, district_id, code, name, status
@@ -696,6 +709,7 @@ export async function updateBlockCentral(id, payload) {
 }
 
 export async function deleteDistrictCentral(id) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const { error } = await adminClient
     .from('location_districts')
@@ -778,6 +792,7 @@ async function resolveOrCreateDistrictId(adminClient, districtId, districtName, 
 // 4. SUBDISTRICTS (TEHSILS / MANDALS)
 // Real DB columns: id, district_id, code, name, status
 export async function getSubdistrictsCentral(districtId, districtName = null) {
+  await requireAuthenticatedUser();
   if (!districtId && !districtName) return [];
   const adminClient = getAdminClient();
 
@@ -832,6 +847,7 @@ export async function getSubdistrictsCentral(districtId, districtName = null) {
 }
 
 export async function createSubdistrictCentral(payload, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const nameNorm = await normalizeLocationText(payload.subdistrict_name);
   const subCode = payload.subdistrict_code ? payload.subdistrict_code.toUpperCase() : `TEH-${Date.now().toString(36).toUpperCase()}`;
@@ -905,6 +921,7 @@ export async function createSubdistrictCentral(payload, userId = null) {
 // 5. BLOCKS (DEVELOPMENT BLOCKS)
 // Real DB columns: id, district_id, subdistrict_id, code, name, status
 export async function getBlocksCentral(districtId, districtName = null) {
+  await requireAuthenticatedUser();
   if (!districtId && !districtName) return [];
   const adminClient = getAdminClient();
 
@@ -953,6 +970,7 @@ export async function getBlocksCentral(districtId, districtName = null) {
 }
 
 export async function createBlockCentral(payload, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const nameNorm = await normalizeLocationText(payload.block_name);
   const blkCode = payload.block_code ? payload.block_code.toUpperCase() : `BLK-${Date.now().toString(36).toUpperCase()}`;
@@ -1015,6 +1033,7 @@ export async function createBlockCentral(payload, userId = null) {
 
 // 6. SETTLEMENTS (CITIES, TOWNS, VILLAGES)
 export async function getSettlementsCentral(districtId, subdistrictId = null, blockId = null, search = '') {
+  await requireAuthenticatedUser();
   if (!districtId) return [];
   const adminClient = getAdminClient();
   let query = adminClient
@@ -1043,6 +1062,7 @@ export async function getSettlementsCentral(districtId, subdistrictId = null, bl
 
 // 7. POST OFFICES & PIN CODES
 export async function getPostOfficesCentral(pinCode, districtId = null) {
+  await requireAuthenticatedUser();
   if (!pinCode && !districtId) return [];
   const adminClient = getAdminClient();
   let query = adminClient
@@ -1065,6 +1085,7 @@ export async function getPostOfficesCentral(pinCode, districtId = null) {
 
 // 8. LOCATION EXPLORER & SUMMARY STATS
 export async function getLocationExplorer(filters = {}, page = 1, limit = 20) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
 
   const [
@@ -1150,6 +1171,7 @@ export async function getLocationExplorer(filters = {}, page = 1, limit = 20) {
 
 // 9. LOCATION ALIAS RESOLVER & MATCHING
 export async function resolveLocationAliasCentral(rawName, locationType = 'DISTRICT', parentId = null) {
+  await requireAuthenticatedUser();
   if (!rawName) return null;
   const adminClient = getAdminClient();
   const norm = await normalizeLocationText(rawName);
@@ -1184,6 +1206,7 @@ export async function resolveLocationAliasCentral(rawName, locationType = 'DISTR
 
 // 10. LOCATION REQUESTS & APPROVAL WORKFLOW
 export async function submitLocationRequest(reqData, userId = null) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('location_requests')
@@ -1201,6 +1224,7 @@ export async function submitLocationRequest(reqData, userId = null) {
 }
 
 export async function getPendingLocationRequests() {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data } = await adminClient
     .from('location_requests')
@@ -1215,6 +1239,7 @@ export async function getPendingLocationRequests() {
 }
 
 export async function processLocationRequest(requestId, status, matchedLocationId = null, reviewRemarks = '', userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('location_requests')
@@ -1235,6 +1260,7 @@ export async function processLocationRequest(requestId, status, matchedLocationI
 
 // 11. IMPORT STAGING & WIZARD
 export async function createImportBatchCentral(sourceFileName, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   const batchCode = `BATCH-${Date.now().toString(36).toUpperCase()}`;
 
@@ -1254,6 +1280,7 @@ export async function createImportBatchCentral(sourceFileName, userId = null) {
 }
 
 export async function processImportStagingRows(batchId, rows = []) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   let validCount = 0;
   let errorCount = 0;
@@ -1291,6 +1318,7 @@ export async function processImportStagingRows(batchId, rows = []) {
 
 // 12. BULK EXPORT & IMPORT ENHANCEMENTS
 export async function exportAllLocationsCentral() {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'] });
   const adminClient = getAdminClient();
 
   const [{ data: states }, { data: districts }, { data: subdistricts }, { data: blocks }] = await Promise.all([
@@ -1367,6 +1395,7 @@ export async function exportAllLocationsCentral() {
 }
 
 export async function importBulkLocationsCentral(rows = []) {
+  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
   if (!rows || rows.length === 0) {
     return { success: false, error: 'No data rows provided in upload.' };
   }

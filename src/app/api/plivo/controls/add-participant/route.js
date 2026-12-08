@@ -4,14 +4,22 @@ import { createClient } from '@supabase/supabase-js';
 import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import { transferDialToConference } from '@/app/api/plivo/transfer-to-conference';
+import {
+  requireAuthenticatedUser,
+  assertCanControlPlivoRoom,
+  authErrorResponse,
+} from '@/lib/serverAuthGuard';
 
 export async function POST(req) {
   try {
+    const actor = await requireAuthenticatedUser();
     const { roomName, participantNumber } = await req.json();
 
     if (!roomName || !participantNumber) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
     }
+
+    await assertCanControlPlivoRoom(actor, roomName);
 
     const dialNumber = normalizeIndianPhoneNumber(participantNumber);
     if (!dialNumber) {
@@ -81,6 +89,7 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true, callUuid: response.requestUuid });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Add participant error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

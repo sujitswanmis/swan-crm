@@ -8,6 +8,21 @@ import { getTenantSmtpLimitsMap } from '@/app/actions/saasSubscription';
 import { compileEmailTemplateHtml, resolvePublicTrackingOrigin } from '@/utils/emailTemplateCompiler';
 import { PREBUILT_EMAIL_TEMPLATES } from '@/config/crmPreBuiltTemplates';
 import { logAuditAction } from '@/app/actions/audit';
+import {
+  requireAuthenticatedOrTrustedJob,
+  requireAdminUser,
+  assertSameTenantOrMaster,
+} from '@/lib/serverAuthGuard';
+
+function scopeEmailTarget(actor, companyOrTenantId = '') {
+  if (!actor || actor.trustedJob || actor.isMaster) return companyOrTenantId;
+  const req = String(companyOrTenantId || '').trim();
+  if (req) {
+    assertSameTenantOrMaster(actor, req, req);
+    return req;
+  }
+  return actor.tenantId || actor.company || '';
+}
 
 const CONFIG_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'email_campaign_settings.json');
 
@@ -199,7 +214,9 @@ function normalizeSmtpAccounts(rawObj = {}) {
 
 // Helper: Check Tenant SMTP Account Quota from SaaS Settings
 export async function getTenantSmtpQuota(companyOrTenantId = '', isMasterAdmin = false) {
-  if (isMasterAdmin) {
+  const actor = await requireAuthenticatedOrTrustedJob();
+  companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
+  if (isMasterAdmin && (actor.isMaster || actor.trustedJob)) {
     return { limit: 999, is_unlimited: true };
   }
   try {
@@ -249,11 +266,14 @@ export async function getTenantSmtpQuota(companyOrTenantId = '', isMasterAdmin =
 // Get Email Campaign & SMTP Configuration
 export async function getEmailConfig(companyOrTenantId = '', isMasterAdmin = false) {
   try {
+    const actor = await requireAuthenticatedOrTrustedJob();
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
+    const effectiveMaster = Boolean(isMasterAdmin && (actor.isMaster || actor.trustedJob));
     const targetFilePath = getTenantConfigFilePath(companyOrTenantId);
     await ensureConfigFile(targetFilePath);
     
     // Fetch quota for tenant
-    const quota = await getTenantSmtpQuota(companyOrTenantId, isMasterAdmin);
+    const quota = await getTenantSmtpQuota(companyOrTenantId, effectiveMaster);
     const storageKey = getTenantConfigStorageKey(companyOrTenantId);
 
     // First try Supabase system_settings
@@ -354,6 +374,8 @@ export async function getEmailConfig(companyOrTenantId = '', isMasterAdmin = fal
 // Save Full Email Configuration (SMTP, Templates, Automations)
 export async function saveEmailConfig(newConfig, companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const targetFilePath = getTenantConfigFilePath(companyOrTenantId);
     await ensureConfigFile(targetFilePath);
     const supabase = getAdminClient();
@@ -407,7 +429,9 @@ export async function saveEmailConfig(newConfig, companyOrTenantId = '') {
 // Save or Update an SMTP Server Account with Addon Quota Enforcement
 export async function saveSmtpAccount(account, companyOrTenantId = '', isMasterAdmin = false) {
   try {
-    const res = await getEmailConfig(companyOrTenantId, isMasterAdmin);
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
+    const res = await getEmailConfig(companyOrTenantId, isMasterAdmin && actor.isMaster);
     const currentConfig = res.data;
     let accounts = currentConfig.smtp_accounts || [];
 
@@ -459,6 +483,8 @@ export async function saveSmtpAccount(account, companyOrTenantId = '', isMasterA
 // Delete an SMTP Server Account
 export async function deleteSmtpAccount(accountId, companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const res = await getEmailConfig(companyOrTenantId);
     const currentConfig = res.data;
     let accounts = currentConfig.smtp_accounts || [];
@@ -485,6 +511,8 @@ export async function deleteSmtpAccount(accountId, companyOrTenantId = '') {
 // Set Default Primary SMTP Server
 export async function setDefaultSmtpAccount(accountId, companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const res = await getEmailConfig(companyOrTenantId);
     const currentConfig = res.data;
     let accounts = currentConfig.smtp_accounts || [];
@@ -505,6 +533,8 @@ export async function setDefaultSmtpAccount(accountId, companyOrTenantId = '') {
 // Save or Update an Email Template (Tenant Isolated)
 export async function saveEmailTemplate(template, companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const res = await getEmailConfig(companyOrTenantId);
     const currentConfig = res.data;
     const templates = currentConfig.templates || [];
@@ -531,6 +561,8 @@ export async function saveEmailTemplate(template, companyOrTenantId = '') {
 // Delete an Email Template (Tenant Isolated)
 export async function deleteEmailTemplate(templateId, companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const res = await getEmailConfig(companyOrTenantId);
     const currentConfig = res.data;
     currentConfig.templates = (currentConfig.templates || []).filter(t => t.id !== templateId);
@@ -544,6 +576,8 @@ export async function deleteEmailTemplate(templateId, companyOrTenantId = '') {
 // Bulk Delete Email Templates (Tenant Isolated)
 export async function deleteBulkEmailTemplates(templateIds = [], companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     if (!Array.isArray(templateIds) || templateIds.length === 0) {
       return { success: true, count: 0 };
     }
@@ -565,6 +599,8 @@ export async function deleteBulkEmailTemplates(templateIds = [], companyOrTenant
 // Duplicate / Copy an Email Template
 export async function duplicateEmailTemplate(templateId, companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const res = await getEmailConfig(companyOrTenantId);
     const currentConfig = res.data;
     const templates = currentConfig.templates || [];
@@ -604,6 +640,8 @@ export async function duplicateEmailTemplate(templateId, companyOrTenantId = '')
 // Seed / Merge Pre-Built Templates (20 Rich Visual Drag & Drop Designs)
 export async function seedPreBuiltTemplates(companyOrTenantId = '', replaceExisting = true) {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const res = await getEmailConfig(companyOrTenantId);
     const currentConfig = res.data;
     const existingTemplates = currentConfig.templates || [];
@@ -650,6 +688,8 @@ export async function seedPreBuiltTemplates(companyOrTenantId = '', replaceExist
 // Save or Update an Email Automation Rule
 export async function saveEmailAutomation(automation, companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const res = await getEmailConfig(companyOrTenantId);
     const currentConfig = res.data;
     const automations = currentConfig.automations || [];
@@ -676,6 +716,8 @@ export async function saveEmailAutomation(automation, companyOrTenantId = '') {
 // Delete an Email Automation Rule
 export async function deleteEmailAutomation(automationId, companyOrTenantId = '') {
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     const res = await getEmailConfig(companyOrTenantId);
     const currentConfig = res.data;
     currentConfig.automations = (currentConfig.automations || []).filter(a => a.id !== automationId);
@@ -784,6 +826,7 @@ async function resolveSmtpForWorkspace({ customSmtp = null, smtpAccountId = null
 // Trigger Stage Automation for Email on Lead Stage Change
 export async function triggerEmailAutomationForStage(leadId, newStage) {
   try {
+    await requireAuthenticatedOrTrustedJob();
     if (!leadId || !newStage) return { success: false, message: 'Missing leadId or newStage' };
     const supabase = getAdminClient();
     const { data: lead, error: leadErr } = await supabase.from('leads').select('*').eq('id', leadId).maybeSingle();
@@ -881,6 +924,10 @@ export async function triggerEmailAutomationForModule({
   recipientName = 'Partner'
 }) {
   try {
+    const actor = await requireAuthenticatedOrTrustedJob();
+    if (!actor.trustedJob && !actor.isMaster) {
+      company = actor.company || company;
+    }
     const mod = String(moduleId || '').trim().toLowerCase();
     const targetStage = String(stageName || '').trim();
     if (!mod || !targetStage) return { success: false, message: 'Missing moduleId or stageName' };
@@ -1080,6 +1127,8 @@ export async function dispatchEmailTemplateDirect({
   logMeta = {}
 }) {
   try {
+    const actor = await requireAuthenticatedOrTrustedJob();
+    companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
     if (!recipientEmail || !String(recipientEmail).includes('@')) {
       return { success: false, error: 'Please provide a valid recipient email address.' };
     }
@@ -1258,6 +1307,8 @@ export async function sendTestEmail(
   templateOverrides = null,
   companyOrTenantId = ''
 ) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['email_config', 'settings'], requireWrite: true });
+  companyOrTenantId = scopeEmailTarget(actor, companyOrTenantId);
   return await dispatchEmailTemplateDirect({
     recipientEmail,
     customSmtp,

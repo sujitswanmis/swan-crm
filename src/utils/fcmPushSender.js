@@ -927,17 +927,23 @@ export async function claimNotificationEventKey(eventKey, { module = 'system', u
     const admin = getAdminClient();
     if (admin) {
       const nowIso = new Date().toISOString();
-      const { error } = await admin
+      const { data: insertedRows, error } = await admin
         .from('notification_dispatch_logs')
-        .insert({
-          event_key: cleanKey,
-          module,
-          user_id: UUID_REGEX.test(String(userId || '')) ? String(userId) : null,
-          title: String(title || '').slice(0, 200),
-          dispatched_at: nowIso
-        });
-      if (!error) return true;
-      if (error.code === '23505') {
+        .upsert(
+          {
+            event_key: cleanKey,
+            module,
+            user_id: UUID_REGEX.test(String(userId || '')) ? String(userId) : null,
+            title: String(title || '').slice(0, 200),
+            dispatched_at: nowIso
+          },
+          { onConflict: 'event_key', ignoreDuplicates: true }
+        )
+        .select('event_key');
+      if (!error && Array.isArray(insertedRows) && insertedRows.length > 0) {
+        return true;
+      }
+      if (!error || error.code === '23505') {
         const { data: existing } = await admin
           .from('notification_dispatch_logs')
           .select('sent_count, failed_count, dispatched_at')

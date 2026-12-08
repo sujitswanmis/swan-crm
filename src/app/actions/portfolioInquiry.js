@@ -1,6 +1,8 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
+import { checkRateLimit } from '@/lib/serverAuthGuard';
 
 const adminClient = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -9,17 +11,41 @@ const adminClient = createClient(
 
 export async function submitPortfolioInquiry(formData) {
   try {
-    const { name, email, phone, company, service, message } = formData;
+    let clientIp = 'unknown';
+    try {
+      const h = await headers();
+      const fwd = h.get('x-forwarded-for');
+      clientIp = (fwd ? fwd.split(',')[0]?.trim() : h.get('x-real-ip')?.trim()) || 'unknown';
+    } catch {}
+
+    const rate = checkRateLimit(`portfolio_inquiry:${clientIp}`, {
+      maxRequests: 5,
+      windowMs: 15 * 60_000,
+    });
+    if (!rate.allowed) {
+      return {
+        success: false,
+        error: 'Too many inquiries submitted. Please wait a few minutes before trying again.',
+      };
+    }
+
+    const safeInput = formData && typeof formData === 'object' ? formData : {};
+    const name = String(safeInput.name || '').trim().slice(0, 120);
+    const phone = String(safeInput.phone || '').trim().slice(0, 30);
+    const email = String(safeInput.email || '').trim().slice(0, 150);
+    const company = String(safeInput.company || '').trim().slice(0, 150);
+    const service = String(safeInput.service || '').trim().slice(0, 150);
+    const message = String(safeInput.message || '').trim().slice(0, 2000);
 
     if (!name || !phone) {
       return { success: false, error: 'Name and Phone / WhatsApp number are required.' };
     }
 
     const payload = {
-      name: name.trim(),
-      phone: phone.trim(),
-      email: (email || '').trim(),
-      company: (company || 'Direct Client Inquiry').trim(),
+      name,
+      phone,
+      email,
+      company: company || 'Direct Client Inquiry',
       service_required: service || 'General Automation Inquiry',
       notes: `[Website Inquiry via supujacreations.com]\nService: ${service || 'Not specified'}\nMessage: ${message || 'No additional details'}\nSubmitted At: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`,
       status: 'NEW',

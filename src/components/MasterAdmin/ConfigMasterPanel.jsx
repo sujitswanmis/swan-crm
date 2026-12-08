@@ -83,56 +83,41 @@ export default function ConfigMasterPanel({
   const currentTabObj = CONFIG_TABS.find(t => t.id === activeTab) || CONFIG_TABS[0];
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
+    <div className="w-full">
       {/* Top Header Banner */}
-      <div style={{
-        background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e1b4b 0%, #312e81 100%))',
-        borderRadius: '12px',
-        padding: '1.25rem 1.75rem',
-        marginBottom: '1.5rem',
-        color: 'var(--crm-config-banner-text, #ffffff)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem',
-        boxShadow: 'var(--crm-config-banner-shadow, 0 4px 15px rgba(30, 27, 75, 0.25))'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <Sliders size={24} style={{ color: 'var(--crm-config-banner-icon, #a5b4fc)' }} />
-            <h1 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
+      <div
+        style={{
+          background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e1b4b 0%, #312e81 100%))',
+          color: 'var(--crm-config-banner-text, #ffffff)',
+          boxShadow: 'var(--crm-config-banner-shadow, 0 4px 15px rgba(30, 27, 75, 0.25))'
+        }}
+        className="rounded-xl px-5 py-4 sm:px-7 sm:py-5 mb-6 flex justify-between items-center flex-wrap gap-4"
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Sliders size={24} style={{ color: 'var(--crm-config-banner-icon, #a5b4fc)' }} className="shrink-0" />
+            <h1 className="text-xl font-extrabold m-0 tracking-tight">
               Config Master Studio
             </h1>
-            <span style={{
-              fontSize: '0.65rem',
-              fontWeight: 800,
-              background: 'var(--crm-config-banner-badge-bg, #4f46e5)',
-              color: 'var(--crm-config-banner-badge-text, #e0e7ff)',
-              padding: '2px 8px',
-              borderRadius: '999px',
-              border: '1px solid var(--crm-config-banner-badge-border, #818cf8)',
-              letterSpacing: '0.05em'
-            }}>
+            <span
+              style={{
+                background: 'var(--crm-config-banner-badge-bg, #4f46e5)',
+                color: 'var(--crm-config-banner-badge-text, #e0e7ff)',
+                borderColor: 'var(--crm-config-banner-badge-border, #818cf8)'
+              }}
+              className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border tracking-wider"
+            >
               MASTER ADMIN ONLY
             </span>
           </div>
-          <p style={{ color: 'var(--crm-config-banner-muted, #c7d2fe)', fontSize: '0.85rem', margin: '0.35rem 0 0 0' }}>
+          <p style={{ color: 'var(--crm-config-banner-muted, #c7d2fe)' }} className="text-[13px] mt-1.5 mb-0">
             {currentTabObj.description}
           </p>
         </div>
       </div>
 
       {/* Clean 4-Tab Navigation Bar */}
-      <div style={{
-        display: 'flex',
-        borderBottom: '1px solid var(--border-light, #e2e8f0)',
-        marginBottom: '1.5rem',
-        gap: '0.75rem',
-        overflowX: 'auto',
-        whiteSpace: 'nowrap',
-        paddingBottom: '2px'
-      }}>
+      <div className="flex border-b border-line mb-6 gap-2.5 overflow-x-auto whitespace-nowrap pb-0.5">
         {CONFIG_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -142,19 +127,12 @@ export default function ConfigMasterPanel({
               onClick={() => handleTabClick(tab.id)}
               type="button"
               style={{
-                padding: '0.75rem 1.25rem',
-                border: 'none',
-                background: 'none',
-                cursor: 'pointer',
-                fontSize: '0.92rem',
-                fontWeight: isActive ? 700 : 500,
-                borderBottom: isActive ? '3px solid var(--crm-config-tab-accent, #4f46e5)' : '3px solid transparent',
-                color: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'var(--text-secondary, #64748b)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                transition: 'all 0.15s ease'
+                borderBottomColor: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'transparent',
+                color: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'var(--text-secondary, #64748b)'
               }}
+              className={`px-4 sm:px-5 py-3 bg-transparent border-b-[3px] cursor-pointer text-[14px] inline-flex items-center gap-2 transition shrink-0 ${
+                isActive ? 'font-bold' : 'font-medium hover:text-ink'
+              }`}
             >
               <Icon size={17} style={{ color: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'inherit' }} />
               <span>{tab.label}</span>
@@ -164,16 +142,16 @@ export default function ConfigMasterPanel({
       </div>
 
       {/* Tab Panels */}
-      <div style={{ width: '100%' }}>
+      <div className="w-full">
         {activeTab === 'notifications' && (
           <ErrorBoundary fallback={
-            <div style={{ padding: '24px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, color: '#b91c1c' }}>
+            <div className="p-6 bg-red-500/10 border border-red-500/30 rounded-xl text-red-600 dark:text-red-400">
               <strong>User Notifications Panel encountered a temporary display issue.</strong>
-              <p style={{ margin: '6px 0 12px', fontSize: 13, color: '#475569' }}>Please click the button below to reload the notifications workspace.</p>
+              <p className="mt-1.5 mb-3 text-[13px] text-muted">Please click the button below to reload the notifications workspace.</p>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                style={{ padding: '8px 14px', background: '#4f46e5', color: '#fff', border: 0, borderRadius: 8, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg cursor-pointer font-semibold text-[13px] transition"
               >
                 Reload Notifications
               </button>

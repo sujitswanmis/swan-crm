@@ -119,144 +119,79 @@ export default function InstantMissingPunchModal({
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 9999,
-      background: 'rgba(15, 23, 42, 0.6)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backdropFilter: 'blur(4px)',
-      padding: '1rem'
-    }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{
-        background: 'var(--bg-surface, #ffffff)',
-        borderRadius: '16px',
-        boxShadow: '0 20px 50px rgba(0, 0, 0, 0.2)',
-        width: '100%',
-        maxWidth: '560px',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        border: '1px solid var(--border-light, #e2e8f0)'
-      }}>
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="bg-surface border border-line rounded-2xl shadow-2xl w-full max-w-[560px] max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div style={{
-          padding: '1.15rem 1.4rem',
-          background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-          color: '#ffffff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: 34, height: 34, borderRadius: '8px',
-              background: 'rgba(255, 255, 255, 0.2)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
-              <FileText size={18} color="#ffffff" />
+        <div className="px-5 py-4 bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+              <FileText size={18} className="text-white" />
             </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 750, color: '#ffffff' }}>
+            <div className="min-w-0">
+              <h2 className="m-0 text-base font-bold text-white truncate">
                 Apply Missing Punch (Regularization)
               </h2>
-              <p style={{ margin: 0, fontSize: '0.75rem', color: 'rgba(255, 255, 255, 0.88)' }}>
+              <p className="m-0 text-xs text-white/90 truncate">
                 Forgot to punch? Submit missed punch request directly for HOD approval
               </p>
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
             disabled={submitting}
-            style={{
-              background: 'rgba(255, 255, 255, 0.15)',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#ffffff',
-              padding: '6px',
-              borderRadius: '8px'
-            }}
+            className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition cursor-pointer disabled:opacity-50 shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Body Form */}
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.35rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-5 flex flex-col gap-4">
           {errorMsg && (
-            <div style={{
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              fontSize: '0.82rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem'
-            }}>
-              <AlertCircle size={15} />
+            <div className="px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-[13px] flex items-center gap-2">
+              <AlertCircle size={15} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div style={{
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              color: '#16a34a',
-              fontSize: '0.82rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontWeight: 650
-            }}>
-              <Check size={16} />
+            <div className="px-3.5 py-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[13px] font-semibold flex items-center gap-2">
+              <Check size={16} className="shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {/* Date Selection with Quick Pills */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-              <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label className="text-[13px] font-bold text-ink">
                 Missing Punch Date *
               </label>
-              <div style={{ display: 'flex', gap: '0.35rem' }}>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, attendanceDate: getTodayIST() }))}
-                  style={{
-                    fontSize: '0.72rem',
-                    padding: '2px 8px',
-                    borderRadius: '999px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    background: form.attendanceDate === getTodayIST() ? '#ea580c' : '#f8fafc',
-                    color: form.attendanceDate === getTodayIST() ? '#fff' : '#64748b',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className={`text-[11px] px-2.5 py-0.5 rounded-full border font-semibold transition cursor-pointer ${
+                    form.attendanceDate === getTodayIST()
+                      ? 'bg-orange-600 border-orange-600 text-white'
+                      : 'bg-canvas border-line text-muted hover:text-ink'
+                  }`}
                 >
                   Today
                 </button>
                 <button
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, attendanceDate: getYesterdayIST() }))}
-                  style={{
-                    fontSize: '0.72rem',
-                    padding: '2px 8px',
-                    borderRadius: '999px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    background: form.attendanceDate === getYesterdayIST() ? '#ea580c' : '#f8fafc',
-                    color: form.attendanceDate === getYesterdayIST() ? '#fff' : '#64748b',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className={`text-[11px] px-2.5 py-0.5 rounded-full border font-semibold transition cursor-pointer ${
+                    form.attendanceDate === getYesterdayIST()
+                      ? 'bg-orange-600 border-orange-600 text-white'
+                      : 'bg-canvas border-line text-muted hover:text-ink'
+                  }`}
                 >
                   Yesterday
                 </button>
@@ -267,24 +202,16 @@ export default function InstantMissingPunchModal({
               required
               value={form.attendanceDate}
               onChange={e => setForm(prev => ({ ...prev, attendanceDate: e.target.value }))}
-              style={{
-                width: '100%',
-                padding: '0.58rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                fontSize: '0.85rem',
-                color: 'var(--text-primary, #0f172a)',
-                background: 'var(--bg-surface, #ffffff)'
-              }}
+              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition"
             />
           </div>
 
           {/* Request Type */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
+            <label className="block text-[13px] font-bold text-ink mb-1.5">
               What did you miss? *
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {[
                 { id: 'MISSED_IN', label: 'Missed In-Punch', desc: 'Punch In bhool gaye' },
                 { id: 'MISSED_OUT', label: 'Missed Out-Punch', desc: 'Punch Out bhool gaye' },
@@ -294,33 +221,25 @@ export default function InstantMissingPunchModal({
                   key={opt.id}
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, requestType: opt.id }))}
-                  style={{
-                    padding: '0.6rem 0.4rem',
-                    borderRadius: '8px',
-                    border: form.requestType === opt.id ? '2px solid #ea580c' : '1px solid var(--border-light, #cbd5e1)',
-                    background: form.requestType === opt.id ? '#fff7ed' : 'var(--bg-surface, #ffffff)',
-                    color: form.requestType === opt.id ? '#c2410c' : 'var(--text-primary, #0f172a)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '2px',
-                    textAlign: 'center'
-                  }}
+                  className={`p-2.5 rounded-lg flex flex-col items-center gap-0.5 text-center transition cursor-pointer ${
+                    form.requestType === opt.id
+                      ? 'border-2 border-orange-600 bg-orange-500/10 text-orange-600 dark:text-orange-400 shadow-xs'
+                      : 'border border-line bg-canvas text-ink hover:border-orange-500/40'
+                  }`}
                 >
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>{opt.label}</span>
-                  <span style={{ fontSize: '0.68rem', color: '#64748b' }}>{opt.desc}</span>
+                  <span className="text-[13px] font-bold">{opt.label}</span>
+                  <span className="text-[11px] text-muted">{opt.desc}</span>
                 </button>
               ))}
             </div>
           </div>
 
           {/* Time Inputs */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {(form.requestType === 'MISSED_IN' || form.requestType === 'BOTH') && (
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-                  <Clock size={13} color="#16a34a" />
+                <label className="flex items-center gap-1.5 text-[13px] font-bold text-ink mb-1.5">
+                  <Clock size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>Actual In Time (IST) *</span>
                 </label>
                 <input
@@ -328,23 +247,15 @@ export default function InstantMissingPunchModal({
                   required
                   value={form.requestedInTime}
                   onChange={e => setForm(prev => ({ ...prev, requestedInTime: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.58rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    fontSize: '0.85rem',
-                    color: 'var(--text-primary, #0f172a)',
-                    background: 'var(--bg-surface, #ffffff)'
-                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition"
                 />
               </div>
             )}
 
             {(form.requestType === 'MISSED_OUT' || form.requestType === 'BOTH') && (
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
-                  <Clock size={13} color="#dc2626" />
+                <label className="flex items-center gap-1.5 text-[13px] font-bold text-ink mb-1.5">
+                  <Clock size={13} className="text-red-600 dark:text-red-400 shrink-0" />
                   <span>Actual Out Time (IST) *</span>
                 </label>
                 <input
@@ -352,15 +263,7 @@ export default function InstantMissingPunchModal({
                   required
                   value={form.requestedOutTime}
                   onChange={e => setForm(prev => ({ ...prev, requestedOutTime: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.58rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    fontSize: '0.85rem',
-                    color: 'var(--text-primary, #0f172a)',
-                    background: 'var(--bg-surface, #ffffff)'
-                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition"
                 />
               </div>
             )}
@@ -368,21 +271,13 @@ export default function InstantMissingPunchModal({
 
           {/* Reason Type */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
+            <label className="block text-[13px] font-bold text-ink mb-1.5">
               Reason Category *
             </label>
             <select
               value={form.reasonType}
               onChange={e => setForm(prev => ({ ...prev, reasonType: e.target.value }))}
-              style={{
-                width: '100%',
-                padding: '0.58rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                fontSize: '0.85rem',
-                color: 'var(--text-primary, #0f172a)',
-                background: 'var(--bg-surface, #ffffff)'
-              }}
+              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition"
             >
               {REASON_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
@@ -390,7 +285,7 @@ export default function InstantMissingPunchModal({
 
           {/* Reason Details / Remarks */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', marginBottom: '0.35rem' }}>
+            <label className="block text-[13px] font-bold text-ink mb-1.5">
               Explanation / Remarks for HOD *
             </label>
             <textarea
@@ -399,64 +294,24 @@ export default function InstantMissingPunchModal({
               placeholder="Explain why punch was missed (e.g. Worked at Client site from 10am to 6pm)..."
               value={form.reasonDetails}
               onChange={e => setForm(prev => ({ ...prev, reasonDetails: e.target.value }))}
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.8rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                fontSize: '0.84rem',
-                color: 'var(--text-primary, #0f172a)',
-                background: 'var(--bg-surface, #ffffff)',
-                outline: 'none',
-                resize: 'vertical'
-              }}
+              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none resize-y focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition"
             />
           </div>
 
           {/* Footer Submit */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: '0.65rem',
-            paddingTop: '0.75rem',
-            borderTop: '1px solid var(--border-light, #e2e8f0)',
-            marginTop: '0.5rem'
-          }}>
+          <div className="flex items-center justify-end gap-2.5 pt-3.5 mt-1 border-t border-line shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                background: 'none',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--text-secondary, #64748b)',
-                fontWeight: 650,
-                fontSize: '0.84rem',
-                cursor: 'pointer'
-              }}
+              className="px-4 py-2 rounded-lg border border-line bg-transparent text-muted hover:text-ink text-[13px] font-semibold transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.55rem 1.35rem',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-                color: '#ffffff',
-                fontWeight: 700,
-                fontSize: '0.84rem',
-                border: 'none',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)'
-              }}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 text-white text-[13px] font-bold shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {submitting ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
               <span>{submitting ? 'Submitting...' : 'Submit Missing Punch'}</span>

@@ -3,6 +3,9 @@
 import { createClient } from '@supabase/supabase-js';
 import fs from 'fs/promises';
 import path from 'path';
+import { requireAuthenticatedOrTrustedJob, requireAdminUser } from '@/lib/serverAuthGuard';
+
+const PRODUCT_ADMIN_MODULES = ['settings', 'config_master', 'product_master'];
 
 const PRODUCTS_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'tenant_products.json');
 
@@ -104,6 +107,7 @@ function resolveTenantKey(companyOrTenantId) {
  * Get all products for a company/tenant, optionally filtered by branch
  */
 export async function getTenantProducts(companyOrTenantId = 'Default', branchFilter = 'ALL') {
+  await requireAuthenticatedOrTrustedJob();
   try {
     const { key, rawKey } = resolveTenantKey(companyOrTenantId);
 
@@ -309,6 +313,7 @@ export async function saveTenantProduct({
   description = '',
   isActive = true
 }) {
+  await requireAdminUser({ allowModuleKeys: PRODUCT_ADMIN_MODULES });
   try {
     if (!name || !name.trim()) {
       return { success: false, error: 'Product Name is required.' };
@@ -423,6 +428,7 @@ export async function saveTenantProduct({
  * Toggle product active status
  */
 export async function toggleTenantProductStatus(productId, company = 'Default', isActive = true) {
+  await requireAdminUser({ allowModuleKeys: PRODUCT_ADMIN_MODULES });
   try {
     if (!productId) return { success: false, error: 'Product ID is required.' };
     const { key } = resolveTenantKey(company);
@@ -458,6 +464,7 @@ export async function toggleTenantProductStatus(productId, company = 'Default', 
  * Delete a product
  */
 export async function deleteTenantProduct(productId, company = 'Default') {
+  await requireAdminUser({ allowModuleKeys: PRODUCT_ADMIN_MODULES });
   try {
     if (!productId) return { success: false, error: 'Product ID is required.' };
     const { key } = resolveTenantKey(company);
@@ -496,6 +503,7 @@ export async function deleteTenantProduct(productId, company = 'Default') {
  * Bulk delete multiple products
  */
 export async function deleteTenantProductsBulk(productIds = [], company = 'Default') {
+  await requireAdminUser({ allowModuleKeys: PRODUCT_ADMIN_MODULES });
   try {
     if (!Array.isArray(productIds) || productIds.length === 0) {
       return { success: false, error: 'No product IDs provided.' };
@@ -537,6 +545,7 @@ export async function deleteTenantProductsBulk(productIds = [], company = 'Defau
  * Bulk import products for a tenant
  */
 export async function importTenantProducts(productsList = [], company = 'Default', targetBranch = 'All Branches') {
+  await requireAdminUser({ allowModuleKeys: PRODUCT_ADMIN_MODULES });
   try {
     if (!Array.isArray(productsList) || productsList.length === 0) {
       return { success: false, error: 'No products provided for import.' };

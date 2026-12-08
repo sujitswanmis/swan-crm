@@ -29,70 +29,37 @@ export default function KanbanPlannerView({
   onAddTask
 }) {
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-      gap: '1rem',
-      alignItems: 'start'
-    }}>
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
       {KANBAN_COLUMNS.map((col) => {
         const colTasks = tasks.filter(t => t.status === col.id);
 
         return (
           <div
             key={col.id}
-            style={{
-              background: 'var(--bg-surface, #ffffff)',
-              borderRadius: '12px',
-              border: `1px solid ${col.border}`,
-              overflow: 'hidden',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-              display: 'flex',
-              flexDirection: 'column',
-              minHeight: '450px'
-            }}
+            style={{ borderColor: col.border }}
+            className="bg-surface rounded-xl border overflow-hidden shadow-xs flex flex-col min-h-[450px]"
           >
             {/* Column Header */}
-            <div style={{
-              padding: '0.85rem 1rem',
-              background: col.bg,
-              borderBottom: `1px solid ${col.border}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <span style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '50%',
-                  background: col.color
-                }} />
-                <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: col.color }}>
+            <div
+              style={{ background: col.bg, borderColor: col.border }}
+              className="px-4 py-3 border-b flex items-center justify-between"
+            >
+              <div className="flex items-center gap-2">
+                <span style={{ background: col.color }} className="w-2.5 h-2.5 rounded-full shrink-0" />
+                <h4 style={{ color: col.color }} className="m-0 text-sm font-semibold">
                   {col.label}
                 </h4>
               </div>
-              <span style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '12px',
-                background: 'var(--bg-surface, #ffffff)',
-                color: col.color,
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-              }}>
+              <span
+                style={{ color: col.color }}
+                className="text-xs font-bold px-2 py-0.5 rounded-full bg-surface shadow-xs tabular-nums"
+              >
                 {colTasks.length}
               </span>
             </div>
 
             {/* Column Task Cards */}
-            <div style={{
-              padding: '0.75rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.75rem',
-              flex: 1
-            }}>
+            <div className="p-3 flex flex-col gap-3 flex-1">
               {colTasks.length === 0 ? (
                 <div style={{
                   textAlign: 'center',

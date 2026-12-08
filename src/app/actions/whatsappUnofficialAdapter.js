@@ -1,6 +1,11 @@
 'use server';
 
-import { getAdminMessageConfig } from './adminMessageConfig.js';
+import { getRawAdminMessageConfig } from '@/lib/adminEmailOtpInternal';
+import {
+  requireAuthenticatedOrTrustedJob,
+  requireAdminUser,
+  resolveScopedTenantId,
+} from '@/lib/serverAuthGuard';
 
 // ==========================================
 // WhatsApp Unofficial Multi-BSP Gateway Adapter
@@ -20,7 +25,7 @@ async function getGatewayConfig(tenantId = null, overrideConfig = null) {
     };
   }
   try {
-    const cfgRes = await getAdminMessageConfig();
+    const cfgRes = await getRawAdminMessageConfig();
     const wa = cfgRes?.data?.wa_unofficial || {};
 
     // Check if tenant has a specific allocation / override
@@ -31,8 +36,8 @@ async function getGatewayConfig(tenantId = null, overrideConfig = null) {
 
     const provider = tenantConfig?.provider || wa?.provider || 'aknexus';
     const baseUrl = (tenantConfig?.server_url || wa?.server_url || process.env.WHATSAPP_UNOFFICIAL_BASE_URL || 'https://app.aknexus.in/api').replace(/\/+$/, '');
-    const token = tenantConfig?.api_token || wa?.api_token || process.env.WHATSAPP_UNOFFICIAL_ACCESS_TOKEN || '6abe519e92b26';
-    const defaultInst = tenantConfig?.instance_id || wa?.instance_id || process.env.WHATSAPP_UNOFFICIAL_DEFAULT_INSTANCE || '6AD37BDFCEDF5';
+    const token = tenantConfig?.api_token || wa?.api_token || process.env.WHATSAPP_UNOFFICIAL_ACCESS_TOKEN || '';
+    const defaultInst = tenantConfig?.instance_id || wa?.instance_id || process.env.WHATSAPP_UNOFFICIAL_DEFAULT_INSTANCE || '';
     const phoneId = tenantConfig?.phone_id || wa?.phone_id || process.env.WHATSAPP_UNOFFICIAL_PHONE_ID || '';
     const maxLimit = typeof tenantConfig?.max_scanned_instances === 'number'
       ? tenantConfig.max_scanned_instances
@@ -42,8 +47,8 @@ async function getGatewayConfig(tenantId = null, overrideConfig = null) {
   } catch (err) {
     return {
       baseUrl: (process.env.WHATSAPP_UNOFFICIAL_BASE_URL || 'https://app.aknexus.in/api').replace(/\/+$/, ''),
-      token: process.env.WHATSAPP_UNOFFICIAL_ACCESS_TOKEN || '6abe519e92b26',
-      defaultInst: process.env.WHATSAPP_UNOFFICIAL_DEFAULT_INSTANCE || '6AD37BDFCEDF5',
+      token: process.env.WHATSAPP_UNOFFICIAL_ACCESS_TOKEN || '',
+      defaultInst: process.env.WHATSAPP_UNOFFICIAL_DEFAULT_INSTANCE || '',
       phoneId: process.env.WHATSAPP_UNOFFICIAL_PHONE_ID || '',
       maxLimit: 5,
       provider: 'aknexus'
@@ -127,6 +132,8 @@ async function callStandardGateway(endpoint, queryParams = {}, postBody = null, 
 // CREATE INSTANCE
 // -------------------------------------------------------------
 export async function createInstance(instanceName = 'WhatsApp Instance', tenantId = null) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_unofficial', 'admin_message_config'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const config = await getGatewayConfig(tenantId);
   const prov = (config.provider || 'aknexus').toLowerCase();
 
@@ -240,6 +247,8 @@ export async function createInstance(instanceName = 'WhatsApp Instance', tenantI
 // REGENERATE QR (With Built-in Auto-Healing)
 // -------------------------------------------------------------
 export async function regenerateQr(instanceKey, tenantId = null) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_unofficial', 'admin_message_config'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const config = await getGatewayConfig(tenantId);
   const prov = (config.provider || 'aknexus').toLowerCase();
 
@@ -395,6 +404,8 @@ export async function regenerateQr(instanceKey, tenantId = null) {
 // STATUS CHECK
 // -------------------------------------------------------------
 export async function getStatus(instanceKey, tenantId = null) {
+  const actor = await requireAuthenticatedOrTrustedJob();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!instanceKey) return { success: false, status: 'LOGGED_OUT' };
   const config = await getGatewayConfig(tenantId);
   const prov = (config.provider || 'aknexus').toLowerCase();
@@ -457,24 +468,32 @@ export async function getStatus(instanceKey, tenantId = null) {
 // REBOOT & RECONNECT
 // -------------------------------------------------------------
 export async function reconnectInstance(instanceKey, tenantId = null) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_unofficial', 'admin_message_config'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!instanceKey) return { success: false, error: 'Missing instance key' };
   const config = await getGatewayConfig(tenantId);
   return callStandardGateway('/reconnect', { instance_id: instanceKey }, null, config);
 }
 
 export async function rebootInstance(instanceKey, tenantId = null) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_unofficial', 'admin_message_config'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!instanceKey) return { success: false, error: 'Missing instance key' };
   const config = await getGatewayConfig(tenantId);
   return callStandardGateway('/reboot', { instance_id: instanceKey }, null, config);
 }
 
 export async function resetInstance(instanceKey, tenantId = null) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_unofficial', 'admin_message_config'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!instanceKey) return { success: false, error: 'Missing instance key' };
   const config = await getGatewayConfig(tenantId);
   return callStandardGateway('/reset_instance', { instance_id: instanceKey }, null, config);
 }
 
 export async function logout(instanceKey, tenantId = null) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_unofficial', 'admin_message_config'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   return rebootInstance(instanceKey, tenantId);
 }
 
@@ -482,6 +501,8 @@ export async function logout(instanceKey, tenantId = null) {
 // SEND TEXT MESSAGE
 // -------------------------------------------------------------
 export async function sendText(instanceKey, toNumber, messageText, tenantId = null, overrideConfig = null) {
+  const actor = await requireAuthenticatedOrTrustedJob();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!toNumber || !messageText) {
     return { success: false, error: 'Recipient number and message text are required.' };
   }
@@ -615,6 +636,8 @@ export async function sendText(instanceKey, toNumber, messageText, tenantId = nu
 // SEND MEDIA MESSAGE
 // -------------------------------------------------------------
 export async function sendMedia(instanceKey, toNumber, mediaUrl, messageType = 'media', caption = '', filename = 'file.jpg', tenantId = null) {
+  const actor = await requireAuthenticatedOrTrustedJob();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!toNumber || !mediaUrl) {
     return { success: false, error: 'Recipient number and media URL are required.' };
   }
@@ -686,6 +709,8 @@ export async function sendMedia(instanceKey, toNumber, mediaUrl, messageType = '
 // SET WEBHOOK
 // -------------------------------------------------------------
 export async function setWebhook(instanceKey, webhookUrl, tenantId = null) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['whatsapp_unofficial', 'admin_message_config'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!webhookUrl) return { success: false, error: 'Webhook URL required' };
   const config = await getGatewayConfig(tenantId);
   const prov = (config.provider || 'aknexus').toLowerCase();

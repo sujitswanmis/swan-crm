@@ -1523,32 +1523,32 @@ export default function ClientReport({
   };
 
   return (
-    <div style={{ backgroundColor: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: 'calc(100vh - 120px)' }}>
+    <div className="bg-surface rounded-xl border border-line shadow-sm overflow-hidden flex flex-col h-[calc(100vh-120px)]">
       
       {/* Header & Controls */}
-      <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="p-4 sm:p-6 border-b border-line flex flex-wrap justify-between items-start gap-4">
         <div>
-          <h2 style={{ margin: '0 0 0.25rem 0', color: 'var(--text-primary)' }}>Lead Registered Report</h2>
-          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Total Records: {leads.length}</p>
+          <h2 className="mt-0 mb-1 text-lg sm:text-xl font-bold text-ink">Lead Registered Report</h2>
+          <p className="m-0 text-xs sm:text-sm text-muted tabular-nums">Total Records: {leads.length}</p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'center', position: 'relative', maxWidth: '100%' }}>
+        <div className="flex flex-wrap gap-2.5 items-center relative max-w-full w-full lg:w-auto">
           
-          <div style={{ position: 'relative' }}>
-            <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+          <div className="relative">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input 
               type="text" 
               placeholder="Search all data..." 
               value={globalSearch}
               onChange={(e) => { setGlobalSearch(e.target.value); setCurrentPage(1); }}
-              style={{ padding: '0.6rem 1rem 0.6rem 2rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem', width: '250px' }}
+              className="w-[min(85vw,260px)] sm:w-64 pl-9 pr-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
           {canManageData && (
             <button 
               onClick={() => { setDataManagerTab('bulk'); setIsDataManagerOpen(true); }}
-              style={{ padding: '0.6rem 1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500, color: 'var(--text-primary)' }}
+              className="px-3.5 py-2 bg-surface border border-line rounded-lg cursor-pointer flex items-center gap-2 font-semibold text-xs sm:text-sm text-ink hover:border-accent"
               title="Open Column Data Manager & Bulk Editor"
             >
               <Sliders size={16} color="var(--accent-color)" /> Data Manager
@@ -1556,7 +1556,7 @@ export default function ClientReport({
           )}
 
           {/* Settings ⚙️ Icon button with ColumnSelectorModal (Image 1) */}
-          <div style={{ position: 'relative' }}>
+          <div className="relative">
             <button 
               onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
               style={{ 
@@ -1607,7 +1607,7 @@ export default function ClientReport({
           </div>
 
           {/* Filter 🌪️ Icon button with MultiColumnFilterModal (Image 2) */}
-          <div style={{ position: 'relative' }}>
+          <div className="relative">
             {(() => {
               const activeRuleCount = Object.keys(filterRules).filter(k => filterRules[k]?.value && filterRules[k].value.trim() !== '').length;
               return (
@@ -1681,28 +1681,17 @@ export default function ClientReport({
 
           {Object.keys(filterRules).some(k => filterRules[k]?.value && filterRules[k].value.trim() !== '') && (
             <button
+              type="button"
               onClick={() => { setFilterRules({}); setCurrentPage(1); }}
               title="Reset all active filters"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.55rem 0.75rem',
-                borderRadius: '6px',
-                border: '1px solid #fecaca',
-                background: '#fef2f2',
-                color: '#dc2626',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 text-xs font-semibold cursor-pointer hover:bg-red-500/15"
             >
               <RotateCcw size={13} /> Reset Filter
             </button>
           )}
 
           {selectedRows.length > 0 && (canAssign || canDelete || canManageData) && (
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', background: 'var(--bg-primary)', padding: '0.2rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
+            <div className="flex flex-wrap gap-2 items-center bg-canvas px-2.5 py-1.5 rounded-lg border border-line">
               {canAssign && (
                 <>
                   <SearchableEmployeeSelect 
@@ -1714,7 +1703,7 @@ export default function ClientReport({
                   <button 
                     onClick={handleAssignSelected}
                     disabled={!selectedAssignee || isAssigning}
-                    style={{ padding: '0.4rem 0.8rem', background: (selectedAssignee && !isAssigning) ? '#10b981' : '#d1fae5', color: (selectedAssignee && !isAssigning) ? 'white' : '#6ee7b7', border: 'none', borderRadius: '4px', cursor: (selectedAssignee && !isAssigning) ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', fontWeight: 500 }}
+                    className={`px-3 py-1.5 border-0 rounded-md flex items-center gap-1.5 text-xs font-semibold transition-colors ${(selectedAssignee && !isAssigning) ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-emerald-500/20 text-emerald-500 cursor-not-allowed'}`}
                   >
                     <UserPlus size={14} /> {isAssigning ? 'Assigning...' : `Assign (${selectedRows.length})`}
                   </button>
@@ -1728,7 +1717,7 @@ export default function ClientReport({
                   )}
                   <button 
                     onClick={() => { setDataManagerTab('bulk'); setIsDataManagerOpen(true); }}
-                    style={{ padding: '0.4rem 0.8rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', fontWeight: 500 }}
+                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
                     title="Bulk update column on selected leads"
                   >
                     <Edit2 size={14} /> Edit Column ({selectedRows.length})
@@ -1743,7 +1732,7 @@ export default function ClientReport({
               {canDelete && (
                 <button 
                   onClick={handleDeleteSelected}
-                  style={{ padding: '0.4rem 0.8rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', fontWeight: 500 }}
+                  className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
                 >
                   <Trash2 size={14} /> Delete ({selectedRows.length})
                 </button>
@@ -1756,7 +1745,7 @@ export default function ClientReport({
           {canExport && (
             <button 
               onClick={handleExportCSV}
-              style={{ padding: '0.6rem 1rem', background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500 }}
+              className="px-4 py-2 bg-accent hover:bg-accent-hover text-white border-0 rounded-lg cursor-pointer flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-xs transition-colors"
             >
               <Download size={16} /> Download CSV
             </button>

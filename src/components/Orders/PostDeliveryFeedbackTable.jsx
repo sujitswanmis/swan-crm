@@ -132,91 +132,47 @@ export default function PostDeliveryFeedbackTable({
   }, [filteredOrders, currentPage, pageSize]);
 
   return (
-    <div>
+    <div className="w-full">
       {/* Top Filter and Search Bar */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        padding: '0.85rem 1rem',
-        borderRadius: '10px',
-        marginBottom: '1rem',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.75rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 300px', maxWidth: '420px' }}>
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+      <div className="bg-surface px-4 py-3.5 rounded-xl mb-4 border border-line flex justify-between items-center flex-wrap gap-3">
+        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[420px]">
+          <div className="relative w-full">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Delivered Order #, Dealer..."
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.65rem 0.5rem 2.2rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.84rem'
-              }}
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           <select
             value={feedbackStatusFilter}
             onChange={e => setFeedbackStatusFilter(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
+            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
           >
             <option value="ALL">All Delivered Orders</option>
-            <option value="PENDING">🟡 Feedback Pending Call</option>
-            <option value="RECORDED">🟢 Feedback Recorded</option>
+            <option value="PENDING">Feedback Pending Call</option>
+            <option value="RECORDED">Feedback Recorded</option>
           </select>
 
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            style={{
-              padding: '0.5rem 0.85rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              fontSize: '0.82rem'
-            }}
+            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            Refresh
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {/* Table with Resizable Columns and Sticky Header */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
+      <div className="bg-surface rounded-xl border border-line overflow-hidden flex flex-col">
         <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
             <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>

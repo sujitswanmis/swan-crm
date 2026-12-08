@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import {
+  requireAuthenticatedUser,
+  requireAdminUser,
+  authErrorResponse,
+} from '@/lib/serverAuthGuard';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -8,6 +13,7 @@ const supabase = createClient(
 
 export async function GET() {
   try {
+    await requireAuthenticatedUser();
     const { data, error } = await supabase
       .from('global_role_permissions')
       .select('permissions')
@@ -33,6 +39,7 @@ export async function GET() {
 
     return NextResponse.json({ settings });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Error in GET /api/settings/page-navigation:', error);
     return NextResponse.json({
       settings: {
@@ -46,6 +53,10 @@ export async function GET() {
 
 export async function POST(request) {
   try {
+    await requireAdminUser({
+      allowModuleKeys: ['config_master', 'settings'],
+      requireWrite: true,
+    });
     const body = await request.json();
     const { pageNumberingJump, defaultPageSize, availablePageSizes } = body;
 
@@ -69,6 +80,7 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, settings: finalSettings });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Error in POST /api/settings/page-navigation:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

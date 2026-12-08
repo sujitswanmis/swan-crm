@@ -6,7 +6,7 @@ import path from 'path';
 import { createHash, randomUUID } from 'node:crypto';
 import { formatBranchStandard } from '@/utils/branchAccess';
 import { requireSaasMaster, requireSaasTenant, userBelongsToSaasTenant, isSaasUserActive, SAAS_UUID } from '@/lib/saasAccess';
-import { saasNumber, saasDateKey, saasEndOfDay, saasAddMonths, saasInvoiceAmounts, calculateSaasPrice, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS, normalizeSaasSellerProfile } from '@/lib/saasBilling';
+import { saasNumber, saasDateKey, saasEndOfDay, saasAddMonths, saasInvoiceAmounts, calculateSaasPrice, computeRenewalPeriodDates, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import {
   DEFAULT_TENANT_ID,
   DEFAULT_PROCESS_CATALOG,
@@ -1199,6 +1199,11 @@ export async function purchaseAddonSeats(tenantId, additionalSeats, requestId = 
       const multiDesc = seatLineItems.map(li => `${li.display_name} (+${li.seats})`).join(', ');
       const enrichedSeatInv = {
         ...result.invoice,
+        valid_from: new Date().toISOString(),
+        valid_until: sub.valid_until || result.invoice?.valid_until || null,
+        gross_amount: totalProratedAmount,
+        discount_percent: 0,
+        discount_amount: 0,
         category: 'ADDON_SEATS',
         seat_expansion: true,
         module_key: isSingle ? primaryItem.module_key : null,
@@ -1276,6 +1281,11 @@ export async function purchaseAddonSeats(tenantId, additionalSeats, requestId = 
 
     const enrichedSeatInv = {
       ...result.invoice,
+      valid_from: new Date().toISOString(),
+      valid_until: sub.valid_until || result.invoice?.valid_until || null,
+      gross_amount: seatProratedAmount,
+      discount_percent: 0,
+      discount_amount: 0,
       unit_rate: rate,
       days_remaining: days,
       pricing_basis: pricingBasis,
@@ -1350,6 +1360,11 @@ export async function purchaseAddonModule(tenantId, processCode, requestId = nul
     });
     const enrichedInvoice = {
       ...result.invoice,
+      valid_from: new Date().toISOString(),
+      valid_until: sub.valid_until || result.invoice?.valid_until || null,
+      gross_amount: proratedAmount,
+      discount_percent: 0,
+      discount_amount: 0,
       module_key: processCode,
       module_name: item.display_name,
       requested_users: usersCount,
@@ -2091,6 +2106,17 @@ export async function recordPaymentAndGenerateInvoice({
       transaction_id: cleanTxn
     };
     let sourceInv = null;
+    let preSubValidUntil = null;
+    if (kind === 'RENEWAL') {
+      const { data: preSub } = await admin
+        .from('tenant_subscriptions')
+        .select('valid_until')
+        .eq('tenant_id', tenantId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      preSubValidUntil = preSub?.valid_until || null;
+    }
     if (sourceInvoiceNumber) {
       const {
         data: source,
@@ -2135,6 +2161,10 @@ export async function recordPaymentAndGenerateInvoice({
       if (result.invoice?.invoice_number) {
         const enrichedTaxInv = {
           ...result.invoice,
+          valid_from: sourceInv?.valid_from || new Date().toISOString(),
+          gross_amount: sourceInv?.gross_amount ?? result.invoice.amount,
+          discount_percent: sourceInv?.discount_percent ?? 0,
+          discount_amount: sourceInv?.discount_amount ?? 0,
           ...(isSeatExpansion ? { category: 'ADDON_SEATS', seat_expansion: true } : {}),
           module_key: isMultiModuleExpansion ? null : payload.module_key,
           module_name: modName,
@@ -2217,11 +2247,23 @@ export async function recordPaymentAndGenerateInvoice({
     if (kind === 'RENEWAL' && result.invoice?.invoice_number) {
       try {
         const quote = await computeTenantRenewalQuote(admin, tenantId, payload.months);
+        const renewalPeriod = computeRenewalPeriodDates(preSubValidUntil, payload.months);
+        const grossAmt = sourceInv?.gross_amount != null ? Number(sourceInv.gross_amount) : (quote.grossAmount || result.invoice.amount);
+        const discAmt = sourceInv?.discount_amount != null
+          ? Number(sourceInv.discount_amount)
+          : Math.max(0, Math.round((grossAmt - Number(result.invoice.amount || 0)) * 100) / 100);
+        const discPct = sourceInv?.discount_percent != null
+          ? Number(sourceInv.discount_percent)
+          : (grossAmt > 0 && discAmt > 0 ? Math.round((discAmt / grossAmt) * 10000) / 100 : (quote.discountPercent || 0));
         const enrichedRenewalTax = {
           ...result.invoice,
-          line_items: quote.line_items || [],
-          pricing_basis: quote.pricing_basis || '',
-          discount_percent: quote.discountPercent || 0
+          valid_from: sourceInv?.valid_from || renewalPeriod.startDate,
+          valid_until: result.invoice.valid_until || sourceInv?.valid_until || renewalPeriod.endDate,
+          gross_amount: grossAmt,
+          discount_amount: discAmt,
+          discount_percent: discPct,
+          line_items: Array.isArray(sourceInv?.line_items) && sourceInv.line_items.length > 0 ? sourceInv.line_items : (quote.line_items || []),
+          pricing_basis: sourceInv?.pricing_basis || quote.pricing_basis || ''
         };
         result.invoice = enrichedRenewalTax;
         await admin
@@ -2239,6 +2281,10 @@ export async function recordPaymentAndGenerateInvoice({
         if (srcAddon?.invoice?.line_items || srcAddon?.invoice?.pricing_basis) {
           const enrichedSeatTax = {
             ...result.invoice,
+            valid_from: srcAddon.invoice.valid_from || new Date().toISOString(),
+            gross_amount: srcAddon.invoice.gross_amount ?? result.invoice.amount,
+            discount_percent: srcAddon.invoice.discount_percent ?? 0,
+            discount_amount: srcAddon.invoice.discount_amount ?? 0,
             line_items: srcAddon.invoice.line_items || [],
             pricing_basis: srcAddon.invoice.pricing_basis || '',
             unit_rate: srcAddon.invoice.unit_rate || null,
@@ -2278,6 +2324,7 @@ export async function createRenewalProformaInvoice({
   months = 12,
   amount = null,
   gstType = 'IGST',
+  discountPercent = null,
   requestId = null
 }) {
   try {
@@ -2295,6 +2342,13 @@ export async function createRenewalProformaInvoice({
     }
     const { data: tenantInfo } = await admin.from('tenants').select('tenant_code,name').eq('id', tenantId).maybeSingle();
     const { data: subRow } = await admin.from('tenant_subscriptions').select('user_seat_limit,valid_until').eq('tenant_id', tenantId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    const period = computeRenewalPeriodDates(subRow?.valid_until, cleanMonths);
+    const grossAmount = quote.grossAmount > 0 && quote.grossAmount >= resolvedAmount ? quote.grossAmount : resolvedAmount;
+    const discountAmount = Math.max(0, Math.round((grossAmount - resolvedAmount) * 100) / 100);
+    const resolvedDiscountPercent = discountPercent !== null && discountPercent !== undefined && discountPercent !== ''
+      ? saasNumber(discountPercent, 'Discount %', { min: 0, max: 100 })
+      : (grossAmount > 0 && discountAmount > 0 ? Math.round((discountAmount / grossAmount) * 10000) / 100 : (quote.discountPercent || 0));
+
     const recorded = await recordNonPaidSaasEvent(admin, actor.user.id, {
       tenantId,
       tenantCode: tenantInfo?.tenant_code || 'WS',
@@ -2305,17 +2359,25 @@ export async function createRenewalProformaInvoice({
       description: `Subscription Renewal Proforma (${cleanMonths} Month${cleanMonths > 1 ? 's' : ''})`,
       totalSeats: subRow?.user_seat_limit || quote.seatLimit || 5,
       monthsAdded: cleanMonths,
-      validUntil: subRow?.valid_until || null,
+      validFrom: period.startDate,
+      validUntil: period.endDate,
       amount: resolvedAmount,
+      grossAmount,
+      discountAmount,
       gstType,
       status: 'PENDING',
       lineItems: quote.line_items || [],
       pricingBasis: quote.pricing_basis || '',
-      discountPercent: quote.discountPercent || 0,
+      discountPercent: resolvedDiscountPercent,
       requestPayload: {
         amount: resolvedAmount,
+        gross_amount: grossAmount,
+        discount_amount: discountAmount,
+        discount_percent: resolvedDiscountPercent,
         months: cleanMonths,
         gst_type: gstType,
+        valid_from: period.startDate,
+        valid_until: period.endDate,
         cycle_expiry: subRow?.valid_until || null,
         source: 'MANUAL_PI'
       }
@@ -2629,6 +2691,8 @@ async function recordNonPaidSaasEvent(admin, actorId, {
   validFrom = null,
   validUntil = null,
   amount = 0,
+  grossAmount = null,
+  discountAmount = null,
   gstType = 'NON_GST',
   status = 'LOGGED',
   lineItems = [],
@@ -2677,6 +2741,8 @@ async function recordNonPaidSaasEvent(admin, actorId, {
       valid_from: validFrom,
       valid_until: validUntil,
       amount: amounts.amount,
+      ...(grossAmount != null ? { gross_amount: Number(grossAmount) } : {}),
+      ...(discountAmount != null ? { discount_amount: Number(discountAmount) } : {}),
       gst_type: amounts.gst_type,
       gst_rate: amounts.gst_rate,
       tax_amount: amounts.tax_amount,
@@ -2768,18 +2834,25 @@ async function computeTenantRenewalQuote(admin, tenantId, overrideMonths = null)
     };
   });
 
+  const grossTotal = Math.round(lineItems.reduce((sum, li) => sum + li.gross_amount, 0) * 100) / 100;
   const computedTotal = Math.round(lineItems.reduce((sum, li) => sum + li.net_amount, 0) * 100) / 100;
   const pricingBasis = lineItems.length > 0
     ? `${lineItems.length} Active Modules • ${months} Month${months > 1 ? 's' : ''}${discountPercent > 0 ? ` • ${discountPercent}% Cycle Discount` : ''}`
     : '';
 
   if (!overrideMonths && Number(subRow?.amount) > 0) {
+    const agreedAmt = Number(subRow.amount);
+    const effectiveGross = grossTotal >= agreedAmt ? grossTotal : agreedAmt;
+    const contractDiscAmt = Math.max(0, Math.round((effectiveGross - agreedAmt) * 100) / 100);
+    const contractDiscPct = effectiveGross > 0 && contractDiscAmt > 0 ? Math.round((contractDiscAmt / effectiveGross) * 10000) / 100 : discountPercent;
     return {
-      amount: Number(subRow.amount),
+      amount: agreedAmt,
+      grossAmount: effectiveGross,
+      discountAmount: contractDiscAmt,
       months,
       cycleCode,
       seatLimit,
-      discountPercent,
+      discountPercent: contractDiscPct,
       moduleCount: enabledItems.length,
       line_items: lineItems,
       pricing_basis: `${pricingBasis}${pricingBasis ? ' • ' : ''}Agreed Contract Rate`
@@ -2788,6 +2861,8 @@ async function computeTenantRenewalQuote(admin, tenantId, overrideMonths = null)
 
   return {
     amount: computedTotal,
+    grossAmount: grossTotal,
+    discountAmount: Math.max(0, Math.round((grossTotal - computedTotal) * 100) / 100),
     months,
     cycleCode,
     seatLimit,
@@ -2834,6 +2909,8 @@ async function ensureAutoRenewalProformaForTenant(admin, tenantRow, subRow, acto
       year: 'numeric'
     });
 
+    const period = computeRenewalPeriodDates(subRow.valid_until, quote.months);
+
     return await recordNonPaidSaasEvent(admin, actorId || tenantRow.id, {
       tenantId: tenantRow.id,
       tenantCode: tenantRow.tenant_code || 'WS',
@@ -2844,8 +2921,11 @@ async function ensureAutoRenewalProformaForTenant(admin, tenantRow, subRow, acto
       description: `Auto Renewal Proforma (${quote.months} Months • Expiry ${expiryDisplay})`,
       totalSeats: quote.seatLimit,
       monthsAdded: quote.months,
-      validUntil: subRow.valid_until,
+      validFrom: period.startDate,
+      validUntil: period.endDate,
       amount: quote.amount,
+      grossAmount: quote.grossAmount ?? quote.amount,
+      discountAmount: quote.discountAmount ?? 0,
       gstType: 'IGST',
       status: 'PENDING',
       lineItems: quote.line_items || [],
@@ -2853,8 +2933,13 @@ async function ensureAutoRenewalProformaForTenant(admin, tenantRow, subRow, acto
       discountPercent: quote.discountPercent || 0,
       requestPayload: {
         amount: quote.amount,
+        gross_amount: quote.grossAmount ?? quote.amount,
+        discount_amount: quote.discountAmount ?? 0,
+        discount_percent: quote.discountPercent || 0,
         months: quote.months,
         gst_type: 'IGST',
+        valid_from: period.startDate,
+        valid_until: period.endDate,
         cycle_expiry: subRow.valid_until,
         expiry_key: expiryKey,
         source: 'AUTO_7D_RENEWAL'
@@ -3129,6 +3214,8 @@ export async function getOwnTenantBillingSummary(tenantId = DEFAULT_TENANT_ID) {
         unit_rate: inv.unit_rate != null ? Number(inv.unit_rate) : (matchedCatalog?.monthly_rate_per_user ?? null),
         days_remaining: inv.days_remaining != null ? Number(inv.days_remaining) : null,
         pricing_basis: inv.pricing_basis || '',
+        gross_amount: inv.gross_amount != null ? Number(inv.gross_amount) : null,
+        discount_amount: inv.discount_amount != null ? Number(inv.discount_amount) : null,
         discount_percent: inv.discount_percent ? Number(inv.discount_percent) : 0,
         line_items: Array.isArray(inv.line_items) ? inv.line_items : [],
         void_reason: inv.void_reason || '',

@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   Users, Shield, Network, Monitor, Clock,
-  AlertCircle, CheckCircle2, Loader2, Sparkles 
+  AlertCircle, CheckCircle2, Loader2, Sparkles, RefreshCw
 } from 'lucide-react';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { 
   getTeamMembers, createAccountAdmin, updateEmployeeDetailsAdmin, 
   updateModuleAccess, updateEmpStatus, moveToTrashUser, 
@@ -1049,125 +1050,160 @@ export default function UserManagementContainer({
     document.body.removeChild(link);
   };
 
+  const [userManageView, setUserManageView] = useTableViewPreference('UserManagement/tabs/UserManageTab-1');
+  const [sessionsView, setSessionsView] = useTableViewPreference('active_sessions_tab_view');
+  const [auditView, setAuditView] = useTableViewPreference('audit_logs_tab_view');
+  const tabRefreshHandlerRef = useRef(null);
+  const [topRefreshing, setTopRefreshing] = useState(false);
+
+  const activeTableView = activeTab === 'user_manage'
+    ? userManageView
+    : activeTab === 'sessions'
+    ? sessionsView
+    : activeTab === 'audit'
+    ? auditView
+    : null;
+
+  const handleActiveTableViewChange = (nextView) => {
+    if (activeTab === 'user_manage') setUserManageView(nextView);
+    else if (activeTab === 'sessions') setSessionsView(nextView);
+    else if (activeTab === 'audit') setAuditView(nextView);
+  };
+
+  const handleTopRefresh = () => {
+    setTopRefreshing(true);
+    setTimeout(() => setTopRefreshing(false), 650);
+    if ((activeTab === 'sessions' || activeTab === 'audit') && typeof tabRefreshHandlerRef.current === 'function') {
+      tabRefreshHandlerRef.current();
+    } else {
+      fetchUsers(true);
+    }
+  };
+
+  const registerTabRefresh = useCallback((fn) => {
+    tabRefreshHandlerRef.current = fn;
+  }, []);
+
+  const internalStaffSummary = useMemo(() => {
+    const internal = (users || []).filter(u => u.role !== 'customer');
+    let active = 0;
+    let pendingApproval = 0;
+    internal.forEach(u => {
+      const st = String(u.emp_status || u.module_access?.emp_status || 'Active').toLowerCase().trim();
+      if (st === 'active') active += 1;
+      const rawApproval = String(u.approval_status || u.module_access?.approval_status || '').toLowerCase().trim();
+      const isApproved = rawApproval === 'approved' || u.is_approved === true || u.module_access?.is_approved === true;
+      if (!isApproved && rawApproval !== 'rejected') pendingApproval += 1;
+    });
+    return { total: internal.length, active, pendingApproval };
+  }, [users]);
+
   return (
-    <div style={{
-      width: '100%',
-      minWidth: 0,
-      minHeight: '80vh',
-      padding: '0.75rem 1.5rem 1.5rem',
-      display: 'flex',
-      flexDirection: 'column',
-      flexShrink: 0,
-      gap: '1rem',
-      backgroundColor: 'transparent',
-      boxSizing: 'border-box'
-    }}>
+    <div className="w-full min-w-0 min-h-[80vh] px-3 sm:px-4 pt-2 pb-5 flex flex-col shrink-0 gap-2.5 bg-transparent">
       {/* Toast Banner */}
       {toast.show && (
-        <div style={{
-          position: 'fixed',
-          top: '20px',
-          right: '20px',
-          padding: '0.75rem 1.25rem',
-          borderRadius: '10px',
-          backgroundColor: toast.type === 'error' ? '#ef4444' : '#10b981',
-          color: '#ffffff',
-          fontWeight: 600,
-          fontSize: '0.85rem',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-          zIndex: 99999,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          animation: 'fadeIn 0.2s ease-in-out'
-        }}>
-          {toast.type === 'error' ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+        <div className={`fixed top-5 right-5 z-[99999] flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl backdrop-blur-sm ${
+          toast.type === 'error'
+            ? 'border-rose-400/40 bg-gradient-to-r from-rose-600 to-red-600'
+            : 'border-emerald-400/40 bg-gradient-to-r from-emerald-600 to-teal-600'
+        }`}>
+          {toast.type === 'error' ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
           <span>{toast.message}</span>
         </div>
       )}
 
-      {/* Subpage Navigation Bar */}
-      <div className="um-mobile-subtabs mobile-scroll-row" style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.4rem',
-        background: 'var(--bg-surface)',
-        padding: '0.35rem 0.5rem',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light)',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-        overflowX: 'auto',
-        width: 'fit-content',
-        maxWidth: '100%',
-        marginBottom: '0.75rem',
-        flexShrink: 0
-      }}>
-        {visibleSubpages.map(sub => {
-          const Icon = sub.icon;
-          const isActive = activeTab === sub.id;
+      {/* Unified Single-Row Top Bar: Borderless Sub-Tabs (Left) + Context Badges, View Toggle & Refresh (Right) */}
+      <div className="rounded-xl border border-line bg-surface px-2.5 py-2 shadow-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
+        {/* Left: Segmented Subpage Navigation Bar */}
+        <div className="um-mobile-subtabs mobile-scroll-row inline-flex items-center gap-1 bg-canvas p-1 rounded-lg border border-line overflow-x-auto max-w-full">
+          {visibleSubpages.map(sub => {
+            const Icon = sub.icon;
+            const isActive = activeTab === sub.id;
 
-          return (
-            <React.Fragment key={sub.id}>
-              {sub.id === 'sessions' && (
-                <div 
-                  key="group-divider-audit"
-                  style={{
-                    width: '1px',
-                    height: '24px',
-                    backgroundColor: 'var(--border-light, #e2e8f0)',
-                    margin: '0 0.35rem',
-                    flexShrink: 0
-                  }}
-                  title="User Audit System"
-                />
-              )}
-              <button
-                type="button"
-                onClick={() => handleTabSwitch(sub.id)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.55rem 1.15rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: isActive ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' : 'transparent',
-                  color: isActive ? '#ffffff' : 'var(--text-secondary, #64748b)',
-                  fontWeight: isActive ? 700 : 600,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0
-                }}
-              >
-                <Icon size={16} />
-                <span>{sub.label}</span>
-                {typeof sub.badge === 'number' && sub.badge > 0 && (
-                  <span style={{
-                    fontSize: '0.72rem',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '10px',
-                    backgroundColor: isActive ? 'rgba(255, 255, 255, 0.25)' : 'var(--bg-primary, #f1f5f9)',
-                    color: isActive ? '#ffffff' : 'var(--text-primary)',
-                    fontWeight: 700
-                  }}>
-                    {sub.badge}
-                  </span>
+            return (
+              <React.Fragment key={sub.id}>
+                {sub.id === 'sessions' && (
+                  <div
+                    key="group-divider-audit"
+                    className="w-px h-4 bg-line mx-1 shrink-0"
+                    title="User Audit System"
+                  />
                 )}
-              </button>
-            </React.Fragment>
-          );
-        })}
+                <button
+                  type="button"
+                  data-flat="true"
+                  onClick={() => handleTabSwitch(sub.id)}
+                  style={isActive ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[12px] cursor-pointer transition-all whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'border-accent bg-accent text-white font-semibold shadow-xs'
+                      : 'border-transparent bg-transparent text-muted hover:text-ink hover:bg-surface/80 font-medium'
+                  }`}
+                >
+                  <Icon size={13.5} />
+                  <span>{sub.label}</span>
+                  {typeof sub.badge === 'number' && sub.badge > 0 && (
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+                      isActive
+                        ? 'bg-white/25 text-white'
+                        : 'bg-surface text-ink border border-line'
+                    }`}>
+                      {sub.badge}
+                    </span>
+                  )}
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </div>
+
+        {/* Right: Staff Summary Pill (staff tabs only) + Table/Tiles Toggle + Refresh */}
+        <div className="flex items-center gap-1.5 flex-wrap ml-auto shrink-0">
+          {activeTab !== 'audit' && (
+            <div className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[11px] font-semibold text-ink tabular-nums">
+              <span>{internalStaffSummary.total} Staff</span>
+              <span className="text-line-strong">·</span>
+              <span className="inline-flex items-center gap-1 text-emerald-600">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {internalStaffSummary.active} Active
+              </span>
+              {internalStaffSummary.pendingApproval > 0 && (
+                <>
+                  <span className="text-line-strong">·</span>
+                  <span className="text-amber-600">{internalStaffSummary.pendingApproval} Pending</span>
+                </>
+              )}
+            </div>
+          )}
+          {activeTableView !== null && (
+            <TableViewToggle
+              view={activeTableView}
+              onChange={handleActiveTableViewChange}
+              style={{ marginLeft: 0 }}
+            />
+          )}
+          <button
+            type="button"
+            data-flat="true"
+            onClick={handleTopRefresh}
+            title="Refresh Active Tab"
+            className="h-8 px-2.5 rounded-lg border border-line bg-canvas/80 hover:bg-canvas hover:border-line-strong text-ink text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition"
+          >
+            <RefreshCw size={13} className={(loading || topRefreshing) ? 'animate-spin' : ''} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Tab Content Rendering */}
-      <div style={{ flex: 1, width: '100%' }}>
+      <div className="flex-1 w-full min-w-0">
         {!visibleSubpages.some(t => t.id === activeTab) && (
-          <div className="card" style={{ padding: '3.5rem 2rem', textAlign: 'center', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-            <Shield size={52} style={{ color: '#ef4444', margin: '0 auto 1.25rem' }} />
-            <h3 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Access Restricted</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: '440px', margin: '0.6rem auto 1.5rem', lineHeight: '1.5' }}>
+          <div className="rounded-2xl bg-surface border border-line px-8 py-14 text-center shadow-xs">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-rose-500/12 text-rose-600 border border-rose-500/25 flex items-center justify-center">
+              <Shield size={28} />
+            </div>
+            <h3 className="m-0 text-lg font-bold text-ink">Access Restricted</h3>
+            <p className="text-muted text-[13px] max-w-[440px] mx-auto mt-2 mb-0 leading-relaxed">
               Aapke account ko iss User Management section ({activeTab}) ka access nahi diya gaya hai.
             </p>
           </div>
@@ -1231,11 +1267,11 @@ export default function UserManagementContainer({
         )}
 
         {activeTab === 'sessions' && visibleSubpages.some(t => t.id === 'sessions') && (
-          <ActiveSessionsTab currentUserCompany={currentUserCompany} tenantId={tenantId} />
+          <ActiveSessionsTab currentUserCompany={currentUserCompany} tenantId={tenantId} onRegisterRefresh={registerTabRefresh} />
         )}
 
         {activeTab === 'audit' && visibleSubpages.some(t => t.id === 'audit') && (
-          <AuditLogsTab currentUserCompany={currentUserCompany} tenantId={tenantId} />
+          <AuditLogsTab users={users} currentUserCompany={currentUserCompany} tenantId={tenantId} onRegisterRefresh={registerTabRefresh} />
         )}
       </div>
 

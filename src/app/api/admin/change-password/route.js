@@ -1,15 +1,18 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { createClient as createServerClient } from '@/utils/supabase/server';
 import { logAuditAction } from '@/app/actions/audit';
+import {
+  requireAdminUser,
+  assertCanManageTargetUser,
+  authErrorResponse,
+} from '@/lib/serverAuthGuard';
 
 export async function POST(req) {
   try {
-    const sessionClient = await createServerClient();
-    const { data: { user }, error: sessionError } = await sessionClient.auth.getUser();
-    if (sessionError || !user) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-    }
+    const actor = await requireAdminUser({
+      allowModuleKeys: ['user_management_new', 'team'],
+      requireWrite: true,
+    });
 
     const { userId, newPassword } = await req.json();
 
@@ -17,29 +20,26 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Missing userId or newPassword' }, { status: 400 });
     }
 
-    if (newPassword.length < 6) {
+    if (String(newPassword).length < 6) {
       return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
     }
 
-    // Initialize Supabase Admin Client
     const supabaseAdmin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    const { data: actor, error: actorError } = await supabaseAdmin
+    const { data: targetUser, error: targetErr } = await supabaseAdmin
       .from('user_roles')
-      .select('role, module_access')
-      .eq('user_id', user.id)
+      .select('user_id, email, emp_official_mail_id, role, company, tenant_id, module_access')
+      .eq('user_id', userId)
       .maybeSingle();
-    if (actorError || !actor) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+
+    if (targetErr || !targetUser) {
+      return NextResponse.json({ error: 'Target user not found' }, { status: 404 });
     }
-    const isAdmin = ['admin', 'superadmin', 'masteradmin'].includes((actor.role || '').toLowerCase());
-    const canManageUsers = actor.module_access?.user_management_new?.write === true || actor.module_access?.team?.write === true;
-    if (!isAdmin && !canManageUsers) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
-    }
+
+    assertCanManageTargetUser(actor, targetUser);
 
     const { data, error } = await supabaseAdmin.auth.admin.updateUserById(
       userId,
@@ -57,6 +57,7 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true, message: 'Password updated successfully' }, { status: 200 });
   } catch (error) {
+    if (error?.status) return authErrorResponse(error);
     console.error('Change password error:', error);
     return NextResponse.json({ error: error.message || 'Failed to update password' }, { status: 500 });
   }

@@ -1,7 +1,11 @@
 'use client';
 
-import MobileTableView from '@/components/common/MobileTableView';
-import React, { useState, useEffect } from 'react';
+import './LocationManagementLayout.css';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { useCRMPageSize, useCRMResizableTable } from '@/components/common/CRMDesignSystem';
+import { ColumnResizer } from '@/utils/tableColumnResize';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Globe, MapPin, Compass, Layers, ShieldCheck, Plus, RefreshCw, Search,
   CheckCircle2, AlertCircle, FileSpreadsheet, History, Filter, ArrowRight, Eye, Upload, X, Building, Check
@@ -47,6 +51,148 @@ const ALL_LOCATION_TABS = [
   { id: 'requests', label: '10. Location Requests' },
   { id: 'history', label: '11. Change History' }
 ];
+
+const DIRECTORY_TABLES = {
+  states: {
+    id: 'Location/LocationManagementModule-1',
+    title: 'States & Union Territories',
+    searchFields: ['state_name', 'state_code', 'official_code', 'state_lgd_code', 'capital', 'state_type'],
+    columns: [
+      ['number', '#', 60, 54],
+      ['code', 'LGD Code', 98, 88],
+      ['name', 'State / UT Name', 180, 138],
+      ['shortCode', 'Short Code (ISO)', 120, 103],
+      ['capital', 'Capital', 126, 100],
+      ['type', 'Type', 122, 98],
+      ['status', 'Status', 83, 76],
+      ['actions', 'Actions', 158, 126],
+    ],
+  },
+  districts: {
+    id: 'Location/LocationManagementModule-2',
+    title: 'Districts Master Directory',
+    searchFields: ['district_name', 'district_code', 'official_code', 'district_lgd_code', 'state_name'],
+    columns: [
+      ['number', '#', 60, 54],
+      ['code', 'LGD Code', 98, 88],
+      ['name', 'District Name', 185, 138],
+      ['shortCode', 'Short Code', 106, 92],
+      ['state', 'State Name', 150, 113],
+      ['status', 'Status', 83, 76],
+      ['actions', 'Actions', 148, 122],
+    ],
+  },
+  subdistricts: {
+    id: 'Location/LocationManagementModule-3',
+    title: 'Tehsil / Sub-District Directory',
+    searchFields: ['subdistrict_name', 'subdistrict_code', 'subdistrict_short_name', 'subdistrict_type'],
+    columns: [
+      ['number', '#', 60, 54],
+      ['code', 'Sub-District Code', 133, 104],
+      ['type', 'Sub-District Type', 128, 106],
+      ['name', 'Sub-District Name', 180, 138],
+      ['shortCode', 'Short Name', 119, 98],
+      ['status', 'Status', 83, 76],
+      ['actions', 'Actions', 84, 76],
+    ],
+  },
+  blocks: {
+    id: 'Location/LocationManagementModule-4',
+    title: 'Development Blocks Master',
+    searchFields: ['block_name', 'block_code', 'block_short_name'],
+    columns: [
+      ['number', '#', 60, 54],
+      ['code', 'Block Code', 112, 88],
+      ['name', 'Block Name', 182, 138],
+      ['shortCode', 'Block Short Name', 137, 104],
+      ['status', 'Status', 83, 76],
+      ['actions', 'Actions', 84, 76],
+    ],
+  },
+};
+
+function LocationDirectory({ table, rows, scope, selectPrompt, loading, toolbar, renderRow }) {
+  const [view, setView] = useTableViewPreference(table.id);
+  const [search, setSearch] = useState('');
+  const [pagination, setPagination] = useState({ scope, page: 1 });
+  const setPage = useCallback(page => setPagination({ scope, page }), [scope]);
+  const [pageSize, changePageSize] = useCRMPageSize(setPage);
+  const defaultWidths = useMemo(() => Object.fromEntries(table.columns.map(([key, , width]) => [key, width])), [table]);
+  const minimums = useMemo(() => Object.fromEntries(table.columns.map(([key, , , minimum]) => [key, minimum])), [table]);
+  const term = search.trim().toLowerCase();
+  const filtered = useMemo(() => {
+    if (selectPrompt) return [];
+    return term
+      ? rows.filter(row => table.searchFields.some(field => String(row[field] ?? '').toLowerCase().includes(term)))
+      : rows;
+  }, [rows, selectPrompt, table, term]);
+
+  if (pagination.scope !== scope) setPagination({ scope, page: 1 });
+  const totalPages = pageSize === 100000 ? 1 : Math.max(1, Math.ceil(filtered.length / pageSize));
+  const page = Math.min(pagination.scope === scope ? pagination.page : 1, totalPages);
+  const isTable = view === 'table';
+  const showRecords = filtered.length > 0;
+  const start = isTable ? (page - 1) * pageSize : 0;
+  const visibleRows = isTable && pageSize !== 100000 ? filtered.slice(start, start + pageSize) : filtered;
+  const sizing = useCRMResizableTable(table.id + '-column-widths', defaultWidths, minimums, isTable && showRecords);
+  const emptyText = selectPrompt || (loading ? 'Loading locations…' : term ? 'No locations match your search.' : 'No locations found.');
+
+  return (
+    <>
+      <div className="location-master__toolbar">
+        <label className="location-master__search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label={`Search ${table.title}`}
+            placeholder="Search locations…"
+            value={search}
+            disabled={Boolean(selectPrompt)}
+            onChange={event => { setSearch(event.target.value); setPage(1); }}
+          />
+        </label>
+        {toolbar}
+        <TableViewToggle view={view} onChange={setView} />
+      </div>
+      {showRecords ? (
+        <div
+          ref={sizing.attachContainer}
+          className={isTable ? 'location-master__table-scroll' : undefined}
+          role={isTable ? 'region' : undefined}
+          aria-label={isTable ? table.title : undefined}
+          aria-busy={loading}
+          tabIndex={isTable ? 0 : undefined}
+        >
+          <MobileTableView id={table.id} key={JSON.stringify([scope, term, view])} view={view} hideToggle>
+            <table className="location-master__table" aria-label={table.title} style={{ minWidth: sizing.getTotalTableWidth() }}>
+              <colgroup>
+                {table.columns.map(([key]) => <col key={key} style={{ width: sizing.colWidths[key] }} />)}
+              </colgroup>
+              <thead>
+                <tr>
+                  {table.columns.map(([key, label]) => (
+                    <th key={key} scope="col">
+                      {label}
+                      <ColumnResizer colKey={key} isResizing={sizing.resizingCol === key}
+                        onResizeStart={sizing.handleResizeStart} onReset={sizing.resetColWidth} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>{visibleRows.map((row, index) => renderRow(row, start + index))}</tbody>
+            </table>
+          </MobileTableView>
+        </div>
+      ) : (
+        <div role="status" className="location-master__empty">{emptyText}</div>
+      )}
+      {isTable && !selectPrompt && (
+        <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize}
+          onPageChange={setPage} onPageSizeChange={changePageSize} />
+      )}
+    </>
+  );
+}
 
 export default function LocationManagementModule({ moduleAccess = {}, userRole = '' }) {
   const locModuleId = moduleAccess['location_master'] ? 'location_master' : 'location_territory';
@@ -518,9 +664,8 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
   const filteredDistricts = districtsList.filter(d => d.district_name?.toLowerCase().includes(districtSearch.toLowerCase()));
 
   return (
-    <div style={{ padding: '1.5rem', color: 'var(--text-primary)', background: 'var(--bg-primary)', minHeight: '100vh', paddingBottom: '120px' }}>
-      {/* Exact Page Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', background: 'var(--bg-surface)', padding: '1.25rem 1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+    <div className="location-master" data-spc-module-theme>
+      <header className="location-master__panel location-master__header">
         <div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <Globe className="text-blue-600" size={26} /> Central Location Master
@@ -529,7 +674,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
             Manage State, District, Tehsil, Block, City, Village and PIN Code master data from one centralized location source.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="location-master__actions">
           <button
             onClick={() => handleExportData('csv')}
             title="Export all location data as CSV/Excel"
@@ -548,45 +693,37 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
             <Plus size={16} /> Add Location
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Sub-Navigation Tabs */}
       {visibleTabs.length === 0 ? (
-        <div className="card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+        <div className="location-master__panel location-master__empty">
           <h3 style={{ color: '#ef4444', marginBottom: '0.5rem' }}>Access Denied</h3>
           <p>You do not have permission to view any sub-pages under Location Master.</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '1.5rem', background: 'var(--bg-surface)', padding: '0.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+        <nav className="location-master__panel location-master__tabs" aria-label="Location Master views">
           {visibleTabs.map(tab => (
             <button
               key={tab.id}
+              type="button"
+              aria-current={activeTab === tab.id ? 'page' : undefined}
               onClick={() => {
                 setActiveTab(tab.id);
                 if (tab.id === 'requests') loadRequests();
-              }}
-              style={{
-                padding: '0.5rem 0.85rem',
-                borderRadius: '8px',
-                border: 'none',
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                background: activeTab === tab.id ? '#2563eb' : 'transparent',
-                color: activeTab === tab.id ? '#ffffff' : 'var(--text-secondary)'
               }}
             >
               {tab.label}
             </button>
           ))}
-        </div>
+        </nav>
       )}
 
       {/* 1. LOCATION EXPLORER (LIGHT CRM THEME) */}
       {activeTab === 'explorer' && (
-        <div>
+        <div className="location-master__explorer">
           {/* Top Summary Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div className="location-master__metrics">
             <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active States / UTs</div>
               <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#2563eb', marginTop: '0.2rem' }}>{explorerData?.summary?.totalStates || statesList.length}</div>
@@ -618,7 +755,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
           </div>
 
           {/* 3-Column Explorer Layout */}
-          <div style={{ display: 'grid', gridTemplateColumns: '260px 300px 1fr', gap: '1.25rem' }}>
+          <div className="location-master__panes">
             
             {/* COLUMN 1: STATES / UTS */}
             <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
@@ -635,7 +772,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                 placeholder="Search State..."
                 style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '6px', fontSize: '0.85rem', marginBottom: '0.75rem', outline: 'none' }}
               />
-              <div style={{ maxHeight: '450px', overflowY: 'auto' }}>
+              <div className="location-master__location-list">
                 {filteredStates.length === 0 ? (
                   <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', padding: '1rem', textAlign: 'center' }}>No states found in Database.</div>
                 ) : (
@@ -716,7 +853,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     placeholder="Search District..."
                     style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '6px', fontSize: '0.85rem', marginBottom: '0.75rem', outline: 'none' }}
                   />
-                  <div style={{ maxHeight: '450px', overflowY: 'auto' }}>
+                  <div className="location-master__location-list">
                     {filteredDistricts.length === 0 ? (
                       <div style={{ color: 'var(--text-secondary)', padding: '2rem 1rem', textAlign: 'center', fontSize: '0.85rem' }}>
                         No Districts registered in Database for this State. Click "+ Add" to register.
@@ -786,7 +923,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                   </div>
 
                   {/* ROW 1: Tehsils Card & Development Blocks Card Side by Side */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
+                  <div className="location-master__geography">
                     {/* Tehsils Card */}
                     <div style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px' }}>
                       <h4 style={{ color: '#2563eb', margin: '0 0 0.6rem 0', fontSize: '0.9rem', fontWeight: 700 }}>
@@ -866,347 +1003,245 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
         </div>
       )}
 
-      {/* 2. STATES / UTS MASTER TABLE */}
       {activeTab === 'states' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Official Indian States & Union Territories Master ({statesList.length})
-            </h3>
-            <button onClick={() => setShowAddStateModal(true)} style={{ padding: '0.45rem 0.9rem', background: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}>
-              + Add State / UT
-            </button>
-          </div>
-          <div style={{ overflowX: 'auto' }}>
-            <MobileTableView id="Location/LocationManagementModule-1"><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
-              <thead>
-                <tr style={{ background: 'var(--th-bg)', borderBottom: '1px solid var(--border-light)', color: 'var(--table-header-text, var(--text-primary))' }}>
-                  <th style={{ padding: '0.75rem 1rem' }}>#</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>LGD Code</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>State / UT Name</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Short Code (ISO)</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Capital</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Type</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                  <th style={{ padding: '0.75rem 1rem' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {statesList.map((st, idx) => (
-                  <tr key={st.id || st.state_code} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{idx + 1}</td>
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
-                        {st.official_code || st.state_lgd_code || '—'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-primary)' }}>{st.state_name}</td>
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
-                        {st.state_code || '—'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontWeight: 500 }}>{st.capital || '—'}</td>
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '4px', background: st.state_type === 'UNION_TERRITORY' ? '#fef3c7' : '#dcfce7', color: st.state_type === 'UNION_TERRITORY' ? '#b45309' : '#15803d', border: st.state_type === 'UNION_TERRITORY' ? '1px solid #fde68a' : '1px solid #bbf7d0' }}>
-                        {st.state_type === 'UNION_TERRITORY' ? 'UNION TERRITORY' : 'STATE'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
-                    </td>
-                    <td style={{ padding: '0.75rem 1rem', display: 'flex', gap: '0.5rem' }}>
-                      <button onClick={() => startEditing('STATE', st)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
-                        ✏️ Edit
-                      </button>
-                      <button onClick={() => { setActiveTab('explorer'); handleStateClick(st); }} style={{ padding: '0.3rem 0.65rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
-                        View Districts
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></MobileTableView>
-          </div>
-        </div>
+        <section className="location-master__panel">
+          <h2 className="location-master__section-title">Official Indian States & Union Territories Master ({statesList.length})</h2>
+          <LocationDirectory
+            table={DIRECTORY_TABLES.states}
+            rows={statesList}
+            loading={loading}
+            toolbar={
+              <>
+                <button type="button" className="location-master__primary" onClick={() => setShowAddStateModal(true)}>
+                  + Add State / UT
+                </button>
+              </>
+            }
+            renderRow={(st, idx) => (
+              <tr key={st.id || st.state_code}>
+                <td style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                <td>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                    {st.official_code || st.state_lgd_code || '—'}
+                  </span>
+                </td>
+                <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{st.state_name}</td>
+                <td>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
+                    {st.state_code || '—'}
+                  </span>
+                </td>
+                <td style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{st.capital || '—'}</td>
+                <td>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '4px', background: st.state_type === 'UNION_TERRITORY' ? '#fef3c7' : '#dcfce7', color: st.state_type === 'UNION_TERRITORY' ? '#b45309' : '#15803d', border: st.state_type === 'UNION_TERRITORY' ? '1px solid #fde68a' : '1px solid #bbf7d0' }}>
+                    {st.state_type === 'UNION_TERRITORY' ? 'UNION TERRITORY' : 'STATE'}
+                  </span>
+                </td>
+                <td>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
+                </td>
+                <td>
+                  <div className="location-master__row-actions">
+                    <button onClick={() => startEditing('STATE', st)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                      ✏️ Edit
+                    </button>
+                    <button onClick={() => { setActiveTab('explorer'); handleStateClick(st); }} style={{ padding: '0.3rem 0.65rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                      View Districts
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            )}
+          />
+        </section>
       )}
 
-      {/* 3. DISTRICTS MASTER TABLE */}
       {activeTab === 'districts' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Districts Master Directory {selectedStateId && `(${districtsList.length})`}
-              </h3>
-              <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-                Select a State to view and manage its districts
-              </p>
-            </div>
-            {selectedStateId && (
-              <button onClick={() => setShowAddDistrictModal(true)} style={{ padding: '0.45rem 0.9rem', background: '#10b981', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}>
-                + Add District
-              </button>
+        <section className="location-master__panel">
+          <h2 className="location-master__section-title">Districts Master Directory {selectedStateId && `(${districtsList.length})`}</h2>
+          <p className="location-master__section-description">Select a State to view and manage its districts</p>
+          <LocationDirectory
+            table={DIRECTORY_TABLES.districts}
+            rows={districtsList}
+            loading={loading}
+            scope={selectedStateId}
+            selectPrompt={!selectedStateId ? 'Select a State to view its districts.' : undefined}
+            toolbar={
+              <>
+                <label className="location-master__select">
+                  State / UT
+                  <select value={selectedStateId} onChange={e => {
+                    const selectedSt = statesList.find(st => st.id === e.target.value);
+                    handleStateClick(selectedSt || e.target.value);
+                  }}>
+                    <option value="">Choose State</option>
+                    {statesList.map(st => <option key={st.id} value={st.id}>{st.state_name} ({st.state_code})</option>)}
+                  </select>
+                </label>
+                {selectedStateId && <button type="button" className="location-master__primary" onClick={() => setShowAddDistrictModal(true)}>
+                  + Add District
+                </button>}
+              </>
+            }
+            renderRow={(d, idx) => (
+              <tr key={d.id}>
+                <td style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                <td>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                    {d.official_code || d.district_lgd_code || '—'}
+                  </span>
+                </td>
+                <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{d.district_name}</td>
+                <td>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>
+                    {d.district_code || '—'}
+                  </span>
+                </td>
+                <td style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  {d.state_name || statesList.find(s => s.id === selectedStateId)?.state_name || '—'}
+                </td>
+                <td>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
+                </td>
+                <td>
+                  <div className="location-master__row-actions">
+                    <button onClick={() => startEditing('DISTRICT', d)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                      ✏️ Edit
+                    </button>
+                    <button onClick={() => { setActiveTab('explorer'); handleDistrictClick(d); }} style={{ padding: '0.3rem 0.65rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                      View Tehsils
+                    </button>
+                  </div>
+                </td>
+              </tr>
             )}
-          </div>
-
-          <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.25rem', alignItems: 'center' }}>
-            <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Select State / UT:</label>
-            <select
-              value={selectedStateId}
-              onChange={e => {
-                const selectedSt = statesList.find(s => s.id === e.target.value);
-                handleStateClick(selectedSt || e.target.value);
-              }}
-              style={{ padding: '0.5rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.88rem', outline: 'none' }}
-            >
-              <option value="">-- Choose State --</option>
-              {statesList.map(st => (
-                <option key={st.id} value={st.id}>{st.state_name} ({st.state_code})</option>
-              ))}
-            </select>
-          </div>
-
-          {!selectedStateId ? (
-            <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)', background: 'var(--bg-primary)', borderRadius: '8px', border: '1px dashed var(--border-light)' }}>
-              Please select a State from the dropdown above to view its Districts.
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <MobileTableView id="Location/LocationManagementModule-2"><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
-                <thead>
-                  <tr style={{ background: 'var(--th-bg)', borderBottom: '1px solid var(--border-light)', color: 'var(--table-header-text, var(--text-primary))' }}>
-                    <th style={{ padding: '0.75rem 1rem' }}>#</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>LGD Code</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>District Name</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Short Code</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>State Name</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {districtsList.map((d, idx) => (
-                    <tr key={d.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{idx + 1}</td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
-                          {d.official_code || d.district_lgd_code || '—'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-primary)' }}>{d.district_name}</td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>
-                          {d.district_code || d.id}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                        {d.state_name || statesList.find(s => s.id === selectedStateId)?.state_name || '—'}
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem', display: 'flex', gap: '0.5rem' }}>
-                        <button onClick={() => startEditing('DISTRICT', d)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
-                          ✏️ Edit
-                        </button>
-                        <button onClick={() => { setActiveTab('explorer'); handleDistrictClick(d); }} style={{ padding: '0.3rem 0.65rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
-                          View Tehsils
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></MobileTableView>
-            </div>
-          )}
-        </div>
+          />
+        </section>
       )}
 
-      {/* 4. TEHSIL / SUB-DISTRICT MASTER TABLE */}
       {activeTab === 'subdistricts' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Tehsil / Sub-District Directory ({subdistrictsList.length})
-              </h3>
-              <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-                Select a District to view registered Tehsils, Sub-districts and Mandals
-              </p>
-            </div>
-            {selectedDistrictId && (
-              <button onClick={() => setShowAddSubdistrictModal(true)} style={{ padding: '0.45rem 0.9rem', background: '#8b5cf6', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}>
-                + Add Tehsil
-              </button>
+        <section className="location-master__panel">
+          <h2 className="location-master__section-title">Tehsil / Sub-District Directory ({subdistrictsList.length})</h2>
+          <p className="location-master__section-description">Select a District to view registered Tehsils, Sub-districts and Mandals</p>
+          <LocationDirectory
+            table={DIRECTORY_TABLES.subdistricts}
+            rows={subdistrictsList}
+            loading={loading}
+            scope={selectedDistrictId}
+            selectPrompt={!selectedDistrictId ? 'Select a District to view its tehsils.' : undefined}
+            toolbar={
+              <>
+                <label className="location-master__select">
+                  District
+                  <select value={selectedDistrictId} onChange={e => {
+                    const distObj = districtsList.find(d => d.id === e.target.value);
+                    if (distObj) handleDistrictClick(distObj);
+                  }}>
+                    <option value="">Choose District</option>
+                    {districtsList.map(d => <option key={d.id} value={d.id}>{d.district_name}</option>)}
+                  </select>
+                </label>
+                {selectedDistrictId && <button type="button" className="location-master__primary" onClick={() => setShowAddSubdistrictModal(true)}>
+                  + Add Tehsil
+                </button>}
+              </>
+            }
+            renderRow={(sub, idx) => (
+              <tr key={sub.id || idx}>
+                <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                <td>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                    {sub.subdistrict_code || '—'}
+                  </span>
+                </td>
+                <td>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '4px', background: '#f3e8ff', color: '#6b21a8' }}>
+                    {sub.subdistrict_type || 'TEHSIL'}
+                  </span>
+                </td>
+                <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{sub.subdistrict_name}</td>
+                <td>
+                  {sub.subdistrict_short_name ? (
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
+                      {sub.subdistrict_short_name}
+                    </span>
+                  ) : '—'}
+                </td>
+                <td>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
+                </td>
+                <td>
+                  <button onClick={() => startEditing('SUBDISTRICT', sub)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                    ✏️ Edit
+                  </button>
+                </td>
+              </tr>
             )}
-          </div>
-
-          <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.25rem', alignItems: 'center' }}>
-            <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Select District:</label>
-            <select
-              value={selectedDistrictId}
-              onChange={e => {
-                const distObj = districtsList.find(d => d.id === e.target.value);
-                if (distObj) handleDistrictClick(distObj);
-              }}
-              style={{ padding: '0.5rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.88rem', outline: 'none' }}
-            >
-              <option value="">-- Choose District --</option>
-              {districtsList.map(d => (
-                <option key={d.id} value={d.id}>{d.district_name}</option>
-              ))}
-            </select>
-          </div>
-
-          {!selectedDistrictId ? (
-            <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-primary)', borderRadius: '8px', border: '1px dashed var(--border-light)' }}>
-              Please select a District from the Explorer tab or the dropdown above to view its Tehsils.
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <MobileTableView id="Location/LocationManagementModule-3"><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
-                <thead>
-                  <tr style={{ background: 'var(--th-bg)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                    <th style={{ padding: '0.75rem 1rem' }}>#</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Sub-District Code</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Sub-District Type</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Sub-District Name</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Sub-District Short Name</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {subdistrictsList.map((sub, idx) => (
-                    <tr key={sub.id || idx} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>{idx + 1}</td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
-                          {sub.subdistrict_code || '—'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '4px', background: '#f3e8ff', color: '#6b21a8' }}>
-                          {sub.subdistrict_type || 'TEHSIL'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-primary)' }}>{sub.subdistrict_name}</td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        {sub.subdistrict_short_name ? (
-                          <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
-                            {sub.subdistrict_short_name}
-                          </span>
-                        ) : '—'}
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <button onClick={() => startEditing('SUBDISTRICT', sub)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
-                          ✏️ Edit
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></MobileTableView>
-            </div>
-          )}
-        </div>
+          />
+        </section>
       )}
 
-      {/* 5. DEVELOPMENT BLOCKS MASTER TABLE */}
       {activeTab === 'blocks' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Development Blocks Master ({blocksList.length})
-              </h3>
-              <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-                Select a District to view registered rural development blocks
-              </p>
-            </div>
-            {selectedDistrictId && (
-              <button onClick={() => setShowAddBlockModal(true)} style={{ padding: '0.45rem 0.9rem', background: '#f59e0b', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer' }}>
-                + Add Block
-              </button>
+        <section className="location-master__panel">
+          <h2 className="location-master__section-title">Development Blocks Master ({blocksList.length})</h2>
+          <p className="location-master__section-description">Select a District to view registered rural development blocks</p>
+          <LocationDirectory
+            table={DIRECTORY_TABLES.blocks}
+            rows={blocksList}
+            loading={loading}
+            scope={selectedDistrictId}
+            selectPrompt={!selectedDistrictId ? 'Select a District to view its development blocks.' : undefined}
+            toolbar={
+              <>
+                <label className="location-master__select">
+                  District
+                  <select value={selectedDistrictId} onChange={e => {
+                    const distObj = districtsList.find(d => d.id === e.target.value);
+                    if (distObj) handleDistrictClick(distObj);
+                  }}>
+                    <option value="">Choose District</option>
+                    {districtsList.map(d => <option key={d.id} value={d.id}>{d.district_name}</option>)}
+                  </select>
+                </label>
+                {selectedDistrictId && <button type="button" className="location-master__primary" onClick={() => setShowAddBlockModal(true)}>
+                  + Add Block
+                </button>}
+              </>
+            }
+            renderRow={(blk, idx) => (
+              <tr key={blk.id || idx}>
+                <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                <td>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                    {blk.block_code || '—'}
+                  </span>
+                </td>
+                <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{blk.block_name}</td>
+                <td>
+                  {blk.block_short_name ? (
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>
+                      {blk.block_short_name}
+                    </span>
+                  ) : '—'}
+                </td>
+                <td>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
+                </td>
+                <td>
+                  <button onClick={() => startEditing('BLOCK', blk)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                    ✏️ Edit
+                  </button>
+                </td>
+              </tr>
             )}
-          </div>
-
-          <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.25rem', alignItems: 'center' }}>
-            <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Select District:</label>
-            <select
-              value={selectedDistrictId}
-              onChange={e => {
-                const distObj = districtsList.find(d => d.id === e.target.value);
-                if (distObj) handleDistrictClick(distObj);
-              }}
-              style={{ padding: '0.5rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.88rem', outline: 'none' }}
-            >
-              <option value="">-- Choose District --</option>
-              {districtsList.map(d => (
-                <option key={d.id} value={d.id}>{d.district_name}</option>
-              ))}
-            </select>
-          </div>
-
-          {!selectedDistrictId ? (
-            <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-primary)', borderRadius: '8px', border: '1px dashed var(--border-light)' }}>
-              Please select a District from the Explorer tab or dropdown to view Development Blocks.
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <MobileTableView id="Location/LocationManagementModule-4"><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
-                <thead>
-                  <tr style={{ background: 'var(--th-bg)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                    <th style={{ padding: '0.75rem 1rem' }}>#</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Block Code</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Block Name</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Block Short Name</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {blocksList.map((blk, idx) => (
-                    <tr key={blk.id || idx} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>{idx + 1}</td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
-                          {blk.block_code || '—'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-primary)' }}>{blk.block_name}</td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        {blk.block_short_name ? (
-                          <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>
-                            {blk.block_short_name}
-                          </span>
-                        ) : '—'}
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
-                      </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <button onClick={() => startEditing('BLOCK', blk)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
-                          ✏️ Edit
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></MobileTableView>
-            </div>
-          )}
-        </div>
+          />
+        </section>
       )}
 
       {/* 6. CITIES / TOWNS / VILLAGES MASTER TABLE */}
       {activeTab === 'settlements' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>
+        <div className="location-master__panel location-master__picker">
+          <h3 className="location-master__section-title">
             Cities, Towns & Villages Master ({settlementsList.length})
           </h3>
           <LocationPicker />
@@ -1215,8 +1250,8 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* 7. PIN / POST OFFICES MASTER TABLE */}
       {activeTab === 'post_offices' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>
+        <div className="location-master__panel location-master__picker">
+          <h3 className="location-master__section-title">
             PIN Codes & Post Offices Directory ({postOfficesList.length})
           </h3>
           <LocationPicker />
@@ -1225,7 +1260,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* 8. ALIASES */}
       {activeTab === 'aliases' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.5rem', maxWidth: '650px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+        <div className="location-master__panel location-master__information">
           <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Location Alias Management</h3>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
             Alias mappings configured in database: <code>Gurgaon $\rightarrow$ Gurugram</code>, <code>Mohali $\rightarrow$ Sahibzada Ajit Singh Nagar</code>, <code>Distt Sirsa $\rightarrow$ Sirsa</code>.
@@ -1235,7 +1270,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* 9. BULK UPLOAD & IMPORT WIZARD */}
       {activeTab === 'import' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.75rem', maxWidth: '720px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+        <div className="location-master__panel location-master__import">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
             <div>
               <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1264,7 +1299,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', marginBottom: '1.25rem', color: 'var(--text-primary)', fontSize: '0.88rem' }}
             />
 
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div className="location-master__actions">
               <button
                 type="submit"
                 disabled={loading || !importFile}
@@ -1287,7 +1322,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#166534', margin: '0 0 0.75rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <CheckCircle2 size={18} /> Bulk Import Result Summary
               </h4>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat( auto-fit, minmax(120px, 1fr) )', gap: '0.75rem' }}>
+              <div className="location-master__import-results">
                 <div style={{ background: 'var(--bg-surface)', padding: '0.6rem 0.85rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
                   <div style={{ fontSize: '0.75rem', color: '#15803d', fontWeight: 600 }}>Total Rows</div>
                   <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>{importSummary.totalProcessed || importSummary.total || 0}</div>
@@ -1316,13 +1351,13 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* 10. LOCATION REQUESTS */}
       {activeTab === 'requests' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.5rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+        <div className="location-master__panel">
           <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>Pending Location Requests</h3>
           {pendingRequests.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem' }}>No pending location requests found in database.</div>
+            <div className="location-master__empty">No pending location requests found in database.</div>
           ) : (
             pendingRequests.map(r => (
-              <div key={r.id} style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '8px', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div key={r.id} className="location-master__request">
                 <div>
                   <div style={{ fontSize: '1rem', fontWeight: 700, color: '#2563eb' }}>{r.proposed_name} ({r.requested_location_type})</div>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Reason: {r.reason || 'Not specified'}</div>
@@ -1338,7 +1373,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* 11. CHANGE HISTORY */}
       {activeTab === 'history' && (
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.5rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+        <div className="location-master__panel location-master__information">
           <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Location Audit & Change History</h3>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Historical location changes logged into <code>location_change_history</code>.</p>
         </div>

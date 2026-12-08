@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -10,6 +11,7 @@ const getAdminClient = () => {
 };
 
 export async function createStageWorkItem(stageInstanceId, workItemData) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const itemCode = workItemData.work_item_code || `WI-${Date.now().toString(36).toUpperCase()}`;
 
@@ -28,6 +30,7 @@ export async function createStageWorkItem(stageInstanceId, workItemData) {
 }
 
 export async function assignEmployeeToWorkItem(workItemId, employeeId, roleInStage = 'OPERATOR') {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('work_item_assignments')

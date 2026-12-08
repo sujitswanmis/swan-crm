@@ -19,6 +19,7 @@ import { createTaskPlannerItem } from '@/app/actions/taskPlanner';
 import { AVAILABLE_WIDGETS, getPermittedWidgets } from './homeWidgetsConfig';
 import { getTodayAttendance, punchIn, punchOut } from '@/app/actions/attendance';
 import { canPerformOfflineAction, enqueueOfflineAction, showSyncToast } from '@/utils/offlineSync';
+import { checkIsMasterAdmin } from '@/utils/permissionUtils';
 
 function isOfflineNetworkError(err) {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
@@ -409,7 +410,7 @@ export default function WorkspaceHome({
         const now = new Date();
         const datePart = now.toLocaleDateString('en-IN', {
           timeZone: 'Asia/Kolkata',
-          weekday: 'long',
+          weekday: 'short',
           day: 'numeric',
           month: 'short',
           year: 'numeric'
@@ -434,7 +435,8 @@ export default function WorkspaceHome({
   }, [permittedWidgets, enabledWidgetIds]);
 
   const rLower = String(userRole || '').trim().toLowerCase();
-  const isAdmin = rLower === 'admin' || rLower === 'superadmin' || rLower === 'masteradmin' || rLower === 'super_admin' || rLower === 'master_admin';
+  const isMasterAdminUser = checkIsMasterAdmin(moduleAccess, userRole, userEmail);
+  const isAdmin = isMasterAdminUser || rLower === 'admin' || rLower === 'superadmin' || rLower === 'super_admin';
   const canAddLead = isAdmin || moduleAccess?.['registration']?.view === true;
   const canLeads = isAdmin || moduleAccess?.['leads']?.view === true || moduleAccess?.['registration']?.view === true;
   const canCall = isAdmin || moduleAccess?.['callcenter']?.view === true;
@@ -515,64 +517,103 @@ export default function WorkspaceHome({
   const isShiftDone = Boolean(attOutTime && !allowMultiPunch);
   const canRePunchIn = Boolean(attOutTime && allowMultiPunch);
 
+  const instantActionButtons = [
+    { show: canAddLead, onClick: () => setIsLeadModalOpen(true), bg: '#8b5cf615', border: '#8b5cf640', tint: '#7c3aed', icon: <UserPlus size={12} />, label: '+ Instant Lead' },
+    { show: canPipeline, onClick: () => setIsOrderModalOpen(true), bg: '#2563eb15', border: '#2563eb40', tint: '#1d4ed8', icon: <Truck size={12} />, label: '+ Instant Order' },
+    { show: canPipeline, onClick: () => setIsComplaintModalOpen(true), bg: '#ef444415', border: '#ef444440', tint: '#dc2626', icon: <AlertTriangle size={12} />, label: '+ Instant Complaint' },
+    { show: canDelegation, onClick: () => setIsDelegationModalOpen(true), bg: '#0284c715', border: '#0284c740', tint: '#0369a1', icon: <Users size={12} />, label: '+ Assign Task' },
+    { show: canTaskPlanner, onClick: () => setIsTaskPlannerModalOpen(true), title: 'Schedule New Daily Task', bg: '#6366f115', border: '#6366f140', tint: '#4f46e5', icon: <Calendar size={12} />, label: '+ Task Planner' },
+    { show: canAttendance, onClick: () => setIsLeaveModalOpen(true), bg: '#10b98115', border: '#10b98140', tint: '#047857', icon: <Calendar size={12} />, label: '+ Apply Leave' },
+    { show: canAttendance, onClick: () => setIsMissingPunchModalOpen(true), bg: '#f9731615', border: '#f9731640', tint: '#c2410c', icon: <FileText size={12} />, label: '+ Missing Punch' }
+  ];
+
+  const instantPageButtons = [
+    { show: canLeads, onClick: () => onNavigate('leads'), icon: <Activity size={12} style={{ flexShrink: 0, color: 'var(--spc-home-violet, #4f46e5)' }} />, label: 'Lead Data' },
+    { show: canPipeline, onClick: () => onNavigate('channel_ops'), icon: <Truck size={12} style={{ flexShrink: 0, color: 'var(--spc-home-blue, #2563eb)' }} />, label: 'Order Pipeline' },
+    { show: canAttendance, onClick: () => onNavigate('attendance'), icon: <Clock size={12} style={{ flexShrink: 0, color: 'var(--spc-home-warning, #ea580c)' }} />, label: 'Punch Station' },
+    { show: canChecklist, onClick: () => onNavigate('checklist'), icon: <CheckSquare size={12} style={{ flexShrink: 0, color: 'var(--spc-home-success, #16a34a)' }} />, label: 'Daily Checklist' },
+    { show: canTaskPlanner, onClick: () => onNavigate('task_planner'), icon: <Calendar size={12} style={{ flexShrink: 0, color: 'var(--spc-home-violet, #6366f1)' }} />, label: 'Task Planner' },
+    { show: canDelegation, onClick: () => onNavigate('delegation'), icon: <Users size={12} style={{ flexShrink: 0, color: 'var(--spc-home-blue, #0284c7)' }} />, label: 'Delegation Desk' },
+    { show: canCall, onClick: () => onNavigate('callcenter'), icon: <PhoneCall size={12} style={{ flexShrink: 0, color: 'var(--spc-home-success, #059669)' }} />, label: 'Call Center Desk' },
+    { show: canFieldForce, onClick: () => onNavigate('field_force'), icon: <Navigation size={12} style={{ flexShrink: 0, color: 'var(--spc-home-warning, #ea580c)' }} />, label: 'Field Force' },
+    { show: canRecruiter, onClick: () => onNavigate('recruiter'), icon: <UserPlus size={12} style={{ flexShrink: 0, color: 'var(--spc-home-pink, #db2777)' }} />, label: 'Recruiter Hub' }
+  ];
+
   return (
     <div className="spc-workspace-home" style={{
-      padding: '1rem 1.25rem',
+      padding: '0',
       width: '100%',
       display: 'flex',
       flexDirection: 'column',
-      gap: '1.25rem',
+      gap: '0.45rem',
       color: 'var(--text-primary, #0f172a)'
     }}>
-      {/* 1. Header Greeting & Status Bar */}
+      {/* 1. Header Greeting & Status Bar (Single-Line Strip) */}
       <div className="spc-home-greeting" style={{
         background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(99, 102, 241, 0.08) 50%, rgba(168, 85, 247, 0.05) 100%)',
         border: '1px solid rgba(99, 102, 241, 0.18)',
-        borderRadius: '16px',
-        padding: '1.5rem 1.75rem',
+        borderRadius: '10px',
+        padding: '0.38rem 0.7rem',
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '1.25rem',
-        boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.04)'
+        gap: '0.35rem 0.65rem',
+        boxShadow: '0 2px 10px -2px rgba(0, 0, 0, 0.04)'
       }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <span style={{ fontSize: '1.65rem' }}>👋</span>
+        <div style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '0.25rem 0.5rem',
+          flex: 1,
+          minWidth: 0
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <span style={{ fontSize: '1.05rem', lineHeight: 1 }}>👋</span>
             <h1 className="spc-home-title" style={{
-              fontSize: '1.55rem',
+              fontSize: '0.98rem',
+              lineHeight: 1.2,
               fontWeight: 800,
               margin: 0,
               letterSpacing: '-0.02em',
-              color: 'var(--spc-home-text)'
+              color: 'var(--spc-home-text)',
+              whiteSpace: 'nowrap'
             }}>
               Namaste, {userName || 'Colleague'}!
             </h1>
           </div>
-          <div className="spc-home-meta" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem 0.75rem', marginTop: '0.45rem', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-              <Clock className="spc-home-accent-icon" size={15} color="#3b82f6" />
+          <div className="spc-home-meta" style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '0.22rem 0.45rem',
+            marginTop: 0,
+            fontSize: '0.72rem',
+            color: 'var(--text-secondary, #64748b)'
+          }}>
+            <span className="spc-home-lead-sep" style={{ opacity: 0.5 }}>•</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '0.24rem', fontWeight: 500, whiteSpace: 'nowrap' }}>
+              <Clock className="spc-home-accent-icon" size={12} color="#3b82f6" />
               {istTimeStr || 'IST'}
             </span>
-            <span>•</span>
+            <span style={{ opacity: 0.5 }}>•</span>
             <span className="spc-home-role" style={{
-              fontWeight: 650,
-              color: 'var(--spc-home-violet, var(--accent-color, #4f46e5))',
-              background: 'color-mix(in srgb, #4f46e5 14%, var(--bg-surface, #ffffff))',
-              border: '1px solid color-mix(in srgb, #4f46e5 28%, transparent)',
-              padding: '2px 8px',
+              fontWeight: 700,
+              color: isMasterAdminUser ? '#b45309' : 'var(--spc-home-violet, var(--accent-color, #4f46e5))',
+              background: isMasterAdminUser
+                ? 'color-mix(in srgb, #f59e0b 16%, var(--bg-surface, #ffffff))'
+                : 'color-mix(in srgb, #4f46e5 14%, var(--bg-surface, #ffffff))',
+              border: isMasterAdminUser
+                ? '1px solid color-mix(in srgb, #d97706 35%, transparent)'
+                : '1px solid color-mix(in srgb, #4f46e5 28%, transparent)',
+              padding: '1px 6px',
               borderRadius: '999px',
-              fontSize: '0.75rem'
+              fontSize: '0.64rem',
+              whiteSpace: 'nowrap'
             }}>
-              {userRole?.toUpperCase() || 'EMPLOYEE'}
+              {isMasterAdminUser ? '👑 MASTER ADMIN' : (userRole?.toUpperCase() || 'EMPLOYEE')}
             </span>
-            {userCompany && (
-              <>
-                <span>•</span>
-                <span style={{ fontWeight: 600 }}>{userCompany}</span>
-              </>
-            )}
           </div>
         </div>
 
@@ -583,20 +624,21 @@ export default function WorkspaceHome({
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.6rem 1.15rem',
-            borderRadius: '10px',
+            gap: '0.32rem',
+            padding: '0.28rem 0.58rem',
+            borderRadius: '7px',
             background: 'var(--bg-surface, #ffffff)',
             border: '1px solid var(--border-light, #cbd5e1)',
             color: 'var(--text-primary, #1e293b)',
             fontWeight: 700,
-            fontSize: '0.86rem',
+            fontSize: '0.73rem',
             cursor: 'pointer',
-            boxShadow: '0 2px 4px rgba(0, 0, 0, 0.05)',
+            whiteSpace: 'nowrap',
+            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
             transition: 'all 0.15s ease'
           }}
         >
-          <Sliders className="spc-home-accent-icon" size={16} color="#3b82f6" />
+          <Sliders className="spc-home-accent-icon" size={13} color="#3b82f6" />
           <span>Customize Dashboard</span>
         </button>
       </div>
@@ -605,209 +647,59 @@ export default function WorkspaceHome({
       <div className="spc-home-quick" style={{
         background: 'var(--bg-surface, #ffffff)',
         border: '1px solid var(--border-light, #e2e8f0)',
-        borderRadius: '16px',
-        padding: '1.1rem 1.35rem',
+        borderRadius: '10px',
+        padding: '0.45rem 0.7rem',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.85rem',
+        gap: '0.36rem',
         boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)'
       }}>
-        {/* Tier 1: ⚡ Instant Action (Direct Modals / Popups) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        {/* Tier 1: ⚡ Instant Action Creation (Direct Modals / Popups) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem' }}>
           <div className="spc-home-quick-label" style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.35rem',
-            fontSize: '0.82rem',
+            gap: '0.26rem',
+            fontSize: '0.73rem',
             fontWeight: 750,
             color: 'var(--spc-home-text)',
             whiteSpace: 'nowrap'
           }}>
-            <Zap className="spc-home-accent-icon" size={16} color="#f59e0b" />
+            <Zap className="spc-home-accent-icon" size={13} color="#f59e0b" />
             <span>Instant Action Creation:</span>
           </div>
           <div className="mobile-scroll-row" style={{
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '0.55rem'
+            gap: '0.28rem'
           }}>
-
-          {/* Instant Lead */}
-          {canAddLead && (
-            <button
-              type="button"
-              onClick={() => setIsLeadModalOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.42rem 0.8rem',
-                borderRadius: '8px',
-                backgroundColor: '#8b5cf615',
-                border: '1px solid #8b5cf640',
-                color: 'color-mix(in srgb, #7c3aed 40%, var(--spc-home-text))',
-                fontWeight: 650,
-                fontSize: '0.81rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <UserPlus size={13} />
-              <span>+ Instant Lead</span>
-            </button>
-          )}
-
-          {/* Instant Order */}
-          {canPipeline && (
-            <button
-              type="button"
-              onClick={() => setIsOrderModalOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.42rem 0.8rem',
-                borderRadius: '8px',
-                backgroundColor: '#2563eb15',
-                border: '1px solid #2563eb40',
-                color: 'color-mix(in srgb, #1d4ed8 40%, var(--spc-home-text))',
-                fontWeight: 650,
-                fontSize: '0.81rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Truck size={13} />
-              <span>+ Instant Order</span>
-            </button>
-          )}
-
-          {/* Instant Complaint */}
-          {canPipeline && (
-            <button
-              type="button"
-              onClick={() => setIsComplaintModalOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.42rem 0.8rem',
-                borderRadius: '8px',
-                backgroundColor: '#ef444415',
-                border: '1px solid #ef444440',
-                color: 'color-mix(in srgb, #dc2626 40%, var(--spc-home-text))',
-                fontWeight: 650,
-                fontSize: '0.81rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <AlertTriangle size={13} />
-              <span>+ Instant Complaint</span>
-            </button>
-          )}
-
-          {/* Instant Delegation Task */}
-          {canDelegation && (
-            <button
-              type="button"
-              onClick={() => setIsDelegationModalOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.42rem 0.8rem',
-                borderRadius: '8px',
-                backgroundColor: '#0284c715',
-                border: '1px solid #0284c740',
-                color: 'color-mix(in srgb, #0369a1 40%, var(--spc-home-text))',
-                fontWeight: 650,
-                fontSize: '0.81rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Users size={13} />
-              <span>+ Assign Task</span>
-            </button>
-          )}
-
-          {/* Instant Task Planner (Schedule New Daily Task) */}
-          {canTaskPlanner && (
-            <button
-              type="button"
-              onClick={() => setIsTaskPlannerModalOpen(true)}
-              title="Schedule New Daily Task"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.42rem 0.8rem',
-                borderRadius: '8px',
-                backgroundColor: '#6366f115',
-                border: '1px solid #6366f140',
-                color: 'color-mix(in srgb, #4f46e5 40%, var(--spc-home-text))',
-                fontWeight: 650,
-                fontSize: '0.81rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Calendar size={13} />
-              <span>+ Task Planner</span>
-            </button>
-          )}
-
-          {/* Instant Apply Leave */}
-          {canAttendance && (
-            <button
-              type="button"
-              onClick={() => setIsLeaveModalOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.42rem 0.8rem',
-                borderRadius: '8px',
-                backgroundColor: '#10b98115',
-                border: '1px solid #10b98140',
-                color: 'color-mix(in srgb, #047857 40%, var(--spc-home-text))',
-                fontWeight: 650,
-                fontSize: '0.81rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Calendar size={13} />
-              <span>+ Apply Leave</span>
-            </button>
-          )}
-
-          {/* Instant Missing Punch */}
-          {canAttendance && (
-            <button
-              type="button"
-              onClick={() => setIsMissingPunchModalOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.42rem 0.8rem',
-                borderRadius: '8px',
-                backgroundColor: '#f9731615',
-                border: '1px solid #f9731640',
-                color: 'color-mix(in srgb, #c2410c 40%, var(--spc-home-text))',
-                fontWeight: 650,
-                fontSize: '0.81rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <FileText size={13} />
-              <span>+ Missing Punch</span>
-            </button>
-          )}
+            {instantActionButtons.filter(b => b.show).map(btn => (
+              <button
+                key={btn.label}
+                type="button"
+                onClick={btn.onClick}
+                title={btn.title}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.26rem',
+                  padding: '0.24rem 0.46rem',
+                  borderRadius: '7px',
+                  backgroundColor: btn.bg,
+                  border: `1px solid ${btn.border}`,
+                  color: `color-mix(in srgb, ${btn.tint} 40%, var(--spc-home-text))`,
+                  fontWeight: 650,
+                  fontSize: '0.72rem',
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                {btn.icon}
+                <span>{btn.label}</span>
+              </button>
+            ))}
           </div>
         </div>
 
@@ -815,259 +707,50 @@ export default function WorkspaceHome({
         <div className="spc-home-quick-divider" style={{ height: '1px', background: 'var(--border-light, #f1f5f9)' }} />
 
         {/* Tier 2: 🚀 Instant Page (1-Click Direct Page Links) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem' }}>
           <div className="spc-home-quick-label" style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.35rem',
-            fontSize: '0.82rem',
+            gap: '0.26rem',
+            fontSize: '0.73rem',
             fontWeight: 750,
-            color: 'var(--spc-home-text)',
-            minWidth: '125px'
+            color: 'var(--spc-home-text)'
           }}>
-            <Navigation className="spc-home-accent-icon" size={15} color="#2563eb" />
+            <Navigation className="spc-home-accent-icon" size={13} color="#2563eb" />
             <span>Instant Page:</span>
           </div>
           <div className="mobile-scroll-row" style={{
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '0.55rem'
+            gap: '0.28rem'
           }}>
-
-          {/* Lead Data Page */}
-          {canLeads && (
-            <button
-              type="button"
-              onClick={() => onNavigate('leads')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Activity size={13} style={{ flexShrink: 0, color: 'var(--spc-home-violet, #4f46e5)' }} />
-              <span>Lead Data</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
-
-          {/* Order Pipeline Page */}
-          {canPipeline && (
-            <button
-              type="button"
-              onClick={() => onNavigate('channel_ops')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Truck size={13} style={{ flexShrink: 0, color: 'var(--spc-home-blue, #2563eb)' }} />
-              <span>Order Pipeline</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
-
-          {/* Punch Station Page */}
-          {canAttendance && (
-            <button
-              type="button"
-              onClick={() => onNavigate('attendance')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Clock size={13} style={{ flexShrink: 0, color: 'var(--spc-home-warning, #ea580c)' }} />
-              <span>Punch Station</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
-
-          {/* Daily Checklist Page */}
-          {canChecklist && (
-            <button
-              type="button"
-              onClick={() => onNavigate('checklist')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <CheckSquare size={13} style={{ flexShrink: 0, color: 'var(--spc-home-success, #16a34a)' }} />
-              <span>Daily Checklist</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
-
-          {/* Task Planner Page */}
-          {canTaskPlanner && (
-            <button
-              type="button"
-              onClick={() => onNavigate('task_planner')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Calendar size={13} style={{ flexShrink: 0, color: 'var(--spc-home-violet, #6366f1)' }} />
-              <span>Task Planner</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
-
-          {/* Delegation Desk Page */}
-          {canDelegation && (
-            <button
-              type="button"
-              onClick={() => onNavigate('delegation')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Users size={13} style={{ flexShrink: 0, color: 'var(--spc-home-blue, #0284c7)' }} />
-              <span>Delegation Desk</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
-
-          {/* Call Center Desk Page */}
-          {canCall && (
-            <button
-              type="button"
-              onClick={() => onNavigate('callcenter')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <PhoneCall size={13} style={{ flexShrink: 0, color: 'var(--spc-home-success, #059669)' }} />
-              <span>Call Center Desk</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
-
-          {/* Field Force Page */}
-          {canFieldForce && (
-            <button
-              type="button"
-              onClick={() => onNavigate('field_force')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Navigation size={13} style={{ flexShrink: 0, color: 'var(--spc-home-warning, #ea580c)' }} />
-              <span>Field Force</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
-
-          {/* Recruiter Hub Page */}
-          {canRecruiter && (
-            <button
-              type="button"
-              onClick={() => onNavigate('recruiter')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.42rem 0.75rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--spc-home-control-surface)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <UserPlus size={13} style={{ flexShrink: 0, color: 'var(--spc-home-pink, #db2777)' }} />
-              <span>Recruiter Hub</span>
-              <ArrowUpRight size={12} color="var(--spc-home-muted)" />
-            </button>
-          )}
+            {instantPageButtons.filter(b => b.show).map(btn => (
+              <button
+                key={btn.label}
+                type="button"
+                onClick={btn.onClick}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.24rem',
+                  padding: '0.24rem 0.46rem',
+                  borderRadius: '7px',
+                  backgroundColor: 'var(--spc-home-control-surface)',
+                  border: '1px solid var(--border-light, #cbd5e1)',
+                  color: 'var(--spc-home-text)',
+                  fontWeight: 600,
+                  fontSize: '0.72rem',
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                {btn.icon}
+                <span>{btn.label}</span>
+                <ArrowUpRight size={11} color="var(--spc-home-muted)" />
+              </button>
+            ))}
           </div>
         </div>
       </div>
@@ -1075,42 +758,42 @@ export default function WorkspaceHome({
       {/* 3. Personalized Widget Cards Grid */}
       <div className="spc-home-widgets" style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
-        gap: '1.25rem'
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
+        gap: '0.5rem'
       }}>
         {/* Attendance Widget with Direct Punch In / Out */}
         {isWidgetVisible('attendance_card') && (
           <div style={{
             background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '14px',
+            borderRadius: '11px',
             border: '1px solid #f9731635',
-            padding: '1.25rem',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.03)',
+            padding: '0.7rem 0.8rem',
+            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between'
           }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <div style={{
-                    width: '32px', height: '32px', borderRadius: '8px',
+                    width: '26px', height: '26px', borderRadius: '7px',
                     background: 'linear-gradient(135deg, #f9731622, #f9731640)',
                     border: '1px solid #f9731650', color: '#f97316',
                     display: 'flex', alignItems: 'center', justifyContent: 'center'
                   }}>
-                    <Clock size={18} />
+                    <Clock size={14} />
                   </div>
-                  <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>Smart Attendance</h3>
+                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Smart Attendance</h3>
                 </div>
                 <span style={{ 
-                  fontSize: '0.72rem', 
+                  fontSize: '0.67rem', 
                   fontWeight: 700, 
                   color: attOutTime ? (canRePunchIn ? 'var(--spc-home-violet, #7c3aed)' : 'var(--text-secondary, #475569)') : (attInTime ? 'var(--spc-home-success, #16a34a)' : 'var(--spc-home-warning, #ea580c)'), 
                   background: attOutTime
                     ? (canRePunchIn ? 'color-mix(in srgb, #7c3aed 15%, var(--bg-surface, #ffffff))' : 'var(--bg-primary, #f1f5f9)')
                     : (attInTime ? 'color-mix(in srgb, #16a34a 15%, var(--bg-surface, #ffffff))' : 'color-mix(in srgb, #f97316 15%, var(--bg-surface, #ffffff))'), 
-                  padding: '2px 8px', 
+                  padding: '1px 7px', 
                   borderRadius: '999px' 
                 }}>
                   {attOutTime ? (canRePunchIn ? 'ON BREAK' : 'COMPLETED') : (attInTime ? 'PUNCHED IN' : 'NOT PUNCHED')}
@@ -1119,19 +802,19 @@ export default function WorkspaceHome({
 
               {/* Status Banner */}
               <div style={{
-                marginTop: '0.75rem',
-                padding: '0.6rem 0.75rem',
-                borderRadius: '8px',
+                marginTop: '0.42rem',
+                padding: '0.38rem 0.55rem',
+                borderRadius: '7px',
                 backgroundColor: attOutTime 
                   ? (canRePunchIn ? 'rgba(124, 58, 237, 0.06)' : 'var(--spc-raised, #f8fafc)')
                   : (attInTime ? 'rgba(34, 197, 94, 0.08)' : 'rgba(249, 115, 22, 0.08)'),
                 border: attOutTime
                   ? (canRePunchIn ? '1px solid rgba(124, 58, 237, 0.25)' : '1px solid var(--spc-line, #e2e8f0)')
                   : (attInTime ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(249, 115, 22, 0.3)'),
-                fontSize: '0.82rem',
+                fontSize: '0.76rem',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.2rem'
+                gap: '0.15rem'
               }}>
                 {attInTime ? (
                   <div>
@@ -1172,7 +855,7 @@ export default function WorkspaceHome({
             </div>
 
             {/* Direct Action Buttons */}
-            <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
+            <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.4rem' }}>
               {!attInTime ? (
                 /* No punch yet — show Punch In */
                 <button
@@ -1181,22 +864,22 @@ export default function WorkspaceHome({
                   onClick={() => handleDirectPunch('IN')}
                   style={{
                     flex: 1.2,
-                    padding: '0.55rem',
-                    borderRadius: '8px',
+                    padding: '0.42rem',
+                    borderRadius: '7px',
                     background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
                     color: '#ffffff',
                     fontWeight: 700,
-                    fontSize: '0.82rem',
+                    fontSize: '0.78rem',
                     border: 'none',
                     cursor: punching ? 'not-allowed' : 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.35rem',
+                    gap: '0.3rem',
                     boxShadow: '0 2px 4px rgba(22, 163, 74, 0.2)'
                   }}
                 >
-                  {punching ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
+                  {punching ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
                   <span>Direct Punch In</span>
                 </button>
               ) : !attOutTime ? (
@@ -1207,22 +890,22 @@ export default function WorkspaceHome({
                   onClick={() => handleDirectPunch('OUT')}
                   style={{
                     flex: 1.2,
-                    padding: '0.55rem',
-                    borderRadius: '8px',
+                    padding: '0.42rem',
+                    borderRadius: '7px',
                     background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
                     color: '#ffffff',
                     fontWeight: 700,
-                    fontSize: '0.82rem',
+                    fontSize: '0.78rem',
                     border: 'none',
                     cursor: punching ? 'not-allowed' : 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.35rem',
+                    gap: '0.3rem',
                     boxShadow: '0 2px 4px rgba(239, 68, 68, 0.2)'
                   }}
                 >
-                  {punching ? <Loader2 size={14} className="animate-spin" /> : <Clock size={14} />}
+                  {punching ? <Loader2 size={13} className="animate-spin" /> : <Clock size={13} />}
                   <span>Direct Punch Out</span>
                 </button>
               ) : canRePunchIn ? (
@@ -1233,41 +916,41 @@ export default function WorkspaceHome({
                   onClick={() => handleDirectPunch('IN')}
                   style={{
                     flex: 1.2,
-                    padding: '0.55rem',
-                    borderRadius: '8px',
+                    padding: '0.42rem',
+                    borderRadius: '7px',
                     background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)',
                     color: '#ffffff',
                     fontWeight: 700,
-                    fontSize: '0.82rem',
+                    fontSize: '0.78rem',
                     border: 'none',
                     cursor: punching ? 'not-allowed' : 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.35rem',
+                    gap: '0.3rem',
                     boxShadow: '0 2px 4px rgba(124, 58, 237, 0.25)'
                   }}
                 >
-                  {punching ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
+                  {punching ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
                   <span>Resume Duty</span>
                 </button>
               ) : (
                 /* Punched out + single-punch — Shift done, grey */
                 <div style={{
                   flex: 1.2,
-                  padding: '0.55rem',
-                  borderRadius: '8px',
+                  padding: '0.42rem',
+                  borderRadius: '7px',
                   backgroundColor: 'var(--bg-primary, #f1f5f9)',
                   color: 'var(--text-secondary, #64748b)',
                   border: '1px solid var(--border-light, #e2e8f0)',
                   fontWeight: 650,
-                  fontSize: '0.82rem',
+                  fontSize: '0.78rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.35rem'
+                  gap: '0.3rem'
                 }}>
-                  <Check size={14} color="#16a34a" />
+                  <Check size={13} color="#16a34a" />
                   <span>Shift Completed</span>
                 </div>
               )}
@@ -1275,48 +958,48 @@ export default function WorkspaceHome({
                 type="button"
                 onClick={() => onNavigate('attendance')}
                 style={{
-                  padding: '0.55rem 0.75rem',
-                  borderRadius: '8px',
+                  padding: '0.42rem 0.65rem',
+                  borderRadius: '7px',
                   background: 'none',
                   border: '1px solid var(--border-light, #e2e8f0)',
                   color: 'var(--text-secondary, #64748b)',
                   fontWeight: 600,
-                  fontSize: '0.78rem',
+                  fontSize: '0.74rem',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.25rem'
+                  gap: '0.2rem'
                 }}
                 title="Open Full Punch Station"
               >
                 <span>Station</span>
-                <ArrowUpRight size={13} />
+                <ArrowUpRight size={12} />
               </button>
             </div>
 
             {/* Quick Attendance Requests: Missing Punch & Apply Leave */}
-            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.45rem' }}>
+            <div style={{ marginTop: '0.35rem', display: 'flex', gap: '0.35rem' }}>
               <button
                 type="button"
                 onClick={() => setIsMissingPunchModalOpen(true)}
                 style={{
                   flex: 1,
-                  padding: '0.42rem 0.65rem',
-                  borderRadius: '8px',
+                  padding: '0.32rem 0.5rem',
+                  borderRadius: '7px',
                   background: 'color-mix(in srgb, #f97316 12%, var(--bg-surface, #ffffff))',
                   border: '1px solid color-mix(in srgb, #f97316 32%, transparent)',
                   color: 'var(--spc-home-warning, #ea580c)',
                   fontWeight: 650,
-                  fontSize: '0.78rem',
+                  fontSize: '0.73rem',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.35rem'
+                  gap: '0.28rem'
                 }}
                 title="Apply Missing Punch Regularization"
               >
-                <FileText size={13} />
+                <FileText size={12} />
                 <span>Missing Punch</span>
               </button>
               <button
@@ -1324,22 +1007,22 @@ export default function WorkspaceHome({
                 onClick={() => setIsLeaveModalOpen(true)}
                 style={{
                   flex: 1,
-                  padding: '0.42rem 0.65rem',
-                  borderRadius: '8px',
+                  padding: '0.32rem 0.5rem',
+                  borderRadius: '7px',
                   background: 'color-mix(in srgb, #10b981 12%, var(--bg-surface, #ffffff))',
                   border: '1px solid color-mix(in srgb, #10b981 32%, transparent)',
                   color: 'var(--spc-home-success, #059669)',
                   fontWeight: 650,
-                  fontSize: '0.78rem',
+                  fontSize: '0.73rem',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.35rem'
+                  gap: '0.28rem'
                 }}
                 title="Apply Leave"
               >
-                <Calendar size={13} />
+                <Calendar size={12} />
                 <span>Apply Leave</span>
               </button>
             </div>
@@ -1350,79 +1033,79 @@ export default function WorkspaceHome({
         {isWidgetVisible('delegation_tasks_card') && (
           <div style={{
             background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '14px',
+            borderRadius: '11px',
             border: '1px solid #0ea5e935',
-            padding: '1.25rem',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.03)',
+            padding: '0.7rem 0.8rem',
+            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between'
           }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <div style={{
-                    width: '32px', height: '32px', borderRadius: '8px',
+                    width: '26px', height: '26px', borderRadius: '7px',
                     background: 'linear-gradient(135deg, #0ea5e922, #0ea5e940)',
                     border: '1px solid #0ea5e950', color: '#0ea5e9',
                     display: 'flex', alignItems: 'center', justifyContent: 'center'
                   }}>
-                    <Users size={18} />
+                    <Users size={14} />
                   </div>
-                  <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>Delegation Tasks</h3>
+                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Delegation Tasks</h3>
                 </div>
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--spc-home-blue, #0284c7)', background: 'color-mix(in srgb, #0284c7 14%, var(--bg-surface, #ffffff))', padding: '2px 8px', borderRadius: '999px' }}>
+                <span style={{ fontSize: '0.67rem', fontWeight: 700, color: 'var(--spc-home-blue, #0284c7)', background: 'color-mix(in srgb, #0284c7 14%, var(--bg-surface, #ffffff))', padding: '1px 7px', borderRadius: '999px' }}>
                   TASKS
                 </span>
               </div>
-              <p style={{ margin: '0.85rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
                 View employee-to-employee delegation tasks, pending approvals, and upcoming deadlines.
               </p>
             </div>
-            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.5rem' }}>
+            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => setIsDelegationModalOpen(true)}
                 style={{
                   flex: 1.2,
-                  padding: '0.55rem',
-                  borderRadius: '8px',
+                  padding: '0.42rem',
+                  borderRadius: '7px',
                   background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
                   color: '#ffffff',
                   fontWeight: 700,
-                  fontSize: '0.82rem',
+                  fontSize: '0.78rem',
                   border: 'none',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.35rem',
+                  gap: '0.3rem',
                   boxShadow: '0 2px 4px rgba(2, 132, 199, 0.2)'
                 }}
               >
-                <Plus size={14} />
+                <Plus size={13} />
                 <span>Assign Task</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('delegation')}
                 style={{
-                  padding: '0.55rem 0.85rem',
-                  borderRadius: '8px',
+                  padding: '0.42rem 0.65rem',
+                  borderRadius: '7px',
                   background: 'none',
                   border: '1px solid var(--border-light, #cbd5e1)',
                   color: 'var(--text-secondary, #64748b)',
                   fontWeight: 600,
-                  fontSize: '0.78rem',
+                  fontSize: '0.74rem',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.25rem'
+                  gap: '0.2rem'
                 }}
                 title="Open Delegation Tasks Desk"
               >
                 <span>Tasks To Me</span>
-                <ArrowUpRight size={13} />
+                <ArrowUpRight size={12} />
               </button>
             </div>
           </div>
@@ -1432,37 +1115,37 @@ export default function WorkspaceHome({
         {isWidgetVisible('order_pipeline_card') && (
           <div style={{
             background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '14px',
+            borderRadius: '11px',
             border: '1px solid #2563eb35',
-            padding: '1.25rem',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.03)',
+            padding: '0.7rem 0.8rem',
+            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between'
           }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <div style={{
-                    width: '32px', height: '32px', borderRadius: '8px',
+                    width: '26px', height: '26px', borderRadius: '7px',
                     background: 'linear-gradient(135deg, #2563eb22, #2563eb40)',
                     border: '1px solid #2563eb50', color: '#2563eb',
                     display: 'flex', alignItems: 'center', justifyContent: 'center'
                   }}>
-                    <Truck size={18} />
+                    <Truck size={14} />
                   </div>
-                  <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>Order Pipeline</h3>
+                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Order Pipeline</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('channel_ops', 'order_pipeline', 'ALL')}
                   title="Click to view All Pipeline Stages"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: '0.67rem',
                     fontWeight: 700,
                     color: 'var(--spc-home-blue, #2563eb)',
                     background: 'color-mix(in srgb, #2563eb 13%, var(--bg-surface, #ffffff))',
-                    padding: '2px 8px',
+                    padding: '1px 7px',
                     borderRadius: '999px',
                     border: '1px solid color-mix(in srgb, #2563eb 30%, transparent)',
                     cursor: 'pointer'
@@ -1471,29 +1154,29 @@ export default function WorkspaceHome({
                   S01–S13 ↗
                 </button>
               </div>
-              <p style={{ margin: '0.85rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
                 Track order confirmation, PI, balance payments, production status, and POD delivery.
               </p>
 
               {/* Direct Jump Stage Numbering as per access */}
-              <div style={{ marginTop: '0.75rem' }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <Zap size={11} style={{ color: 'var(--accent-color, #4f46e5)' }} />
+              <div style={{ marginTop: '0.42rem' }}>
+                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
                   <span>Quick Jump Stage:</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.28rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
                   {permittedOrderStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
                       onClick={() => onNavigate('channel_ops', 'order_pipeline', stg.id)}
                       style={{
-                        padding: '0.18rem 0.42rem',
-                        borderRadius: '6px',
+                        padding: '0.14rem 0.36rem',
+                        borderRadius: '5px',
                         backgroundColor: '#2563eb12',
                         border: '1px solid #2563eb30',
                         color: 'var(--spc-home-blue, #1d4ed8)',
-                        fontSize: '0.72rem',
+                        fontSize: '0.68rem',
                         fontWeight: 700,
                         cursor: 'pointer',
                         transition: 'all 0.15s ease'
@@ -1506,33 +1189,33 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.5rem' }}>
+            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => setIsOrderModalOpen(true)}
                 style={{
-                  flex: 1.2, padding: '0.5rem', borderRadius: '8px',
+                  flex: 1.2, padding: '0.4rem', borderRadius: '7px',
                   background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem',
+                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
                   boxShadow: '0 2px 4px rgba(37, 99, 235, 0.2)'
                 }}
               >
-                <Plus size={14} />
+                <Plus size={13} />
                 <span>Punch Order</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('channel_ops', 'order_pipeline', 'ALL')}
                 style={{
-                  padding: '0.5rem 0.75rem', borderRadius: '8px',
+                  padding: '0.4rem 0.65rem', borderRadius: '7px',
                   background: 'none', border: '1px solid var(--border-light, #e2e8f0)',
-                  color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '0.25rem'
+                  color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.74rem', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: '0.2rem'
                 }}
               >
                 <span>Pipeline</span>
-                <ArrowUpRight size={13} />
+                <ArrowUpRight size={12} />
               </button>
             </div>
           </div>
@@ -1542,37 +1225,37 @@ export default function WorkspaceHome({
         {isWidgetVisible('lead_data_card') && (
           <div style={{
             background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '14px',
+            borderRadius: '11px',
             border: '1px solid #6366f135',
-            padding: '1.25rem',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.03)',
+            padding: '0.7rem 0.8rem',
+            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between'
           }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <div style={{
-                    width: '32px', height: '32px', borderRadius: '8px',
+                    width: '26px', height: '26px', borderRadius: '7px',
                     background: 'linear-gradient(135deg, #6366f122, #6366f140)',
                     border: '1px solid #6366f150', color: '#6366f1',
                     display: 'flex', alignItems: 'center', justifyContent: 'center'
                   }}>
-                    <Users size={18} />
+                    <Users size={14} />
                   </div>
-                  <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>Lead Data & Pipeline</h3>
+                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Lead Data & Pipeline</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('leads', null, 'all_leads')}
                   title="Click to view All Leads"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: '0.67rem',
                     fontWeight: 700,
                     color: 'var(--spc-home-violet, #4f46e5)',
                     background: 'color-mix(in srgb, #4f46e5 13%, var(--bg-surface, #ffffff))',
-                    padding: '2px 8px',
+                    padding: '1px 7px',
                     borderRadius: '999px',
                     border: '1px solid color-mix(in srgb, #4f46e5 30%, transparent)',
                     cursor: 'pointer'
@@ -1581,29 +1264,29 @@ export default function WorkspaceHome({
                   ALL LEADS ↗
                 </button>
               </div>
-              <p style={{ margin: '0.85rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
                 Access live CRM leads, stage-wise sales conversions (01–08), customer interactions, and follow-ups.
               </p>
 
               {/* Direct Jump Stage Numbering as per access */}
-              <div style={{ marginTop: '0.75rem' }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <Zap size={11} style={{ color: 'var(--accent-color, #4f46e5)' }} />
+              <div style={{ marginTop: '0.42rem' }}>
+                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
                   <span>Quick Jump Stage:</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.28rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
                   {permittedLeadStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
                       onClick={() => onNavigate('leads', null, stg.fullStage)}
                       style={{
-                        padding: '0.18rem 0.42rem',
-                        borderRadius: '6px',
+                        padding: '0.14rem 0.36rem',
+                        borderRadius: '5px',
                         backgroundColor: '#6366f112',
                         border: '1px solid #6366f130',
                         color: 'var(--spc-home-violet, #4f46e5)',
-                        fontSize: '0.72rem',
+                        fontSize: '0.68rem',
                         fontWeight: 700,
                         cursor: 'pointer',
                         transition: 'all 0.15s ease'
@@ -1616,33 +1299,33 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.5rem' }}>
+            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => onNavigate('leads', null, 'all_leads')}
                 style={{
-                  flex: 1.2, padding: '0.5rem', borderRadius: '8px',
+                  flex: 1.2, padding: '0.4rem', borderRadius: '7px',
                   background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem',
+                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
                   boxShadow: '0 2px 4px rgba(99, 102, 241, 0.2)'
                 }}
               >
                 <span>View Lead Table</span>
-                <ArrowUpRight size={14} />
+                <ArrowUpRight size={13} />
               </button>
               {canAddLead && (
                 <button
                   type="button"
                   onClick={() => setIsLeadModalOpen(true)}
                   style={{
-                    padding: '0.5rem 0.75rem', borderRadius: '8px',
+                    padding: '0.4rem 0.65rem', borderRadius: '7px',
                     background: 'none', border: '1px solid var(--border-light, #e2e8f0)',
-                    color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', gap: '0.25rem'
+                    color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.74rem', cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', gap: '0.2rem'
                   }}
                 >
-                  <Plus size={13} />
+                  <Plus size={12} />
                   <span>Add</span>
                 </button>
               )}
@@ -1654,37 +1337,37 @@ export default function WorkspaceHome({
         {isWidgetVisible('complaints_card') && (
           <div style={{
             background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '14px',
+            borderRadius: '11px',
             border: '1px solid #ef444435',
-            padding: '1.25rem',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.03)',
+            padding: '0.7rem 0.8rem',
+            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between'
           }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <div style={{
-                    width: '32px', height: '32px', borderRadius: '8px',
+                    width: '26px', height: '26px', borderRadius: '7px',
                     background: 'linear-gradient(135deg, #ef444422, #ef444440)',
                     border: '1px solid #ef444450', color: '#ef4444',
                     display: 'flex', alignItems: 'center', justifyContent: 'center'
                   }}>
-                    <AlertTriangle size={18} />
+                    <AlertTriangle size={14} />
                   </div>
-                  <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>Complaint Desk</h3>
+                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Complaint Desk</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('channel_ops', 'complaints', 'ALL')}
                   title="Click to view All Complaints"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: '0.67rem',
                     fontWeight: 700,
                     color: 'var(--spc-home-danger, #dc2626)',
                     background: 'color-mix(in srgb, #dc2626 13%, var(--bg-surface, #ffffff))',
-                    padding: '2px 8px',
+                    padding: '1px 7px',
                     borderRadius: '999px',
                     border: '1px solid color-mix(in srgb, #dc2626 30%, transparent)',
                     cursor: 'pointer'
@@ -1693,29 +1376,29 @@ export default function WorkspaceHome({
                   C01–C06 ↗
                 </button>
               </div>
-              <p style={{ margin: '0.85rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
                 Ticket triage, root-cause RCA, service engineer deputation and OTP closure.
               </p>
 
               {/* Direct Jump Stage Numbering as per access */}
-              <div style={{ marginTop: '0.75rem' }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <Zap size={11} style={{ color: 'var(--accent-color, #4f46e5)' }} />
+              <div style={{ marginTop: '0.42rem' }}>
+                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
                   <span>Quick Jump Stage:</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.28rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
                   {permittedComplaintStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
                       onClick={() => onNavigate('channel_ops', 'complaints', stg.id)}
                       style={{
-                        padding: '0.18rem 0.42rem',
-                        borderRadius: '6px',
+                        padding: '0.14rem 0.36rem',
+                        borderRadius: '5px',
                         backgroundColor: '#ef444412',
                         border: '1px solid #ef444430',
                         color: 'var(--spc-home-danger, #dc2626)',
-                        fontSize: '0.72rem',
+                        fontSize: '0.68rem',
                         fontWeight: 700,
                         cursor: 'pointer',
                         transition: 'all 0.15s ease'
@@ -1728,33 +1411,33 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.5rem' }}>
+            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => setIsComplaintModalOpen(true)}
                 style={{
-                  flex: 1.2, padding: '0.5rem', borderRadius: '8px',
+                  flex: 1.2, padding: '0.4rem', borderRadius: '7px',
                   background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem',
+                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
                   boxShadow: '0 2px 4px rgba(239, 68, 68, 0.2)'
                 }}
               >
-                <Plus size={14} />
+                <Plus size={13} />
                 <span>Log Ticket</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('channel_ops', 'complaints', 'ALL')}
                 style={{
-                  padding: '0.5rem 0.75rem', borderRadius: '8px',
+                  padding: '0.4rem 0.65rem', borderRadius: '7px',
                   background: 'none', border: '1px solid var(--border-light, #e2e8f0)',
-                  color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '0.25rem'
+                  color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.74rem', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: '0.2rem'
                 }}
               >
                 <span>Desk</span>
-                <ArrowUpRight size={13} />
+                <ArrowUpRight size={12} />
               </button>
             </div>
           </div>
@@ -1764,37 +1447,37 @@ export default function WorkspaceHome({
         {isWidgetVisible('recruitment_card') && (
           <div style={{
             background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '14px',
+            borderRadius: '11px',
             border: '1px solid #ec489935',
-            padding: '1.25rem',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.03)',
+            padding: '0.7rem 0.8rem',
+            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between'
           }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <div style={{
-                    width: '32px', height: '32px', borderRadius: '8px',
+                    width: '26px', height: '26px', borderRadius: '7px',
                     background: 'linear-gradient(135deg, #ec489922, #ec489940)',
                     border: '1px solid #ec489950', color: '#ec4899',
                     display: 'flex', alignItems: 'center', justifyContent: 'center'
                   }}>
-                    <UserPlus size={18} />
+                    <UserPlus size={14} />
                   </div>
-                  <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>Recruitment Hub</h3>
+                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Recruitment Hub</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('recruiter', null, 'dashboard')}
                   title="Click to view Recruiter Dashboard"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: '0.67rem',
                     fontWeight: 700,
                     color: 'var(--spc-home-pink, #db2777)',
                     background: 'color-mix(in srgb, #db2777 13%, var(--bg-surface, #ffffff))',
-                    padding: '2px 8px',
+                    padding: '1px 7px',
                     borderRadius: '999px',
                     border: '1px solid color-mix(in srgb, #db2777 30%, transparent)',
                     cursor: 'pointer'
@@ -1803,29 +1486,29 @@ export default function WorkspaceHome({
                   S00–S12 ↗
                 </button>
               </div>
-              <p style={{ margin: '0.85rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
                 Candidate interview stages, shortlist evaluations, LOI letters and onboardings.
               </p>
 
               {/* Direct Jump Stage Numbering as per access */}
-              <div style={{ marginTop: '0.75rem' }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <Zap size={11} style={{ color: 'var(--accent-color, #4f46e5)' }} />
+              <div style={{ marginTop: '0.42rem' }}>
+                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
                   <span>Quick Jump Stage:</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.28rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
                   {permittedRecruiterStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
                       onClick={() => onNavigate('recruiter', null, stg.id)}
                       style={{
-                        padding: '0.18rem 0.42rem',
-                        borderRadius: '6px',
+                        padding: '0.14rem 0.36rem',
+                        borderRadius: '5px',
                         backgroundColor: '#ec489912',
                         border: '1px solid #ec489930',
                         color: 'var(--spc-home-pink, #db2777)',
-                        fontSize: '0.72rem',
+                        fontSize: '0.68rem',
                         fontWeight: 700,
                         cursor: 'pointer',
                         transition: 'all 0.15s ease'
@@ -1838,19 +1521,19 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.5rem' }}>
+            <div style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
                 onClick={() => onNavigate('recruiter', null, 'dashboard')}
                 style={{
-                  flex: 1, padding: '0.5rem', borderRadius: '8px',
+                  flex: 1, padding: '0.4rem', borderRadius: '7px',
                   background: 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.82rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem'
+                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem'
                 }}
               >
                 <span>Recruiter Pipeline</span>
-                <ArrowUpRight size={14} />
+                <ArrowUpRight size={13} />
               </button>
             </div>
           </div>

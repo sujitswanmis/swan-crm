@@ -408,92 +408,69 @@ export default function ComplaintManagementModule({
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+    <div className="flex flex-col gap-3.5">
       {/* KPI Ribbon */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: '0.75rem'
-      }}>
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--spc-view-danger-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--spc-view-danger)' }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+          <div style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
             <AlertTriangle size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-danger)', fontWeight: 600, textTransform: 'uppercase' }}>Active Complaints</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--spc-view-danger)' }}>{kpis.open}</div>
+          <div className="min-w-0">
+            <div style={{ color: 'var(--spc-view-danger)' }} className="text-[11px] font-semibold uppercase tracking-wide">Active Complaints</div>
+            <div style={{ color: 'var(--spc-view-danger)' }} className="text-xl font-extrabold tabular-nums">{kpis.open}</div>
           </div>
         </div>
 
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--spc-view-warning-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--spc-view-warning)' }}>
+        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+          <div style={{ background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
             <Wrench size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-warning)', fontWeight: 600, textTransform: 'uppercase' }}>Field Service / Tech</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--spc-view-warning)' }}>{kpis.underService}</div>
+          <div className="min-w-0">
+            <div style={{ color: 'var(--spc-view-warning)' }} className="text-[11px] font-semibold uppercase tracking-wide">Field Service / Tech</div>
+            <div style={{ color: 'var(--spc-view-warning)' }} className="text-xl font-extrabold tabular-nums">{kpis.underService}</div>
           </div>
         </div>
 
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--spc-view-success-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--spc-view-success)' }}>
+        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+          <div style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
             <CheckCircle2 size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-success)', fontWeight: 600, textTransform: 'uppercase' }}>Verified &amp; Closed</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--spc-view-success)' }}>{kpis.closed}</div>
+          <div className="min-w-0">
+            <div style={{ color: 'var(--spc-view-success)' }} className="text-[11px] font-semibold uppercase tracking-wide">Verified &amp; Closed</div>
+            <div style={{ color: 'var(--spc-view-success)' }} className="text-xl font-extrabold tabular-nums">{kpis.closed}</div>
           </div>
         </div>
 
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'var(--spc-view-danger-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--spc-view-danger)' }}>
+        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+          <div style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
             <ShieldAlert size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-danger)', fontWeight: 600, textTransform: 'uppercase' }}>SLA Breached</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--spc-view-danger)' }}>{kpis.breached}</div>
+          <div className="min-w-0">
+            <div style={{ color: 'var(--spc-view-danger)' }} className="text-[11px] font-semibold uppercase tracking-wide">SLA Breached</div>
+            <div style={{ color: 'var(--spc-view-danger)' }} className="text-xl font-extrabold tabular-nums">{kpis.breached}</div>
           </div>
         </div>
       </div>
 
       {/* Visual 6-Stage Progress Strip */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        padding: '0.75rem 1rem',
-        overflowX: 'auto',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.5rem'
-      }}>
+      <div className="bg-surface border border-line rounded-xl px-4 py-3 overflow-x-auto flex items-center gap-2">
         {/* All Tab */}
         <div
           onClick={() => updateFilter(setStageFilter, 'ALL')}
           style={{
-            padding: '0.45rem 0.85rem',
-            borderRadius: '8px',
             background: stageFilter === 'ALL' ? 'var(--channel-action-fill)' : 'var(--bg-primary)',
-            color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)',
-            border: '1px solid var(--border-light)',
-            cursor: 'pointer',
-            fontSize: '0.76rem',
-            fontWeight: 800,
-            whiteSpace: 'nowrap',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            transition: 'all 0.15s ease'
+            color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
           }}
+          className="px-3.5 py-2 rounded-lg border border-line cursor-pointer text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition"
         >
           <span>All Complaints</span>
-          <span style={{
-            fontSize: '0.72rem',
-            padding: '0.1rem 0.4rem',
-            borderRadius: '10px',
-            background: stageFilter === 'ALL' ? 'rgba(255,255,255,0.1)' : 'var(--spc-view-raised)',
-            color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
-          }}>
+          <span
+            style={{
+              background: stageFilter === 'ALL' ? 'rgba(255,255,255,0.16)' : 'var(--spc-view-raised)',
+              color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
+            }}
+            className="text-[11px] px-1.5 py-0.5 rounded-full tabular-nums"
+          >
             {stageCounts.ALL}
           </span>
         </div>
@@ -507,43 +484,35 @@ export default function ComplaintManagementModule({
               key={st.id}
               onClick={() => updateFilter(setStageFilter, isSelected ? 'ALL' : st.id)}
               style={{
-                padding: '0.45rem 0.75rem',
-                borderRadius: '8px',
                 background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))` : 'var(--bg-primary)',
-                border: isSelected ? `2px solid ${st.color}` : '1px solid var(--border-light)',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                transition: 'all 0.15s ease'
+                border: isSelected ? `2px solid ${st.color}` : '1px solid var(--border-light)'
               }}
+              className="px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
             >
-              <span style={{
-                fontSize: '0.7rem',
-                fontWeight: 800,
-                color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
-                background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`,
-                padding: '0.1rem 0.35rem',
-                borderRadius: '4px'
-              }}>
+              <span
+                style={{
+                  color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
+                  background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`
+                }}
+                className="text-[11px] font-extrabold px-1.5 py-0.5 rounded tabular-nums"
+              >
                 {st.id}
               </span>
-              <span style={{
-                fontSize: '0.76rem',
-                fontWeight: isSelected ? 800 : 600,
-                color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)'
-              }}>
+              <span
+                style={{
+                  color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)'
+                }}
+                className={`text-xs ${isSelected ? 'font-extrabold' : 'font-semibold'}`}
+              >
                 {st.name}
               </span>
-              <span style={{
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                padding: '0.05rem 0.35rem',
-                borderRadius: '10px',
-                background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))` : 'var(--spc-view-raised)',
-                color: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))` : 'var(--text-primary)'
-              }}>
+              <span
+                style={{
+                  background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))` : 'var(--spc-view-raised)',
+                  color: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))` : 'var(--text-primary)'
+                }}
+                className="text-[11px] font-bold px-1.5 py-0.5 rounded-full tabular-nums"
+              >
                 {count}
               </span>
             </div>
@@ -554,102 +523,75 @@ export default function ComplaintManagementModule({
         <div
           onClick={() => updateFilter(setStageFilter, stageFilter === 'BREACHED' ? 'ALL' : 'BREACHED')}
           style={{
-            padding: '0.45rem 0.75rem',
-            borderRadius: '8px',
             background: stageFilter === 'BREACHED' ? 'var(--spc-view-danger-bg)' : 'var(--bg-primary)',
             border: stageFilter === 'BREACHED' ? '2px solid var(--spc-view-danger-border)' : '1px solid var(--border-light)',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            marginLeft: 'auto'
-          }}
-        >
-          <span style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--spc-view-danger)' }}>⚠️ SLA Breached</span>
-          <span style={{
-            fontSize: '0.7rem',
-            fontWeight: 800,
-            padding: '0.05rem 0.35rem',
-            borderRadius: '10px',
-            background: 'var(--spc-view-danger-bg)',
             color: 'var(--spc-view-danger)'
-          }}>
+          }}
+          className="px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1.5 ml-auto transition"
+        >
+          <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+            <AlertTriangle size={13} className="shrink-0" />
+            <span>SLA Breached</span>
+          </span>
+          <span
+            style={{
+              background: 'var(--spc-view-danger-bg)',
+              color: 'var(--spc-view-danger)'
+            }}
+            className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
+          >
             {stageCounts.BREACHED}
           </span>
         </div>
       </div>
 
       {/* Control Bar (Search, Category Filter, View Switcher & Log Ticket) */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        padding: '0.85rem 1rem',
-        borderRadius: '10px',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.75rem'
-      }}>
-        <div style={{ width: '100%', display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+      <div className="bg-surface px-4 py-3.5 rounded-xl border border-line flex justify-between items-center flex-wrap gap-3">
+        <div className="w-full flex items-end flex-wrap gap-3">
+          <div className="flex flex-col gap-1 text-xs font-semibold text-muted">
             <span>Quick Date Presets</span>
             <DateRangePicker preset={datePreset} startDate={dateRange.startDate} endDate={dateRange.endDate}
               onChange={handleDateRangeChange} allowAllTime title="Filter Complaints by Date (IST)"
               presetOptions={COMPLAINT_PICKER_OPTIONS} rangeResolver={resolveComplaintPickerRange} />
           </div>
-          <label htmlFor="complaint-status-filter" style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            Complaint Status
+          <label htmlFor="complaint-status-filter" className="flex flex-col gap-1 text-xs font-semibold text-muted">
+            <span>Complaint Status</span>
             <select id="complaint-status-filter" value={statusFilter} onChange={e => updateFilter(setStatusFilter, e.target.value)}
-              style={{ padding: '0.5rem 0.65rem', minWidth: '160px', background: 'var(--bg-primary)', color: 'var(--text-primary)', border: '1px solid var(--border-light)', borderRadius: '7px' }}>
+              className="px-2.5 py-2 min-w-[160px] bg-canvas text-ink border border-line rounded-lg text-[13px] outline-none focus:border-accent transition">
               <option value="ALL">All Statuses</option>
               {Object.entries(COMPLAINT_STATUSES).map(([id, status]) => <option key={id} value={id}>{status.label}</option>)}
             </select>
           </label>
-          <button type="button" onClick={clearFilters} style={{ padding: '0.5rem 0.65rem', borderRadius: '7px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.78rem' }}>Reset Filters</button>
-          <span style={{ paddingBottom: '0.5rem', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+          <button type="button" onClick={clearFilters} className="px-3 py-2 rounded-lg bg-canvas border border-line text-muted hover:text-ink text-xs font-semibold transition cursor-pointer">
+            Reset Filters
+          </button>
+          <span className="pb-2 text-xs text-muted tabular-nums">
             Ticket created date (IST): {dateRange.startDate ? `${dateRange.startDate} → ${dateRange.endDate}` : 'All Time'}
           </span>
         </div>
-        {dateRange.error && <div role="alert" style={{ width: '100%', color: 'var(--spc-view-danger)', fontSize: '0.78rem' }}>{dateRange.error}</div>}
+        {dateRange.error && <div role="alert" style={{ color: 'var(--spc-view-danger)' }} className="w-full text-xs font-medium">{dateRange.error}</div>}
         {/* Search */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 280px', maxWidth: '380px' }}>
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[380px]">
+          <div className="relative w-full">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => updateFilter(setSearchTerm, e.target.value)}
               placeholder="Search Ticket #, Customer, Dealer, Technician..."
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.65rem 0.5rem 2.2rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.82rem'
-              }}
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
         </div>
 
         {/* Filters and View Switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Category Filter (8 Categories) */}
           <select
             aria-label="Complaint category"
             value={categoryFilter}
             onChange={e => updateFilter(setCategoryFilter, e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
+            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
           >
             <option value="ALL">All 8 Categories</option>
             {DEFAULT_CATEGORIES.map(c => (
@@ -658,66 +600,42 @@ export default function ComplaintManagementModule({
           </select>
 
           {/* View Mode Buttons */}
-          <div style={{ display: 'flex', background: 'var(--bg-primary)', borderRadius: '8px', border: '1px solid var(--border-light)', padding: '2px' }}>
+          <div className="flex items-center bg-canvas rounded-lg border border-line p-0.5">
             <button
               type="button"
               onClick={() => updateFilter(setViewMode, 'table')}
               style={{
-                padding: '0.4rem 0.65rem',
-                borderRadius: '6px',
                 background: viewMode === 'table' ? 'var(--channel-action-fill)' : 'transparent',
-                color: viewMode === 'table' ? '#fff' : 'var(--text-secondary)',
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontSize: '0.78rem',
-                fontWeight: 700
+                color: viewMode === 'table' ? '#fff' : 'var(--text-secondary)'
               }}
+              className="px-2.5 py-1.5 rounded-md border-none cursor-pointer flex items-center gap-1.5 text-xs font-bold transition"
             >
               <List size={13} />
-              Table
+              <span>Table</span>
             </button>
             <button
               type="button"
               onClick={() => updateFilter(setViewMode, 'pipeline')}
               style={{
-                padding: '0.4rem 0.65rem',
-                borderRadius: '6px',
                 background: viewMode === 'pipeline' ? 'var(--channel-action-fill)' : 'transparent',
-                color: viewMode === 'pipeline' ? '#fff' : 'var(--text-secondary)',
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontSize: '0.78rem',
-                fontWeight: 700
+                color: viewMode === 'pipeline' ? '#fff' : 'var(--text-secondary)'
               }}
+              className="px-2.5 py-1.5 rounded-md border-none cursor-pointer flex items-center gap-1.5 text-xs font-bold transition"
             >
               <LayoutGrid size={13} />
-              Pipeline
+              <span>Pipeline</span>
             </button>
             <button
               type="button"
               onClick={() => updateFilter(setViewMode, 'customers')}
               style={{
-                padding: '0.4rem 0.65rem',
-                borderRadius: '6px',
                 background: viewMode === 'customers' ? 'var(--channel-action-fill)' : 'transparent',
-                color: viewMode === 'customers' ? '#fff' : 'var(--text-secondary)',
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontSize: '0.78rem',
-                fontWeight: 700
+                color: viewMode === 'customers' ? '#fff' : 'var(--text-secondary)'
               }}
+              className="px-2.5 py-1.5 rounded-md border-none cursor-pointer flex items-center gap-1.5 text-xs font-bold transition tabular-nums"
             >
               <Users size={13} />
-              End Customers ({endCustomers.length})
+              <span>End Customers ({endCustomers.length})</span>
             </button>
           </div>
 
@@ -725,42 +643,20 @@ export default function ComplaintManagementModule({
             type="button"
             onClick={loadTickets}
             disabled={loading}
-            style={{
-              padding: '0.5rem 0.85rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              fontSize: '0.82rem'
-            }}
+            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            Refresh
+            <span>Refresh</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            style={{
-              padding: '0.5rem 0.95rem',
-              background: 'var(--spc-view-danger-fill)',
-              border: 'none',
-              borderRadius: '8px',
-              color: '#fff',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: 'pointer',
-              fontSize: '0.82rem',
-              fontWeight: 700
-            }}
+            style={{ background: 'var(--spc-view-danger-fill)' }}
+            className="px-3.5 py-2 rounded-lg text-white inline-flex items-center gap-1.5 cursor-pointer text-[13px] font-bold shadow-xs hover:opacity-95 transition"
           >
             <Plus size={14} />
-            + Log Complaint Ticket
+            <span>Log Complaint Ticket</span>
           </button>
         </div>
       </div>

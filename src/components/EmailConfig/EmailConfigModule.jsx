@@ -1,6 +1,6 @@
 'use client';
 
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { 
   Mail, Save, Plus, Trash2, Edit3, Send, CheckCircle2, AlertCircle, 
@@ -8,10 +8,12 @@ import {
   Sparkles, Briefcase, Database, Tag, Copy, Check, ChevronRight, X,
   LayoutGrid, List, ChevronLeft, ChevronsLeft, ChevronsRight, CheckSquare, Square,
   Search, Star, Building2, Smartphone, Monitor, MousePointer, Activity, MapPin, Sliders,
-  Repeat, Zap, Filter
+  Repeat, Zap, Filter, Megaphone, Calendar
 } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { CRMTabs } from '@/components/common/CRMDesignSystem';
 import EmailCampaignStudio from '@/components/EmailConfig/EmailCampaignStudio';
+import EmailDailyDigestPanel from '@/components/EmailConfig/EmailDailyDigestPanel';
 import { 
   getEmailConfig, 
   saveEmailConfig, 
@@ -38,6 +40,7 @@ const ALL_EMAIL_CONFIG_TABS = [
   { id: 'smtp', label: '⚙️ SMTP Server Settings' },
   { id: 'templates', label: '📝 Email Templates' },
   { id: 'automations', label: '⚡ Stage Automations' },
+  { id: 'daily_digest', label: '📅 Daily Work Digest' },
   { id: 'campaigns', label: '📢 Broadcast Campaigns' },
   { id: 'test', label: '🚀 Live Email Test' },
   { id: 'logs', label: '📜 Sent History' }
@@ -600,6 +603,8 @@ export default function EmailConfigModule({
   const [autoFrequencyFilter, setAutoFrequencyFilter] = useState('ALL');
   const [autoPage, setAutoPage] = useState(1);
   const [autoPageSize, setAutoPageSize] = useState(15);
+  const [autoTableView, setAutoTableView] = useTableViewPreference('EmailConfig-Automations-1');
+  const [logTableView, setLogTableView] = useTableViewPreference('EmailConfig/EmailConfigModule-1');
 
   // Column Resizing for Automations Table (Mandatory Lead Data Pattern)
   const [autoColWidths, setAutoColWidths] = useState(() => {
@@ -1539,91 +1544,67 @@ export default function EmailConfigModule({
   return (
     <div style={{ width: '100%', paddingBottom: '3rem' }}>
       
-      {/* Header Banner */}
-      <div className="card" style={{ padding: '1.75rem', marginBottom: '1.5rem', borderRadius: '16px', background: 'linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-primary) 100%)', border: '1px solid var(--border-light)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #4338ca 0%, #3b82f6 100%)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 16px -4px rgba(67, 56, 202, 0.3)' }}>
-              <Mail size={24} />
-            </div>
-            <div>
-              <h1 style={{ fontSize: '1.35rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Email Messaging & SMTP Gateway
-              </h1>
-              <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                Configure outbound email gateway, manage dynamic email templates for Leads & Recruiter candidates, and automate stage-triggered emails.
-              </p>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button
-              onClick={loadConfig}
-              className="btn-action-secondary"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 0.9rem', fontSize: '0.85rem' }}
-              title="Refresh configuration"
-            >
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-              <span>Refresh</span>
-            </button>
-          </div>
+      {/* Official CRMTabs Segmented Top Navigation Bar with Aligned Refresh */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem', width: '100%' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <CRMTabs
+            id="email-config-tabs"
+            label="Email Configuration Views"
+            value={activeTab}
+            onChange={setActiveTab}
+            items={[
+              { id: 'smtp', label: 'SMTP Server Settings', icon: Server, count: smtpAccounts.length },
+              { id: 'templates', label: 'Email Templates', icon: Mail, count: templates.length },
+              { id: 'automations', label: 'Stage Automations', icon: Repeat, count: automations.length },
+              { id: 'daily_digest', label: 'Daily Work Digest', icon: Calendar },
+              { id: 'campaigns', label: 'Broadcast Campaigns', icon: Megaphone },
+              { id: 'test', label: 'Live Email Test', icon: Send },
+              { id: 'logs', label: 'Sent History', icon: List, count: logs.length }
+            ].filter(tab => visibleTabs.some(vt => vt.id === tab.id))}
+          />
         </div>
 
-        {/* Global Notifications */}
-        {saveSuccessMsg && (
-          <div style={{ marginTop: '1rem', padding: '0.75rem 1rem', background: '#dcfce7', color: '#166534', borderRadius: '8px', border: '1px solid #bbf7d0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem' }}>
-            <CheckCircle2 size={16} />
-            <span>{saveSuccessMsg}</span>
-          </div>
-        )}
-
-        {errorMsg && (
-          <div style={{ marginTop: '1rem', padding: '0.75rem 1rem', background: '#fee2e2', color: '#b91c1c', borderRadius: '8px', border: '1px solid #fecaca', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem' }}>
-            <AlertCircle size={16} />
-            <span>{errorMsg}</span>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={loadConfig}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            height: '54px',
+            padding: '0 0.95rem',
+            borderRadius: '12px',
+            border: '1px solid #e2e8f0',
+            background: '#fff',
+            color: '#475569',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+            boxShadow: '0 1px 2px #0f172a08'
+          }}
+          title="Refresh configuration"
+        >
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          <span>Refresh</span>
+        </button>
       </div>
 
-      {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '2px solid var(--border-light)', marginBottom: '1.5rem', overflowX: 'auto', paddingBottom: '0.25rem' }}>
-        {[
-          { id: 'smtp', label: '⚙️ SMTP Server Settings', count: smtpAccounts.length },
-          { id: 'templates', label: '📝 Email Templates', count: templates.length },
-          { id: 'automations', label: '⚡ Stage Automations', count: automations.length },
-          { id: 'campaigns', label: '📢 Broadcast Campaigns', count: null },
-          { id: 'test', label: '🚀 Live Email Test', count: null },
-          { id: 'logs', label: '📜 Sent History', count: logs.length }
-        ].filter(tab => visibleTabs.some(vt => vt.id === tab.id)).map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.65rem 1.15rem',
-              border: 'none',
-              background: 'transparent',
-              borderBottom: activeTab === tab.id ? '2px solid var(--accent-color)' : '2px solid transparent',
-              color: activeTab === tab.id ? 'var(--accent-color)' : 'var(--text-secondary)',
-              fontWeight: activeTab === tab.id ? 700 : 500,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              marginBottom: '-2px',
-              transition: 'all 0.15s'
-            }}
-          >
-            <span>{tab.label}</span>
-            {tab.count !== null && (
-              <span style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem', borderRadius: '12px', background: activeTab === tab.id ? 'var(--nav-active-bg)' : 'var(--bg-primary)', color: 'inherit', fontWeight: 700 }}>
-                {tab.count}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      {/* Compact Conditional Alerts */}
+      {saveSuccessMsg && (
+        <div style={{ marginBottom: '0.9rem', padding: '0.65rem 1rem', background: '#dcfce7', color: '#166534', borderRadius: '8px', border: '1px solid #bbf7d0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
+          <CheckCircle2 size={16} />
+          <span>{saveSuccessMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div style={{ marginBottom: '0.9rem', padding: '0.65rem 1rem', background: '#fee2e2', color: '#b91c1c', borderRadius: '8px', border: '1px solid #fecaca', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
+          <AlertCircle size={16} />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* TAB 1: MULTIPLE SMTP SERVER SETTINGS */}
@@ -3068,11 +3049,13 @@ export default function EmailConfigModule({
                 Reset
               </button>
             )}
+
+            <TableViewToggle view={autoTableView} onChange={setAutoTableView} />
           </div>
 
           {/* Rules Table */}
           <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: '280px', borderRadius: '8px 8px 0 0', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
-            <MobileTableView id="EmailConfig-Automations-1">
+            <MobileTableView id="EmailConfig-Automations-1" view={autoTableView} hideToggle={true}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', tableLayout: 'fixed' }}>
                 <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <tr style={{ borderBottom: '1px solid var(--border-light)' }}>
@@ -3205,6 +3188,18 @@ export default function EmailConfigModule({
           branches={branches}
           tenantId={tenantId}
           companyOrTenantId={getActiveComp()}
+          onRefreshLogs={loadConfig}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 3.8: EMPLOYEE DAILY WORK DIGEST                                       */}
+      {/* ========================================================================= */}
+      {activeTab === 'daily_digest' && visibleTabs.some(vt => vt.id === 'daily_digest') && (
+        <EmailDailyDigestPanel
+          companyOrTenantId={getActiveComp()}
+          tenantId={tenantId || selectedTenantId || null}
+          smtpAccounts={smtpAccounts}
           onRefreshLogs={loadConfig}
         />
       )}
@@ -3530,6 +3525,7 @@ export default function EmailConfigModule({
                   Reset
                 </button>
               )}
+              <TableViewToggle view={logTableView} onChange={setLogTableView} />
             </div>
           </div>
 
@@ -3541,7 +3537,7 @@ export default function EmailConfigModule({
           ) : (
             <>
               <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: '280px', border: '1px solid var(--border-light)', borderRadius: '10px 10px 0 0' }}>
-                <MobileTableView id="EmailConfig/EmailConfigModule-1"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <MobileTableView id="EmailConfig/EmailConfigModule-1" view={logTableView} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                   <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                     <tr style={{ borderBottom: '1px solid var(--border-light)', textAlign: 'left', color: 'var(--text-secondary)' }}>
                       <th style={{ padding: '0.75rem' }}>Recipient</th>
@@ -4191,16 +4187,16 @@ export default function EmailConfigModule({
                     {(() => {
                       const activeModId = currentTemplate.module_category || mapTemplateToEmailModuleId(currentTemplate);
                       const modPlaceholders = {
-                        leads: ['{{name}}', '{{phone}}', '{{company}}', '{{lead_ref_id}}', '{{stage}}', '{{rep_name}}'],
+                        leads: ['{{name}}', '{{phone}}', '{{company}}', '{{lead_ref_id}}', '{{branch}}', '{{stage}}', '{{rep_name}}'],
                         party: ['{{name}}', '{{party_code}}', '{{phone}}', '{{email}}', '{{company}}', '{{stage}}'],
                         end_customers: ['{{name}}', '{{phone}}', '{{email}}', '{{machine_model}}', '{{serial_number}}', '{{company}}'],
                         orders: ['{{name}}', '{{order_number}}', '{{stage}}', '{{phone}}', '{{email}}', '{{company}}'],
                         complaints: ['{{name}}', '{{ticket_number}}', '{{stage}}', '{{phone}}', '{{email}}', '{{company}}'],
                         delegation: ['{{name}}', '{{task_title}}', '{{task_code}}', '{{stage}}', '{{due_date}}', '{{delegated_by}}'],
                         attendance: ['{{name}}', '{{employee_code}}', '{{date}}', '{{punch_time}}', '{{stage}}', '{{company}}'],
-                        leaves: ['{{name}}', '{{leave_type}}', '{{from_date}}', '{{to_date}}', '{{stage}}', '{{approved_by}}'],
-                        recruitment: ['{{candidate_name}}', '{{candidate_email}}', '{{candidate_phone}}', '{{job_title}}', '{{candidate_id}}', '{{recruiter_name}}'],
-                        general: ['{{name}}', '{{company}}', '{{phone}}', '{{email}}', '{{date}}', '{{rep_name}}']
+                        leaves: ['{{name}}', '{{leave_type}}', '{{from_date}}', '{{to_date}}', '{{total_days}}', '{{stage}}', '{{approved_by}}', '{{remarks}}'],
+                        recruitment: ['{{candidate_name}}', '{{candidate_email}}', '{{candidate_phone}}', '{{job_title}}', '{{candidate_id}}', '{{recruiter_name}}', '{{branch}}'],
+                        general: ['{{name}}', '{{company}}', '{{phone}}', '{{email}}', '{{branch}}', '{{date}}', '{{rep_name}}']
                       };
                       return modPlaceholders[activeModId] || modPlaceholders.leads;
                     })().map(tag => (
@@ -4381,6 +4377,8 @@ export default function EmailConfigModule({
                   companyName={currentTemplate.client_name || getActiveComp()}
                   branchName={currentTemplate.branch || 'All Branches'}
                   targetPipeline={currentTemplate.target_pipeline || 'sales'}
+                  moduleCategory={currentTemplate.module_category || mapTemplateToEmailModuleId(currentTemplate)}
+                  moduleLabel={getEmailCategoryMeta(currentTemplate.module_category || mapTemplateToEmailModuleId(currentTemplate)).label}
                   onChange={handleDragDropBlocksChange}
                 />
               </div>

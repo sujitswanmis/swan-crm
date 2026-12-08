@@ -1,19 +1,21 @@
 'use client';
 
-import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import MobileTableView, { useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
-  Monitor, Smartphone, Laptop, LogOut, RefreshCw, Search, ShieldCheck, 
+  Monitor, Smartphone, Laptop, LogOut, Search, ShieldCheck, 
   AlertCircle, CheckCircle2, Clock, Globe, User, ShieldAlert, Wifi, Filter,
-  Calendar, Check, UserCheck, UserX, Coffee, Activity, Zap, Sliders, X
+  Check, UserCheck, UserX, Coffee, Activity, Zap, Sliders, X,
+  Users, AlertTriangle, RotateCcw
 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { getEmployeeDailyActivitySummary } from '@/app/actions/sessionSettings';
 import { forceLogoutSession, forceLogoutUserSessions } from '@/app/actions/audit';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { parseSessionDeviceSummary } from '@/utils/deviceSessionId';
+import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
 
 const DEFAULT_ACTIVE_SESSIONS_COL_WIDTHS = {
   user_employee: 240,
@@ -86,7 +88,7 @@ function formatTimeAgo(dateString) {
   return `${diffDays}d ago`;
 }
 
-export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = null }) {
+export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = null, onRegisterRefresh = null }) {
   const todayDateStr = useMemo(() => getTodayDateStr(), []);
   const todayReadableStr = useMemo(() => getTodayReadableIST(), []);
 
@@ -96,6 +98,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
 
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedBranch, setSelectedBranch] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   // Default filter: 'Present' (Shows only employees who logged in today)
   const [statusFilter, setStatusFilter] = useState('Present'); 
@@ -169,6 +172,12 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
     return () => clearInterval(interval);
   }, [fetchActivitySummary]);
 
+  useEffect(() => {
+    if (!onRegisterRefresh) return;
+    onRegisterRefresh(() => fetchActivitySummary(true));
+    return () => onRegisterRefresh(null);
+  }, [onRegisterRefresh, fetchActivitySummary]);
+
   // Evaluate each unique employee
   const evaluatedEmployees = useMemo(() => {
     return (employees || []).map(emp => {
@@ -185,8 +194,8 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
       let statusBadge = {
         label: 'Not Logged In',
         color: '#64748b',
-        bg: '#f1f5f9',
-        border: '#cbd5e1',
+        bg: 'rgba(100, 116, 139, 0.11)',
+        border: 'rgba(100, 116, 139, 0.25)',
         dot: '#94a3b8'
       };
 
@@ -194,48 +203,48 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
         statusBadge = {
           label: 'Online (Working)',
           color: '#059669',
-          bg: '#ecfdf5',
-          border: '#a7f3d0',
+          bg: 'rgba(16, 185, 129, 0.12)',
+          border: 'rgba(16, 185, 129, 0.28)',
           dot: '#10b981'
         };
       } else if (isOnBreak) {
         statusBadge = {
           label: `On ${emp.currentBreak?.type || 'Break'}`,
           color: '#ea580c',
-          bg: '#fff7ed',
-          border: '#fed7aa',
+          bg: 'rgba(249, 115, 22, 0.12)',
+          border: 'rgba(249, 115, 22, 0.28)',
           dot: '#f97316'
         };
       } else if (isAway) {
         statusBadge = {
           label: 'Away / Idle',
           color: '#d97706',
-          bg: '#fffbeb',
-          border: '#fde68a',
+          bg: 'rgba(245, 158, 11, 0.12)',
+          border: 'rgba(245, 158, 11, 0.28)',
           dot: '#f59e0b'
         };
       } else if (emp.isViewingToday !== false && (emp.activeSessionCount || 0) > 0) {
         statusBadge = {
           label: 'Signed In (Idle)',
-          color: '#475569',
-          bg: '#f1f5f9',
-          border: '#cbd5e1',
+          color: '#64748b',
+          bg: 'rgba(100, 116, 139, 0.12)',
+          border: 'rgba(100, 116, 139, 0.28)',
           dot: '#f59e0b'
         };
       } else if (emp.isViewingToday !== false && emp.hasStaleSession) {
         statusBadge = {
           label: 'App/Tab Closed',
           color: '#64748b',
-          bg: '#f8fafc',
-          border: '#e2e8f0',
+          bg: 'rgba(100, 116, 139, 0.10)',
+          border: 'rgba(100, 116, 139, 0.25)',
           dot: '#94a3b8'
         };
       } else if (emp.hasActivityToday) {
         statusBadge = {
           label: 'Logged Out',
-          color: '#475569',
-          bg: '#f8fafc',
-          border: '#e2e8f0',
+          color: '#64748b',
+          bg: 'rgba(100, 116, 139, 0.10)',
+          border: 'rgba(100, 116, 139, 0.25)',
           dot: '#64748b'
         };
       }
@@ -253,10 +262,35 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
     });
   }, [employees, currentUserEmail]);
 
+  const branchOptions = useMemo(() => {
+    const map = new Map();
+    evaluatedEmployees.forEach(e => {
+      const label = String(e.company || e.branchName || '').trim();
+      if (!label) return;
+      map.set(label, (map.get(label) || 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [evaluatedEmployees]);
+
+  const branchScopedEmployees = useMemo(() => {
+    if (selectedBranch === 'All') return evaluatedEmployees;
+    const aliases = expandCompanyAliases(selectedBranch).map(a => String(a || '').toLowerCase().trim()).filter(Boolean);
+    const targetLower = String(selectedBranch).toLowerCase().trim();
+    return evaluatedEmployees.filter(e => {
+      const tokens = [e.company, e.branchName].map(v => String(v || '').trim()).filter(Boolean);
+      return tokens.some(tok => {
+        const low = tok.toLowerCase();
+        return low === targetLower || aliases.includes(low) || matchesCompanyToken(tok, aliases);
+      });
+    });
+  }, [evaluatedEmployees, selectedBranch]);
+
   // Status counts
   const counts = useMemo(() => {
-    const c = { All: evaluatedEmployees.length, Online: 0, Present: 0, MultiLogin: 0, LoggedOut: 0, Absent: 0 };
-    evaluatedEmployees.forEach(e => {
+    const c = { All: branchScopedEmployees.length, Online: 0, Present: 0, MultiLogin: 0, LoggedOut: 0, Absent: 0 };
+    branchScopedEmployees.forEach(e => {
       if (e.isLive) c.Online++;
       if ((e.activeSessionCount || 0) > 1) c.MultiLogin++;
       if (e.hasActivityToday) {
@@ -267,7 +301,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
       }
     });
     return c;
-  }, [evaluatedEmployees]);
+  }, [branchScopedEmployees]);
 
   // Automatically adjust default filter to 'All' if nobody is logged in yet today
   useEffect(() => {
@@ -278,7 +312,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
 
   // Filtered list
   const filteredEmployees = useMemo(() => {
-    let list = evaluatedEmployees;
+    let list = branchScopedEmployees;
 
     if (statusFilter === 'Online') {
       list = list.filter(e => e.isLive);
@@ -312,7 +346,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
       if (!a.hasActivityToday && b.hasActivityToday) return 1;
       return (a.empName || '').localeCompare(b.empName || '');
     });
-  }, [evaluatedEmployees, statusFilter, searchQuery]);
+  }, [branchScopedEmployees, statusFilter, searchQuery]);
 
   const paginatedEmployees = useMemo(() => {
     if (pageSize === 100000) return filteredEmployees;
@@ -379,449 +413,283 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
-      {/* Intro Header */}
-      <div style={{
-        padding: '1.25rem 1.5rem',
-        borderRadius: '12px',
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Monitor size={22} style={{ color: '#059669' }} />
-              Active User Sessions & Daily Login Monitor
-            </h3>
-            {/* Date IST Badge */}
-            <span style={{
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              padding: '0.25rem 0.65rem',
-              borderRadius: '6px',
-              backgroundColor: '#eff6ff',
-              color: '#2563eb',
-              border: '1px solid #bfdbfe',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem'
-            }}>
-              <Calendar size={13} />
-              {datePreset === 'today' ? `Today: ${todayReadableStr} (IST)` : (selectedStartDate === selectedEndDate ? `${selectedStartDate} (IST)` : `${selectedStartDate} → ${selectedEndDate} (IST)`)}
-            </span>
+    <div className="flex flex-col gap-2.5 w-full">
+      {/* 5 Clickable Quick Metric & Filter KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => { setStatusFilter(prev => prev === 'Online' ? 'All' : 'Online'); setCurrentPage(1); }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs ${
+            statusFilter === 'Online' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Online Working</div>
+            <div className="mt-0.5 text-lg font-extrabold text-emerald-600 tabular-nums leading-tight">{counts.Online}</div>
           </div>
-          <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            Strictly one row per employee today: First Check-in (In-Time), Last Active Seen (Out-Time), Work Duration & Live Online Status.
-          </p>
-        </div>
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-500/20 flex items-center justify-center shrink-0">
+            <Zap size={16} />
+          </div>
+        </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-          {/* Live Online Count Badge */}
-          <span style={{
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            padding: '0.35rem 0.85rem',
-            borderRadius: '20px',
-            backgroundColor: counts.Online > 0 ? '#ecfdf5' : '#f1f5f9',
-            color: counts.Online > 0 ? '#059669' : '#64748b',
-            border: `1px solid ${counts.Online > 0 ? '#a7f3d0' : '#cbd5e1'}`,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.45rem'
-          }}>
-            <span style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              backgroundColor: counts.Online > 0 ? '#10b981' : '#94a3b8',
-              boxShadow: counts.Online > 0 ? '0 0 0 2px rgba(16, 185, 129, 0.2)' : 'none'
-            }} />
-            {counts.Online} Online Now
-          </span>
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => { setStatusFilter(prev => prev === 'Present' ? 'All' : 'Present'); setCurrentPage(1); }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs ${
+            statusFilter === 'Present' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Logged In Today</div>
+            <div className="mt-0.5 text-lg font-extrabold text-sky-600 tabular-nums leading-tight">{counts.Present}</div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-600 ring-1 ring-sky-500/20 flex items-center justify-center shrink-0">
+            <UserCheck size={16} />
+          </div>
+        </button>
 
-          {/* Refresh Button */}
-          <button
-            type="button"
-            onClick={() => fetchActivitySummary(true)}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem'
-            }}
-          >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} />
-            Refresh
-          </button>
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => { setStatusFilter(prev => prev === 'MultiLogin' ? 'All' : 'MultiLogin'); setCurrentPage(1); }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs ${
+            statusFilter === 'MultiLogin' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Multi-Login</div>
+            <div className="mt-0.5 text-lg font-extrabold text-amber-600 tabular-nums leading-tight">{counts.MultiLogin}</div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20 flex items-center justify-center shrink-0">
+            <AlertTriangle size={16} />
+          </div>
+        </button>
 
-          {/* Session & Break Rules Setup shortcut */}
-          <button
-            type="button"
-            onClick={() => {
-              window.history.pushState(null, '', '/settings/sessions');
-              window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: 'sessions' }));
-            }}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '8px',
-              border: '1px solid #bfdbfe',
-              backgroundColor: '#eff6ff',
-              color: '#1d4ed8',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem'
-            }}
-            title="Configure Inactivity Timeout, Auto-Logout & Custom Break Rules"
-          >
-            <Sliders size={14} />
-            Session & Break Rules Setup
-          </button>
-        </div>
-      </div>
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => { setStatusFilter(prev => prev === 'LoggedOut' ? 'All' : 'LoggedOut'); setCurrentPage(1); }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs ${
+            statusFilter === 'LoggedOut' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Shift Ended / Out</div>
+            <div className="mt-0.5 text-lg font-extrabold text-ink tabular-nums leading-tight">{counts.LoggedOut}</div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-slate-500/12 text-muted ring-1 ring-line flex items-center justify-center shrink-0">
+            <Clock size={16} />
+          </div>
+        </button>
 
-      {/* Quick Metric Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '0.85rem'
-      }}>
-        {/* Online Now */}
-        <div style={{
-          padding: '0.85rem 1.15rem',
-          borderRadius: '10px',
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-light)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.85rem'
-        }}>
-          <div style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '8px',
-            backgroundColor: '#ecfdf5',
-            color: '#059669',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <Zap size={20} />
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => { setStatusFilter(prev => prev === 'Absent' ? 'All' : 'Absent'); setCurrentPage(1); }}
+          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs col-span-2 sm:col-span-1 ${
+            statusFilter === 'Absent' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Not Logged In</div>
+            <div className="mt-0.5 text-lg font-extrabold text-rose-600 tabular-nums leading-tight">{counts.Absent}</div>
           </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Online Working</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#059669' }}>{counts.Online}</div>
+          <div className="w-8 h-8 rounded-lg bg-rose-500/12 text-rose-600 ring-1 ring-rose-500/20 flex items-center justify-center shrink-0">
+            <UserX size={16} />
           </div>
-        </div>
-
-        {/* Present Today */}
-        <div style={{
-          padding: '0.85rem 1.15rem',
-          borderRadius: '10px',
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-light)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.85rem'
-        }}>
-          <div style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '8px',
-            backgroundColor: '#eff6ff',
-            color: '#2563eb',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <UserCheck size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Logged In Today</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#2563eb' }}>{counts.Present}</div>
-          </div>
-        </div>
-
-        {/* Logged Out */}
-        <div style={{
-          padding: '0.85rem 1.15rem',
-          borderRadius: '10px',
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-light)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.85rem'
-        }}>
-          <div style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '8px',
-            backgroundColor: '#f8fafc',
-            color: '#64748b',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <Clock size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Shift Ended / Out</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#475569' }}>{counts.LoggedOut}</div>
-          </div>
-        </div>
-
-        {/* Not Logged In */}
-        <div style={{
-          padding: '0.85rem 1.15rem',
-          borderRadius: '10px',
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-light)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.85rem'
-        }}>
-          <div style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '8px',
-            backgroundColor: '#fef2f2',
-            color: '#dc2626',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <UserX size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Not Logged In Yet</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#dc2626' }}>{counts.Absent}</div>
-          </div>
-        </div>
+        </button>
       </div>
 
       {successMsg && (
-        <div style={{
-          padding: '0.75rem 1rem',
-          borderRadius: '8px',
-          backgroundColor: '#ecfdf5',
-          border: '1px solid #a7f3d0',
-          color: '#059669',
-          fontSize: '0.82rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
-        }}>
-          <CheckCircle2 size={16} />
+        <div className="px-3.5 py-2 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-600 text-[12.5px] font-semibold flex items-center gap-2">
+          <CheckCircle2 size={15} className="shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      {/* Filter Tabs & Search Bar */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: 'var(--bg-surface)',
-        padding: '0.65rem 0.85rem',
-        borderRadius: '10px',
-        border: '1px solid var(--border-light)'
-      }}>
-        {/* Status Filter Badges */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-          {[
-            { id: 'Present', label: '👥 Logged In Today', count: counts.Present },
-            { id: 'Online', label: '🟢 Online Now', count: counts.Online },
-            { id: 'MultiLogin', label: '⚠️ Multi-Login', count: counts.MultiLogin },
-            { id: 'LoggedOut', label: '⚪ Logged Out', count: counts.LoggedOut },
-            { id: 'Absent', label: '🔴 Not Logged In', count: counts.Absent },
-            { id: 'All', label: 'All Employees', count: counts.All }
-          ].map(tab => {
-            const isSelected = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.id);
-                  setCurrentPage(1);
-                }}
-                style={{
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '20px',
-                  border: isSelected ? '1px solid var(--primary-color, #2563eb)' : '1px solid var(--border-light)',
-                  backgroundColor: isSelected ? 'var(--primary-color, #2563eb)' : 'var(--bg-primary, #f8fafc)',
-                  color: isSelected ? '#ffffff' : 'var(--text-primary)',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <span>{tab.label}</span>
-                <span style={{
-                  fontSize: '0.7rem',
-                  backgroundColor: isSelected ? 'rgba(255,255,255,0.25)' : 'var(--border-light)',
-                  color: isSelected ? '#ffffff' : 'var(--text-secondary)',
-                  padding: '0.05rem 0.45rem',
-                  borderRadius: '10px'
-                }}>
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right side: Date Preset, Search Input & View Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-          <DateRangePicker
-            preset={datePreset}
-            startDate={selectedStartDate}
-            endDate={selectedEndDate}
-            allowAllTime={false}
-            title="Select Date Preset"
-            onChange={({ preset, startDate, endDate }) => {
-              setDatePreset(preset);
-              setSelectedStartDate(startDate);
-              setSelectedEndDate(endDate);
+      {/* Unified Left-to-Right Toolbar: Search + Date + Branch + All Toggle (Left) | Session Rules (Right) */}
+      <div className="rounded-xl border border-line bg-surface px-3 py-2 shadow-xs flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[200px] sm:max-w-[300px]">
+          <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={e => {
+              setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
+            placeholder="Search employee, code, dept, role..."
+            className="w-full h-8 py-0 rounded-lg border border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
           />
-
-          <div style={{ position: 'relative', width: '280px' }}>
-            <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={e => {
-                setSearchQuery(e.target.value);
+          {searchQuery && (
+            <button
+              type="button"
+              data-flat="true"
+              onClick={() => {
+                setSearchQuery('');
                 setCurrentPage(1);
               }}
-              placeholder="Search employee, dept, role..."
-              style={{
-                width: '100%',
-                padding: '0.42rem 1.8rem 0.42rem 2rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-primary, #f8fafc)',
-                color: 'var(--text-primary)',
-                fontSize: '0.82rem'
-              }}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setCurrentPage(1);
-                }}
-                style={{
-                  position: 'absolute',
-                  right: '8px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  padding: 0
-                }}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          <TableViewToggle view={tableView} onChange={setTableView} />
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0 flex items-center"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
+
+        <DateRangePicker
+          preset={datePreset}
+          startDate={selectedStartDate}
+          endDate={selectedEndDate}
+          allowAllTime={false}
+          title="Select Date Preset (IST)"
+          onChange={({ preset, startDate, endDate }) => {
+            setDatePreset(preset);
+            setSelectedStartDate(startDate);
+            setSelectedEndDate(endDate);
+            setCurrentPage(1);
+          }}
+        />
+
+        <select
+          value={selectedBranch}
+          onChange={e => {
+            setSelectedBranch(e.target.value);
+            setCurrentPage(1);
+          }}
+          aria-label="Filter Sessions by Branch"
+          title="Filter by Branch / Plant"
+          className={`h-8 py-0 rounded-lg border px-2 text-[12px] font-semibold cursor-pointer outline-none transition max-w-[170px] ${
+            selectedBranch !== 'All'
+              ? 'border-accent bg-accent/10 text-accent'
+              : 'border-line bg-canvas text-ink'
+          }`}
+        >
+          <option value="All">All Branches ({evaluatedEmployees.length})</option>
+          {branchOptions.map(b => (
+            <option key={b.name} value={b.name}>{b.name} ({b.count})</option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => {
+            setStatusFilter('All');
+            setCurrentPage(1);
+          }}
+          style={statusFilter === 'All' ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
+          className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold cursor-pointer transition whitespace-nowrap ${
+            statusFilter === 'All'
+              ? 'border-accent bg-accent text-white shadow-xs'
+              : 'border-line bg-canvas/70 text-ink hover:border-line-strong'
+          }`}
+          title="Show All Employees"
+        >
+          <Users size={13} className="shrink-0" />
+          <span>All Employees</span>
+          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+            statusFilter === 'All' ? 'bg-white/25 text-white' : 'bg-surface border border-line text-muted'
+          }`}>
+            {counts.All}
+          </span>
+        </button>
+
+        {(selectedBranch !== 'All' || searchQuery.trim() !== '') && (
+          <button
+            type="button"
+            data-flat="true"
+            onClick={() => {
+              setSelectedBranch('All');
+              setSearchQuery('');
+              setCurrentPage(1);
+            }}
+            className="h-8 inline-flex items-center gap-1 rounded-lg border border-dashed border-rose-500/45 bg-rose-500/10 px-2.5 text-[11.5px] font-semibold text-rose-600 hover:bg-rose-500/15 cursor-pointer transition"
+          >
+            <RotateCcw size={12} />
+            <span>Reset</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          data-flat="true"
+          onClick={() => {
+            window.history.pushState(null, '', '/settings/sessions');
+            window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: 'sessions' }));
+          }}
+          className="h-8 px-2.5 sm:ml-auto rounded-lg border border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0"
+          title="Configure Inactivity Timeout, Auto-Logout &amp; Custom Break Rules"
+        >
+          <Sliders size={13} />
+          <span>Session &amp; Break Rules</span>
+        </button>
       </div>
 
       {/* Main Single-Row Per Employee Table */}
-      <div style={{
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        overflow: 'hidden',
-        backgroundColor: 'var(--bg-surface)'
-      }}>
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: '380px' }}>
-          <MobileTableView id="active_sessions_tab_view" view={tableView} hideToggle={true}><table style={{ width: '100%', minWidth: `${getSessionTotalWidth()}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+      <div className="border border-line rounded-xl overflow-hidden bg-surface shadow-xs">
+        <div className="overflow-auto max-h-[calc(100vh-255px)]">
+          <MobileTableView id="active_sessions_tab_view" view={tableView} hideToggle={true}><table style={{ width: '100%', minWidth: paginatedEmployees.length > 0 ? `${getSessionTotalWidth()}px` : '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
             <thead>
               <tr style={{
                 position: 'sticky',
                 top: 0,
-                backgroundColor: 'var(--bg-surface)',
+                backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))',
                 boxShadow: 'inset 0 -1px 0 var(--border-light)',
                 borderBottom: '1px solid var(--border-light)',
                 zIndex: 10,
                 color: 'var(--text-secondary)',
-                fontSize: '0.74rem',
+                fontSize: '0.72rem',
                 textTransform: 'uppercase',
                 letterSpacing: '0.04em'
               }}>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.user_employee}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.user_employee}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Employee / User</div>
                   <ColumnResizer columnKey="user_employee" isResizing={isSessionResizing('user_employee')} onMouseDown={(e) => handleSessionResizeStart('user_employee', e)} onTouchStart={(e) => handleSessionTouchStart('user_employee', e)} onDoubleClick={() => handleSessionReset('user_employee')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.branch_plant}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.branch_plant}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Branch / Plant</div>
                   <ColumnResizer columnKey="branch_plant" isResizing={isSessionResizing('branch_plant')} onMouseDown={(e) => handleSessionResizeStart('branch_plant', e)} onTouchStart={(e) => handleSessionTouchStart('branch_plant', e)} onDoubleClick={() => handleSessionReset('branch_plant')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.dept_role}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Department & Role</div>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.dept_role}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Department &amp; Role</div>
                   <ColumnResizer columnKey="dept_role" isResizing={isSessionResizing('dept_role')} onMouseDown={(e) => handleSessionResizeStart('dept_role', e)} onTouchStart={(e) => handleSessionTouchStart('dept_role', e)} onDoubleClick={() => handleSessionReset('dept_role')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.first_login}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.first_login}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>First Check-in</div>
                   <ColumnResizer columnKey="first_login" isResizing={isSessionResizing('first_login')} onMouseDown={(e) => handleSessionResizeStart('first_login', e)} onTouchStart={(e) => handleSessionTouchStart('first_login', e)} onDoubleClick={() => handleSessionReset('first_login')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.last_seen}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.last_seen}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Last Seen (Out)</div>
                   <ColumnResizer columnKey="last_seen" isResizing={isSessionResizing('last_seen')} onMouseDown={(e) => handleSessionResizeStart('last_seen', e)} onTouchStart={(e) => handleSessionTouchStart('last_seen', e)} onDoubleClick={() => handleSessionReset('last_seen')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.shift_span}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.shift_span}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Total Shift Span</div>
                   <ColumnResizer columnKey="shift_span" isResizing={isSessionResizing('shift_span')} onMouseDown={(e) => handleSessionResizeStart('shift_span', e)} onTouchStart={(e) => handleSessionTouchStart('shift_span', e)} onDoubleClick={() => handleSessionReset('shift_span')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.active_time}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.active_time}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Active Work Time</div>
                   <ColumnResizer columnKey="active_time" isResizing={isSessionResizing('active_time')} onMouseDown={(e) => handleSessionResizeStart('active_time', e)} onTouchStart={(e) => handleSessionTouchStart('active_time', e)} onDoubleClick={() => handleSessionReset('active_time')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.idle_time}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.idle_time}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Idle / Away Time</div>
                   <ColumnResizer columnKey="idle_time" isResizing={isSessionResizing('idle_time')} onMouseDown={(e) => handleSessionResizeStart('idle_time', e)} onTouchStart={(e) => handleSessionTouchStart('idle_time', e)} onDoubleClick={() => handleSessionReset('idle_time')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.breaks_taken}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.breaks_taken}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Breaks Taken</div>
                   <ColumnResizer columnKey="breaks_taken" isResizing={isSessionResizing('breaks_taken')} onMouseDown={(e) => handleSessionResizeStart('breaks_taken', e)} onTouchStart={(e) => handleSessionTouchStart('breaks_taken', e)} onDoubleClick={() => handleSessionReset('breaks_taken')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.live_status}px`, textAlign: 'center', backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.live_status}px`, textAlign: 'center', backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Live Status</div>
                   <ColumnResizer columnKey="live_status" isResizing={isSessionResizing('live_status')} onMouseDown={(e) => handleSessionResizeStart('live_status', e)} onTouchStart={(e) => handleSessionTouchStart('live_status', e)} onDoubleClick={() => handleSessionReset('live_status')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.device_ip}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Device & IP</div>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.device_ip}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Device &amp; IP</div>
                   <ColumnResizer columnKey="device_ip" isResizing={isSessionResizing('device_ip')} onMouseDown={(e) => handleSessionResizeStart('device_ip', e)} onTouchStart={(e) => handleSessionTouchStart('device_ip', e)} onDoubleClick={() => handleSessionReset('device_ip')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.8rem 1rem', width: `${sessionColWidths.session_action}px`, textAlign: 'center', backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.session_action}px`, textAlign: 'center', backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Session Action</div>
                   <ColumnResizer columnKey="session_action" isResizing={isSessionResizing('session_action')} onMouseDown={(e) => handleSessionResizeStart('session_action', e)} onTouchStart={(e) => handleSessionTouchStart('session_action', e)} onDoubleClick={() => handleSessionReset('session_action')} />
                 </th>
@@ -830,35 +698,28 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
             <tbody>
               {paginatedEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={12} style={{ padding: '3.5rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                      <Monitor size={36} style={{ opacity: 0.35 }} />
-                      <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>
-                        {statusFilter === 'Present' 
-                          ? 'No employee logins recorded today yet' 
+                  <td colSpan={12} className="px-4 py-12 text-center text-muted">
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="w-11 h-11 rounded-xl bg-canvas border border-line flex items-center justify-center text-muted">
+                        <Monitor size={22} />
+                      </div>
+                      <span className="font-semibold text-[13.5px] text-ink">
+                        {statusFilter === 'Present'
+                          ? 'No employee logins recorded today yet'
                           : statusFilter === 'Online'
                           ? 'No employees are actively online right now'
                           : 'No matching employee records found'}
                       </span>
-                      <span style={{ fontSize: '0.78rem' }}>
+                      <span className="text-[12px]">
                         {statusFilter !== 'All' ? (
                           <button
                             type="button"
+                            data-flat="true"
                             onClick={() => {
                               setStatusFilter('All');
                               setCurrentPage(1);
                             }}
-                            style={{
-                              marginTop: '0.5rem',
-                              padding: '0.35rem 0.75rem',
-                              borderRadius: '6px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-surface)',
-                              color: 'var(--primary-color, #2563eb)',
-                              fontWeight: 600,
-                              fontSize: '0.78rem',
-                              cursor: 'pointer'
-                            }}
+                            className="mt-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface hover:border-accent text-accent font-semibold text-[12px] cursor-pointer transition"
                           >
                             View All {counts.All} Employees
                           </button>
@@ -880,63 +741,39 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                   return (
                     <tr
                       key={emp.userId || emp.email || idx}
+                      className="border-b border-line transition-colors"
                       style={{
-                        borderBottom: '1px solid var(--border-light)',
-                        backgroundColor: emp.isCurrent 
-                          ? 'rgba(16, 185, 129, 0.05)' 
-                          : (idx % 2 === 0 ? 'var(--bg-surface)' : 'var(--bg-primary, rgba(0,0,0,0.01))')
+                        backgroundColor: emp.isCurrent
+                          ? 'rgba(16, 185, 129, 0.06)'
+                          : (idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))')
                       }}
                     >
                       {/* Employee Column */}
-                      <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem' }}>
-                          <div style={{
-                            width: '36px',
-                            height: '36px',
-                            borderRadius: '8px',
-                            backgroundColor: emp.isLive ? '#dcfce7' : (emp.hasActivityToday ? '#f1f5f9' : '#f8fafc'),
-                            color: emp.isLive ? '#15803d' : '#475569',
-                            fontWeight: 700,
-                            fontSize: '0.8rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            border: emp.isLive ? '1.5px solid #86efac' : '1px solid var(--border-light)'
-                          }}>
+                      <td className="px-3.5 py-2.5 align-top">
+                        <div className="flex items-start gap-2.5">
+                          <div className={`w-8 h-8 rounded-lg font-bold text-[11.5px] flex items-center justify-center shrink-0 ring-1 ${
+                            emp.isLive
+                              ? 'bg-emerald-500/12 text-emerald-600 ring-emerald-500/35'
+                              : 'bg-accent/10 text-accent ring-line'
+                          }`}>
                             {initials}
                           </div>
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-[12.5px] text-ink flex items-center gap-1.5 flex-wrap whitespace-normal break-words leading-snug">
                               <span>{emp.empName}</span>
                               {emp.isCurrent && (
-                                <span style={{
-                                  fontSize: '0.65rem',
-                                  backgroundColor: '#10b981',
-                                  color: '#ffffff',
-                                  padding: '0.1rem 0.4rem',
-                                  borderRadius: '4px',
-                                  fontWeight: 700
-                                }}>
+                                <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold">
                                   You
                                 </span>
                               )}
                               {(emp.activeSessionCount || 0) > 1 && (
-                                <span style={{
-                                  fontSize: '0.65rem',
-                                  backgroundColor: '#fef3c7',
-                                  color: '#b45309',
-                                  border: '1px solid #fcd34d',
-                                  padding: '0.1rem 0.45rem',
-                                  borderRadius: '10px',
-                                  fontWeight: 700
-                                }}>
+                                <span className="text-[10px] bg-amber-500/15 text-amber-600 border border-amber-500/30 px-1.5 py-0.5 rounded-full font-bold tabular-nums">
                                   {emp.activeSessionCount} Logins Active
                                 </span>
                               )}
                             </div>
-                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3 }}>
-                              {emp.empId ? <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>#{emp.empId} • </span> : null}
+                            <div className="text-[11px] text-muted mt-0.5 whitespace-normal break-all leading-snug">
+                              {emp.empId ? <span className="font-mono font-semibold text-ink tabular-nums">#{emp.empId} • </span> : null}
                               <span>{emp.email}</span>
                             </div>
                           </div>
@@ -944,159 +781,145 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                       </td>
 
                       {/* Branch / Plant */}
-                      <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-                        <span style={{
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '6px',
-                          backgroundColor: '#f1f5f9',
-                          color: '#334155',
-                          border: '1px solid #cbd5e1',
-                          display: 'inline-block'
-                        }}>
+                      <td className="px-3.5 py-2.5 align-top">
+                        <span className="inline-block rounded-md border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink whitespace-nowrap">
                           {emp.company || 'NSMLR'}
                         </span>
                       </td>
 
                       {/* Department & Role */}
-                      <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+                      <td className="px-3.5 py-2.5 align-top">
+                        <div className="font-semibold text-[12.5px] text-ink whitespace-normal break-words leading-snug">
                           {emp.department || 'General'}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
+                        <div className="text-[11px] text-muted mt-0.5 whitespace-normal break-words leading-snug">
                           {emp.designation || 'Staff'}
                         </div>
                       </td>
 
                       {/* First Login (In-Time / Check-In) */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="px-3.5 py-2.5 align-middle">
                         {emp.hasActivityToday && emp.firstSeenFormatted && emp.firstSeenFormatted !== '--:--' ? (
                           <div>
-                            <div style={{ fontWeight: 700, color: '#16a34a', fontSize: '0.88rem' }}>
+                            <div className="font-bold text-emerald-600 text-[12.5px] font-mono tabular-nums">
                               {emp.firstSeenFormatted}
                             </div>
-                            <div style={{ fontSize: '0.7rem', color: '#16a34a', opacity: 0.85, fontWeight: 500, marginTop: '0.1rem' }}>
+                            <div className="text-[10.5px] text-emerald-600/80 font-medium mt-0.5">
                               First Check-in
                             </div>
                           </div>
                         ) : (
-                          <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '0.78rem' }}>
+                          <span className="text-muted italic text-[11.5px]">
                             Not Logged In
                           </span>
                         )}
                       </td>
 
                       {/* Last Seen (Out-Time / Last Active) */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="px-3.5 py-2.5 align-middle">
                         {emp.hasActivityToday && emp.lastSeenFormatted && emp.lastSeenFormatted !== '--:--' ? (
                           <div>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.88rem' }}>
+                            <div className="font-bold text-ink text-[12.5px] font-mono tabular-nums">
                               {emp.lastSeenFormatted}
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: emp.isLive ? '#059669' : 'var(--text-secondary)', fontWeight: 600, marginTop: '0.1rem' }}>
+                            <div className={`text-[10.5px] font-semibold mt-0.5 ${emp.isLive ? 'text-emerald-600' : 'text-muted'}`}>
                               {emp.lastSeenTimeAgo}
                             </div>
                           </div>
                         ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>--:--</span>
+                          <span className="text-muted text-[11.5px] font-mono">--:--</span>
                         )}
                       </td>
 
                       {/* Total Shift Span */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="px-3.5 py-2.5 align-middle">
                         {emp.hasActivityToday ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'monospace', fontSize: '0.85rem' }}>
-                            <Clock size={13} style={{ color: 'var(--text-secondary)' }} />
+                          <div className="flex items-center gap-1.5 font-semibold text-ink font-mono text-[12px] tabular-nums">
+                            <Clock size={12} className="text-muted shrink-0" />
                             <span>{emp.shiftSpanFormatted || emp.totalDurationFormatted || '--'}</span>
                           </div>
                         ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>--:--</span>
+                          <span className="text-muted text-[11.5px] font-mono">--:--</span>
                         )}
                       </td>
 
                       {/* Active Work Time */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="px-3.5 py-2.5 align-middle">
                         {emp.hasActivityToday ? (
                           <div>
-                            <div style={{ fontWeight: 800, fontFamily: 'monospace', color: emp.isTargetMet ? '#16a34a' : 'var(--text-primary)', fontSize: '0.9rem' }}>
+                            <div className={`font-extrabold font-mono text-[12.5px] tabular-nums ${emp.isTargetMet ? 'text-emerald-600' : 'text-ink'}`}>
                               {emp.activeDurationFormatted}
                             </div>
-                            <div style={{ fontSize: '0.7rem', color: emp.isTargetMet ? '#16a34a' : 'var(--text-secondary)', marginTop: '0.1rem' }}>
-                              {emp.isTargetMet ? '✓ 9h Target Met' : (emp.isSpanMet ? '9h+ Shift Span' : 'Active working')}
+                            <div className={`text-[10.5px] mt-0.5 inline-flex items-center gap-1 ${emp.isTargetMet ? 'text-emerald-600 font-semibold' : 'text-muted'}`}>
+                              {emp.isTargetMet ? (
+                                <>
+                                  <CheckCircle2 size={10} className="shrink-0" />
+                                  <span>9h Target Met</span>
+                                </>
+                              ) : (emp.isSpanMet ? '9h+ Shift Span' : 'Active working')}
                             </div>
                           </div>
                         ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>0h 00m</span>
+                          <span className="text-muted text-[11.5px] font-mono tabular-nums">0h 00m</span>
                         )}
                       </td>
 
-                      {/* Idle / Away Time (System chhod kar inactive / idle) */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      {/* Idle / Away Time */}
+                      <td className="px-3.5 py-2.5 align-middle">
                         {emp.hasActivityToday ? (
                           <div>
-                            <div style={{
-                              fontWeight: 800,
-                              fontFamily: 'monospace',
-                              color: (emp.idleSeconds && emp.idleSeconds > 1800) ? '#d97706' : 'var(--text-primary)',
-                              fontSize: '0.9rem'
-                            }}>
+                            <div className={`font-extrabold font-mono text-[12.5px] tabular-nums ${
+                              (emp.idleSeconds && emp.idleSeconds > 1800) ? 'text-amber-600' : 'text-ink'
+                            }`}>
                               {emp.idleDurationFormatted || '0m 00s'}
                             </div>
-                            <div style={{
-                              fontSize: '0.7rem',
-                              color: (emp.idleSeconds && emp.idleSeconds > 1800) ? '#b45309' : 'var(--text-secondary)',
-                              marginTop: '0.1rem',
-                              fontWeight: 500
-                            }}>
+                            <div className={`text-[10.5px] mt-0.5 font-medium ${
+                              (emp.idleSeconds && emp.idleSeconds > 1800) ? 'text-amber-600' : 'text-muted'
+                            }`}>
                               {(emp.idleSeconds && emp.idleSeconds > 0) ? 'Away from system' : 'No idle time'}
                             </div>
                           </div>
                         ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>0m 00s</span>
+                          <span className="text-muted text-[11.5px] font-mono tabular-nums">0m 00s</span>
                         )}
                       </td>
 
                       {/* Breaks Taken */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="px-3.5 py-2.5 align-middle">
                         {emp.breaks && emp.breaks.length > 0 ? (
                           <div>
-                            <div style={{ fontWeight: 600, color: '#d97706', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                              <Coffee size={13} />
+                            <div className="font-semibold text-amber-600 text-[12px] inline-flex items-center gap-1 tabular-nums">
+                              <Coffee size={12} />
                               <span>{emp.breaks.length} {emp.breaks.length === 1 ? 'Break' : 'Breaks'}</span>
                             </div>
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                            <div className="text-[10.5px] text-muted mt-0.5 tabular-nums">
                               {emp.breakDurationFormatted || `${emp.breaks.reduce((acc, b) => acc + (b.durationMins || 0), 0)}m total`}
                             </div>
                           </div>
                         ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>0 breaks</span>
+                          <span className="text-muted text-[11.5px] tabular-nums">0 breaks</span>
                         )}
                       </td>
 
                       {/* Live Status */}
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                        <span style={{
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          padding: '0.25rem 0.65rem',
-                          borderRadius: '12px',
-                          backgroundColor: emp.statusBadge.bg,
-                          color: emp.statusBadge.color,
-                          border: `1px solid ${emp.statusBadge.border}`,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem'
-                        }}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: emp.statusBadge.dot }} />
-                          {emp.statusBadge.label}
+                      <td className="px-3.5 py-2.5 text-center align-middle">
+                        <span
+                          className="text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap"
+                          style={{
+                            backgroundColor: emp.statusBadge.bg,
+                            color: emp.statusBadge.color,
+                            border: `1px solid ${emp.statusBadge.border}`
+                          }}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: emp.statusBadge.dot }} />
+                          <span>{emp.statusBadge.label}</span>
                         </span>
                       </td>
 
                       {/* Device & IP */}
-                      <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
+                      <td className="px-3.5 py-2.5 align-top">
                         {Array.isArray(emp.sessions) && emp.sessions.length > 0 ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {emp.sessions.map((sessItem, sIdx) => {
                               const sDev = parseDeviceInfo(sessItem.device);
                               const SIcon = sDev.icon;
@@ -1104,144 +927,106 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                               return (
                                 <div
                                   key={sessItem.id || sIdx}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    gap: '0.4rem',
-                                    padding: showMultiControls ? '0.3rem 0.45rem' : 0,
-                                    borderRadius: showMultiControls ? '6px' : 0,
-                                    backgroundColor: showMultiControls
-                                      ? (sessItem.isActive ? 'rgba(16, 185, 129, 0.06)' : 'rgba(100, 116, 139, 0.05)')
-                                      : 'transparent',
-                                    border: showMultiControls ? '1px solid var(--border-light)' : 'none'
-                                  }}
+                                  className={`flex items-center justify-between gap-1.5 ${
+                                    showMultiControls
+                                      ? `px-2 py-1 rounded-lg border ${sessItem.isActive ? 'bg-emerald-500/8 border-emerald-500/25' : 'bg-canvas/70 border-line'}`
+                                      : ''
+                                  }`}
                                 >
-                                  <div style={{ minWidth: 0, flex: 1 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-primary)', fontWeight: 500, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5 text-ink font-medium whitespace-normal break-words leading-tight">
                                       <span
                                         title={sessItem.isLive ? 'Online Now' : (sessItem.isActive ? 'Signed In' : 'Logged Out')}
+                                        className="w-1.5 h-1.5 rounded-full shrink-0"
                                         style={{
-                                          width: '6px',
-                                          height: '6px',
-                                          borderRadius: '50%',
-                                          flexShrink: 0,
                                           backgroundColor: sessItem.isLive ? '#10b981' : (sessItem.isActive ? '#f59e0b' : '#94a3b8')
                                         }}
                                       />
-                                      <SIcon size={14} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-                                      <span style={{ fontSize: '0.76rem', fontWeight: 600 }}>{sDev.runtime}</span>
+                                      <SIcon size={13} className="text-muted shrink-0" />
+                                      <span className="text-[11.5px] font-semibold">{sDev.runtime}</span>
                                       {sDev.deviceIdTag && (
-                                        <span style={{ fontSize: '0.66rem', color: '#64748b', fontFamily: 'monospace', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                        <span className="text-[10px] text-muted font-mono whitespace-nowrap shrink-0">
                                           #{sDev.deviceIdTag}
                                         </span>
                                       )}
                                     </div>
-                                      <div style={{ fontSize: '0.69rem', color: 'var(--text-secondary)', marginTop: '0.1rem', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.25 }}>
-                                        {sessItem.ipAddress}
-                                        {sessItem.lastActiveFormatted && sessItem.lastActiveFormatted !== '--:--' ? ` • ${sessItem.lastActiveFormatted}` : ''}
-                                        {sessItem.isStale ? ' • Closed' : (!sessItem.isRawActive ? ' • Logged Out' : '')}
-                                      </div>
+                                    <div className="text-[10.5px] text-muted mt-0.5 whitespace-normal break-all leading-tight tabular-nums">
+                                      {sessItem.ipAddress}
+                                      {sessItem.lastActiveFormatted && sessItem.lastActiveFormatted !== '--:--' ? ` • ${sessItem.lastActiveFormatted}` : ''}
+                                      {sessItem.isStale ? ' • Closed' : (!sessItem.isRawActive ? ' • Logged Out' : '')}
                                     </div>
-                                    {showMultiControls && sessItem.isActive && emp.isViewingToday !== false && (
-                                      <button
-                                        type="button"
-                                        disabled={revokingId === sessItem.id}
-                                        onClick={() => handleForceLogout(emp, sessItem)}
-                                        title={`Logout ${sDev.runtime}${sDev.deviceIdTag ? ` #${sDev.deviceIdTag}` : ''}`}
-                                        style={{
-                                          padding: '0.2rem 0.45rem',
-                                          borderRadius: '5px',
-                                          border: '1px solid #fecaca',
-                                          backgroundColor: '#fef2f2',
-                                          color: '#dc2626',
-                                          fontSize: '0.68rem',
-                                          fontWeight: 600,
-                                          cursor: revokingId === sessItem.id ? 'not-allowed' : 'pointer',
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '0.2rem',
-                                          flexShrink: 0,
-                                          whiteSpace: 'nowrap'
-                                        }}
-                                      >
-                                        <LogOut size={11} />
-                                        {revokingId === sessItem.id ? '...' : 'Logout Device'}
-                                      </button>
-                                    )}
                                   </div>
-                                );
-                              })}
+                                  {showMultiControls && sessItem.isActive && emp.isViewingToday !== false && (
+                                    <button
+                                      type="button"
+                                      data-flat="true"
+                                      disabled={revokingId === sessItem.id}
+                                      onClick={() => handleForceLogout(emp, sessItem)}
+                                      title={`Logout ${sDev.runtime}${sDev.deviceIdTag ? ` #${sDev.deviceIdTag}` : ''}`}
+                                      className={`px-2 py-0.5 rounded-md border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/15 text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition ${
+                                        revokingId === sessItem.id ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'
+                                      }`}
+                                    >
+                                      <LogOut size={10} />
+                                      {revokingId === sessItem.id ? '...' : 'Logout'}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-center gap-1.5 text-ink font-medium whitespace-normal break-words leading-snug">
+                              <DevIcon size={14} className="text-muted shrink-0" />
+                              <span className="text-[11.5px]">{dev.runtime || `${dev.browser} on ${dev.os}`}</span>
                             </div>
-                          ) : (
-                            <>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-primary)', fontWeight: 500, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>
-                                <DevIcon size={15} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-                                <span style={{ fontSize: '0.78rem' }}>{dev.runtime || `${dev.browser} on ${dev.os}`}</span>
-                              </div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3 }}>
-                                {(!emp.ipAddress || emp.ipAddress === 'Logged via Web App' || emp.ipAddress === 'Web App') ? '--' : emp.ipAddress}
-                              </div>
-                            </>
-                          )}
-                        </td>
+                            <div className="text-[11px] text-muted mt-0.5 whitespace-normal break-all leading-snug font-mono tabular-nums">
+                              {(!emp.ipAddress || emp.ipAddress === 'Logged via Web App' || emp.ipAddress === 'Web App') ? '--' : emp.ipAddress}
+                            </div>
+                          </>
+                        )}
+                      </td>
 
-                        {/* Session Action */}
-                        <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                          {emp.isViewingToday === false ? (
-                            <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>--</span>
-                          ) : (emp.activeSessionCount || 0) > 1 ? (
+                      {/* Session Action */}
+                      <td className="px-3.5 py-2.5 text-center align-middle">
+                        {emp.isViewingToday === false ? (
+                          <span className="text-muted text-[11.5px]">--</span>
+                        ) : (emp.activeSessionCount || 0) > 1 ? (
                           <button
                             type="button"
+                            data-flat="true"
                             disabled={revokingId === `all_${emp.userId}`}
                             onClick={() => handleForceLogoutAllForUser(emp)}
                             title={`Force Logout all ${emp.activeSessionCount} active devices`}
-                            style={{
-                              padding: '0.3rem 0.65rem',
-                              borderRadius: '6px',
-                              border: '1px solid #fecaca',
-                              backgroundColor: '#fef2f2',
-                              color: '#dc2626',
-                              fontSize: '0.74rem',
-                              fontWeight: 600,
-                              cursor: revokingId === `all_${emp.userId}` ? 'not-allowed' : 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem'
-                            }}
+                            className={`px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/15 text-[11px] font-semibold inline-flex items-center gap-1 transition ${
+                              revokingId === `all_${emp.userId}` ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'
+                            }`}
                           >
-                            <LogOut size={13} />
+                            <LogOut size={12} />
                             {revokingId === `all_${emp.userId}` ? 'Revoking...' : `Logout All (${emp.activeSessionCount})`}
                           </button>
                         ) : emp.isCurrent ? (
-                          <span style={{ fontSize: '0.74rem', color: '#10b981', fontWeight: 600 }}>
-                            Active (You)
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] text-emerald-600 font-semibold">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            <span>Active (You)</span>
                           </span>
                         ) : (emp.isLive || (emp.activeSessionCount || 0) === 1) ? (
                           <button
                             type="button"
+                            data-flat="true"
                             disabled={revokingId === (emp.sessionId || emp.userId)}
                             onClick={() => handleForceLogout(emp)}
                             title="Force Logout Session"
-                            style={{
-                              padding: '0.3rem 0.65rem',
-                              borderRadius: '6px',
-                              border: '1px solid #fecaca',
-                              backgroundColor: '#fef2f2',
-                              color: '#dc2626',
-                              fontSize: '0.74rem',
-                              fontWeight: 600,
-                              cursor: revokingId === (emp.sessionId || emp.userId) ? 'not-allowed' : 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem'
-                            }}
+                            className={`px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/15 text-[11px] font-semibold inline-flex items-center gap-1 transition ${
+                              revokingId === (emp.sessionId || emp.userId) ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'
+                            }`}
                           >
-                            <LogOut size={13} />
+                            <LogOut size={12} />
                             {revokingId === (emp.sessionId || emp.userId) ? 'Revoking...' : 'Force Logout'}
                           </button>
                         ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>--</span>
+                          <span className="text-muted text-[11.5px]">--</span>
                         )}
                       </td>
                     </tr>

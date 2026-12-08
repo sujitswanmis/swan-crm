@@ -3,6 +3,7 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { logAuditAction } from './audit';
+import { requireAuthenticatedUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 
@@ -16,6 +17,10 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const isUuid = (val) => Boolean(val && UUID_REGEX.test(String(val).trim()));
 
 export async function resolveDbTenantUuid(tenantId) {
+  const actor = await requireAuthenticatedUser();
+  if (!actor.isMaster) {
+    return actor.tenantId;
+  }
   if (!tenantId) return DEFAULT_TENANT_ID;
   const str = String(tenantId).trim();
   const upper = str.toUpperCase();
@@ -187,23 +192,29 @@ export async function createTaskPlannerItem(itemData, tenantId) {
 }
 
 export async function getActiveTenantsList() {
+  const actor = await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   try {
-    const { data, error } = await adminClient
+    let query = adminClient
       .from('tenants')
       .select('id, tenant_code, name, status')
       .order('tenant_code', { ascending: true });
+    if (!actor.isMaster) {
+      query = query.eq('id', actor.tenantId);
+    }
+    const { data, error } = await query;
     if (error) throw error;
     return { success: true, tenants: data || [] };
   } catch (err) {
     console.warn('Error fetching tenants list from DB, using standard list:', err.message);
+    const fallbackTenants = [
+      { id: '0a37b8e8-1c28-4e19-8891-951fc3f8f8af', tenant_code: 'TNT00001', name: 'SuPuja Creations' },
+      { id: '00000000-0000-0000-0000-000000000001', tenant_code: 'TNT00002', name: 'New Swan Group' },
+      { id: '922d3e72-6588-457f-a562-4f1bdbf10d98', tenant_code: 'TNT00003', name: 'Testing New Swan Group' }
+    ];
     return {
       success: true,
-      tenants: [
-        { id: '0a37b8e8-1c28-4e19-8891-951fc3f8f8af', tenant_code: 'TNT00001', name: 'SuPuja Creations' },
-        { id: '00000000-0000-0000-0000-000000000001', tenant_code: 'TNT00002', name: 'New Swan Group' },
-        { id: '922d3e72-6588-457f-a562-4f1bdbf10d98', tenant_code: 'TNT00003', name: 'Testing New Swan Group' }
-      ]
+      tenants: actor.isMaster ? fallbackTenants : fallbackTenants.filter((t) => t.id === actor.tenantId)
     };
   }
 }
@@ -220,6 +231,11 @@ export async function getTaskPlannerItems({
   branchCode,
   requesterFilter
 } = {}) {
+  const actor = await requireAuthenticatedUser();
+  if (!actor.isMaster) {
+    tenantId = actor.tenantId;
+    tenantCode = '';
+  }
   const adminClient = getAdminClient();
   try {
     let query = adminClient
@@ -292,6 +308,8 @@ export async function getTaskPlannerItems({
 }
 
 export async function updateTaskPlannerItem(id, updates, tenantId) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!id) {
     return { success: false, error: 'Item ID is required' };
   }
@@ -542,6 +560,11 @@ export async function getDeletedTaskPlannerItems({
   employeeEmail,
   branchCode
 } = {}) {
+  const actor = await requireAuthenticatedUser();
+  if (!actor.isMaster) {
+    tenantId = actor.tenantId;
+    tenantCode = '';
+  }
   const adminClient = getAdminClient();
   try {
     let query = adminClient
@@ -836,6 +859,11 @@ export async function syncTaskPlannerDelta({
   lastSyncedAt = null,
   branchCode = null
 } = {}) {
+  const actor = await requireAuthenticatedUser();
+  if (!actor.isMaster) {
+    tenantId = actor.tenantId;
+    tenantCode = '';
+  }
   const adminClient = getAdminClient();
   const serverTimestamp = new Date().toISOString();
 

@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -12,6 +13,8 @@ const getAdminClient = () => {
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 
 export async function getDesignations(tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const { data, error } = await adminClient
     .from('designations')
@@ -27,6 +30,8 @@ export async function getDesignations(tenantId = DEFAULT_TENANT_ID) {
 }
 
 export async function createDesignation(designationData, tenantId = DEFAULT_TENANT_ID) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'settings'], requireWrite: true });
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   const designationCode = designationData.designation_code || `DESIG-${Date.now().toString(36).toUpperCase()}`;
 
@@ -45,11 +50,16 @@ export async function createDesignation(designationData, tenantId = DEFAULT_TENA
 }
 
 export async function updateDesignation(id, updates) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['user_management_new', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
-  const { data, error } = await adminClient
+  let query = adminClient
     .from('designations')
     .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq('id', id)
+    .eq('id', id);
+  if (!actor.isMaster) {
+    query = query.eq('tenant_id', actor.tenantId);
+  }
+  const { data, error } = await query
     .select()
     .single();
 

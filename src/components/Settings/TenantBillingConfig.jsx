@@ -21,7 +21,7 @@ import {
   Infinity as InfinityIcon
 } from 'lucide-react';
 import { getOwnTenantBillingSummary, cancelPendingSaasProforma } from '@/app/actions/saasSubscription';
-import { saasInvoiceTotals, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
+import { saasInvoiceTotals, resolveSaasInvoicePeriodAndDiscount, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
@@ -254,6 +254,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
     if (!inv || typeof window === 'undefined') return;
     const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const totals = saasInvoiceTotals(inv.amount, inv.gst_type || 'IGST', inv);
+    const invMeta = resolveSaasInvoicePeriodAndDiscount(inv, subscription);
     const items = Array.isArray(inv.line_items) ? inv.line_items : [];
     const statusUpper = String(inv.status || '').toUpperCase();
     const isPaid = statusUpper === 'PAID';
@@ -325,6 +326,8 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
       <div class="card">
         <div style="font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;margin-bottom:4px;">Subscription &amp; Payment</div>
         <div>Plan: <strong>${esc(subscription?.plan_name)}</strong></div>
+        <div>Subscription Start: <strong>${esc(invMeta.startDate ? formatISTDate(invMeta.startDate) : '—')}</strong></div>
+        <div>Subscription End: <strong>${esc(invMeta.endDate ? formatISTDate(invMeta.endDate) : '—')}</strong></div>
         <div>Status: <strong>${esc(statusUpper)}</strong> • Mode: <strong>${esc(inv.payment_mode || '—')}</strong></div>
         ${inv.transaction_id ? `<div>Ref: <strong>${esc(inv.transaction_id)}</strong></div>` : ''}
       </div>
@@ -358,7 +361,15 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
         ` : `<div style="color:#64748b;">Bank / UPI details not configured yet. Contact ${esc(sellerProfile.company_name)} Admin for payment instructions.</div>`}
       </div>
       <div class="card" style="background:#fff;">
-        <div style="display:flex;justify-content:space-between;padding:3px 0;">
+        <div style="display:flex;justify-content:space-between;padding:3px 0;color:#4b5563;">
+          <span>Gross Price (List Total)</span>
+          <span>&#8377;${Number(invMeta.grossAmount ?? totals.amount ?? inv.amount ?? 0).toLocaleString('en-IN')}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;color:${invMeta.discountAmount > 0 ? '#059669' : '#64748b'};font-weight:${invMeta.discountAmount > 0 ? '700' : '500'};">
+          <span>Discount (${esc(invMeta.discountPercent || 0)}%)</span>
+          <span>- &#8377;${Number(invMeta.discountAmount || 0).toLocaleString('en-IN')}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;border-top:1px dashed #e5e7eb;margin-top:2px;padding-top:4px;">
           <span>Taxable Base Amount</span>
           <strong>&#8377;${Number(totals.amount ?? inv.amount ?? 0).toLocaleString('en-IN')}</strong>
         </div>
@@ -795,13 +806,14 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                   ) : (
                     paginatedInvoices.map(inv => {
                       const totals = saasInvoiceTotals(inv.amount, inv.gst_type || 'IGST', inv);
+                      const invMeta = resolveSaasInvoicePeriodAndDiscount(inv, subscription);
                       const statusUpper = String(inv.status || '').toUpperCase();
                       const isPaid = statusUpper === 'PAID';
                       const isVoid = statusUpper === 'VOID' || statusUpper === 'CANCELLED';
                       const isPending = statusUpper === 'PENDING';
                       const isLog = ['TRIAL_LOG', 'LOGGED', 'COMPLETED'].includes(statusUpper);
-                      const periodText = inv.valid_from && inv.valid_until
-                        ? `${formatISTDate(inv.valid_from)} → ${formatISTDate(inv.valid_until)}`
+                      const periodText = invMeta.startDate && invMeta.endDate
+                        ? `${formatISTDate(invMeta.startDate)} → ${formatISTDate(invMeta.endDate)}`
                         : inv.additional_seats > 0
                           ? `+${inv.additional_seats} Seat${inv.additional_seats > 1 ? 's' : ''}${inv.total_seats ? ` (Total ${inv.total_seats})` : ''}`
                           : inv.requested_users
@@ -1204,80 +1216,98 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
-              <div style={{ background: '#f9fafb', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 700, textTransform: 'uppercase' }}>Billed To</div>
-                <div style={{ fontWeight: 700, marginTop: '0.2rem' }}>{tenantInfo?.name || userCompany}</div>
-                <div style={{ fontFamily: 'monospace', fontSize: '0.76rem', color: '#3730a3' }}>Code: {tenantInfo?.tenant_code}</div>
-                {tenantInfo?.gstin && <div style={{ fontSize: '0.76rem', marginTop: '0.2rem' }}>GSTIN: {tenantInfo.gstin}</div>}
-              </div>
-              <div style={{ background: '#f9fafb', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 700, textTransform: 'uppercase' }}>Subscription &amp; Payment</div>
-                <div style={{ marginTop: '0.2rem' }}>Plan: <strong>{subscription?.plan_name}</strong></div>
-                <div>Mode: <strong>{selectedInvoice.payment_mode || '—'}</strong></div>
-                {selectedInvoice.transaction_id && <div>Ref: <strong>{selectedInvoice.transaction_id}</strong></div>}
-              </div>
-            </div>
-
             {(() => {
+              const invMeta = resolveSaasInvoicePeriodAndDiscount(selectedInvoice, subscription);
               const totals = saasInvoiceTotals(selectedInvoice.amount, selectedInvoice.gst_type || 'IGST', selectedInvoice);
               const items = Array.isArray(selectedInvoice.line_items) ? selectedInvoice.line_items : [];
               return (
-                <div style={{ border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden', marginBottom: '1.25rem', fontSize: '0.84rem' }}>
-                  <div style={{ padding: '0.75rem', background: '#f8fafc', borderBottom: '1px solid #e5e7eb', fontWeight: 700 }}>
-                    {selectedInvoice.description || selectedInvoice.category}
-                    {selectedInvoice.pricing_basis && (
-                      <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#4338ca', marginTop: '0.25rem' }}>
-                        Basis: {selectedInvoice.pricing_basis}
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
+                    <div style={{ background: '#f9fafb', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 700, textTransform: 'uppercase' }}>Billed To</div>
+                      <div style={{ fontWeight: 700, marginTop: '0.2rem' }}>{tenantInfo?.name || userCompany}</div>
+                      <div style={{ fontFamily: 'monospace', fontSize: '0.76rem', color: '#3730a3' }}>Code: {tenantInfo?.tenant_code}</div>
+                      {tenantInfo?.gstin && <div style={{ fontSize: '0.76rem', marginTop: '0.2rem' }}>GSTIN: {tenantInfo.gstin}</div>}
+                    </div>
+                    <div style={{ background: '#f9fafb', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 700, textTransform: 'uppercase' }}>Subscription &amp; Payment</div>
+                      <div style={{ marginTop: '0.2rem' }}>Plan: <strong>{subscription?.plan_name}</strong></div>
+                      <div>Subscription Start: <strong>{invMeta.startDate ? formatISTDate(invMeta.startDate) : '—'}</strong></div>
+                      <div>Subscription End: <strong>{invMeta.endDate ? formatISTDate(invMeta.endDate) : '—'}</strong></div>
+                      <div>Mode: <strong>{selectedInvoice.payment_mode || '—'}</strong></div>
+                      {selectedInvoice.transaction_id && <div>Ref: <strong>{selectedInvoice.transaction_id}</strong></div>}
+                    </div>
+                  </div>
+
+                  <div style={{ border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden', marginBottom: '1.25rem', fontSize: '0.84rem' }}>
+                    <div style={{ padding: '0.75rem', background: '#f8fafc', borderBottom: '1px solid #e5e7eb', fontWeight: 700 }}>
+                      {selectedInvoice.description || selectedInvoice.category}
+                      {selectedInvoice.pricing_basis && (
+                        <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#4338ca', marginTop: '0.25rem' }}>
+                          Basis: {selectedInvoice.pricing_basis}
+                        </div>
+                      )}
+                    </div>
+                    {items.length > 0 && (
+                      <div className="tenant-invoice-print-scroll" style={{ maxHeight: '220px', overflowY: 'auto', borderBottom: '1px solid #e5e7eb' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
+                          <thead>
+                            <tr style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb', color: '#475569' }}>
+                              <th style={{ padding: '0.45rem 0.7rem', textAlign: 'left' }}>Module / Item</th>
+                              <th style={{ padding: '0.45rem 0.5rem', textAlign: 'center' }}>Users</th>
+                              <th style={{ padding: '0.45rem 0.5rem', textAlign: 'right' }}>Rate</th>
+                              <th style={{ padding: '0.45rem 0.7rem', textAlign: 'right' }}>Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {items.map((li, i) => (
+                              <tr key={li.module_key || i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                <td style={{ padding: '0.45rem 0.7rem', fontWeight: 600, color: '#1e293b' }}>
+                                  {li.display_name || li.module_key}
+                                  <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 400 }}>
+                                    {li.days_remaining
+                                      ? `${li.days_remaining}/30 days prorated`
+                                      : `${li.months || 12} mo${li.discount_percent ? ` (-${li.discount_percent}% disc)` : ''}`}
+                                  </div>
+                                </td>
+                                <td style={{ padding: '0.45rem 0.5rem', textAlign: 'center', fontWeight: 700, color: '#2563eb' }}>{li.seats}</td>
+                                <td style={{ padding: '0.45rem 0.5rem', textAlign: 'right' }}>₹{Number(li.rate_per_user || 0).toLocaleString('en-IN')}</td>
+                                <td style={{ padding: '0.45rem 0.7rem', textAlign: 'right', fontWeight: 700 }}>₹{Number(li.net_amount || 0).toLocaleString('en-IN')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     )}
-                  </div>
-                  {items.length > 0 && (
-                    <div className="tenant-invoice-print-scroll" style={{ maxHeight: '220px', overflowY: 'auto', borderBottom: '1px solid #e5e7eb' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
-                        <thead>
-                          <tr style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb', color: '#475569' }}>
-                            <th style={{ padding: '0.45rem 0.7rem', textAlign: 'left' }}>Module / Item</th>
-                            <th style={{ padding: '0.45rem 0.5rem', textAlign: 'center' }}>Users</th>
-                            <th style={{ padding: '0.45rem 0.5rem', textAlign: 'right' }}>Rate</th>
-                            <th style={{ padding: '0.45rem 0.7rem', textAlign: 'right' }}>Amount</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {items.map((li, i) => (
-                            <tr key={li.module_key || i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '0.45rem 0.7rem', fontWeight: 600, color: '#1e293b' }}>
-                                {li.display_name || li.module_key}
-                                <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 400 }}>
-                                  {li.days_remaining
-                                    ? `${li.days_remaining}/30 days prorated`
-                                    : `${li.months || 12} mo${li.discount_percent ? ` (-${li.discount_percent}% disc)` : ''}`}
-                                </div>
-                              </td>
-                              <td style={{ padding: '0.45rem 0.5rem', textAlign: 'center', fontWeight: 700, color: '#2563eb' }}>{li.seats}</td>
-                              <td style={{ padding: '0.45rem 0.5rem', textAlign: 'right' }}>₹{Number(li.rate_per_user || 0).toLocaleString('en-IN')}</td>
-                              <td style={{ padding: '0.45rem 0.7rem', textAlign: 'right', fontWeight: 700 }}>₹{Number(li.net_amount || 0).toLocaleString('en-IN')}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                  <div style={{ padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>Taxable Base Amount</span>
-                      <strong>₹{Number(totals.amount ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#6b7280' }}>
-                      <span>GST ({selectedInvoice.gst_type || 'IGST'})</span>
-                      <span>₹{Number(totals.tax_amount ?? 0).toLocaleString('en-IN')}</span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e5e7eb', paddingTop: '0.45rem', fontSize: '0.95rem', fontWeight: 800 }}>
-                      <span>Total Payable</span>
-                      <span style={{ color: '#2563eb' }}>₹{Number(totals.total_payable ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</span>
+                    <div style={{ padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#4b5563' }}>
+                        <span>Gross Price (List Total)</span>
+                        <span>₹{Number(invMeta.grossAmount ?? totals.amount ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</span>
+                      </div>
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        color: invMeta.discountAmount > 0 ? '#059669' : '#64748b',
+                        fontWeight: invMeta.discountAmount > 0 ? 700 : 500
+                      }}>
+                        <span>Discount ({invMeta.discountPercent || 0}%)</span>
+                        <span>- ₹{Number(invMeta.discountAmount || 0).toLocaleString('en-IN')}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #e5e7eb', paddingTop: '0.4rem' }}>
+                        <span>Taxable Base Amount</span>
+                        <strong>₹{Number(totals.amount ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#6b7280' }}>
+                        <span>GST ({selectedInvoice.gst_type || 'IGST'})</span>
+                        <span>₹{Number(totals.tax_amount ?? 0).toLocaleString('en-IN')}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e5e7eb', paddingTop: '0.45rem', fontSize: '0.95rem', fontWeight: 800 }}>
+                        <span>Total Payable</span>
+                        <span style={{ color: '#2563eb' }}>₹{Number(totals.total_payable ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                </>
               );
             })()}
 

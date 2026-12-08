@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
@@ -25,6 +26,8 @@ const getAdminClient = () => {
 };
 
 export async function resolveSalesTargetTenantUuid(tenantId) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   if (!tenantId) return DEFAULT_TENANT_ID;
   const str = String(tenantId).trim();
   const upper = str.toUpperCase();
@@ -177,6 +180,7 @@ export async function getSalesTargetLocations({
   since = null,
   includeInactive = false
 } = {}) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   if (!adminClient) {
     return { locations: [], serverTime: new Date().toISOString(), migrationPending: false, error: 'Supabase not configured' };
@@ -239,6 +243,7 @@ export async function getSalesTargetLocations({
 }
 
 export async function upsertSalesTargetLocation(payload = {}, tenantId = DEFAULT_TENANT_ID, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -348,6 +353,7 @@ export async function upsertSalesTargetLocation(payload = {}, tenantId = DEFAULT
 }
 
 export async function toggleSalesTargetLocationStatus(id, status = 'INACTIVE', tenantId = DEFAULT_TENANT_ID) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -365,6 +371,7 @@ export async function toggleSalesTargetLocationStatus(id, status = 'INACTIVE', t
 }
 
 export async function bulkUpsertSalesTargetLocations(rows = [], tenantId = DEFAULT_TENANT_ID, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -475,6 +482,7 @@ export async function resolveLocationNameMatch({
   districtName = '',
   pinCode = ''
 } = {}) {
+  await requireAuthenticatedUser();
   const cleanName = normalizeText(locationName);
   const cleanPin = String(pinCode || '').replace(/\D/g, '').slice(0, 6);
   if (!cleanName && cleanPin.length !== 6) return null;
@@ -514,6 +522,7 @@ export async function getSalesLocationAssignments({
   since = null,
   includeInactive = false
 } = {}) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   if (!adminClient) return { assignments: [], serverTime: new Date().toISOString(), migrationPending: false };
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -543,6 +552,7 @@ export async function getSalesLocationAssignments({
 }
 
 export async function saveSalesLocationAssignment(payload = {}, tenantId = DEFAULT_TENANT_ID) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -631,6 +641,7 @@ export async function saveSalesLocationAssignment(payload = {}, tenantId = DEFAU
 }
 
 export async function toggleSalesLocationAssignmentStatus(id, status = 'INACTIVE', tenantId = DEFAULT_TENANT_ID) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -656,6 +667,7 @@ export async function getSalespersonAreaTargets({
   locationId = null,
   since = null
 } = {}) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   if (!adminClient) return { targets: [], serverTime: new Date().toISOString(), migrationPending: false };
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -689,6 +701,7 @@ export async function getSalespersonAreaTargets({
 }
 
 export async function upsertSalespersonAreaTarget(payload = {}, tenantId = DEFAULT_TENANT_ID, userId = null) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -740,6 +753,7 @@ export async function bulkUpsertSalespersonAreaTargets(
   tenantId = DEFAULT_TENANT_ID,
   userId = null
 ) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -840,6 +854,7 @@ export async function getSalesTargetDashboardMetrics({
   employeeId = 'ALL',
   locationId = 'ALL'
 } = {}) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   if (!adminClient) {
     return { rows: [], summary: {}, migrationPending: false };
@@ -1029,6 +1044,7 @@ export async function previewExistingCityBackfill({
   tenantId = DEFAULT_TENANT_ID,
   branchCode = 'All'
 } = {}) {
+  await requireAuthenticatedUser();
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
@@ -1101,6 +1117,7 @@ export async function executeExistingCityBackfill({
   branchCode = 'All',
   userId = null
 } = {}) {
+  await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();
   if (!adminClient) throw new Error('Supabase not configured');
   const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);

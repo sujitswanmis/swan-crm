@@ -3,6 +3,13 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { getEmailConfig, dispatchEmailTemplateDirect } from './emailConfig';
 import { getSyncedDepartmentsList, getSyncedUserFilterOptions } from './whatsappCampaigns';
+import {
+  requireAuthenticatedUser,
+  requireAdminUser,
+  requireAdminOrTrustedJob,
+  resolveScopedTenantId,
+  assertSameTenantOrMaster,
+} from '@/lib/serverAuthGuard';
 
 const getAdminClient = () => {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -17,11 +24,16 @@ const getAdminClient = () => {
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
 
 export async function getEmailSyncedDepartmentsList() {
+  await requireAuthenticatedUser();
   return await getSyncedDepartmentsList();
 }
 
 export async function getEmailSyncedUserFilterOptions(opts = {}) {
-  return await getSyncedUserFilterOptions(opts);
+  const actor = await requireAuthenticatedUser();
+  return await getSyncedUserFilterOptions({
+    ...opts,
+    tenantId: resolveScopedTenantId(actor, opts?.tenantId),
+  });
 }
 
 function getEmailCampaignStorageKey(companyOrTenantId = '') {
@@ -312,6 +324,8 @@ function applyEmailAudienceSubFilter(query, audienceType, subFilter) {
 }
 
 export async function getEmailCampaignAudienceStats({ tenantId = null, branchFilter = 'All', audienceType = null, subFilter = 'ALL' } = {}) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const supabase = getAdminClient();
   if (!supabase) return { partyCount: 0, leadCount: 0, customerCount: 0, userCount: 0 };
 
@@ -365,6 +379,8 @@ export async function getEmailCampaignAudienceStats({ tenantId = null, branchFil
 }
 
 export async function getEmailCampaignAudiencePreview({ tenantId = null, audienceType = 'party', branchFilter = 'All', subFilter = 'ALL', limit = 200 } = {}) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const supabase = getAdminClient();
   if (!supabase) return [];
 
@@ -479,6 +495,12 @@ async function writeStoredEmailCampaigns(supabase, storageKey, campaigns) {
 }
 
 export async function getEmailBroadcastCampaignsList({ tenantId = null, companyOrTenantId = '' } = {}) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
+  if (!actor.isMaster) {
+    if (companyOrTenantId) assertSameTenantOrMaster(actor, companyOrTenantId, companyOrTenantId);
+    else companyOrTenantId = actor.tenantId;
+  }
   const supabase = getAdminClient();
   if (!supabase) return [];
   try {
@@ -510,6 +532,12 @@ export async function saveEmailCampaignDraft({
   if (!supabase) return { success: false, error: 'Database unavailable' };
 
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config'], requireWrite: true });
+    tenantId = resolveScopedTenantId(actor, tenantId);
+    if (!actor.isMaster) {
+      if (companyOrTenantId) assertSameTenantOrMaster(actor, companyOrTenantId, companyOrTenantId);
+      else companyOrTenantId = actor.tenantId;
+    }
     const campaignTitle = (campaignName || '').trim() || `Draft Email Campaign ${new Date().toLocaleDateString('en-IN')}`;
     const cfgRes = await getEmailConfig(companyOrTenantId);
     const tpl = (cfgRes?.data?.templates || []).find(t => t.id === templateId);
@@ -798,6 +826,12 @@ export async function launchEmailBroadcastCampaign({
   if (!supabase) return { success: false, error: 'Database connection failed' };
 
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['email_config'], requireWrite: true });
+    tenantId = resolveScopedTenantId(actor, tenantId);
+    if (!actor.isMaster) {
+      if (companyOrTenantId) assertSameTenantOrMaster(actor, companyOrTenantId, companyOrTenantId);
+      else companyOrTenantId = actor.tenantId;
+    }
     const cfgRes = await getEmailConfig(companyOrTenantId);
     const config = cfgRes?.data || {};
     const template = (config.templates || []).find(t => t.id === templateId);
@@ -959,6 +993,7 @@ function parseScheduledIstToUtcMs(scheduledAt) {
 }
 
 export async function processScheduledEmailQueue({ maxPerRun = 40 } = {}) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: ['email_config'] });
   const supabase = getAdminClient();
   if (!supabase) return { success: false, error: 'Database unavailable' };
 
@@ -1177,6 +1212,11 @@ export async function processScheduledEmailQueue({ maxPerRun = 40 } = {}) {
 }
 
 export async function cancelScheduledEmailCampaign({ campaignId, companyOrTenantId = '' } = {}) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['email_config'], requireWrite: true });
+  if (!actor.isMaster) {
+    if (companyOrTenantId) assertSameTenantOrMaster(actor, companyOrTenantId, companyOrTenantId);
+    else companyOrTenantId = actor.tenantId;
+  }
   const supabase = getAdminClient();
   if (!supabase) return { success: false, error: 'Database unavailable' };
   if (!campaignId) return { success: false, error: 'Campaign ID is required' };
@@ -1199,6 +1239,11 @@ export async function cancelScheduledEmailCampaign({ campaignId, companyOrTenant
 }
 
 export async function deleteEmailCampaignRecord({ campaignId, companyOrTenantId = '' } = {}) {
+  const actor = await requireAdminUser({ allowModuleKeys: ['email_config'], requireWrite: true });
+  if (!actor.isMaster) {
+    if (companyOrTenantId) assertSameTenantOrMaster(actor, companyOrTenantId, companyOrTenantId);
+    else companyOrTenantId = actor.tenantId;
+  }
   const supabase = getAdminClient();
   if (!supabase) return { success: false, error: 'Database unavailable' };
   if (!campaignId) return { success: false, error: 'Campaign ID is required' };

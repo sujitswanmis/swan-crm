@@ -79,6 +79,61 @@ export const USER_MGMT_SUB_ITEMS = [
   ...USER_MGMT_AUDIT_TABS.map(tab => ({ ...tab, tabLabel: tab.label, pageId: 'user_audit_group' })),
 ];
 
+// Settings Sub-Item Groups (Aligned 1:1 with CRM Navigation Bar)
+export const SETTINGS_COMPANY_TABS = [
+  { id: 'business', label: 'Business Profile & Branches' },
+  { id: 'departments', label: 'Manage Departments' },
+  { id: 'subscription_billing', label: 'Plan & Billing History' },
+];
+
+export const SETTINGS_SALES_TABS = [
+  { id: 'crm', label: 'CRM & Lead Config' },
+  { id: 'products', label: 'Product List & Branches' },
+  { id: 'targets', label: 'Targets & Performance' },
+];
+
+export const SETTINGS_CHANNEL_TABS = [
+  { id: 'party_config', label: 'Party Master Config' },
+  { id: 'order_pipeline', label: 'Order to Delivery Config' },
+  { id: 'complaints_config', label: 'Complaint Management Config' },
+];
+
+export const SETTINGS_HR_TABS = [
+  { id: 'recruiter_config', label: 'Recruiter Config (Stages & Workload)' },
+  { id: 'holidays', label: 'Holidays Calendar Config' },
+  { id: 'sessions', label: 'Work & Session Rules' },
+];
+
+export const SETTINGS_APPEARANCE_TABS = [
+  { id: 'notifications', label: 'Notifications & Alerts' },
+];
+
+export const SETTINGS_DATA_TABS = [
+  { id: 'data', label: 'Data Management' },
+  { id: 'media', label: 'File & Media Settings' },
+];
+
+export const SETTINGS_GROUPS = [
+  { id: 'settings_company_group', label: '🏢 Company & Billing', subItems: SETTINGS_COMPANY_TABS },
+  { id: 'settings_sales_group', label: '📈 Sales & CRM Setup', subItems: SETTINGS_SALES_TABS },
+  { id: 'settings_channel_group', label: '🚚 Channel, Orders & Complaints', subItems: SETTINGS_CHANNEL_TABS },
+  { id: 'settings_hr_group', label: '👥 HR, Recruitment & Work Rules', subItems: SETTINGS_HR_TABS },
+  { id: 'settings_appearance_group', label: '🎨 Appearance & Alerts', subItems: SETTINGS_APPEARANCE_TABS },
+  INTEGRATION_PAGE,
+  { id: 'settings_data_group', label: '🗄️ Data & Media Storage', subItems: SETTINGS_DATA_TABS },
+];
+
+export const SETTINGS_SUB_ITEMS = [
+  ...SETTINGS_COMPANY_TABS.map(tab => ({ ...tab, tabLabel: tab.label, pageId: 'settings_company_group' })),
+  ...SETTINGS_SALES_TABS.map(tab => ({ ...tab, tabLabel: tab.label, pageId: 'settings_sales_group' })),
+  ...SETTINGS_CHANNEL_TABS.map(tab => ({ ...tab, tabLabel: tab.label, pageId: 'settings_channel_group' })),
+  ...SETTINGS_HR_TABS.map(tab => ({ ...tab, tabLabel: tab.label, pageId: 'settings_hr_group' })),
+  ...SETTINGS_APPEARANCE_TABS.map(tab => ({ ...tab, tabLabel: tab.label, pageId: 'settings_appearance_group' })),
+  { id: 'theme-config', label: 'Theme Config', adminOnly: true },
+  ...INTEGRATION_PAGES,
+  ...SETTINGS_DATA_TABS.map(tab => ({ ...tab, tabLabel: tab.label, pageId: 'settings_data_group' })),
+];
+
 export const MODULES_CONFIG = [
   {
     id: 'home', path: 'home', label: 'Home Workspace', category: 'General',
@@ -480,6 +535,7 @@ export const MODULES_CONFIG = [
       { id: 'smtp', label: '⚙️ SMTP Server Settings' },
       { id: 'templates', label: '📝 Email Templates' },
       { id: 'automations', label: '⚡ Stage Automations' },
+      { id: 'daily_digest', label: '📅 Daily Work Digest' },
       { id: 'campaigns', label: '📢 Broadcast Campaigns' },
       { id: 'test', label: '🚀 Live Email Test' },
       { id: 'logs', label: '📜 Sent History' }
@@ -488,6 +544,7 @@ export const MODULES_CONFIG = [
       { id: 'smtp', label: 'SMTP Server Settings' },
       { id: 'templates', label: 'Email Templates' },
       { id: 'automations', label: 'Stage Automations' },
+      { id: 'daily_digest', label: 'Daily Work Digest' },
       { id: 'campaigns', label: 'Broadcast Campaigns' },
       { id: 'test', label: 'Live Email Test' },
       { id: 'logs', label: 'Sent History' }
@@ -532,27 +589,8 @@ export const MODULES_CONFIG = [
     category: 'Settings', 
     icon: <Settings2 size={20} />,
     subItemsType: 'tabs',
-    subItemGroups: [INTEGRATION_PAGE],
-    subItems: [
-      { id: 'business', label: 'Business Profile & Branches' },
-      { id: 'subscription_billing', label: 'Plan & Billing History' },
-      { id: 'products', label: 'Product List & Branches' },
-      { id: 'party_config', label: 'Party Master Config' },
-      { id: 'order_pipeline', label: 'Order to Delivery Config' },
-      { id: 'complaints_config', label: 'Complaint Management Config' },
-      { id: 'crm', label: 'CRM & Lead Config' },
-      { id: 'recruiter_config', label: 'Recruiter Config' },
-      { id: 'recruiter_workload', label: 'Recruiter Workload Limits' },
-      { id: 'notifications', label: 'Notifications & Alerts' },
-      { id: 'departments', label: 'Manage Departments' },
-      { id: 'targets', label: 'Targets & Performance' },
-      { id: 'sessions', label: 'Work & Session Rules' },
-      { id: 'holidays', label: 'Holidays Calendar Config' },
-      { id: 'data', label: 'Data Management' },
-      { id: 'media', label: 'File & Media Settings' },
-      { id: 'theme-config', label: 'Theme Config', adminOnly: true },
-      ...INTEGRATION_PAGES
-    ]
+    subItemGroups: SETTINGS_GROUPS,
+    subItems: SETTINGS_SUB_ITEMS
   }
 ];
 

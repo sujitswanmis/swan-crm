@@ -3,6 +3,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { getAdminClient } from '@/utils/supabase/adminClient';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const CONFIG_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'order_pipeline_config.json');
 
@@ -24,10 +25,10 @@ function normalizeTenantCode(tenantId) {
  * 1. GET ORDER PIPELINE CONFIG (Tenant & Branch Wise)
  */
 export async function getOrderPipelineConfig(tenantId = 'TNT00002', branchName = 'All Branches') {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAuthenticatedUser();
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     // Read local master JSON configuration
     const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
     const allConfigs = JSON.parse(fileContent);
@@ -76,8 +77,8 @@ export async function getOrderPipelineConfig(tenantId = 'TNT00002', branchName =
     console.error('getOrderPipelineConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message,
       config: null
     };
@@ -88,10 +89,10 @@ export async function getOrderPipelineConfig(tenantId = 'TNT00002', branchName =
  * 2. SAVE ORDER PIPELINE CONFIG (Tenant & Branch Wise)
  */
 export async function saveOrderPipelineConfig(tenantId = 'TNT00002', branchName = 'All Branches', updatedConfig = {}) {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['channel_ops', 'config_master', 'settings'], requireWrite: true });
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     let allConfigs = {};
     try {
       const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
@@ -139,8 +140,8 @@ export async function saveOrderPipelineConfig(tenantId = 'TNT00002', branchName 
     console.error('saveOrderPipelineConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message
     };
   }
@@ -150,10 +151,10 @@ export async function saveOrderPipelineConfig(tenantId = 'TNT00002', branchName 
  * 3. RESET PIPELINE CONFIG TO DEFAULT 13 STAGES
  */
 export async function resetOrderPipelineConfig(tenantId = 'TNT00002', branchName = 'All Branches') {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['channel_ops', 'config_master', 'settings'], requireWrite: true });
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
     const allConfigs = JSON.parse(fileContent);
 

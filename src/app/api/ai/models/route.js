@@ -1,4 +1,10 @@
 import { NextResponse } from 'next/server';
+import {
+  requireAuthenticatedUser,
+  checkRateLimit,
+  authErrorResponse,
+  AuthGuardError,
+} from '@/lib/serverAuthGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +27,18 @@ const DEFAULT_MODELS = [
 
 export async function GET() {
   try {
+    const actor = await requireAuthenticatedUser();
+    const rate = checkRateLimit(`ai_models:${actor.user.id}`, {
+      maxRequests: 30,
+      windowMs: 5 * 60_000,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } }
+      );
+    }
+
     const apiKey = process.env.OPENAI_API_KEY;
     let fetchedModels = [];
 
@@ -113,6 +131,9 @@ export async function GET() {
 
     return NextResponse.json({ models: sortedModels, liveSynced: fetchedModels.length > 0 }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return authErrorResponse(error);
+    }
     console.error('Error fetching AI models:', error);
     return NextResponse.json({ models: DEFAULT_MODELS, liveSynced: false }, { status: 200 });
   }

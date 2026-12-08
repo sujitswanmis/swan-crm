@@ -4,6 +4,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { resolveDbTenantUuid } from './partyMaster';
 import { logAuditAction } from './audit';
+import { requireAuthenticatedUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 import {
   ALL_DELEGATION_CATEGORIES,
   DEFAULT_DELEGATION_CATEGORY,
@@ -149,7 +150,8 @@ async function insertDelegationTaskWithSequentialCode(adminClient, basePayload, 
 // ==========================================
 
 export async function createDelegationTask(taskData, tenantId = DEFAULT_TENANT_ID) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const id = taskData.id || crypto.randomUUID();
@@ -300,8 +302,9 @@ export async function getDelegatedTasks({
   since = null,
   includeActiveIds = false
 } = {}) {
-  const isAllTenants = String(tenantId || '').toUpperCase() === 'ALL';
-  const resolvedTenantUuid = isAllTenants ? null : await resolveDbTenantUuid(tenantId || DEFAULT_TENANT_ID);
+  const actor = await requireAuthenticatedUser();
+  const isAllTenants = actor.isMaster && String(tenantId || '').toUpperCase() === 'ALL';
+  const resolvedTenantUuid = isAllTenants ? null : resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId || DEFAULT_TENANT_ID));
   const adminClient = getAdminClient();
   const emailClean = (userEmail || '').trim().toLowerCase();
   const teamEmailsClean = (teamMemberEmails || []).map(e => (e || '').trim().toLowerCase()).filter(Boolean);
@@ -427,7 +430,8 @@ export async function updateTaskStatus({
   user = {},
   tenantId = DEFAULT_TENANT_ID
 }) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const updatePayload = {
@@ -558,7 +562,8 @@ export async function verifyAndCompleteTask({
   user = {},
   tenantId = DEFAULT_TENANT_ID
 }) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const { data: existing, error: fetchErr } = await adminClient
@@ -676,7 +681,8 @@ export async function reopenTask({
   user = {},
   tenantId = DEFAULT_TENANT_ID
 }) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const { data: existing, error: fetchErr } = await adminClient
@@ -795,6 +801,8 @@ export async function addTaskComment({
   user = {},
   tenantId = DEFAULT_TENANT_ID
 }) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const adminClient = getAdminClient();
   try {
     const result = await logTaskActivity({
@@ -881,7 +889,8 @@ export async function addTaskComment({
 }
 
 export async function getTaskActivities(taskId, tenantId = DEFAULT_TENANT_ID) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const { data, error } = await adminClient
@@ -938,7 +947,8 @@ async function logTaskActivity({
 }
 
 export async function getDelegationAnalytics(userEmail = '', tenantId = DEFAULT_TENANT_ID) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   const emailClean = (userEmail || '').trim().toLowerCase();
 
@@ -992,7 +1002,8 @@ function getDelegationCategoryStorageKey(tenantUuid) {
 }
 
 export async function getTenantCustomDelegationCategories(tenantId = DEFAULT_TENANT_ID) {
-  const resolvedTenant = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  const resolvedTenant = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const { data, error } = await adminClient
@@ -1018,6 +1029,8 @@ export async function addTenantCustomDelegationCategory(
   { categoryName = '', createdByName = '', createdByEmail = '' } = {},
   tenantId = DEFAULT_TENANT_ID
 ) {
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, tenantId);
   const cleanName = normalizeCustomCategoryName(categoryName);
   if (!cleanName) {
     return { success: false, error: 'Category name cannot be empty.' };
@@ -1080,7 +1093,8 @@ export async function updateDelegationTaskDetails({
   user = {},
   tenantId = DEFAULT_TENANT_ID
 }) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const { data: existing, error: fetchErr } = await adminClient
@@ -1231,7 +1245,8 @@ export async function cancelDelegationTask({
   user = {},
   tenantId = DEFAULT_TENANT_ID
 }) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const { data: existing, error: fetchErr } = await adminClient
@@ -1318,7 +1333,8 @@ export async function sendDelegationReminder({
   user = {},
   tenantId = DEFAULT_TENANT_ID
 }) {
-  tenantId = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  tenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   try {
     const { data: taskRow, error: fetchErr } = await adminClient
@@ -1388,7 +1404,8 @@ export async function uploadDelegationAttachment({
   folder = 'proofs',
   tenantId = DEFAULT_TENANT_ID
 }) {
-  const resolvedTenant = await resolveDbTenantUuid(tenantId);
+  const actor = await requireAuthenticatedUser();
+  const resolvedTenant = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
   const adminClient = getAdminClient();
   const BUCKET = 'delegation_files';
   const MAX_BYTES = 8 * 1024 * 1024; // 8 MB safe limit

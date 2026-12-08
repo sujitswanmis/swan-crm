@@ -6,6 +6,7 @@ import { getStatesCentral, getDistrictsCentral } from './centralLocationMaster';
 import { getTransferredLeads } from './partyHandoff';
 import { getOrderPipelineList, getDeliveredOrdersPendingFeedback } from './orderFulfillment';
 import { getAdminClient } from '@/utils/supabase/adminClient';
+import { requireAuthenticatedUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 function rows(result) {
   if (result.error) throw result.error;
@@ -73,7 +74,8 @@ async function readDailyQueue(tenantId) {
 // A single client dispatch; independent reads run concurrently on the server.
 export async function getPartyWorkspaceData(tenantId, section = 'parties', company = null) {
   try {
-    const effectiveTenantId = await resolveDbTenantUuid(tenantId);
+    const actor = await requireAuthenticatedUser();
+    const effectiveTenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
     if (!effectiveTenantId || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(effectiveTenantId)) throw new Error('Invalid workspace');
     let data;
     if (section === 'parties') data = await getPartyList(effectiveTenantId, { throwOnError: true });
@@ -104,7 +106,8 @@ export async function getPartyWorkspaceData(tenantId, section = 'parties', compa
 
 export async function getChannelWorkspaceData(tenantId, tab) {
   try {
-    const effectiveTenantId = await resolveDbTenantUuid(tenantId);
+    const actor = await requireAuthenticatedUser();
+    const effectiveTenantId = resolveScopedTenantId(actor, await resolveDbTenantUuid(tenantId));
     if (!effectiveTenantId || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(effectiveTenantId)) throw new Error('Invalid workspace');
     let data;
     if (tab === 'order_followup') data = await readDailyQueue(effectiveTenantId);

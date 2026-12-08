@@ -13,7 +13,7 @@
     "provider": "wasender",
     "server_url": "https://wasenderapi.com/api",
     "instance_id": "wasender_primary",
-    "api_token": "7fe5c5edd292379b08ac5db6df06de52f250d0c91d73126aa00044081273f179",
+    "api_token": "",
     "phone_id": "8881119276",
     "max_scanned_instances": 1,
     "custom_providers": []
@@ -39,7 +39,7 @@
     "port": 587,
     "secure": false,
     "username": "sales@supujacreations.com",
-    "password": "nvar ttjt nqfz vawd",
+    "password": "",
     "admin_sender_name": "SuPuja Creations",
     "admin_email": "no-reply@supujacreations.com",
     "templates": {

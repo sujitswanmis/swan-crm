@@ -2,10 +2,32 @@ import { NextResponse } from 'next/server';
 import plivo from 'plivo';
 import { createClient } from '@supabase/supabase-js';
 import { isConsultationSession, openConsultation, endConsultation } from '@/lib/plivoConsultation';
+import {
+  requireAuthenticatedUser,
+  assertCanControlPlivoRoom,
+  assertSameTenantOrMaster,
+  authErrorResponse,
+  AuthGuardError,
+} from '@/lib/serverAuthGuard';
+
+function canControlOtherAgents(actor) {
+  if (!actor) return false;
+  if (actor.isMaster || actor.isAdmin) return true;
+  const mod = actor.roleRow?.module_access;
+  return Boolean(
+    mod &&
+    typeof mod === 'object' &&
+    (mod.calladmin === true ||
+      mod.calladmin?.view === true ||
+      mod.calladmin?.agents?.view === true)
+  );
+}
 
 export async function POST(req) {
   try {
-    const { roomName, agentId } = await req.json();
+    const actor = await requireAuthenticatedUser();
+    const body = await req.json().catch(() => null);
+    const { roomName, agentId } = body || {};
     if (!roomName && !agentId) {
        return NextResponse.json({ error: 'Missing roomName or agentId' }, { status: 400 });
     }
@@ -14,6 +36,23 @@ export async function POST(req) {
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
+
+    if (roomName) {
+      await assertCanControlPlivoRoom(actor, roomName);
+    } else if (agentId) {
+      const { data: targetAgent } = await adminClient
+        .from('call_agents')
+        .select('id, user_id, tenant_id, company')
+        .eq('id', agentId)
+        .maybeSingle();
+
+      if (targetAgent && targetAgent.user_id !== actor.user.id) {
+        if (!canControlOtherAgents(actor)) {
+          throw new AuthGuardError(403, 'You are not authorized to end another agent call.');
+        }
+        assertSameTenantOrMaster(actor, targetAgent.tenant_id || '', targetAgent.company || '');
+      }
+    }
 
     // 1. Fetch current session to preserve any customer-side termination cause
     let fetchQuery = adminClient.from('call_sessions').select('*');
@@ -24,12 +63,12 @@ export async function POST(req) {
     }
     const { data: session } = await fetchQuery.order('created_at', { ascending: false }).limit(1).maybeSingle();
 
+    if (!roomName && session?.room_name) {
+      await assertCanControlPlivoRoom(actor, session.room_name);
+    }
+
     if (isConsultationSession(session)) {
-      const { createClient: authClient } = await import('@/utils/supabase/server');
-      const auth = await authClient();
-      const { data: { user } } = await auth.auth.getUser();
-      if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      const ctx = await openConsultation(session.room_name, user.id);
+      const ctx = await openConsultation(session.room_name, actor.user.id);
       await endConsultation(ctx, 'agent_hangup');
       return NextResponse.json({ success: true });
     }
@@ -74,7 +113,10 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return authErrorResponse(error);
+    }
     console.error('Hangup conference error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to end call conference' }, { status: 500 });
   }
 }

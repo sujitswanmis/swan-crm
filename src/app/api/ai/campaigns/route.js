@@ -1,14 +1,11 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
+
+const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 
 export async function GET(req) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
 
     const adminClient = require('@supabase/supabase-js').createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -24,7 +21,8 @@ export async function GET(req) {
 
     return NextResponse.json({ campaigns }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthGuardError) return authErrorResponse(error);
     console.error('Fetch Campaigns Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to load campaigns' }, { status: 500 });
   }
 }

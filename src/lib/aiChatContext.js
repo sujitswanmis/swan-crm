@@ -2,6 +2,7 @@ import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { createClient as createServerSessionClient } from '@/utils/supabase/server';
 import { getReportingTeam, getHodTeam } from '@/utils/reportingHierarchy';
 import { getModulePermissions } from '@/utils/permissionUtils';
+import { AuthGuardError, resolveUserTenantId } from '@/lib/serverAuthGuard';
 
 export const DEFAULT_SWAN_TENANT_UUID = '00000000-0000-0000-0000-000000000001';
 
@@ -305,37 +306,63 @@ export function isActiveEmployeeRow(u) {
 /**
  * Build complete workspace, user, role, reporting-team, and permission context for AI Chat
  */
-export async function buildAiChatContext({ reqUserId, reqCompany = null, reqTenantId = null } = {}) {
+export async function buildAiChatContext({ reqUserId, reqCompany = null, reqTenantId = null, verifiedActor = null } = {}) {
   const supabase = getAiAdminSupabase();
 
-  // Attempt server session verification (gracefully falls back when embedded client lacks cookies)
-  let sessionUser = null;
-  let isVerifiedSession = false;
-  try {
-    const serverSupabase = await createServerSessionClient();
-    const { data } = await serverSupabase.auth.getUser();
-    if (data?.user) {
-      sessionUser = data.user;
-      isVerifiedSession = true;
-    }
-  } catch (_) {}
+  // Strictly require a verified server session (never trust unauthenticated reqUserId from body)
+  let sessionUser = verifiedActor?.user || null;
+  let isVerifiedSession = Boolean(sessionUser?.id);
+  if (!sessionUser?.id) {
+    try {
+      const serverSupabase = await createServerSessionClient();
+      const { data } = await serverSupabase.auth.getUser();
+      if (data?.user?.id) {
+        sessionUser = data.user;
+        isVerifiedSession = true;
+      }
+    } catch (_) {}
+  }
 
-  let effectiveUserId = reqUserId;
-  if (sessionUser?.id && reqUserId && sessionUser.id !== reqUserId) {
-    // Allow cross-user lookup only if session actor is an Admin (impersonation)
-    const { data: sessionActor } = await supabase
+  if (!sessionUser?.id) {
+    throw new AuthGuardError(401, 'Authentication required.');
+  }
+
+  let sessionActorRow = verifiedActor?.roleRow || null;
+  if (!sessionActorRow) {
+    const { data } = await supabase
       .from('user_roles')
-      .select('role, email, module_access')
+      .select('role, email, company, tenant_id, module_access, is_approved, emp_status')
       .eq('user_id', sessionUser.id)
       .maybeSingle();
-    const actorRole = String(sessionActor?.role || '').toLowerCase();
-    const actorEmail = String(sessionActor?.email || sessionUser.email || '').toLowerCase();
-    const actorIsAdmin = ADMIN_ROLES.has(actorRole) || sessionActor?.module_access?.is_master_admin === true || MASTER_EMAILS.has(actorEmail);
-    if (!actorIsAdmin) {
-      effectiveUserId = sessionUser.id;
+    sessionActorRow = data || null;
+  }
+
+  const actorRole = String(sessionActorRow?.role || '').toLowerCase();
+  const actorEmail = String(sessionActorRow?.email || sessionUser.email || '').toLowerCase();
+  const actorIsMaster =
+    Boolean(verifiedActor?.isMaster) ||
+    actorRole === 'masteradmin' ||
+    actorRole === 'master_admin' ||
+    sessionActorRow?.module_access?.is_master_admin === true ||
+    MASTER_EMAILS.has(actorEmail);
+  const actorIsAdmin = actorIsMaster || Boolean(verifiedActor?.isAdmin) || ADMIN_ROLES.has(actorRole);
+  const actorTenantId = verifiedActor?.tenantId || resolveUserTenantId(sessionActorRow, actorEmail);
+
+  let effectiveUserId = sessionUser.id;
+  if (reqUserId && reqUserId !== sessionUser.id && actorIsAdmin) {
+    // Allow cross-user lookup (impersonation) only for Master Admin or same-tenant Admin
+    if (actorIsMaster) {
+      effectiveUserId = reqUserId;
+    } else {
+      const { data: targetRow } = await supabase
+        .from('user_roles')
+        .select('user_id, email, company, tenant_id, module_access')
+        .eq('user_id', reqUserId)
+        .maybeSingle();
+      if (targetRow && resolveUserTenantId(targetRow, targetRow.email) === actorTenantId) {
+        effectiveUserId = reqUserId;
+      }
     }
-  } else if (sessionUser?.id && !effectiveUserId) {
-    effectiveUserId = sessionUser.id;
   }
 
   let userRoleData = null;
@@ -348,7 +375,9 @@ export async function buildAiChatContext({ reqUserId, reqCompany = null, reqTena
     userRoleData = data || null;
   }
 
-  const tenant = await resolveAiTenantContext(supabase, reqTenantId || reqCompany, userRoleData);
+  // Only Master Admin may switch workspace context via client-supplied reqTenantId/reqCompany
+  const tenantOverride = actorIsMaster ? (reqTenantId || reqCompany) : null;
+  const tenant = await resolveAiTenantContext(supabase, tenantOverride, userRoleData || sessionActorRow);
 
   const emailLower = String(userRoleData?.email || sessionUser?.email || '').trim().toLowerCase();
   const roleLower = String(userRoleData?.role || 'user').trim().toLowerCase();

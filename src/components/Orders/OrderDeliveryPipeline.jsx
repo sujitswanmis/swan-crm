@@ -532,46 +532,27 @@ export default function OrderDeliveryPipeline({
   }, [orders, stages, pipelineDatePreset, pipelineStartDate, pipelineEndDate]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+    <div className="flex flex-col gap-3.5">
       {/* 13-Stage Visual Progress Bar Strip */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        padding: '0.75rem 1rem',
-        overflowX: 'auto',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.5rem'
-      }}>
+      <div className="bg-surface border border-line rounded-xl px-4 py-3 overflow-x-auto flex items-center gap-2">
         {/* All Orders Tab (Rendered if user has all_orders view or is Admin) */}
         {(checkIsAdminRole(userRole) || allOrdersPerm.view !== false) && (
           <div
             onClick={() => setStageFilter('ALL')}
             style={{
-              padding: '0.5rem 0.85rem',
-              borderRadius: '8px',
               background: stageFilter === 'ALL' ? 'var(--channel-action-fill)' : 'var(--bg-primary)',
-              color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)',
-              border: '1px solid var(--border-light)',
-              cursor: 'pointer',
-              fontSize: '0.78rem',
-              fontWeight: 800,
-              whiteSpace: 'nowrap',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              transition: 'all 0.15s ease'
+              color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
             }}
+            className="px-3.5 py-2 rounded-lg border border-line cursor-pointer text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition"
           >
             <span>All Orders</span>
-            <span style={{
-              fontSize: '0.72rem',
-              padding: '0.1rem 0.4rem',
-              borderRadius: '10px',
-              background: stageFilter === 'ALL' ? 'rgba(255,255,255,0.1)' : 'var(--spc-view-raised)',
-              color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
-            }}>
+            <span
+              style={{
+                background: stageFilter === 'ALL' ? 'rgba(255,255,255,0.16)' : 'var(--spc-view-raised)',
+                color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
+              }}
+              className="text-[11px] px-1.5 py-0.5 rounded-full tabular-nums"
+            >
               {stageCounts.ALL}
             </span>
           </div>
@@ -585,43 +566,35 @@ export default function OrderDeliveryPipeline({
               key={st.id}
               onClick={() => setStageFilter(isSelected ? 'ALL' : st.id)}
               style={{
-                padding: '0.45rem 0.75rem',
-                borderRadius: '8px',
                 background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))` : 'var(--bg-primary)',
-                border: isSelected ? `2px solid ${st.color}` : '1px solid var(--border-light)',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                transition: 'all 0.15s ease'
+                border: isSelected ? `2px solid ${st.color}` : '1px solid var(--border-light)'
               }}
+              className="px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
             >
-              <span style={{
-                fontSize: '0.7rem',
-                fontWeight: 800,
-                color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
-                background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`,
-                padding: '0.1rem 0.35rem',
-                borderRadius: '4px'
-              }}>
+              <span
+                style={{
+                  color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
+                  background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`
+                }}
+                className="text-[11px] font-extrabold px-1.5 py-0.5 rounded tabular-nums"
+              >
                 {st.id}
               </span>
-              <span style={{
-                fontSize: '0.76rem',
-                fontWeight: isSelected ? 800 : 600,
-                color: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))` : 'var(--text-primary)'
-              }}>
+              <span
+                style={{
+                  color: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))` : 'var(--text-primary)'
+                }}
+                className={`text-xs ${isSelected ? 'font-extrabold' : 'font-semibold'}`}
+              >
                 {st.name}
               </span>
-              <span style={{
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                padding: '0.1rem 0.4rem',
-                borderRadius: '10px',
-                background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))` : 'var(--spc-view-raised)',
-                color: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))` : 'var(--text-primary)'
-              }}>
+              <span
+                style={{
+                  background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))` : 'var(--spc-view-raised)',
+                  color: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))` : 'var(--text-primary)'
+                }}
+                className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
+              >
                 {count}
               </span>
             </div>
@@ -632,28 +605,22 @@ export default function OrderDeliveryPipeline({
           <div
             onClick={() => setStageFilter(stageFilter === 'CANCELLED' ? 'ALL' : 'CANCELLED')}
             style={{
-              padding: '0.45rem 0.75rem',
-              borderRadius: '8px',
               background: stageFilter === 'CANCELLED' ? 'var(--spc-view-danger-bg)' : 'var(--bg-primary)',
               border: stageFilter === 'CANCELLED' ? '2px solid var(--spc-view-danger-border)' : '1px solid var(--border-light)',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem'
+              color: 'var(--spc-view-danger)'
             }}
+            className="px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
           >
-            <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--spc-view-danger)' }}>
+            <span className="text-xs font-extrabold">
               Cancelled
             </span>
-            <span style={{
-              fontSize: '0.72rem',
-              fontWeight: 800,
-              padding: '0.1rem 0.4rem',
-              borderRadius: '10px',
-              background: 'var(--spc-view-danger-fill)',
-              color: '#ffffff'
-            }}>
+            <span
+              style={{
+                background: 'var(--spc-view-danger-fill)',
+                color: '#ffffff'
+              }}
+              className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
+            >
               {stageCounts.CANCELLED}
             </span>
           </div>
@@ -661,39 +628,21 @@ export default function OrderDeliveryPipeline({
       </div>
 
       {/* Filter and Search Bar */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        padding: '0.75rem 1rem',
-        borderRadius: '10px',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.75rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 300px', maxWidth: '440px' }}>
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+      <div className="bg-surface px-4 py-3 rounded-xl border border-line flex justify-between items-center flex-wrap gap-3">
+        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[440px]">
+          <div className="relative w-full">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Order #, Partner, City, Transporter, LR/Bilty..."
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.65rem 0.5rem 2.2rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.84rem'
-              }}
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Quick Date Presets Dropdown */}
           <DateRangePicker
             preset={pipelineDatePreset}
@@ -707,14 +656,7 @@ export default function OrderDeliveryPipeline({
           <select
             value={stageFilter}
             onChange={e => setStageFilter(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
+            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
           >
             <option value="ALL">All Stages ({stageCounts.ALL})</option>
             {stages.map(s => (
@@ -727,21 +669,10 @@ export default function OrderDeliveryPipeline({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            style={{
-              padding: '0.5rem 0.85rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              fontSize: '0.82rem'
-            }}
+            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            Refresh
+            <span>Refresh</span>
           </button>
         </div>
       </div>

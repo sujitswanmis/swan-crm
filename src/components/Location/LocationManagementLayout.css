@@ -1,0 +1,293 @@
+@layer location-master-theme, location-master-utilities;
+@import 'tailwindcss/theme.css' layer(location-master-theme) prefix(location);
+@import 'tailwindcss/utilities.css' layer(location-master-utilities) prefix(location) source(none);
+@source './LocationManagementModule.jsx';
+
+.location-master {
+  @apply location:grid location:min-w-0 location:w-full location:gap-3;
+  grid-template-columns: minmax(0, 1fr);
+  --location-accent: color-mix(in srgb, var(--accent-color, #2563eb) 70%, var(--text-primary));
+  --location-selected: color-mix(in srgb, var(--accent-color, #2563eb) 10%, var(--bg-surface));
+  color: var(--text-primary);
+}
+
+.location-master__explorer {
+  @apply location:grid location:min-w-0 location:gap-3;
+  grid-template-columns: minmax(0, 1fr);
+  container: location-explorer / inline-size;
+}
+
+.location-master__panel {
+  @apply location:min-w-0 location:rounded-xl;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  padding: clamp(0.7rem, 1.3vw, 1.1rem);
+  overflow-wrap: anywhere;
+}
+
+.location-master__header,
+.location-master__request {
+  @apply location:flex location:flex-wrap location:items-center location:justify-between location:gap-3;
+}
+
+.location-master__header > :first-child {
+  @apply location:min-w-0;
+  flex: 1 1 27rem;
+}
+
+.location-master__header h1 svg,
+.location-master__actions svg {
+  flex: none;
+}
+
+.location-master__actions,
+.location-master__tabs,
+.location-master__toolbar,
+.location-master__row-actions {
+  @apply location:flex location:flex-wrap location:items-center location:gap-2;
+}
+
+.location-master__actions > button,
+.location-master__primary,
+.location-master__request > button {
+  min-height: 2.15rem;
+}
+
+.location-master__tabs {
+  padding: 0.38rem;
+  gap: 0.25rem;
+}
+
+.location-master__tabs > button {
+  @apply location:rounded-lg location:px-2.5 location:text-sm location:font-semibold;
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  min-height: 2rem;
+  text-align: start;
+}
+
+.location-master__tabs > button:is(:hover, [aria-current='page']) {
+  color: var(--location-accent);
+  background: var(--location-selected);
+}
+
+.location-master__tabs > button[aria-current='page'] {
+  border-color: color-mix(in srgb, var(--location-accent) 32%, var(--border-light));
+}
+
+.location-master :is(button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--location-accent);
+  outline-offset: 2px;
+}
+
+.location-master__metrics,
+.location-master__import-results {
+  @apply location:grid location:gap-2;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
+}
+
+.location-master__metrics > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.location-master__panes,
+.location-master__geography {
+  @apply location:grid location:min-w-0 location:gap-3;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.location-master__panes > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.location-master__geography {
+  margin-block-end: 0.75rem;
+}
+
+.location-master__location-list {
+  max-height: min(25rem, 48dvh);
+  overflow: auto;
+}
+
+@container location-explorer (min-width: 40rem) {
+  .location-master__panes,
+  .location-master__geography {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .location-master__panes > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container location-explorer (min-width: 62rem) {
+  .location-master__panes {
+    grid-template-columns: minmax(12rem, 1fr) minmax(13rem, 1fr) minmax(0, 1.65fr);
+  }
+
+  .location-master__panes > :last-child {
+    grid-column: auto;
+  }
+}
+
+.location-master__section-title {
+  @apply location:m-0 location:text-base location:font-bold;
+  color: var(--text-primary);
+}
+
+.location-master__section-description {
+  @apply location:mt-1 location:mb-0 location:text-sm;
+  color: var(--text-secondary);
+}
+
+.location-master__toolbar {
+  @apply location:my-3 location:min-w-0;
+}
+
+.location-master__search,
+.location-master__select {
+  @apply location:flex location:min-w-0 location:items-center location:gap-2 location:text-sm;
+}
+
+.location-master__search {
+  flex: 1 1 14rem;
+  max-width: 25rem;
+  min-height: 2.15rem;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--border-light);
+  border-radius: 0.45rem;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+}
+
+.location-master__search svg {
+  flex: none;
+}
+
+.location-master__search input {
+  @apply location:min-w-0 location:w-full;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 0.3rem 0;
+}
+
+.location-master__select {
+  @apply location:flex-wrap location:font-semibold;
+  max-width: 100%;
+  color: var(--text-secondary);
+}
+
+.location-master__select select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.15rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--border-light);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.location-master__primary {
+  @apply location:rounded-md location:px-3 location:text-sm location:font-semibold;
+  background: var(--location-selected);
+  color: var(--location-accent);
+  border: 1px solid color-mix(in srgb, var(--location-accent) 36%, var(--border-light));
+  cursor: pointer;
+}
+
+.location-master__table-scroll {
+  @apply location:min-w-0 location:w-full location:overflow-auto;
+  max-height: min(58dvh, 33rem);
+  border: 1px solid var(--border-light);
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+
+.location-master__table {
+  @apply location:w-full location:table-fixed location:text-sm;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: start;
+}
+
+.location-master__table :is(thead, th) {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--bg-surface);
+  box-shadow: inset 0 -1px 0 var(--border-light);
+}
+
+.location-master__table th {
+  padding: 0.55rem 0.75rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.location-master__table th:last-child .column-resizer {
+  right: 0 !important;
+}
+
+.location-master__table td {
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--border-light);
+  overflow-wrap: anywhere;
+}
+
+.location-master__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.location-master__table tbody tr:nth-child(even) {
+  background: var(--table-row-even, var(--bg-primary));
+}
+
+.location-master__table tbody tr:hover {
+  background: var(--location-selected);
+}
+
+.location-master__row-actions {
+  gap: 0.25rem;
+}
+
+.location-master__empty {
+  @apply location:rounded-lg location:px-3 location:py-4 location:text-center location:text-sm;
+  border: 1px dashed var(--border-light);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+}
+
+.location-master__picker {
+  @apply location:grid location:gap-2;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.location-master__information :is(p, code),
+.location-master__request p {
+  overflow-wrap: anywhere;
+}
+
+.location-master__import {
+  width: 100%;
+  max-width: min(100%, 58rem);
+}
+
+.location-master__import-results {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+}
+
+.location-master__request {
+  @apply location:rounded-lg location:p-3;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-light);
+}
+
+.location-master__request + .location-master__request {
+  margin-block-start: 0.5rem;
+}

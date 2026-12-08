@@ -199,64 +199,34 @@ export default function PartyMasterDashboard({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="flex flex-col gap-5">
       
       {/* ========================================================= */}
       {/* 1. TOP EXECUTIVE HEADER WITH ACTIONS & COMPANY FILTER */}
       {/* ========================================================= */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '16px',
-        padding: '1.25rem 1.5rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '1rem',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.06)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{
-            width: '48px',
-            height: '48px',
-            borderRadius: '12px',
-            background: 'linear-gradient(135deg, rgba(16,185,129,0.2), rgba(5,150,105,0.3))',
-            border: '1.5px solid rgba(16,185,129,0.4)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#10b981',
-            boxShadow: '0 4px 12px rgba(16,185,129,0.15)'
-          }}>
+      <div className="bg-surface border border-line rounded-2xl px-5 py-4 sm:px-6 flex items-center justify-between flex-wrap gap-4 shadow-sm">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/20 to-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-emerald-500 shadow-sm shrink-0">
             <Building2 size={26} />
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <h1 style={{ fontSize: '1.45rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-extrabold m-0 text-ink tracking-tight">
                 Party Master Dashboard
               </h1>
-              <span style={{
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                padding: '0.2rem 0.6rem',
-                borderRadius: '6px',
-                background: 'rgba(16,185,129,0.15)',
-                color: '#10b981',
-                border: '1px solid rgba(16,185,129,0.3)'
-              }}>
+              <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                 Channel Network Hub
               </span>
             </div>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', margin: '0.25rem 0 0 0' }}>
+            <p className="text-muted text-[13px] mt-1 mb-0">
               Sequential 3-tier channel pipeline gating, financial security metrics, and partner performance engines
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Company Filter Selector */}
-          <div style={{ minWidth: '220px', maxWidth: '320px' }}>
+          <div className="min-w-[220px] max-w-[320px]">
             <UniversalBranchSelect
               mode="filter"
               value={companyFilter}
@@ -275,33 +245,17 @@ export default function PartyMasterDashboard({
 
           {/* S00 Transfers Queue Shortcut */}
           <button
+            type="button"
             onClick={() => onSwitchTab('s00')}
-            style={{
-              padding: '0.55rem 0.95rem',
-              borderRadius: '10px',
-              border: '1.5px solid rgba(239,68,68,0.35)',
-              background: pendingS00Leads.length > 0 ? 'rgba(239,68,68,0.12)' : 'var(--bg-primary)',
-              color: '#ef4444',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              transition: 'all 0.15s'
-            }}
+            className={`px-3.5 py-2 rounded-xl border border-red-500/35 text-red-500 font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 transition hover:bg-red-500/15 ${
+              pendingS00Leads.length > 0 ? 'bg-red-500/12' : 'bg-canvas'
+            }`}
             title="Go to S00 Transfered to Party Master"
           >
-            <span>🚀 S00 Queue</span>
+            <ArrowRight size={14} className="shrink-0" />
+            <span>S00 Queue</span>
             {pendingS00Leads.length > 0 && (
-              <span style={{
-                background: '#ef4444',
-                color: '#fff',
-                fontSize: '0.68rem',
-                fontWeight: 800,
-                padding: '0.1rem 0.45rem',
-                borderRadius: '10px'
-              }}>
+              <span className="bg-red-500 text-white text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums">
                 {pendingS00Leads.length} Pending
               </span>
             )}
@@ -309,47 +263,23 @@ export default function PartyMasterDashboard({
 
           {/* Refresh Button */}
           <button
+            type="button"
             onClick={handleRefreshAll}
             disabled={isRefreshing}
-            style={{
-              padding: '0.55rem 0.9rem',
-              borderRadius: '10px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-primary)',
-              color: 'var(--text-primary)',
-              fontWeight: 600,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem'
-            }}
+            className="px-3.5 py-2 rounded-xl border border-line bg-canvas text-ink hover:border-accent/50 font-semibold text-[13px] cursor-pointer inline-flex items-center gap-1.5 transition disabled:opacity-60"
             title="Refresh All Party Data"
           >
             <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-            Refresh
+            <span>Refresh</span>
           </button>
 
           {/* Onboard New Partner Button */}
           <button
+            type="button"
             onClick={onNewParty}
-            style={{
-              padding: '0.58rem 1.25rem',
-              borderRadius: '10px',
-              border: 'none',
-              background: 'linear-gradient(135deg, #10b981, #059669)',
-              color: '#fff',
-              fontWeight: 700,
-              fontSize: '0.84rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              boxShadow: '0 4px 14px rgba(16,185,129,0.35)',
-              transition: 'all 0.15s'
-            }}
+            className="px-4 py-2 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition"
           >
-            <Plus size={16} /> + Onboard Partner (S01)
+            <Plus size={16} /> <span>Onboard Partner (S01)</span>
           </button>
         </div>
       </div>
@@ -357,152 +287,84 @@ export default function PartyMasterDashboard({
       {/* ========================================================= */}
       {/* 2. EXECUTIVE KPI CARDS */}
       {/* ========================================================= */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: '0.85rem'
-      }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {/* Total Channel Partners */}
         <div
           onClick={() => onSwitchTab('report')}
-          style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '14px',
-            padding: '1.1rem 1.25rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-          }}
-          onMouseEnter={e => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.borderColor = 'var(--accent-color)';
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.transform = 'none';
-            e.currentTarget.style.borderColor = 'var(--border-light)';
-          }}
+          className="bg-surface border border-line hover:border-accent rounded-2xl px-5 py-4 cursor-pointer transition hover:-translate-y-0.5 shadow-xs"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>TOTAL PARTNERS</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(59,130,246,0.15)', color: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="flex justify-between items-center">
+            <span className="text-xs font-bold text-muted uppercase tracking-wide">TOTAL PARTNERS</span>
+            <div className="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0">
               <Users size={16} />
             </div>
           </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 900, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
+          <div className="text-3xl font-black text-ink mt-1.5 tabular-nums">
             {activePartners.length}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="text-xs text-muted mt-1 flex items-center justify-between">
             <span>Verified in Network</span>
-            <span style={{ color: '#3b82f6', fontWeight: 700 }}>View Report ➔</span>
+            <span className="text-blue-500 font-bold inline-flex items-center gap-1">View Report <ArrowRight size={12} /></span>
           </div>
         </div>
 
         {/* Level 1: Distributors */}
         <div
           onClick={() => onSwitchTab('s02')}
-          style={{
-            background: 'var(--bg-surface)',
-            border: '1.5px solid rgba(56,189,248,0.25)',
-            borderRadius: '14px',
-            padding: '1.1rem 1.25rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-          }}
-          onMouseEnter={e => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.borderColor = '#38bdf8';
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.transform = 'none';
-            e.currentTarget.style.borderColor = 'rgba(56,189,248,0.25)';
-          }}
+          className="bg-surface border border-sky-400/30 hover:border-sky-400 rounded-2xl px-5 py-4 cursor-pointer transition hover:-translate-y-0.5 shadow-xs"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#38bdf8' }}>👑 LEVEL 1 DISTRIBUTORS</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(56,189,248,0.15)', color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="flex justify-between items-center">
+            <span className="text-xs font-bold text-sky-500 uppercase tracking-wide">LEVEL 1 DISTRIBUTORS</span>
+            <div className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
               <Award size={16} />
             </div>
           </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#38bdf8', marginTop: '0.35rem' }}>
+          <div className="text-3xl font-black text-sky-500 mt-1.5 tabular-nums">
             {distributors.length}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="text-xs text-muted mt-1 flex items-center justify-between tabular-nums">
             <span>{Math.round((distributors.length / (activePartners.length || 1)) * 100)}% of network</span>
-            <span style={{ color: '#38bdf8', fontWeight: 700 }}>Stage S02 ➔</span>
+            <span className="text-sky-500 font-bold inline-flex items-center gap-1">Stage S02 <ArrowRight size={12} /></span>
           </div>
         </div>
 
         {/* Level 2: Dealers */}
         <div
           onClick={() => onSwitchTab('s03')}
-          style={{
-            background: 'var(--bg-surface)',
-            border: '1.5px solid rgba(16,185,129,0.25)',
-            borderRadius: '14px',
-            padding: '1.1rem 1.25rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-          }}
-          onMouseEnter={e => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.borderColor = '#10b981';
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.transform = 'none';
-            e.currentTarget.style.borderColor = 'rgba(16,185,129,0.25)';
-          }}
+          className="bg-surface border border-emerald-500/30 hover:border-emerald-500 rounded-2xl px-5 py-4 cursor-pointer transition hover:-translate-y-0.5 shadow-xs"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#10b981' }}>🏪 LEVEL 2 DEALERS</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(16,185,129,0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="flex justify-between items-center">
+            <span className="text-xs font-bold text-emerald-500 uppercase tracking-wide">LEVEL 2 DEALERS</span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
               <Building2 size={16} />
             </div>
           </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#10b981', marginTop: '0.35rem' }}>
+          <div className="text-3xl font-black text-emerald-500 mt-1.5 tabular-nums">
             {dealers.length}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="text-xs text-muted mt-1 flex items-center justify-between tabular-nums">
             <span>{Math.round((dealers.length / (activePartners.length || 1)) * 100)}% of network</span>
-            <span style={{ color: '#10b981', fontWeight: 700 }}>Stage S03 ➔</span>
+            <span className="text-emerald-500 font-bold inline-flex items-center gap-1">Stage S03 <ArrowRight size={12} /></span>
           </div>
         </div>
 
         {/* Level 3: Sub-Dealers */}
         <div
           onClick={() => onSwitchTab('s04')}
-          style={{
-            background: 'var(--bg-surface)',
-            border: '1.5px solid rgba(245,158,11,0.25)',
-            borderRadius: '14px',
-            padding: '1.1rem 1.25rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-          }}
-          onMouseEnter={e => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.borderColor = '#f59e0b';
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.transform = 'none';
-            e.currentTarget.style.borderColor = 'rgba(245,158,11,0.25)';
-          }}
+          className="bg-surface border border-amber-500/30 hover:border-amber-500 rounded-2xl px-5 py-4 cursor-pointer transition hover:-translate-y-0.5 shadow-xs"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f59e0b' }}>🛒 LEVEL 3 SUB-DEALERS</span>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(245,158,11,0.15)', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="flex justify-between items-center">
+            <span className="text-xs font-bold text-amber-500 uppercase tracking-wide">LEVEL 3 SUB-DEALERS</span>
+            <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
               <Layers size={16} />
             </div>
           </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#f59e0b', marginTop: '0.35rem' }}>
+          <div className="text-3xl font-black text-amber-500 mt-1.5 tabular-nums">
             {subDealers.length}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="text-xs text-muted mt-1 flex items-center justify-between">
             <span>Retail distribution arms</span>
-            <span style={{ color: '#f59e0b', fontWeight: 700 }}>Stage S04 ➔</span>
+            <span className="text-amber-500 font-bold inline-flex items-center gap-1">Stage S04 <ArrowRight size={12} /></span>
           </div>
         </div>
 

@@ -2,6 +2,7 @@
 
 import fs from 'fs/promises';
 import path from 'path';
+import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
 
 const CONFIG_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'party_master_config.json');
 
@@ -208,10 +209,10 @@ const DEFAULT_FALLBACK_CONFIG = {
  * 1. GET PARTY MASTER CONFIG (Tenant & Branch Wise)
  */
 export async function getPartyMasterConfig(tenantId = 'TNT00002', branchName = 'All Branches') {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAuthenticatedUser();
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     let allConfigs = {};
     try {
       const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
@@ -299,8 +300,8 @@ export async function getPartyMasterConfig(tenantId = 'TNT00002', branchName = '
     console.error('getPartyMasterConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message,
       config: DEFAULT_FALLBACK_CONFIG
     };
@@ -311,10 +312,10 @@ export async function getPartyMasterConfig(tenantId = 'TNT00002', branchName = '
  * 2. SAVE PARTY MASTER CONFIG (Tenant & Branch Wise)
  */
 export async function savePartyMasterConfig(tenantId = 'TNT00002', branchName = 'All Branches', updatedConfig = {}) {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['party', 'config_master', 'settings'], requireWrite: true });
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     let allConfigs = {};
     try {
       const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
@@ -345,8 +346,8 @@ export async function savePartyMasterConfig(tenantId = 'TNT00002', branchName = 
     console.error('savePartyMasterConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message
     };
   }
@@ -356,10 +357,10 @@ export async function savePartyMasterConfig(tenantId = 'TNT00002', branchName = 
  * 3. RESET PARTY MASTER CONFIG TO DEFAULTS
  */
 export async function resetPartyMasterConfig(tenantId = 'TNT00002', branchName = 'All Branches') {
-  const tenantCode = normalizeTenantCode(tenantId);
-  const effectiveBranch = branchName || 'All Branches';
-
   try {
+    const actor = await requireAdminUser({ allowModuleKeys: ['party', 'config_master', 'settings'], requireWrite: true });
+    const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
+    const effectiveBranch = branchName || 'All Branches';
     const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
     const allConfigs = JSON.parse(fileContent);
 
@@ -378,8 +379,8 @@ export async function resetPartyMasterConfig(tenantId = 'TNT00002', branchName =
     console.error('resetPartyMasterConfig error:', err);
     return {
       success: false,
-      tenantCode,
-      branchName: effectiveBranch,
+      tenantCode: normalizeTenantCode(tenantId),
+      branchName: branchName || 'All Branches',
       error: err.message
     };
   }

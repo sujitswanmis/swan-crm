@@ -249,7 +249,7 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
   });
 
   return (
-    <div style={{ padding: '2rem', width: '100%' }}>
+    <div className="p-4 sm:p-6 lg:p-8 w-full">
       <style>{`
         .kb-stat-card {
           background: var(--bg-surface);
@@ -466,71 +466,72 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
       `}</style>
 
       {/* Header Panel */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <div>
-          <h1 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            <BookOpen size={32} color="var(--accent-color)" />
-            AI Knowledge Base (RAG)
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
+        <div className="min-w-0">
+          <h1 className="m-0 flex items-center gap-3 text-2xl sm:text-3xl font-bold text-ink">
+            <BookOpen size={30} style={{ color: 'var(--accent-color)' }} className="shrink-0" />
+            <span>AI Knowledge Base (RAG)</span>
           </h1>
-          <p style={{ margin: '0.4rem 0 0 0', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+          <p className="mt-1.5 mb-0 text-muted text-sm sm:text-base">
             Upload documents, rules, and data that the Swan AI assistant should learn from.
           </p>
           {(userCompany || tenantId) && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.25rem 0.65rem', borderRadius: '16px', background: 'rgba(37, 99, 235, 0.08)', color: 'var(--accent-color)', fontSize: '0.8rem', fontWeight: 600, marginTop: '0.4rem' }}>
-              <span>🏢 Workspace: {userCompany || 'Default Workspace'}</span>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-accent text-xs font-semibold mt-2 border border-blue-500/20">
+              <Building2 size={13} className="shrink-0" />
+              <span>Workspace: {userCompany || 'Default Workspace'}</span>
             </div>
           )}
         </div>
         
         <button 
+          type="button"
           onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="btn-primary" 
-          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.7rem 1.4rem', borderRadius: '10px', fontSize: '0.95rem', boxShadow: '0 4px 12px rgba(37, 99, 235, 0.2)' }}
+          className="btn-primary flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm shrink-0 cursor-pointer"
         >
-          <Plus size={20} /> Add Knowledge
+          <Plus size={18} /> <span>Add Knowledge</span>
         </button>
       </div>
 
       {/* Stats Dashboard */}
       {!loading && documents.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <div className="kb-stat-card">
-            <div className="kb-stat-icon" style={{ background: 'rgba(37, 99, 235, 0.08)', color: '#2563eb' }}>
+            <div className="kb-stat-icon bg-blue-500/10 text-blue-600 dark:text-blue-400">
               <Database size={24} />
             </div>
             <div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>{totalCount}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Total Documents</div>
+              <div className="text-2xl font-bold text-ink leading-tight tabular-nums">{totalCount}</div>
+              <div className="text-xs text-muted">Total Documents</div>
             </div>
           </div>
 
           <div className="kb-stat-card">
-            <div className="kb-stat-icon" style={{ background: 'rgba(37, 99, 235, 0.08)', color: '#2563eb' }}>
+            <div className="kb-stat-icon bg-blue-500/10 text-blue-600 dark:text-blue-400">
               <FileText size={24} />
             </div>
             <div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>{textCount}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Manual Text Blocks</div>
+              <div className="text-2xl font-bold text-ink leading-tight tabular-nums">{textCount}</div>
+              <div className="text-xs text-muted">Manual Text Blocks</div>
             </div>
           </div>
 
           <div className="kb-stat-card">
-            <div className="kb-stat-icon" style={{ background: 'rgba(6, 182, 212, 0.08)', color: '#06b6d4' }}>
+            <div className="kb-stat-icon bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
               <Globe size={24} />
             </div>
             <div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>{urlCount}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Website Links</div>
+              <div className="text-2xl font-bold text-ink leading-tight tabular-nums">{urlCount}</div>
+              <div className="text-xs text-muted">Website Links</div>
             </div>
           </div>
 
           <div className="kb-stat-card">
-            <div className="kb-stat-icon" style={{ background: 'rgba(139, 92, 246, 0.08)', color: '#8b5cf6' }}>
+            <div className="kb-stat-icon bg-violet-500/10 text-violet-600 dark:text-violet-400">
               <File size={24} />
             </div>
             <div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>{pdfCount}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>PDF Documents</div>
+              <div className="text-2xl font-bold text-ink leading-tight tabular-nums">{pdfCount}</div>
+              <div className="text-xs text-muted">PDF Documents</div>
             </div>
           </div>
         </div>
@@ -538,28 +539,28 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
 
       {/* Toolbar: Search and Filter */}
       {!loading && documents.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', width: '100%', minWidth: '240px', maxWidth: '340px' }}>
-              <span style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center' }}>
-                <Search size={18} />
+        <div className="flex flex-wrap gap-4 justify-between items-center mb-8">
+          <div className="flex items-center gap-3 flex-wrap w-full sm:w-auto">
+            <div className="relative w-full sm:min-w-[260px] sm:max-w-[340px]">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted flex items-center pointer-events-none">
+                <Search size={17} />
               </span>
               <input 
                 type="text"
                 placeholder="Search documents by title..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: '100%', padding: '0.65rem 1rem 0.65rem 2.5rem', borderRadius: '10px', fontSize: '0.9rem', border: '1px solid var(--border-light)', outline: 'none' }}
+                className="w-full py-2.5 pr-4 pl-10 rounded-xl text-sm border border-line bg-surface text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
               />
             </div>
 
             {branches.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Building2 size={16} color="var(--text-secondary)" />
+              <div className="flex items-center gap-1.5">
+                <Building2 size={16} className="text-muted shrink-0" />
                 <select
                   value={activeBranchFilter}
                   onChange={(e) => setActiveBranchFilter(e.target.value)}
-                  style={{ padding: '0.55rem 0.85rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 600, outline: 'none', cursor: 'pointer' }}
+                  className="px-3.5 py-2 rounded-xl border border-line bg-surface text-ink text-[13px] font-semibold outline-none focus:border-accent cursor-pointer"
                   title="Filter by Branch / Plant"
                 >
                   <option value="all">All Branches ({documents.length})</option>
@@ -578,7 +579,7 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: '0.25rem', background: 'var(--bg-surface)', padding: '4px', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+          <div className="flex gap-1 bg-surface p-1 rounded-xl border border-line overflow-x-auto max-w-full">
             <button 
               onClick={() => setActiveFilterTab('all')}
               className={`kb-filter-tab ${activeFilterTab === 'all' ? 'active' : ''}`}

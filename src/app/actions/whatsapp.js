@@ -4,6 +4,12 @@ import { createClient } from '@/utils/supabase/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 import globalCatalogData from '@/config/whatsappBspCatalog.json';
+import {
+  requireAuthenticatedOrTrustedJob,
+  requireAdminOrTrustedJob,
+} from '@/lib/serverAuthGuard';
+
+const WA_ADMIN_MODULES = ['whatsapp_official', 'whatsapp_unofficial'];
 
 const getAdminSupabase = () => {
   return createAdminClient(
@@ -16,6 +22,7 @@ const getAdminSupabase = () => {
 // TIER 1: GLOBAL BSP CATALOG & DEFINITION
 // ==========================================
 export async function getGlobalBspCatalog() {
+  await requireAuthenticatedOrTrustedJob();
   return { success: true, catalog: globalCatalogData };
 }
 
@@ -23,6 +30,7 @@ export async function getGlobalBspCatalog() {
 // TIER 2: CLIENT / WORKSPACE ALLOCATIONS
 // ==========================================
 export async function getClientBspAllocations() {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   const { data } = await supabase.from('whatsapp_settings').select('api_key').limit(1).single();
   let clientAllocations = {};
@@ -50,6 +58,7 @@ export async function getClientBspAllocations() {
 }
 
 export async function saveClientBspAllocations(allocations) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   const { data: existing } = await supabase.from('whatsapp_settings').select('*').limit(1).single();
   if (!existing) return { success: false, error: 'WhatsApp settings record not initialized' };
@@ -75,6 +84,7 @@ export async function saveClientBspAllocations(allocations) {
 // TIER 3: CLIENT / GLOBAL SETTINGS
 // ==========================================
 export async function getWhatsappSettings(clientCompany = '') {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('whatsapp_settings')
@@ -175,6 +185,7 @@ export async function getWhatsappSettings(clientCompany = '') {
 }
 
 export async function saveWhatsappSettings(payload, fallbackNstlp) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   
   // Check if setting exists first
@@ -304,6 +315,7 @@ export async function saveWhatsappSettings(payload, fallbackNstlp) {
 // TEST CONNECTION DISPATCHER
 // ==========================================
 export async function testWhatsappProviderConnection({ provider, config, testPhone }) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   try {
     if (!testPhone) {
       return { success: false, error: 'Please enter a recipient mobile number (e.g. 9876543210).' };
@@ -421,6 +433,7 @@ export async function testWhatsappProviderConnection({ provider, config, testPho
 // TEMPLATES
 // ==========================================
 export async function getWhatsappTemplates() {
+  await requireAuthenticatedOrTrustedJob();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('whatsapp_templates')
@@ -432,6 +445,7 @@ export async function getWhatsappTemplates() {
 }
 
 export async function saveWhatsappTemplate(templateData) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   
   let result;
@@ -447,6 +461,7 @@ export async function saveWhatsappTemplate(templateData) {
 }
 
 export async function deleteWhatsappTemplate(id) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   const { error } = await supabase.from('whatsapp_templates').delete().eq('id', id);
   if (error) return { success: false, error: error.message };
@@ -458,6 +473,7 @@ export async function deleteWhatsappTemplate(id) {
 // AUTOMATIONS
 // ==========================================
 export async function getWhatsappAutomations() {
+  await requireAuthenticatedOrTrustedJob();
   const supabase = await createClient();
   
   // Fetch automations
@@ -483,6 +499,7 @@ export async function getWhatsappAutomations() {
 }
 
 export async function saveWhatsappAutomation(autoData) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   
   const payload = {
@@ -505,6 +522,7 @@ export async function saveWhatsappAutomation(autoData) {
 }
 
 export async function deleteWhatsappAutomation(id) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   const { error } = await supabase.from('whatsapp_automations').delete().eq('id', id);
   if (error) return { success: false, error: error.message };
@@ -512,6 +530,7 @@ export async function deleteWhatsappAutomation(id) {
 }
 
 export async function bulkUpdateWhatsappAutomationStatus(ids, isActive) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   if (!Array.isArray(ids) || ids.length === 0) return { success: false, error: 'No automation IDs provided' };
   const supabase = await createClient();
   const { error } = await supabase
@@ -524,6 +543,7 @@ export async function bulkUpdateWhatsappAutomationStatus(ids, isActive) {
 }
 
 export async function toggleWhatsappAutomationStatus(id, isActive) {
+  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   if (!id) return { success: false, error: 'No automation ID provided' };
   const supabase = await createClient();
   const { error } = await supabase
@@ -627,6 +647,7 @@ export async function dispatchWhatsappTemplateDirect({
   templateParams = ['Customer'],
   recipientName = 'Customer'
 }) {
+  await requireAuthenticatedOrTrustedJob();
   let phoneStr = String(phone || '').replace(/\D/g, '');
   if (phoneStr.length === 10) phoneStr = '91' + phoneStr;
   if (!phoneStr || phoneStr.length < 10) {
@@ -949,7 +970,8 @@ export async function dispatchWhatsappTemplateDirect({
 // SEND MESSAGE LOGIC (Multi-BSP & Multi-Variable)
 // ==========================================
 export async function sendWhatsappMessage(leadId, templateId, selectedPhones = [], overrideParams = null, overrideRecipientName = null) {
-  const supabase = await createClient();
+  await requireAuthenticatedOrTrustedJob();
+  const supabase = getAdminSupabase();
 
   try {
     // 1. Get Template
@@ -1026,8 +1048,9 @@ export async function sendWhatsappMessage(leadId, templateId, selectedPhones = [
 // AUTOMATION TRIGGER (LEADS + MULTI-MODULE)
 // ==========================================
 export async function triggerWhatsappAutomationForStage(leadId, newStage) {
+  await requireAuthenticatedOrTrustedJob();
   try {
-    const supabase = await createClient();
+    const supabase = getAdminSupabase();
 
     const { data: lead } = await supabase.from('leads').select('*').eq('id', leadId).single();
     if (!lead) return { success: false, error: 'Lead not found' };
@@ -1086,6 +1109,7 @@ export async function triggerWhatsappAutomationForModule({
   templateParams = [],
   recipientName = 'Partner'
 }) {
+  await requireAuthenticatedOrTrustedJob();
   try {
     const mod = String(moduleId || '').trim().toLowerCase();
     const targetStage = String(stageName || '').trim();

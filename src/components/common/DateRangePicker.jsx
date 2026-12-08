@@ -232,7 +232,7 @@ export default function DateRangePicker({
   ];
 
   return (
-    <div style={{ position: 'relative', display: 'inline-block' }} ref={dropdownRef}>
+    <div className="relative inline-block" ref={dropdownRef}>
       {/* Trigger Button */}
       <button
         type="button"
@@ -245,28 +245,17 @@ export default function DateRangePicker({
         <ChevronDown size={14} style={{ opacity: 0.75, transform: showDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
       </button>
 
-      {/* 📋 Step 1: Dropdown List of Presets */}
+      {/* Step 1: Dropdown List of Presets */}
       {showDropdown && (
-        <div style={{
-          position: 'absolute',
-          top: 'calc(100% + 6px)',
-          left: 0,
-          zIndex: 99999,
-          backgroundColor: 'var(--bg-surface, #ffffff)',
-          borderRadius: '12px',
-          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0,0,0,0.08)',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          width: '260px',
-          overflow: 'hidden',
-          ...(presetOptions ? { maxHeight: 'min(50vh, 440px)', overflowY: 'auto' } : {}),
-          padding: '0.4rem',
-          animation: 'fadeIn 0.15s ease-out'
-        }}>
-          <div style={{ padding: '0.4rem 0.6rem 0.3rem', fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-secondary, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+        <div
+          className="absolute top-[calc(100%+6px)] left-0 z-[99999] w-[260px] max-w-[calc(100vw-24px)] rounded-xl border border-line bg-surface p-1.5 shadow-xl overflow-hidden"
+          style={presetOptions ? { maxHeight: 'min(50vh, 440px)', overflowY: 'auto' } : undefined}
+        >
+          <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-muted">
             Quick Date Presets
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div className="flex flex-col gap-0.5">
             {presetList.map(p => {
               const isSelected = preset === p.id;
               return (
@@ -274,35 +263,19 @@ export default function DateRangePicker({
                   key={p.id}
                   type="button"
                   onClick={() => handleSelectPreset(p.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0.55rem 0.65rem',
-                    borderRadius: '8px',
-                    border: isSelected ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid transparent',
-                    backgroundColor: isSelected ? 'rgba(59, 130, 246, 0.12)' : 'transparent',
-                    color: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--text-primary, #1e293b)',
-                    fontSize: '0.84rem',
-                    fontWeight: isSelected ? 700 : 500,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    transition: 'all 0.1s'
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--th-bg, #f8fafc)';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
+                  className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[13px] cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'border border-blue-500/30 bg-blue-500/12 text-accent font-bold'
+                      : 'border border-transparent bg-transparent text-ink font-medium hover:bg-surface-subtle'
+                  }`}
                 >
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      {isSelected && <Check size={14} color="var(--accent-color, #2563eb)" strokeWidth={3} />}
+                    <div className="flex items-center gap-1.5">
+                      {isSelected && <Check size={14} className="text-accent" strokeWidth={3} />}
                       <span>{p.label}</span>
                     </div>
                     {p.sub && (
-                      <div style={{ fontSize: '0.72rem', color: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary, #94a3b8)', marginLeft: isSelected ? '1.25rem' : 0 }}>
+                      <div className={`text-[11px] ${isSelected ? 'text-accent ml-5' : 'text-muted'}`}>
                         {p.sub}
                       </div>
                     )}
@@ -313,184 +286,111 @@ export default function DateRangePicker({
           </div>
 
           {/* Divider */}
-          <div style={{ height: '1px', backgroundColor: 'var(--border-light, #e2e8f0)', margin: '0.35rem 0' }} />
+          <div className="h-px bg-line my-1.5" />
 
-          {/* 🗓️ Custom Date Range Option (Triggers Popup Modal) */}
+          {/* Custom Date Range Option (Triggers Popup Modal) */}
           <button
             type="button"
             onClick={() => handleSelectPreset('custom')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.6rem 0.65rem',
-              borderRadius: '8px',
-              border: preset === 'custom' ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid transparent',
-              backgroundColor: preset === 'custom' ? 'rgba(59, 130, 246, 0.12)' : 'transparent',
-              color: preset === 'custom' ? 'var(--accent-color, #2563eb)' : 'var(--text-primary, #334155)',
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              textAlign: 'left',
-              transition: 'all 0.1s'
-            }}
-            onMouseEnter={(e) => {
-              if (preset !== 'custom') e.currentTarget.style.backgroundColor = 'var(--th-bg, #f1f5f9)';
-            }}
-            onMouseLeave={(e) => {
-              if (preset !== 'custom') e.currentTarget.style.backgroundColor = 'transparent';
-            }}
+            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[13px] font-bold cursor-pointer transition-colors ${
+              preset === 'custom'
+                ? 'border border-blue-500/30 bg-blue-500/12 text-accent'
+                : 'border border-transparent bg-transparent text-ink hover:bg-surface-subtle'
+            }`}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <CalendarRange size={16} color="#4338ca" />
+            <div className="flex items-center gap-2">
+              <CalendarRange size={16} className="text-accent" />
               <span>Custom Date Range...</span>
             </div>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', backgroundColor: '#f1f5f9', padding: '0.15rem 0.4rem', borderRadius: '4px' }}>
+            <span className="text-[11px] font-semibold text-muted bg-surface-subtle px-1.5 py-0.5 rounded">
               Popup ↗
             </span>
           </button>
         </div>
       )}
 
-      {/* 🗓️ Step 2: Custom Date Range Popup Modal (Only opens when Custom Range is clicked) */}
+      {/* Step 2: Custom Date Range Popup Modal (Theme-Aware & Mobile Responsive) */}
       {showModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.7)',
-          backdropFilter: 'blur(5px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 999999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '16px',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-            width: '100%',
-            maxWidth: '440px',
-            border: '1px solid #e2e8f0',
-            overflow: 'hidden',
-            animation: 'scaleIn 0.2s ease-out'
-          }}>
+        <div
+          className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowModal(false); }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            className="w-full max-w-[440px] rounded-2xl border border-line bg-surface text-ink shadow-2xl overflow-hidden"
+          >
             {/* Header */}
-            <div style={{
-              padding: '1.15rem 1.4rem',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: 'linear-gradient(135deg, #4338ca 0%, #312e81 100%)',
-              color: '#ffffff'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <div
+              className="flex items-center justify-between px-5 py-4 text-white border-b border-white/15"
+              style={{ background: 'linear-gradient(135deg, var(--accent-color, #4338ca) 0%, var(--accent-hover, #312e81) 100%)' }}
+            >
+              <div className="flex items-center gap-2.5">
                 <Calendar size={20} />
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>{title}</h3>
-                  <div style={{ fontSize: '0.78rem', opacity: 0.85, marginTop: '0.15rem' }}>
-                    Select custom start & end dates
+                  <h3 className="m-0 text-base font-extrabold text-white">{title}</h3>
+                  <div className="text-xs opacity-85 mt-0.5">
+                    Select custom start &amp; end dates
                   </div>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="Close date range modal"
                 onClick={() => setShowModal(false)}
-                style={{ background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer', opacity: 0.85, padding: '0.2rem' }}
+                className="bg-transparent border-0 text-white/85 hover:text-white cursor-pointer p-1 rounded-md"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <div style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+            <div className="p-4 sm:p-5 flex flex-col gap-4">
               {/* Custom Date Pickers */}
-              <div style={{ padding: '1rem', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '0.75rem' }}>
-                  🗓️ Select Date Range
+              <div className="p-3.5 sm:p-4 rounded-xl border border-line bg-canvas">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-muted uppercase tracking-wider mb-3">
+                  <CalendarRange size={13} className="text-accent" />
+                  Select Date Range
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <span style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#64748b', marginBottom: '0.3rem' }}>
+                    <span className="block text-xs font-semibold text-muted mb-1">
                       Start Date (From)
                     </span>
                     <input
                       type="date"
                       value={tempStart}
                       onChange={(e) => setTempStart(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.65rem',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        backgroundColor: '#ffffff',
-                        color: '#0f172a',
-                        fontSize: '0.88rem',
-                        fontWeight: 600,
-                        outline: 'none'
-                      }}
+                      className="w-full px-2.5 py-2 rounded-lg border border-line bg-surface text-ink text-sm font-semibold outline-none focus:ring-2 focus:ring-accent/30"
                     />
                   </div>
                   <div>
-                    <span style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#64748b', marginBottom: '0.3rem' }}>
+                    <span className="block text-xs font-semibold text-muted mb-1">
                       End Date (To)
                     </span>
                     <input
                       type="date"
                       value={tempEnd}
                       onChange={(e) => setTempEnd(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.65rem',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        backgroundColor: '#ffffff',
-                        color: '#0f172a',
-                        fontSize: '0.88rem',
-                        fontWeight: 600,
-                        outline: 'none'
-                      }}
+                      className="w-full px-2.5 py-2 rounded-lg border border-line bg-surface text-ink text-sm font-semibold outline-none focus:ring-2 focus:ring-accent/30"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.25rem' }}>
+              <div className="flex justify-end gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  style={{
-                    padding: '0.6rem 1.1rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#ffffff',
-                    color: '#64748b',
-                    fontWeight: 600,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer'
-                  }}
+                  className="px-4 py-2 rounded-lg border border-line bg-surface text-muted font-semibold text-sm cursor-pointer hover:text-ink transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleApplyCustom}
-                  style={{
-                    padding: '0.6rem 1.5rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#4338ca',
-                    color: '#ffffff',
-                    fontWeight: 800,
-                    fontSize: '0.88rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 12px rgba(67, 56, 202, 0.3)'
-                  }}
+                  className="px-5 py-2 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer shadow-md transition-colors"
                 >
                   Apply Date Range
                 </button>

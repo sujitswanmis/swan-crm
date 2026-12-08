@@ -1,18 +1,14 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
+import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
+
+const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 
 export async function POST(req) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
 
-    const { campaign_id, contacts } = await req.json();
-
-    console.log("INCOMING CONTACTS:", JSON.stringify(contacts.slice(0, 2)));
+    const body = await req.json().catch(() => null);
+    const { campaign_id, contacts } = body || {};
 
     if (!campaign_id || !contacts || !Array.isArray(contacts)) {
       return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
@@ -82,7 +78,8 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true, count: validContacts.length }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthGuardError) return authErrorResponse(error);
     console.error('Upload Contacts Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to upload contacts' }, { status: 500 });
   }
 }

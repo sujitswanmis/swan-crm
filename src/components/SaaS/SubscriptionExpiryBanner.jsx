@@ -137,50 +137,34 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
     <div
       style={{
         background: theme.bg,
-        borderBottom: `1px solid ${theme.border}`,
-        color: theme.color,
-        padding: '0.6rem 1.25rem',
-        fontSize: '0.84rem',
-        width: '100%',
-        flexShrink: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        zIndex: 50,
-        position: 'relative',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
+        borderBottomColor: theme.border,
+        color: theme.color
       }}
+      className="border-b px-4 sm:px-5 py-2.5 text-[13px] w-full shrink-0 flex items-center justify-between flex-wrap gap-3 relative z-50 shadow-xs"
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+      <div className="flex items-center gap-2 flex-wrap">
         {theme.urgentIcon ? (
-          <ShieldAlert size={18} style={{ color: theme.solid ? '#ffffff' : theme.accent, flexShrink: 0 }} />
+          <ShieldAlert size={18} style={{ color: theme.solid ? '#ffffff' : theme.accent }} className="shrink-0" />
         ) : (
-          <AlertTriangle size={18} style={{ color: theme.accent, flexShrink: 0 }} />
+          <AlertTriangle size={18} style={{ color: theme.accent }} className="shrink-0" />
         )}
         <span
           style={{
-            fontSize: '0.68rem',
-            fontWeight: 800,
-            letterSpacing: '0.04em',
-            padding: '0.14rem 0.5rem',
-            borderRadius: '999px',
             backgroundColor: theme.badgeBg,
             color: theme.badgeColor,
-            border: theme.solid ? '1px solid rgba(255,255,255,0.35)' : `1px solid ${theme.border}`,
-            whiteSpace: 'nowrap'
+            borderColor: theme.solid ? 'rgba(255,255,255,0.35)' : theme.border
           }}
+          className="text-[11px] font-extrabold tracking-wide px-2 py-0.5 rounded-full border whitespace-nowrap"
         >
           {theme.stage}
         </span>
         <span>
           <strong>Subscription Alert:</strong> Your plan expires in{' '}
-          <strong style={{ textDecoration: 'underline' }}>{countdownText}</strong>. Please renew in advance to ensure uninterrupted calling, leads, and services.
+          <strong className="underline tabular-nums">{countdownText}</strong>. Please renew in advance to ensure uninterrupted calling, leads, and services.
         </span>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+      <div className="flex items-center gap-2 flex-wrap">
         {canManageBilling ? (
           <>
             <button
@@ -189,20 +173,13 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
                 window.dispatchEvent(new CustomEvent('open-addon-modal'));
               }}
               style={{
-                backgroundColor: theme.solid ? 'transparent' : '#ffffff',
+                backgroundColor: theme.solid ? 'transparent' : 'var(--bg-surface, #ffffff)',
                 color: theme.solid ? '#ffffff' : theme.color,
-                border: theme.solid ? '1px solid rgba(255,255,255,0.45)' : `1px solid ${theme.border}`,
-                borderRadius: '6px',
-                padding: '0.35rem 0.65rem',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem'
+                borderColor: theme.solid ? 'rgba(255,255,255,0.45)' : theme.border
               }}
+              className="border rounded-md px-2.5 py-1.5 text-xs font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
             >
-              <UserPlus size={13} /> Add Seats / Add-ons
+              <UserPlus size={13} /> <span>Add Seats / Add-ons</span>
             </button>
 
             <button
@@ -212,35 +189,21 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
               }}
               style={{
                 backgroundColor: theme.accent,
-                color: theme.ctaText || '#ffffff',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '0.35rem 0.8rem',
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                transition: 'opacity 0.15s ease'
+                color: theme.ctaText || '#ffffff'
               }}
-              onMouseOver={(e) => (e.currentTarget.style.opacity = '0.9')}
-              onMouseOut={(e) => (e.currentTarget.style.opacity = '1')}
+              className="rounded-md px-3 py-1.5 text-[13px] font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
             >
-              Renew Now <ArrowRight size={13} />
+              <span>Renew Now</span> <ArrowRight size={13} />
             </button>
           </>
         ) : (
           <span
             style={{
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              padding: '0.26rem 0.65rem',
-              borderRadius: '999px',
               backgroundColor: theme.badgeBg,
               color: theme.badgeColor,
-              border: theme.solid ? '1px solid rgba(255,255,255,0.35)' : `1px solid ${theme.border}`
+              borderColor: theme.solid ? 'rgba(255,255,255,0.35)' : theme.border
             }}
+            className="text-xs font-bold px-2.5 py-1 rounded-full border"
           >
             Contact Workspace Admin to renew
           </span>
@@ -250,17 +213,10 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
           <button
             type="button"
             onClick={() => setDismissed(true)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: theme.color,
-              cursor: 'pointer',
-              padding: '0.2rem',
-              display: 'flex',
-              alignItems: 'center',
-              opacity: 0.75
-            }}
+            style={{ color: theme.color }}
+            className="bg-transparent cursor-pointer p-1 flex items-center opacity-75 hover:opacity-100 transition"
             title="Dismiss for this session"
+            aria-label="Dismiss subscription banner"
           >
             <X size={16} />
           </button>

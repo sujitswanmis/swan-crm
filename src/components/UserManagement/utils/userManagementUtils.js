@@ -110,130 +110,102 @@ export function getStatusBadgeStyle(status) {
   switch (s) {
     case 'active':
       return {
-        bg: '#ecfdf5',
+        bg: 'rgba(16, 185, 129, 0.12)',
         color: '#059669',
-        border: '#a7f3d0',
+        border: 'rgba(16, 185, 129, 0.30)',
         label: 'Active',
         dot: '#10b981'
       };
     case 'inactive':
       return {
-        bg: '#fef2f2',
+        bg: 'rgba(239, 68, 68, 0.11)',
         color: '#dc2626',
-        border: '#fecaca',
+        border: 'rgba(239, 68, 68, 0.28)',
         label: 'InActive',
         dot: '#ef4444'
       };
     case 'hold':
       return {
-        bg: '#fffbeb',
+        bg: 'rgba(245, 158, 11, 0.12)',
         color: '#d97706',
-        border: '#fde68a',
+        border: 'rgba(245, 158, 11, 0.30)',
         label: 'On Hold',
         dot: '#f59e0b'
       };
     case 'resigned':
       return {
-        bg: '#f5f3ff',
+        bg: 'rgba(139, 92, 246, 0.12)',
         color: '#7c3aed',
-        border: '#ddd6fe',
+        border: 'rgba(139, 92, 246, 0.30)',
         label: 'Resigned',
         dot: '#8b5cf6'
       };
     case 'terminated':
       return {
-        bg: '#450a0a',
-        color: '#f87171',
-        border: '#7f1d1d',
+        bg: 'rgba(220, 38, 38, 0.16)',
+        color: '#dc2626',
+        border: 'rgba(220, 38, 38, 0.38)',
         label: 'Terminated',
         dot: '#ef4444'
       };
     case 'draft':
       return {
-        bg: '#f8fafc',
+        bg: 'rgba(100, 116, 139, 0.12)',
         color: '#64748b',
-        border: '#cbd5e1',
+        border: 'rgba(100, 116, 139, 0.26)',
         label: 'Draft',
         dot: '#94a3b8'
       };
     case 'trash':
       return {
-        bg: '#334155',
-        color: '#f1f5f9',
-        border: '#475569',
+        bg: 'rgba(71, 85, 105, 0.18)',
+        color: '#475569',
+        border: 'rgba(71, 85, 105, 0.35)',
         label: 'Trash',
-        dot: '#cbd5e1'
+        dot: '#64748b'
       };
     default:
       return {
-        bg: '#f1f5f9',
-        color: '#475569',
-        border: '#e2e8f0',
+        bg: 'rgba(100, 116, 139, 0.12)',
+        color: '#64748b',
+        border: 'rgba(100, 116, 139, 0.28)',
         label: status || 'Unknown',
         dot: '#64748b'
       };
   }
 }
 
-export function HoverIconButton({ icon: Icon, label, bg, color, borderColor, hoverBg, onClick, disabled = false, size = 16 }) {
+export function HoverIconButton({ icon: Icon, label, bg, color, borderColor, hoverBg, onClick, disabled = false, size = 14 }) {
   const [hovered, setHovered] = useState(false);
 
   return (
-    <div style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
+    <div className="relative inline-flex shrink-0">
       <button
         type="button"
+        data-flat="true"
         disabled={disabled}
         onClick={onClick}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
+        aria-label={label || undefined}
+        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border p-0 transition-all duration-150 ${
+          disabled
+            ? 'cursor-not-allowed opacity-45'
+            : 'cursor-pointer hover:-translate-y-px hover:shadow-sm'
+        }`}
         style={{
-          display: 'inline-flex',
-          flexShrink: 0,
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: '32px',
-          height: '32px',
-          borderRadius: '8px',
-          backgroundColor: disabled ? '#f1f5f9' : hovered ? (hoverBg || bg) : (bg || 'var(--bg-surface)'),
-          color: disabled ? '#94a3b8' : (color || 'var(--text-primary)'),
-          border: `1px solid ${disabled ? '#e2e8f0' : (borderColor || 'var(--border-light)')}`,
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          transition: 'all 0.15s ease',
-          boxShadow: !disabled && hovered ? '0 3px 10px rgba(0, 0, 0, 0.12)' : 'none',
-          padding: 0
+          backgroundColor: disabled ? 'rgba(148, 163, 184, 0.12)' : hovered ? (hoverBg || bg) : (bg || 'var(--bg-surface)'),
+          color: disabled ? 'var(--text-secondary)' : (color || 'var(--text-primary)'),
+          borderColor: disabled ? 'var(--border-light)' : (borderColor || 'var(--border-light)'),
         }}
       >
         <Icon size={size} />
       </button>
 
       {hovered && !disabled && label && (
-        <div style={{
-          position: 'absolute',
-          bottom: '100%',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          marginBottom: '6px',
-          padding: '0.35rem 0.6rem',
-          backgroundColor: '#0f172a',
-          color: '#ffffff',
-          fontSize: '0.72rem',
-          fontWeight: 600,
-          borderRadius: '6px',
-          whiteSpace: 'nowrap',
-          boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)',
-          zIndex: 100,
-          pointerEvents: 'none'
-        }}>
+        <div className="pointer-events-none absolute bottom-full left-1/2 z-[100] mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white shadow-lg">
           {label}
-          <div style={{
-            position: 'absolute',
-            top: '100%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            borderWidth: '4px',
-            borderStyle: 'solid',
-            borderColor: '#0f172a transparent transparent transparent'
-          }} />
+          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
         </div>
       )}
     </div>

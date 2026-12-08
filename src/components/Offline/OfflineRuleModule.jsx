@@ -656,92 +656,54 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
   ];
 
   return (
-    <div style={{ padding: '0.25rem 0', width: '100%', boxSizing: 'border-box', color: 'var(--text-color, #1e293b)' }}>
+    <div className="py-1 w-full text-ink">
       
       {/* Top Banner & Header */}
-      <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-            <div style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'white',
-              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)'
-            }}>
-              <ShieldCheck size={26} />
-            </div>
-            <div>
-              <h1 style={{ fontSize: '1.5rem', fontWeight: '800', margin: 0 }}>Offline Rule & Policy Center</h1>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted, #64748b)' }}>
-                Configure offline permissions, daily & monthly time quotas, and process-level toggles
-              </p>
-            </div>
+      <div className="mb-8 flex justify-between items-start flex-wrap gap-4">
+        <div className="flex items-center gap-3 mb-1">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white shadow-md shrink-0">
+            <ShieldCheck size={26} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-extrabold m-0 text-ink">Offline Rule &amp; Policy Center</h1>
+            <p className="m-0 text-sm text-muted">
+              Configure offline permissions, daily &amp; monthly time quotas, and process-level toggles
+            </p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.5rem 1rem',
-            borderRadius: '9999px',
-            background: isOnline ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-            border: `1px solid ${isOnline ? 'rgba(34, 197, 94, 0.25)' : 'rgba(239, 68, 68, 0.25)'}`,
-            fontSize: '0.85rem',
-            fontWeight: '600',
-            color: isOnline ? '#16a34a' : '#dc2626'
-          }}>
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-[13px] font-semibold ${
+            isOnline
+              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400'
+              : 'bg-red-500/10 border-red-500/25 text-red-600 dark:text-red-400'
+          }`}>
             {isOnline ? <Wifi size={16} /> : <WifiOff size={16} />}
             <span>{isOnline ? 'Online Connected' : 'Offline Disconnected'}</span>
           </div>
 
           <button
+            type="button"
             onClick={handleManualSync}
             disabled={isSyncing || !isOnline || pendingQueue.length === 0}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.55rem 1.1rem',
-              borderRadius: '8px',
-              background: 'var(--card-bg, #ffffff)',
-              color: pendingQueue.length > 0 ? '#d97706' : 'var(--text-muted, #64748b)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              fontWeight: '600',
-              fontSize: '0.85rem',
-              cursor: isSyncing || !isOnline || pendingQueue.length === 0 ? 'not-allowed' : 'pointer',
-              opacity: isSyncing || !isOnline || pendingQueue.length === 0 ? 0.6 : 1
-            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface border border-line font-semibold text-[13px] transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed tabular-nums ${
+              pendingQueue.length > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted'
+            }`}
           >
             <RefreshCw size={15} className={isSyncing ? 'animate-spin' : ''} />
             <span>{isSyncing ? 'Syncing...' : `Sync Queue (${pendingQueue.length})`}</span>
           </button>
 
           <button
+            type="button"
             onClick={handleSaveRules}
             disabled={isSaving || !hasChanges}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.55rem 1.25rem',
-              borderRadius: '8px',
-              background: hasChanges ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : '#94a3b8',
-              color: 'white',
-              border: 'none',
-              fontWeight: '700',
-              fontSize: '0.85rem',
-              cursor: isSaving || !hasChanges ? 'not-allowed' : 'pointer',
-              boxShadow: hasChanges ? '0 4px 12px rgba(16, 185, 129, 0.25)' : 'none',
-              transition: 'all 0.2s'
-            }}
+            className={`inline-flex items-center gap-2 px-5 py-2 rounded-lg font-bold text-[13px] transition ${
+              hasChanges
+                ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white shadow-sm cursor-pointer'
+                : 'bg-canvas border border-line text-muted opacity-70 cursor-not-allowed'
+            }`}
           >
             <Save size={16} />
             <span>{isSaving ? 'Saving...' : hasChanges ? 'Save Changes' : 'Rules Saved'}</span>
@@ -750,16 +712,13 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
       </div>
 
       {statusMsg.text && (
-        <div style={{
-          marginBottom: '1.5rem',
-          padding: '0.85rem 1.25rem',
-          borderRadius: '10px',
-          background: statusMsg.type === 'success' ? 'rgba(34, 197, 94, 0.1)' : statusMsg.type === 'info' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-          border: `1px solid ${statusMsg.type === 'success' ? 'rgba(34, 197, 94, 0.3)' : statusMsg.type === 'info' ? 'rgba(59, 130, 246, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-          color: statusMsg.type === 'success' ? '#16a34a' : statusMsg.type === 'info' ? '#2563eb' : '#dc2626',
-          fontSize: '0.875rem',
-          fontWeight: '600'
-        }}>
+        <div className={`mb-6 px-5 py-3.5 rounded-xl border text-sm font-semibold ${
+          statusMsg.type === 'success'
+            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+            : statusMsg.type === 'info'
+            ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
+            : 'bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400'
+        }`}>
           {statusMsg.text}
         </div>
       )}

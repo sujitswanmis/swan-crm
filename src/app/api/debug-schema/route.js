@@ -1,7 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { requireMasterAdmin, authErrorResponse } from '@/lib/serverAuthGuard';
 
 export async function GET() {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  try {
+    await requireMasterAdmin();
+  } catch (err) {
+    return authErrorResponse(err);
+  }
+
   const adminClient = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -21,7 +32,6 @@ export async function GET() {
     } else if (data && data.length > 0) {
       results[table] = { columns: Object.keys(data[0]) };
     } else {
-      // Table empty — try inserting nothing to get schema error which reveals columns
       results[table] = { columns: 'empty table - no row to read columns from', data };
     }
   }

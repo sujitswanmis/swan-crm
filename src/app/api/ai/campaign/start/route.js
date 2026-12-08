@@ -1,17 +1,15 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
 import { aiReadiness } from '@/lib/aiCallCenter';
+import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
+
+const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 
 export async function POST(req) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
 
-    const { campaign_id } = await req.json();
+    const body = await req.json().catch(() => null);
+    const { campaign_id } = body || {};
 
     if (!campaign_id) {
       return NextResponse.json({ error: 'Missing campaign_id' }, { status: 400 });
@@ -36,7 +34,8 @@ export async function POST(req) {
       ? 'Campaign ready for scheduler calls'
       : 'Campaign ready; use Dial Next Contact until a scheduler is configured' }, { status: 200 });
   } catch (error) {
+    if (error instanceof AuthGuardError) return authErrorResponse(error);
     console.error('Start Campaign Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to start campaign' }, { status: 500 });
   }
 }

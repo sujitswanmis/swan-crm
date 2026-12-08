@@ -3,6 +3,74 @@ import { createClient } from '@supabase/supabase-js';
 import plivo from 'plivo';
 import { categorizeHangupCause } from '@/app/api/plivo/utils';
 import { isConsultationSession, loadConsultation, consultationView } from '@/lib/plivoConsultation';
+import {
+  requireAuthenticatedUser,
+  assertCanControlPlivoRoom,
+  assertSameTenantOrMaster,
+  authErrorResponse,
+  AuthGuardError,
+} from '@/lib/serverAuthGuard';
+
+const ALLOWED_AGENT_STATUSES = new Set([
+  'online',
+  'available',
+  'busy',
+  'in_call',
+  'offline',
+  'idle',
+  'paused',
+  'away',
+  'ready',
+  'on_call',
+]);
+
+function canManageOtherAgents(actor) {
+  if (!actor) return false;
+  if (actor.isMaster || actor.isAdmin) return true;
+  const mod = actor.roleRow?.module_access;
+  return Boolean(
+    mod &&
+    typeof mod === 'object' &&
+    (mod.calladmin === true ||
+      mod.calladmin?.view === true ||
+      mod.calladmin?.agents?.view === true)
+  );
+}
+
+async function assertCanManageTargetAgent(actor, adminClient, agentId, { requireFound = false, unauthorizedMessage }) {
+  const { data: targetAgent, error } = await adminClient
+    .from('call_agents')
+    .select('id, user_id')
+    .eq('id', agentId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+  if (!targetAgent) {
+    return requireFound ? { notFound: true, targetAgent: null } : { notFound: false, targetAgent: null };
+  }
+
+  if (targetAgent.user_id !== actor.user.id) {
+    if (!canManageOtherAgents(actor)) {
+      throw new AuthGuardError(403, unauthorizedMessage);
+    }
+    let targetTenantId = '';
+    let targetCompany = '';
+    if (targetAgent.user_id) {
+      const { data: targetRole } = await adminClient
+        .from('user_roles')
+        .select('tenant_id, company, module_access')
+        .eq('user_id', targetAgent.user_id)
+        .maybeSingle();
+      targetTenantId = targetRole?.tenant_id || targetRole?.module_access?._tenantId || '';
+      targetCompany = targetRole?.company || '';
+    }
+    assertSameTenantOrMaster(actor, targetTenantId, targetCompany);
+  }
+
+  return { notFound: false, targetAgent };
+}
 
 async function callFailureDetails(db, session) {
   if (session.customer_answer_time || !['setup_error', 'capacity_error', 'network_error', 'agent_dial_error'].includes(session.hangup_cause)) return null;
@@ -34,6 +102,7 @@ async function callFailureDetails(db, session) {
 
 export async function GET(req) {
   try {
+    const actor = await requireAuthenticatedUser();
     const url = new URL(req.url);
     const room = url.searchParams.get('room');
     const agentId = url.searchParams.get('agent_id');
@@ -46,6 +115,15 @@ export async function GET(req) {
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
+
+    if (room) {
+      await assertCanControlPlivoRoom(actor, room);
+    } else if (agentId) {
+      await assertCanManageTargetAgent(actor, adminClient, agentId, {
+        requireFound: false,
+        unauthorizedMessage: 'You are not authorized to view another agent call session.',
+      });
+    }
 
     let query = adminClient.from('call_sessions').select('*');
     if (room) {
@@ -280,16 +358,27 @@ export async function GET(req) {
     });
 
   } catch (err) {
+    if (err instanceof AuthGuardError) {
+      return authErrorResponse(err);
+    }
     console.error('Session status API error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to fetch call session status' }, { status: 500 });
   }
 }
 
 export async function POST(req) {
   try {
-    const { agentId, status } = await req.json();
-    if (!agentId || !status) {
+    const actor = await requireAuthenticatedUser();
+    const body = await req.json().catch(() => null);
+    const agentId = body?.agentId;
+    const rawStatus = typeof body?.status === 'string' ? body.status.trim() : '';
+    const statusLower = rawStatus.toLowerCase();
+
+    if (!agentId || !rawStatus) {
       return NextResponse.json({ error: 'Missing agentId or status' }, { status: 400 });
+    }
+    if (!ALLOWED_AGENT_STATUSES.has(statusLower)) {
+      return NextResponse.json({ error: 'Invalid agent status value' }, { status: 400 });
     }
 
     const adminClient = createClient(
@@ -297,14 +386,26 @@ export async function POST(req) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
+    const { notFound } = await assertCanManageTargetAgent(actor, adminClient, agentId, {
+      requireFound: true,
+      unauthorizedMessage: 'You are not authorized to update another agent status.',
+    });
+
+    if (notFound) {
+      return NextResponse.json({ error: 'Agent profile not found' }, { status: 404 });
+    }
+
     await adminClient
       .from('call_agents')
-      .update({ status })
+      .update({ status: statusLower })
       .eq('id', agentId);
 
-    return NextResponse.json({ success: true, agentId, status });
+    return NextResponse.json({ success: true, agentId, status: statusLower });
   } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return authErrorResponse(error);
+    }
     console.error('Update agent status error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update agent status' }, { status: 500 });
   }
 }

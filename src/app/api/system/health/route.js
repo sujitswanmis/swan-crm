@@ -1,10 +1,18 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { requireAdminUser, authErrorResponse } from '@/lib/serverAuthGuard';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
+  let actor;
+  try {
+    actor = await requireAdminUser({ allowModuleKeys: ['settings'] });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
+
   const startTime = performance.now();
   const now = new Date();
 
@@ -375,8 +383,8 @@ export async function GET() {
       result.storageDoctor.error = storageBucketsRes.reason?.message || storageBucketsRes.value?.error?.message || 'Unable to list storage buckets';
     }
 
-    // Unpack Auth Users
-    if (authUsersRes.status === 'fulfilled' && authUsersRes.value?.data?.users) {
+    // Unpack Auth Users (Master Admin only to prevent cross-tenant email leakage)
+    if (actor.isMaster && authUsersRes.status === 'fulfilled' && authUsersRes.value?.data?.users) {
       const usersList = authUsersRes.value.data.users;
       result.supabaseUsage.authUsers.totalAccounts = usersList.length;
 
@@ -398,8 +406,8 @@ export async function GET() {
       result.supabaseUsage.authUsers.recentSignIns = sortedUsers;
     }
 
-    // Unpack Recent Audit Logs
-    if (recentAuditLogsRes.status === 'fulfilled' && !recentAuditLogsRes.value.error) {
+    // Unpack Recent Audit Logs (Master Admin only to prevent cross-tenant IP/log leakage)
+    if (actor.isMaster && recentAuditLogsRes.status === 'fulfilled' && !recentAuditLogsRes.value.error) {
       result.supabaseUsage.recentAuditLogs = recentAuditLogsRes.value.data || [];
     }
 
