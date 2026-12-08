@@ -81,3 +81,19 @@ test('existing flat callbacks keep their field names', () => {
   const flat = { call_log_id: 'log-1', ai_result: 'Interested', duration_seconds: 30 };
   assert.deepEqual(normalizeAiCallbackData(flat), flat);
 });
+
+test('nativeVoiceReady validates workspace Plivo + AI provider readiness cleanly', () => {
+  const nativeOnly = aiReadiness({}, {
+    telephony: { authId: 'MA123', authToken: 'tok123', fromNumber: '9876543210' },
+    aiConfig: { openai: { api_key: 'sk-test-123' } },
+  });
+  assert.equal(nativeOnly.nativeVoiceReady, true);
+  assert.deepEqual(nativeOnly.nativeMissing, []);
+
+  const missingKey = aiReadiness({}, {
+    telephony: { authId: 'MA123', authToken: 'tok123', fromNumber: '9876543210' },
+    aiConfig: {},
+  });
+  assert.equal(missingKey.nativeVoiceReady, false);
+  assert.equal(missingKey.nativeMissing.includes('AI_PROVIDER_API_KEY'), true);
+});

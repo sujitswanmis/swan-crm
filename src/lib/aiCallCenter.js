@@ -16,14 +16,38 @@ export function validAiTriggerUrl(value) {
   }
 }
 
-export function aiReadiness(env = process.env) {
+export function aiReadiness(env = process.env, { telephony = null, aiConfig = null } = {}) {
   const missing = [];
   if (!validAiTriggerUrl(env.PLIVO_AI_AGENT_OUTBOUND_URL)) missing.push('PLIVO_AI_AGENT_OUTBOUND_URL');
-  if (!env.PLIVO_AUTH_ID) missing.push('PLIVO_AUTH_ID');
-  if (!env.PLIVO_AUTH_TOKEN) missing.push('PLIVO_AUTH_TOKEN');
-  if (!normalizeIndianPhoneNumber(env.PLIVO_FROM_NUMBER)) missing.push('PLIVO_FROM_NUMBER');
+  if (!env.PLIVO_AUTH_ID && !telephony?.authId) missing.push('PLIVO_AUTH_ID');
+  if (!env.PLIVO_AUTH_TOKEN && !telephony?.authToken) missing.push('PLIVO_AUTH_TOKEN');
+  if (!normalizeIndianPhoneNumber(telephony?.fromNumber || env.PLIVO_FROM_NUMBER)) missing.push('PLIVO_FROM_NUMBER');
   if (!env.AI_CALL_CENTER_WEBHOOK_SECRET || env.AI_CALL_CENTER_WEBHOOK_SECRET.length < 24) missing.push('AI_CALL_CENTER_WEBHOOK_SECRET');
-  return { outgoingReady: missing.length === 0, missing, schedulerReady: Boolean(env.CRON_SECRET) };
+
+  const hasPlivoCreds = Boolean((telephony?.authId || env.PLIVO_AUTH_ID) && (telephony?.authToken || env.PLIVO_AUTH_TOKEN));
+  const hasFromNumber = Boolean(normalizeIndianPhoneNumber(telephony?.fromNumber || env.PLIVO_FROM_NUMBER));
+  const hasLlmKey = Boolean(
+    aiConfig?.openai?.api_key ||
+    aiConfig?.gemini?.api_key ||
+    aiConfig?.claude?.api_key ||
+    env.OPENAI_API_KEY ||
+    env.GEMINI_API_KEY ||
+    env.GOOGLE_AI_API_KEY ||
+    env.ANTHROPIC_API_KEY
+  );
+
+  return {
+    outgoingReady: missing.length === 0,
+    plivoAgentFlowReady: missing.length === 0,
+    nativeVoiceReady: hasPlivoCreds && hasFromNumber && hasLlmKey,
+    missing,
+    nativeMissing: [
+      ...(!hasPlivoCreds ? ['PLIVO_CREDENTIALS'] : []),
+      ...(!hasFromNumber ? ['PLIVO_FROM_NUMBER'] : []),
+      ...(!hasLlmKey ? ['AI_PROVIDER_API_KEY'] : []),
+    ],
+    schedulerReady: Boolean(env.CRON_SECRET),
+  };
 }
 
 export function aiWebhookAuthorized(request, secret = process.env.AI_CALL_CENTER_WEBHOOK_SECRET) {
@@ -129,12 +153,50 @@ export async function triggerAiCall({ contact, campaign, callLogId, env = proces
   }
 }
 
-export async function dialNextAiContact(adminClient, campaignId) {
-  const readiness = aiReadiness();
-  if (!readiness.outgoingReady) throw new Error(`AI setup incomplete: ${readiness.missing.join(', ')}`);
+async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenantId, agentId, baseUrl }) {
+  const { getWorkspaceTelephonyConfig } = await import('../utils/telephonyConfig.js');
+  const { signVoiceSessionToken } = await import('./aiVoicePipeline.js');
+  const plivoMod = await import('plivo');
+  const plivo = plivoMod.default || plivoMod;
+
+  const tel = await getWorkspaceTelephonyConfig('', tenantId || null);
+  if (!tel.authId || !tel.authToken || !tel.fromNumber) {
+    throw new Error('Plivo credentials or caller ID missing for this workspace.');
+  }
+  const to = normalizeAiNumber(contact.mobile);
+  if (!to) throw new Error('Invalid Indian phone number');
+
+  const token = signVoiceSessionToken({
+    callLogId,
+    campaignId: campaign.id,
+    agentId: agentId || campaign.agent_id || null,
+    tenantId: tenantId || campaign.tenant_id || '00000000-0000-0000-0000-000000000001',
+    direction: 'outgoing',
+    channel: 'ai_calling_campaigns',
+    customer: {
+      name: contact.name || '',
+      company_name: contact.company_name || '',
+      product_interest: contact.product_interest || '',
+    },
+  });
+
+  const cleanBase = String(baseUrl || process.env.NEXT_PUBLIC_APP_URL || 'https://app.supujacreations.com').replace(/\/$/, '');
+  const answerUrl = `${cleanBase}/api/ai/voice/answer?token=${encodeURIComponent(token)}`;
+  const client = new plivo.Client(tel.authId, tel.authToken);
+  const res = await client.calls.create(tel.fromNumber, to, answerUrl, { answerMethod: 'POST' });
+  return { request_uuid: res?.requestUuid || res?.request_uuid || null, fromNumber: tel.fromNumber };
+}
+
+export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '' } = {}) {
   const { data: campaign, error: campaignError } = await adminClient.from('ai_campaigns')
-    .select('id,status,language,script').eq('id', campaignId).single();
+    .select('*').eq('id', campaignId).single();
   if (campaignError || !campaign || campaign.status !== 'running') throw new Error('Campaign is not running');
+
+  const useNativeVoice = campaign.voice_mode !== 'plivo_agent';
+  if (!useNativeVoice) {
+    const readiness = aiReadiness();
+    if (!readiness.outgoingReady) throw new Error(`AI setup incomplete: ${readiness.missing.join(', ')}`);
+  }
 
   // Conditional update claims one pending contact even when a manual click and cron overlap.
   const { data: pending, error: pendingError } = await adminClient.from('ai_campaign_contacts')
@@ -162,24 +224,111 @@ export async function dialNextAiContact(adminClient, campaignId) {
   if (claimError) throw claimError;
   if (!claimed) return { dialed: 0, message: 'Contact already claimed' };
 
-  const { data: log, error: logError } = await adminClient.from('ai_call_logs').insert({
-    campaign_id: campaignId, contact_id: contact.id, call_direction: 'outgoing',
-    caller_number: normalizeAiNumber(process.env.PLIVO_FROM_NUMBER), receiver_number: to,
-    call_status: 'dialing'
+  const logBase = {
+    campaign_id: campaignId,
+    contact_id: contact.id,
+    call_direction: 'outgoing',
+    caller_number: normalizeAiNumber(process.env.PLIVO_FROM_NUMBER) || '+918035340622',
+    receiver_number: to,
+    call_status: 'dialing',
+  };
+  let logRes = await adminClient.from('ai_call_logs').insert({
+    ...logBase,
+    tenant_id: campaign.tenant_id || null,
+    branch_code: campaign.branch_code || 'all',
+    agent_id: campaign.agent_id || null,
+    voice_mode: campaign.voice_mode || 'xml_turn',
   }).select('id').single();
-  if (logError || !log) {
+
+  if (logRes.error && /column|schema/i.test(logRes.error.message || '')) {
+    logRes = await adminClient.from('ai_call_logs').insert(logBase).select('id').single();
+  }
+  const log = logRes.data;
+  if (logRes.error || !log) {
     await adminClient.from('ai_campaign_contacts').update({ call_status: 'failed', ai_result: 'Call log could not be created' }).eq('id', contact.id);
-    throw logError || new Error('Call log could not be created');
+    throw logRes.error || new Error('Call log could not be created');
   }
 
   try {
-    const trigger = await triggerAiCall({ contact: { ...contact, mobile: to }, campaign, callLogId: log.id });
+    const trigger = useNativeVoice
+      ? await triggerNativePlivoVoiceCall({
+          contact: { ...contact, mobile: to },
+          campaign,
+          callLogId: log.id,
+          tenantId: campaign.tenant_id,
+          agentId: campaign.agent_id,
+          baseUrl,
+        })
+      : await triggerAiCall({ contact: { ...contact, mobile: to }, campaign, callLogId: log.id });
+
     const requestUuid = trigger.request_uuid || trigger.requestUuid || trigger.call_uuid || null;
-    if (requestUuid) await adminClient.from('ai_call_logs').update({ plivo_request_uuid: requestUuid }).eq('id', log.id);
-    return { dialed: 1, contact_id: contact.id };
+    if (requestUuid) {
+      await adminClient.from('ai_call_logs').update({
+        plivo_request_uuid: requestUuid,
+        ...(trigger.fromNumber ? { caller_number: trigger.fromNumber } : {}),
+      }).eq('id', log.id);
+    }
+    return { dialed: 1, contact_id: contact.id, call_log_id: log.id };
   } catch (error) {
     await adminClient.from('ai_call_logs').update({ call_status: 'failed', ai_summary: error.message }).eq('id', log.id);
     await adminClient.from('ai_campaign_contacts').update({ call_status: 'failed', ai_result: error.message }).eq('id', contact.id);
     throw error;
+  }
+}
+
+/**
+ * Sync qualified AI Call Center outcomes (`Interested` / `Callback`) with CRM Leads & Follow-ups.
+ */
+export async function syncAiCallOutcomeToCrmLead(adminClient, {
+  tenantId = '00000000-0000-0000-0000-000000000001',
+  phone,
+  name = '',
+  companyName = '',
+  outcome = '',
+  summary = '',
+  callbackDatetime = null,
+  callLogId = null,
+} = {}) {
+  try {
+    const normalized = normalizeAiNumber(phone);
+    if (!normalized || !['Interested', 'Callback'].includes(outcome)) return null;
+    const digits = normalized.slice(-10);
+
+    const { data: existingLeads } = await adminClient
+      .from('leads')
+      .select('id, status, notes')
+      .or(`phone.ilike.%${digits}%,business_contact_1.ilike.%${digits}%`)
+      .limit(1);
+
+    if (existingLeads && existingLeads.length > 0) {
+      const lead = existingLeads[0];
+      const noteLine = `[AI Call ${istNow()}] Outcome: ${outcome}${summary ? ` — ${summary}` : ''}`;
+      await adminClient.from('leads').update({
+        ...(callbackDatetime ? { next_follow_up_date: callbackDatetime } : {}),
+        notes: [lead.notes, noteLine].filter(Boolean).join('\n'),
+      }).eq('id', lead.id);
+      if (callLogId) {
+        await adminClient.from('ai_call_logs').update({ lead_id: String(lead.id) }).eq('id', callLogId).catch(() => {});
+      }
+      return String(lead.id);
+    }
+
+    const { data: created } = await adminClient.from('leads').insert({
+      tenant_id: tenantId,
+      name: name || `AI Caller ${digits}`,
+      company: companyName || 'Direct Enquiry',
+      phone: normalized,
+      source: 'AI Voice Call Center',
+      status: outcome === 'Interested' ? '03 - Qualification Stage' : '04 - Follow Up Stage',
+      next_follow_up_date: callbackDatetime || null,
+      notes: `[AI Call ${istNow()}] Outcome: ${outcome}${summary ? ` — ${summary}` : ''}`,
+    }).select('id').maybeSingle();
+
+    if (created?.id && callLogId) {
+      await adminClient.from('ai_call_logs').update({ lead_id: String(created.id) }).eq('id', callLogId).catch(() => {});
+    }
+    return created?.id ? String(created.id) : null;
+  } catch (_) {
+    return null;
   }
 }

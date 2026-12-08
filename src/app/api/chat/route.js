@@ -7,50 +7,13 @@ import {
 } from '@/lib/aiChatContext';
 import { getToolsForContext, executeAiChatTool } from '@/lib/aiChatTools';
 import { runProviderChatWithTools } from '@/lib/aiChatProviders';
+import { retrieveAuthorizedKnowledge } from '@/lib/aiKnowledgeEngine';
 import {
   requireAuthenticatedUser,
   checkRateLimit,
   authErrorResponse,
   AuthGuardError
 } from '@/lib/serverAuthGuard';
-
-const SWAN_DOC_IDENTIFIERS = [
-  '00000000-0000-0000-0000-000000000001',
-  'tnt00002',
-  'swan',
-  'nsmlr',
-  'nstlp',
-  'nstl',
-  'nse',
-  'nse-1',
-  'nse-2',
-  'nse-6',
-  'nscpl',
-  'nsacpl'
-];
-
-function docMatchesTenant(rawTitle = '', tenantCtx) {
-  const tenantMatch = String(rawTitle).match(/^\[tenant:([^\]]+)\]/);
-  if (!tenantMatch) {
-    return Boolean(tenantCtx?.isSwanWorkspace);
-  }
-  const docTenantLower = tenantMatch[1].toLowerCase().trim();
-  if (tenantCtx?.isSwanWorkspace) {
-    return SWAN_DOC_IDENTIFIERS.some(id => docTenantLower.includes(id));
-  }
-  return docTenantLower === tenantCtx.tenantCode.toLowerCase() ||
-    docTenantLower === tenantCtx.dbTenantId.toLowerCase() ||
-    (tenantCtx.companyLower && docTenantLower === tenantCtx.companyLower);
-}
-
-function cleanDocTitle(rawTitle = '') {
-  return String(rawTitle)
-    .replace(/^\[tenant:[^\]]+\]/, '')
-    .replace(/^\[branch:[^\]]+\]/, '')
-    .replace(/^\[(public|internal)\]/, '')
-    .replace(/^\[(text|url|pdf)\]/, '')
-    .trim();
-}
 
 async function retrieveKnowledgeContext(supabase, messages, openAiEmbeddingKey, tenantCtx) {
   try {
@@ -65,63 +28,18 @@ async function retrieveKnowledgeContext(supabase, messages, openAiEmbeddingKey, 
 
     if (queryText.trim().length <= 4) return '';
 
-    let matchedDocs = [];
-
-    // 1. Vector RAG search if OpenAI embedding key is available
-    if (openAiEmbeddingKey) {
-      try {
-        const embRes = await fetch('https://api.openai.com/v1/embeddings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openAiEmbeddingKey}` },
-          body: JSON.stringify({ model: 'text-embedding-3-small', input: queryText })
-        });
-        if (embRes.ok) {
-          const embData = await embRes.json();
-          const queryEmbedding = embData.data?.[0]?.embedding;
-          if (queryEmbedding) {
-            const { data } = await supabase.rpc('match_company_documents', {
-              query_embedding: queryEmbedding,
-              match_threshold: 0.25,
-              match_count: 8
-            });
-            matchedDocs = (data || []).filter(d => docMatchesTenant(d.title, tenantCtx)).slice(0, 3);
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 2. Resilient Keyword Fallback if embedding key is missing or vector returned empty
-    if (matchedDocs.length === 0) {
-      const words = queryText
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .split(/\s+/)
-        .filter(w => w.length >= 3);
-
-      if (words.length > 0) {
-        const { data: allDocs } = await supabase
-          .from('company_documents')
-          .select('id, title, content')
-          .limit(60);
-
-        matchedDocs = (allDocs || [])
-          .filter(d => docMatchesTenant(d.title, tenantCtx))
-          .map(d => {
-            const hay = `${d.title || ''} ${d.content || ''}`.toLowerCase();
-            const score = words.reduce((acc, w) => acc + (hay.includes(w) ? 1 : 0), 0);
-            return { ...d, score };
-          })
-          .filter(d => d.score > 0)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 3);
-      }
-    }
-
-    if (matchedDocs.length === 0) return '';
-
-    return '\n\n--- COMPANY KNOWLEDGE BASE ---\nUse the following official company rules/policies to answer the user if relevant:\n\n' +
-      matchedDocs.map(d => `Title: ${cleanDocTitle(d.title)}\nContent: ${d.content}`).join('\n\n') +
-      '\n--- END KNOWLEDGE BASE ---\n';
+    const res = await retrieveAuthorizedKnowledge({
+      supabase,
+      query: queryText,
+      tenant: tenantCtx,
+      branch: 'all',
+      channel: 'ai_assistant_chat',
+      openAiEmbeddingKey,
+      maxChunks: 3,
+      maxCharsPerChunk: 1400,
+      forVoice: false,
+    });
+    return res.contextPrompt || '';
   } catch (err) {
     console.error('RAG Error:', err);
     return '';

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { checkRateLimit } from '@/lib/serverAuthGuard';
+import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { retrieveAuthorizedKnowledge } from '@/lib/aiKnowledgeEngine';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -73,44 +75,29 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Chat service is currently unavailable' }, { status: 500 });
     }
 
-    // --- RAG Knowledge Base Retrieval (Public Only) ---
+    // --- Shared RAG Knowledge Base Retrieval (Customer Chatbot / Public Only) ---
     let knowledgeContext = "";
     try {
       const lastUserMsg = [...sanitizedMessages].reverse().find(m => m.role === 'user');
       if (lastUserMsg) {
         const queryText = lastUserMsg.content;
-
-        if (queryText.trim().length > 5) {
-          const embRes = await fetch('https://api.openai.com/v1/embeddings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-            body: JSON.stringify({ model: 'text-embedding-3-small', input: queryText })
+        if (queryText.trim().length > 4) {
+          const tenantCtx = await resolveAiTenantContext(
+            supabase,
+            body?.tenantId || body?.company || 'TNT00002'
+          );
+          const rag = await retrieveAuthorizedKnowledge({
+            supabase,
+            query: queryText,
+            tenant: tenantCtx,
+            branch: body?.branch || 'all',
+            channel: 'customer_chatbot',
+            openAiEmbeddingKey: apiKey,
+            maxChunks: 3,
+            maxCharsPerChunk: 1200,
+            forVoice: false,
           });
-          if (embRes.ok) {
-            const embData = await embRes.json();
-            const queryEmbedding = embData.data[0].embedding;
-            
-            const { data: matchedDocs } = await supabase.rpc('match_company_documents', {
-              query_embedding: queryEmbedding,
-              match_threshold: 0.25,
-              match_count: 10
-            });
-            
-            // Filter to only allow documents starting with [public]
-            const publicDocs = (matchedDocs || [])
-              .filter(d => d.title.startsWith('[public]'))
-              .slice(0, 3);
-            
-            if (publicDocs.length > 0) {
-              knowledgeContext = "\n\n--- COMPANY KNOWLEDGE BASE ---\nUse the following official company rules/policies to answer the user if relevant:\n\n" + 
-                publicDocs.map(d => {
-                  // Clean both [public] and type prefix, e.g. [public][text]Title -> Title
-                  const cleanTitle = d.title.replace(/^\[public\]\[(text|url|pdf)\]/, '');
-                  return `Title: ${cleanTitle}\nContent: ${d.content}`;
-                }).join('\n\n') +
-                "\n--- END KNOWLEDGE BASE ---\n";
-            }
-          }
+          knowledgeContext = rag.contextPrompt || "";
         }
       }
     } catch (err) {

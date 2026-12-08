@@ -1,27 +1,54 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { dialNextAiContact } from '@/lib/aiCallCenter';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
+import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
+import { logAuditAction } from '@/app/actions/audit';
 
 const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 
 export async function POST(req) {
   try {
-    await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
+    const actor = await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES, requireWrite: true });
 
     const body = await req.json().catch(() => null);
     const { campaign_id } = body || {};
     if (!campaign_id) return NextResponse.json({ error: 'Missing campaign_id' }, { status: 400 });
 
-    const adminClient = require('@supabase/supabase-js').createClient(
+    const adminClient = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    const result = await dialNextAiContact(adminClient, campaign_id);
+    const { data: campaign } = await adminClient
+      .from('ai_campaigns')
+      .select('id, tenant_id')
+      .eq('id', campaign_id)
+      .maybeSingle();
+
+    if (!campaign) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+
+    const tenant = await resolveAiTenantContext(adminClient, actor.tenantId || actor.company || 'TNT00002');
+    if (!actor.isMaster && campaign.tenant_id && campaign.tenant_id !== tenant.dbTenantId) {
+      return NextResponse.json({ error: 'Unauthorized campaign scope' }, { status: 403 });
+    }
+
+    const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
+    const result = await dialNextAiContact(adminClient, campaign_id, { baseUrl });
+
+    await logAuditAction({
+      userId: actor.user.id,
+      userEmail: actor.user.email,
+      action: 'DIAL_NEXT_AI_CONTACT',
+      module: 'aicallcenter',
+      details: { campaignId: campaign_id, ...result },
+    }).catch(() => {});
+
     return NextResponse.json({ success: true, ...result }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
     console.error('Dial Next Error:', error);
-    return NextResponse.json({ error: 'Failed to trigger next contact dial' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to trigger next contact dial' }, { status: 500 });
   }
 }

@@ -465,12 +465,31 @@ export function assertSameTenantOrMaster(actor, requestedTenantId = '', requeste
   }
 
   if (reqComp && norm(reqComp) !== 'all' && norm(reqComp) !== 'all companies') {
+    if (UUID_RE.test(reqComp)) {
+      if (reqComp !== actor.tenantId) {
+        throw new AuthGuardError(403, 'Access to another tenant workspace is not permitted.');
+      }
+      return;
+    }
+    const reqCompLower = norm(reqComp);
+    if (/^tnt\d+$/i.test(reqCompLower)) {
+      if (reqCompLower === 'tnt00001' && actor.tenantId !== SUPUJA_TENANT_ID) {
+        throw new AuthGuardError(403, 'Access to another tenant workspace is not permitted.');
+      }
+      if (reqCompLower === 'tnt00003' && actor.tenantId !== TESTING_TENANT_ID) {
+        throw new AuthGuardError(403, 'Access to another tenant workspace is not permitted.');
+      }
+      if (reqCompLower === 'tnt00002' && actor.tenantId !== DEFAULT_SWAN_TENANT_ID) {
+        throw new AuthGuardError(403, 'Access to another tenant workspace is not permitted.');
+      }
+      if (['tnt00001', 'tnt00002', 'tnt00003'].includes(reqCompLower)) return;
+    }
     const reqIsSwan = isSwanTenantOrCompany('', reqComp);
     const actorIsSwan = actor.tenantId === DEFAULT_SWAN_TENANT_ID;
     if (reqIsSwan && actorIsSwan) return;
-    if (reqComp.toLowerCase() !== norm(actor.company)) {
-      if (actor.tenantId === SUPUJA_TENANT_ID && norm(reqComp).includes('supuja')) return;
-      if (actor.tenantId === TESTING_TENANT_ID && norm(reqComp).includes('testing')) return;
+    if (reqCompLower !== norm(actor.company)) {
+      if (actor.tenantId === SUPUJA_TENANT_ID && reqCompLower.includes('supuja')) return;
+      if (actor.tenantId === TESTING_TENANT_ID && reqCompLower.includes('testing')) return;
       throw new AuthGuardError(403, 'Access to another company workspace is not permitted.');
     }
   }

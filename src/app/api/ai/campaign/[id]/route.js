@@ -1,16 +1,18 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
+import { resolveAiTenantContext } from '@/lib/aiChatContext';
 
 const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 
 export async function GET(req, { params }) {
   try {
-    await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
+    const actor = await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
 
     const resolvedParams = await params;
     const { id } = resolvedParams;
 
-    const adminClient = require('@supabase/supabase-js').createClient(
+    const adminClient = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
@@ -21,7 +23,14 @@ export async function GET(req, { params }) {
       .eq('id', id)
       .single();
 
-    if (cError) throw cError;
+    if (cError || !campaign) {
+      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+    }
+
+    const tenant = await resolveAiTenantContext(adminClient, actor.tenantId || actor.company || 'TNT00002');
+    if (!actor.isMaster && campaign.tenant_id && campaign.tenant_id !== tenant.dbTenantId) {
+      return NextResponse.json({ error: 'Unauthorized campaign scope' }, { status: 403 });
+    }
 
     const { data: contacts } = await adminClient
       .from('ai_campaign_contacts')
@@ -29,7 +38,7 @@ export async function GET(req, { params }) {
       .eq('campaign_id', id)
       .order('created_at', { ascending: false });
 
-    return NextResponse.json({ campaign, contacts }, { status: 200 });
+    return NextResponse.json({ campaign, contacts: contacts || [] }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
     console.error('Fetch Campaign Detail Error:', error);

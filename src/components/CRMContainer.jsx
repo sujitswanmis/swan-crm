@@ -234,6 +234,43 @@ const normalizeSettingSubTab = (rawToken) => {
   return null;
 };
 
+// Computes safe viewport-clamped anchor geometry for the top-right Bell popover across desktop, zoom & mobile.
+export function computeBellPopoverLayout(rect, viewportWidth, viewportHeight) {
+  const vw = Math.max(320, Math.round(viewportWidth || 1280));
+  const vh = Math.max(360, Math.round(viewportHeight || 800));
+  const rawBottom = rect && Number.isFinite(rect.bottom) ? rect.bottom : 50;
+  const rawRight = rect && Number.isFinite(rect.right) ? rect.right : vw - 16;
+
+  const top = Math.max(48, Math.min(Math.round(rawBottom + 8), vh - 240));
+  const isNarrowMobile = vw <= 640;
+  const maxHeight = Math.max(220, Math.round(vh - top - 10));
+
+  if (isNarrowMobile) {
+    return {
+      isMobile: true,
+      top,
+      left: 8,
+      right: 8,
+      width: null,
+      maxHeight,
+    };
+  }
+
+  const width = Math.min(480, vw - 24);
+  const preferredLeft = Math.round(rawRight - width);
+  const left = Math.max(12, Math.min(preferredLeft, vw - width - 12));
+  const right = Math.max(12, vw - (left + width));
+
+  return {
+    isMobile: false,
+    top,
+    left,
+    right,
+    width,
+    maxHeight,
+  };
+}
+
 // Helper to map DB status to Team Management Stage format
 export const getStageFromStatus = (status) => {
   return getLeadStageKey(status);
@@ -2092,6 +2129,7 @@ export default function CRMContainer({
   const [showThemeMenu, setShowThemeMenu] = useState(false);
   const themeMenuRef = useRef(null);
   const notificationMenuRef = useRef(null);
+  const bellButtonRef = useRef(null);
   const profileMenuRef = useRef(null);
   const avatarInputRef = useRef(null);
   const photoIdentity = `${effectiveTenantId || ''}:${userId || ''}`;
@@ -3467,6 +3505,30 @@ export default function CRMContainer({
     handleLeadsChangeRef.current = handleLeadsChange;
   }, [handleLeadsChange]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [notifPopoverPos, setNotifPopoverPos] = useState({
+    isMobile: false,
+    top: 58,
+    left: 784,
+    right: 16,
+    width: 480,
+    maxHeight: 732,
+  });
+
+  const updateNotifPopoverPosition = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const rect = bellButtonRef.current?.getBoundingClientRect?.() || null;
+    const next = computeBellPopoverLayout(rect, window.innerWidth, window.innerHeight);
+    setNotifPopoverPos(prev => (
+      prev.isMobile === next.isMobile &&
+      prev.top === next.top &&
+      prev.left === next.left &&
+      prev.right === next.right &&
+      prev.width === next.width &&
+      prev.maxHeight === next.maxHeight
+        ? prev
+        : next
+    ));
+  }, []);
   const [notifFilter, setNotifFilter] = useState('all'); // 'all' | 'yesterday' | 'today' | 'tomorrow' | 'overdue' | 'upcoming'
   const [notifSearch, setNotifSearch] = useState('');
   const [collapsedDates, setCollapsedDates] = useState(new Set());
@@ -3494,6 +3556,31 @@ export default function CRMContainer({
   const [browserPermission, setBrowserPermission] = useState('default');
   const [activeSearchQuery, setActiveSearchQuery] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!showNotifications || typeof window === 'undefined') return;
+    const rafId = window.requestAnimationFrame(() => updateNotifPopoverPosition());
+    const handleViewportSync = (e) => {
+      if (e?.type === 'scroll' && typeof Node !== 'undefined' && e.target instanceof Node && notificationMenuRef.current?.contains(e.target)) {
+        return;
+      }
+      updateNotifPopoverPosition();
+    };
+    const handleEscapeKey = (e) => {
+      if (e.key === 'Escape' && !showNotificationPreferencesModal) {
+        setShowNotifications(false);
+      }
+    };
+    window.addEventListener('resize', handleViewportSync);
+    window.addEventListener('scroll', handleViewportSync, true);
+    document.addEventListener('keydown', handleEscapeKey);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', handleViewportSync);
+      window.removeEventListener('scroll', handleViewportSync, true);
+      document.removeEventListener('keydown', handleEscapeKey);
+    };
+  }, [showNotifications, showNotificationPreferencesModal, updateNotifPopoverPosition]);
   const [lastScreenCapture, setLastScreenCapture] = useState(null);
   const screenCaptureRequestRef = useRef(0);
   const [leadsFilterStage, setLeadsFilterStage] = useState(() => {
@@ -8983,7 +9070,7 @@ export default function CRMContainer({
         <header
           className="top-header spc-header"
           data-task-planner-active={activeTab === 'task_planner' ? true : undefined}
-          style={{ position: 'sticky', top: 0, zIndex: 40, flexShrink: 0 }}>
+          style={{ position: 'sticky', top: 0, zIndex: (showNotifications && !showNotificationPreferencesModal) ? 9500 : 40, flexShrink: 0 }}>
           {isSyncing && (
             <div 
               className="sync-progress-bar" 
@@ -9229,8 +9316,14 @@ export default function CRMContainer({
                 const totalAlertCount = (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0);
                 return (
                   <button
+                    ref={bellButtonRef}
                     type="button"
-                    onClick={() => setShowNotifications(!showNotifications)}
+                    onClick={() => {
+                      if (!showNotifications) {
+                        updateNotifPopoverPosition();
+                      }
+                      setShowNotifications(prev => !prev);
+                    }}
                     className="header-icon-btn"
                     data-open={showNotifications ? 'true' : undefined}
                     style={{
@@ -9282,33 +9375,36 @@ export default function CRMContainer({
               })()}
 
               {showNotifications && (
-                <div style={{
-                  position: 'fixed',
-                  top: '58px',
-                  bottom: '10px',
-                  right: '8px',
-                  left: '8px',
-                  width: 'auto',
-                  maxWidth: '480px',
-                  margin: '0 auto',
-                  backgroundColor: 'var(--bg-surface)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '16px',
-                  boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,0,0,0.08)',
-                  zIndex: 'var(--z-modal, 10000)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                  animation: 'fadeIn 0.15s ease-out'
-                }}>
+                <div
+                  data-bell-popover="true"
+                  style={{
+                    position: 'fixed',
+                    top: `${notifPopoverPos.top}px`,
+                    left: notifPopoverPos.isMobile ? `${notifPopoverPos.left}px` : 'auto',
+                    right: `${notifPopoverPos.right}px`,
+                    width: notifPopoverPos.isMobile ? 'auto' : `${notifPopoverPos.width}px`,
+                    maxWidth: notifPopoverPos.isMobile ? 'none' : 'calc(100vw - 24px)',
+                    maxHeight: `${notifPopoverPos.maxHeight}px`,
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--border-light)',
+                    borderRadius: '16px',
+                    boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,0,0,0.08)',
+                    zIndex: 'var(--z-modal, 10000)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    animation: 'fadeIn 0.15s ease-out'
+                  }}
+                >
                   {/* Header */}
                   <div style={{
-                    padding: '0.85rem 1.1rem',
+                    padding: '0.8rem 1rem',
                     borderBottom: '1px solid var(--border-light)',
                     backgroundColor: 'var(--bg-primary)',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between'
+                    justifyContent: 'space-between',
+                    flexShrink: 0
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                       <span style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
@@ -9356,7 +9452,8 @@ export default function CRMContainer({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: '0.5rem'
+                      gap: '0.5rem',
+                      flexShrink: 0
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-primary)' }}>
                         <Bell size={14} style={{ color: '#3b82f6', flexShrink: 0 }} />
@@ -9394,12 +9491,13 @@ export default function CRMContainer({
                   {/* Main Category Tabs (All | Checklists | Delegated Tasks | Leads) */}
                   <div style={{
                     display: 'flex',
+                    flexWrap: 'wrap',
                     alignItems: 'center',
-                    padding: '0.45rem 0.75rem',
-                    gap: '0.35rem',
+                    padding: '0.45rem 0.7rem',
+                    gap: '0.3rem',
                     backgroundColor: 'var(--bg-surface)',
                     borderBottom: '1px solid var(--border-light)',
-                    overflowX: 'auto'
+                    flexShrink: 0
                   }}>
                     {[
                       { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) },
@@ -9423,17 +9521,17 @@ export default function CRMContainer({
                           type="button"
                           onClick={() => setNotifMainTab(tab.id)}
                           style={{
-                            padding: '0.35rem 0.65rem',
-                            borderRadius: '8px',
+                            padding: '0.24rem 0.5rem',
+                            borderRadius: '7px',
                             border: isActive ? '1.5px solid var(--accent-color)' : '1px solid var(--border-light)',
                             backgroundColor: isActive ? 'var(--accent-color)' : 'var(--bg-primary)',
                             color: isActive ? '#ffffff' : 'var(--text-primary)',
-                            fontSize: '0.74rem',
+                            fontSize: '0.71rem',
                             fontWeight: 600,
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '0.35rem',
+                            gap: '0.3rem',
                             whiteSpace: 'nowrap',
                             transition: 'all 0.15s'
                           }}
@@ -12064,7 +12162,15 @@ export default function CRMContainer({
                 isVisited={isTabPermitted('aicallcenter', moduleAccess, userRole) && visitedTabs.has('aicallcenter')}
               >
                 <ErrorBoundary>
-                  <AiCallCenterModule moduleAccess={moduleAccess} userRole={userRole} />
+                  <AiCallCenterModule
+                    moduleAccess={moduleAccess}
+                    userRole={userRole}
+                    tenantId={effectiveTenantId}
+                    userCompany={userCompany}
+                    userId={userId}
+                    isMasterAdmin={isMasterAdmin}
+                    onNavigateTab={handleTabChange}
+                  />
                 </ErrorBoundary>
               </KeepAliveTab>
 

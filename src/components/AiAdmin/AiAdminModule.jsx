@@ -2,10 +2,10 @@ import MobileTableView from '@/components/common/MobileTableView';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
-import { Bot, Save, Users, Zap, AlertTriangle, CheckCircle2, Edit2, X, FileText, Trash2, Loader2, ChevronDown, Search, Plus, Sparkles, Check, Key, Eye, EyeOff, ShieldCheck, RefreshCw, BarChart3, Shield, Building2 } from 'lucide-react';
+import { Bot, Save, Users, Zap, AlertTriangle, CheckCircle2, Edit2, X, FileText, Trash2, Loader2, ChevronDown, Search, Plus, Sparkles, Check, Key, Eye, EyeOff, ShieldCheck, RefreshCw, BarChart3, Shield, Building2, Mic, Volume2, Globe } from 'lucide-react';
 import { PremiumProgressLoader } from '../PremiumProgressLoader';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
-import { getTenantAiConfig, saveTenantAiConfig, testAiProviderKey } from '@/app/actions/aiConfig';
+import { getTenantAiConfig, saveTenantAiConfig, testAiProviderKey, testVoiceProviderConfig, listPlivoKoyalVoices } from '@/app/actions/aiConfig';
 import { getAiBillingSummary } from '@/app/actions/aiBilling';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
 
@@ -94,9 +94,30 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
     active_provider: 'openai',
     openai: { api_key: '', default_model: 'gpt-4o-mini', is_configured: false, masked_key: '' },
     gemini: { api_key: '', default_model: 'gemini-2.0-flash', is_configured: false, masked_key: '' },
-    claude: { api_key: '', default_model: 'claude-3-5-sonnet', is_configured: false, masked_key: '' }
+    claude: { api_key: '', default_model: 'claude-3-5-sonnet', is_configured: false, masked_key: '' },
+    voice_config: {
+      stt_provider: 'plivo_speech',
+      stt_api_key: '',
+      stt_language: 'hi-IN',
+      tts_provider: 'plivo_koyal',
+      tts_api_key: '',
+      tts_voice_id: 'koyal-default',
+      tts_model_id: 'koyal-v1',
+      tts_language: 'hi-IN',
+      tts_pace: 1.0,
+      tts_volume: 1.0,
+      default_voice_llm_provider: 'openai',
+      default_voice_llm_model: 'gpt-4o-mini',
+      default_voice_mode: 'xml_turn',
+      india_region_strict: false,
+      india_llm_endpoint: ''
+    }
   });
-  const [showKeys, setShowKeys] = useState({ openai: false, gemini: false, claude: false });
+  const [voiceCatalog, setVoiceCatalog] = useState({ sttProviders: [], ttsProviders: [], modelCapabilities: [], indiaRegionReport: null });
+  const [koyalVoices, setKoyalVoices] = useState([]);
+  const [syncingKoyal, setSyncingKoyal] = useState(false);
+  const [voiceTestStatus, setVoiceTestStatus] = useState({});
+  const [showKeys, setShowKeys] = useState({ openai: false, gemini: false, claude: false, stt: false, tts: false });
   const [testingProvider, setTestingProvider] = useState(null);
   const [testStatus, setTestStatus] = useState({});
   const [savingAiConfig, setSavingAiConfig] = useState(false);
@@ -184,12 +205,19 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
       const res = await getTenantAiConfig(tenantId || userCompany);
       if (res.success && res.config) {
         setAvailableProviderIds(AI_PROVIDERS.filter(provider => res.config[provider.id]?.is_available).map(provider => provider.id));
+        if (res.voiceCatalog) setVoiceCatalog(res.voiceCatalog);
         setAiConfig(prev => ({
           ...prev,
           ...res.config,
           openai: { ...prev.openai, ...res.config.openai, api_key: res.config.openai.masked_key || '' },
           gemini: { ...prev.gemini, ...res.config.gemini, api_key: res.config.gemini.masked_key || '' },
-          claude: { ...prev.claude, ...res.config.claude, api_key: res.config.claude.masked_key || '' }
+          claude: { ...prev.claude, ...res.config.claude, api_key: res.config.claude.masked_key || '' },
+          voice_config: {
+            ...prev.voice_config,
+            ...(res.config.voice_config || {}),
+            stt_api_key: res.config.voice_config?.masked_stt_key || '',
+            tts_api_key: res.config.voice_config?.masked_tts_key || ''
+          }
         }));
       } else {
         setConfigLoadError(res.error || 'Could not load workspace AI settings.');
@@ -1147,6 +1175,216 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
               </div>
               )}
 
+            </div>
+
+            {/* Real-Time Voice AI Providers (STT, TTS, Plivo Koyal & India-Region Compliance) */}
+            <div style={{ marginTop: '1.5rem', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <Mic size={17} color="#2563eb" /> Real-Time Voice AI Setup (STT, TTS, Plivo Koyal &amp; India Region)
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                    Shared voice provider settings reused by AI Voice Call Center agents without duplicating credentials.
+                  </div>
+                </div>
+                {voiceCatalog?.indiaRegionReport && (
+                  <span style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    padding: '0.25rem 0.65rem',
+                    borderRadius: '999px',
+                    background: voiceCatalog.indiaRegionReport.compliant ? '#ecfdf5' : '#fffbeb',
+                    color: voiceCatalog.indiaRegionReport.compliant ? '#047857' : '#b45309',
+                    border: `1px solid ${voiceCatalog.indiaRegionReport.compliant ? '#a7f3d0' : '#fde68a'}`
+                  }}>
+                    {voiceCatalog.indiaRegionReport.compliant ? 'India-Region Ready' : 'Global LLM Warning (See India Checks)'}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1rem' }}>
+                {/* Streaming STT */}
+                <div style={{ padding: '0.9rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Mic size={15} color="#0284c7" /> Streaming Speech-to-Text (STT)
+                  </div>
+                  <select
+                    value={aiConfig.voice_config?.stt_provider || 'plivo_speech'}
+                    onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, stt_provider: e.target.value } }))}
+                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                  >
+                    {(voiceCatalog.sttProviders || []).map(p => (
+                      <option key={p.id} value={p.id}>{p.label} {p.indiaRegion ? '(India)' : '(Global)'}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={aiConfig.voice_config?.stt_language || 'hi-IN'}
+                    onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, stt_language: e.target.value } }))}
+                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                  >
+                    <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
+                    <option value="en-IN">English India (en-IN)</option>
+                    <option value="pa-IN">Punjabi (pa-IN)</option>
+                  </select>
+                  {aiConfig.voice_config?.stt_provider !== 'plivo_speech' && (
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showKeys.stt ? 'text' : 'password'}
+                        placeholder="STT API Key (Sarvam / Deepgram / Google)..."
+                        value={aiConfig.voice_config?.stt_api_key || ''}
+                        onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, stt_api_key: e.target.value } }))}
+                        style={{ width: '100%', padding: '0.42rem 2rem 0.42rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                      />
+                      <button type="button" onClick={() => setShowKeys(p => ({ ...p, stt: !p.stt }))} style={{ position: 'absolute', right: '0.45rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                        {showKeys.stt ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const r = await testVoiceProviderConfig('stt', aiConfig.voice_config?.stt_provider || 'plivo_speech', aiConfig.voice_config?.stt_api_key, tenantId || userCompany);
+                      setVoiceTestStatus(prev => ({ ...prev, stt: r }));
+                    }}
+                    style={{ padding: '0.38rem 0.6rem', borderRadius: '6px', border: '1px solid #0284c7', background: 'rgba(2,132,199,0.08)', color: '#0369a1', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Test STT Provider
+                  </button>
+                  {voiceTestStatus.stt && (
+                    <div style={{ fontSize: '0.73rem', color: voiceTestStatus.stt.success ? '#047857' : '#b91c1c' }}>
+                      {voiceTestStatus.stt.message || voiceTestStatus.stt.error}
+                    </div>
+                  )}
+                </div>
+
+                {/* TTS & Plivo Koyal */}
+                <div style={{ padding: '0.9rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Volume2 size={15} color="#7c3aed" /> Text-to-Speech &amp; Plivo Koyal TTS
+                  </div>
+                  <select
+                    value={aiConfig.voice_config?.tts_provider || 'plivo_koyal'}
+                    onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, tts_provider: e.target.value } }))}
+                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                  >
+                    {(voiceCatalog.ttsProviders || []).map(p => (
+                      <option key={p.id} value={p.id}>{p.label}</option>
+                    ))}
+                  </select>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <select
+                      value={aiConfig.voice_config?.tts_voice_id || 'koyal-default'}
+                      onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, tts_voice_id: e.target.value } }))}
+                      style={{ flex: 1, padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                    >
+                      {(koyalVoices.length > 0
+                        ? koyalVoices.map(v => ({ id: v.voice_id, label: `${v.name} (${v.language})` }))
+                        : ((voiceCatalog.ttsProviders || []).find(p => p.id === (aiConfig.voice_config?.tts_provider || 'plivo_koyal'))?.voices || ['koyal-default']).map(v => ({ id: v, label: v }))
+                      ).map(v => (
+                        <option key={v.id} value={v.id}>{v.label}</option>
+                      ))}
+                    </select>
+                    {aiConfig.voice_config?.tts_provider === 'plivo_koyal' && (
+                      <button
+                        type="button"
+                        disabled={syncingKoyal}
+                        onClick={async () => {
+                          setSyncingKoyal(true);
+                          const r = await listPlivoKoyalVoices(tenantId || userCompany);
+                          if (r.success && Array.isArray(r.voices)) setKoyalVoices(r.voices);
+                          setSyncingKoyal(false);
+                        }}
+                        style={{ padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        {syncingKoyal ? '...' : 'Sync Koyal'}
+                      </button>
+                    )}
+                  </div>
+                  {!['plivo_koyal', 'plivo_polly'].includes(aiConfig.voice_config?.tts_provider) && (
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showKeys.tts ? 'text' : 'password'}
+                        placeholder="TTS API Key (Sarvam / ElevenLabs)..."
+                        value={aiConfig.voice_config?.tts_api_key || ''}
+                        onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, tts_api_key: e.target.value } }))}
+                        style={{ width: '100%', padding: '0.42rem 2rem 0.42rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                      />
+                      <button type="button" onClick={() => setShowKeys(p => ({ ...p, tts: !p.tts }))} style={{ position: 'absolute', right: '0.45rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                        {showKeys.tts ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const r = await testVoiceProviderConfig('tts', aiConfig.voice_config?.tts_provider || 'plivo_koyal', aiConfig.voice_config?.tts_api_key, tenantId || userCompany);
+                      setVoiceTestStatus(prev => ({ ...prev, tts: r }));
+                    }}
+                    style={{ padding: '0.38rem 0.6rem', borderRadius: '6px', border: '1px solid #7c3aed', background: 'rgba(124,58,237,0.08)', color: '#6d28d9', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Test TTS / Plivo Koyal
+                  </button>
+                  {voiceTestStatus.tts && (
+                    <div style={{ fontSize: '0.73rem', color: voiceTestStatus.tts.success ? '#047857' : '#b91c1c' }}>
+                      {voiceTestStatus.tts.message || voiceTestStatus.tts.error}
+                    </div>
+                  )}
+                </div>
+
+                {/* Streaming Model & India-Region Check */}
+                <div style={{ padding: '0.9rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Globe size={15} color="#059669" /> Voice Model &amp; India-Region Validation
+                  </div>
+                  <select
+                    value={aiConfig.voice_config?.default_voice_llm_model || 'gpt-4o-mini'}
+                    onChange={(e) => {
+                      const selected = e.target.value;
+                      const cap = (voiceCatalog.modelCapabilities || []).find(m => m.id === selected);
+                      setAiConfig(prev => ({
+                        ...prev,
+                        voice_config: {
+                          ...prev.voice_config,
+                          default_voice_llm_model: selected,
+                          default_voice_llm_provider: cap?.provider || prev.voice_config?.default_voice_llm_provider || 'openai'
+                        }
+                      }));
+                    }}
+                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                  >
+                    {(voiceCatalog.modelCapabilities || []).map(m => (
+                      <option key={m.id} value={m.id}>
+                        {m.id} — {m.voiceReady ? `Voice Ready (${m.latencyTier})` : 'High Latency (Not Voice Ready)'}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={aiConfig.voice_config?.default_voice_mode || 'xml_turn'}
+                    onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, default_voice_mode: e.target.value } }))}
+                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                  >
+                    <option value="xml_turn">Plivo XML Turn Mode (&lt;GetInput&gt; + &lt;Speak&gt;)</option>
+                    <option value="stream_ws">Vercel Native WebSocket Stream (&lt;Stream&gt; bom1)</option>
+                    <option value="plivo_agent">External Plivo AI Agent Flow</option>
+                  </select>
+                  <input
+                    type="url"
+                    placeholder="Optional India LLM Endpoint (Vertex asia-south1 / Azure India)"
+                    value={aiConfig.voice_config?.india_llm_endpoint || ''}
+                    onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, india_llm_endpoint: e.target.value } }))}
+                    style={{ width: '100%', padding: '0.42rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  />
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(aiConfig.voice_config?.india_region_strict)}
+                      onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, india_region_strict: e.target.checked } }))}
+                    />
+                    <span>Flag non-India LLM/STT/TTS routes in Diagnostics</span>
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
         )}

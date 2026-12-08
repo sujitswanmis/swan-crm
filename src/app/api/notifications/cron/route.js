@@ -435,7 +435,8 @@ async function runNotificationCronSweep() {
       if (holidayInfo && !includeHolidays) continue;
 
       const freq = String(tmpl.frequency || 'DAILY').toUpperCase();
-      const bufferMins = parseInt(tmpl.buffer_minutes || scheduleMeta.buffer_minutes || 20, 10) || 20;
+      const bufferMins = Math.max(1, Math.min(1440, parseInt(tmpl.buffer_minutes || scheduleMeta.buffer_minutes || 20, 10) || 20));
+      const windowMode = String(tmpl.window_mode || scheduleMeta.window_mode || 'AFTER_START').trim().toUpperCase() === 'BEFORE_CUTOFF' ? 'BEFORE_CUTOFF' : 'AFTER_START';
       const allowDelayed = Boolean(tmpl.allow_delayed_submission ?? scheduleMeta.allow_delayed_submission ?? false);
       const dayOfMonth = parseInt(tmpl.day_of_month || scheduleMeta.day_of_month || 1, 10) || 1;
       const monthOfYear = parseInt(tmpl.month_of_year || scheduleMeta.month_of_year || 12, 10) || 12;
@@ -478,6 +479,7 @@ async function runNotificationCronSweep() {
           periodKey: slot.periodKey,
           dueTime: slot.dueTime,
           bufferMinutes: bufferMins,
+          windowMode,
           dayOfMonth,
           monthOfYear,
           quarterMonth,

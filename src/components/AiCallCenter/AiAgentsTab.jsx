@@ -1,0 +1,776 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Bot,
+  Plus,
+  BookOpen,
+  Cpu,
+  ShieldCheck,
+  ShieldAlert,
+  Search,
+  Edit3,
+  CheckCircle2,
+  AlertTriangle,
+  ExternalLink,
+  Loader2,
+  Save,
+  ArrowLeft,
+  Sparkles,
+} from 'lucide-react';
+import { getTenantProducts } from '@/app/actions/tenantProducts';
+
+const KNOWLEDGE_MODE_OPTIONS = [
+  { id: 'all_approved_public', label: 'All Approved Public Knowledge', desc: 'Retrieves any active, indexed, external-voice-approved public document for this organization/branch.' },
+  { id: 'selected_categories', label: 'Selected Knowledge Categories', desc: 'Restricts agent retrieval to specific knowledge categories (e.g., products, warranty, support).' },
+  { id: 'selected_documents', label: 'Selected Knowledge Documents', desc: 'Restricts agent retrieval to explicitly checked approved documents.' },
+  { id: 'product_specific', label: 'Product-Specific Knowledge', desc: 'Retrieves only documents linked to the selected catalog products.' },
+  { id: 'agent_specific', label: 'Agent-Specific Approved Knowledge', desc: 'Only documents explicitly granted in ai_agent_knowledge_links for this agent.' },
+  { id: 'none', label: 'No Knowledge Base (Script / Prompt Only)', desc: 'Disables RAG retrieval; replies strictly using prompt rules and human escalation.' },
+];
+
+const DEFAULT_AGENT_FORM = {
+  name: '',
+  description: '',
+  direction: 'both',
+  branch_code: 'all',
+  status: 'active',
+  language: 'Hindi',
+  voice_mode: 'xml_turn',
+  llm_provider: 'openai',
+  llm_model: 'gpt-4o-mini',
+  stt_provider: 'plivo_speech',
+  tts_provider: 'plivo_koyal',
+  voice_id: 'koyal-default',
+  knowledge_mode: 'all_approved_public',
+  selected_categories: [],
+  selected_document_ids: [],
+  selected_product_ids: [],
+  agent_approved_document_ids: [],
+  greeting_message: 'Namaste! Main SPC AI Assistant bol rahi hoon. Aapko kis product ya jaankari mein madad chahiye?',
+  system_prompt: 'You are a polite, concise Indian customer support and sales voice assistant.',
+  escalation_mode: 'telecalling_desk',
+  escalation_number: '',
+  india_only_enforced: false,
+  max_call_seconds: 740,
+};
+
+export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
+  const [agents, setAgents] = useState([]);
+  const [docs, setDocs] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [voiceMeta, setVoiceMeta] = useState({ sttProviders: [], ttsProviders: [], voiceCapabilities: [] });
+  const [migrationPending, setMigrationPending] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const [editingId, setEditingId] = useState(null); // null = list view, 'new' = create, uuid = edit
+  const [form, setForm] = useState(DEFAULT_AGENT_FORM);
+  const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState(null);
+
+  // Knowledge Preview & Retrieval Tester
+  const [selectedAgentDetail, setSelectedAgentDetail] = useState(null);
+  const [testQuery, setTestQuery] = useState('');
+  const [testingRag, setTestingRag] = useState(false);
+  const [ragResult, setRagResult] = useState(null);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qParam = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
+      const [agRes, kbRes, modRes, prodRes] = await Promise.all([
+        fetch(`/api/ai/agents${qParam}`).then((r) => r.json()).catch(() => ({})),
+        fetch(`/api/ai/knowledge${qParam}`).then((r) => r.json()).catch(() => ({})),
+        fetch('/api/ai/models?includeVoice=true').then((r) => r.json()).catch(() => ({})),
+        getTenantProducts(tenantId || userCompany || 'Default', 'ALL').catch(() => ({ products: [] })),
+      ]);
+
+      setAgents(agRes.agents || []);
+      setMigrationPending(Boolean(agRes.migrationPending));
+      setDocs(kbRes.documents || []);
+      setVoiceMeta({
+        sttProviders: modRes.sttProviders || [],
+        ttsProviders: modRes.ttsProviders || [],
+        voiceCapabilities: modRes.voiceCapabilities || [],
+      });
+      setProducts(prodRes?.products || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [tenantId, userCompany]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const voiceEligibleDocs = docs.filter(
+    (d) => d.visibility === 'public' && d.externalVoiceApproved === true && d.isActive !== false
+  );
+  const internalOrUnapprovedDocs = docs.filter(
+    (d) => !(d.visibility === 'public' && d.externalVoiceApproved === true && d.isActive !== false)
+  );
+  const uniqueCategories = [...new Set(docs.map((d) => String(d.category || 'general').toLowerCase()))].sort();
+
+  const openCreate = () => {
+    setForm({ ...DEFAULT_AGENT_FORM });
+    setEditingId('new');
+    setStatusMsg(null);
+  };
+
+  const openEdit = (agent) => {
+    setForm({
+      ...DEFAULT_AGENT_FORM,
+      ...agent,
+      selected_categories: Array.isArray(agent.selected_categories) ? agent.selected_categories : [],
+      selected_document_ids: Array.isArray(agent.selected_document_ids) ? agent.selected_document_ids : [],
+      selected_product_ids: Array.isArray(agent.selected_product_ids) ? agent.selected_product_ids : [],
+      agent_approved_document_ids: Array.isArray(agent.agent_approved_document_ids) ? agent.agent_approved_document_ids : [],
+    });
+    setEditingId(agent.id);
+    setStatusMsg(null);
+  };
+
+  const toggleArrayValue = (field, value) => {
+    setForm((prev) => {
+      const curr = Array.isArray(prev[field]) ? prev[field] : [];
+      const exists = curr.includes(value);
+      return { ...prev, [field]: exists ? curr.filter((v) => v !== value) : [...curr, value] };
+    });
+  };
+
+  const handleSaveAgent = async () => {
+    if (!form.name.trim()) {
+      setStatusMsg({ type: 'error', text: 'Agent name is required.' });
+      return;
+    }
+    setSaving(true);
+    setStatusMsg(null);
+    try {
+      const isNew = editingId === 'new';
+      const url = isNew ? '/api/ai/agents' : `/api/ai/agents/${editingId}`;
+      const method = isNew ? 'POST' : 'PATCH';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, tenantId }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to save AI Agent');
+      setEditingId(null);
+      await loadAll();
+    } catch (err) {
+      setStatusMsg({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const runRetrievalTest = async (agentId) => {
+    if (!testQuery.trim()) return;
+    setTestingRag(true);
+    setRagResult(null);
+    try {
+      const res = await fetch(`/api/ai/agents/${agentId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'test_retrieval', query: testQuery }),
+      });
+      const json = await res.json();
+      setRagResult(json);
+    } catch (err) {
+      setRagResult({ error: err.message });
+    } finally {
+      setTestingRag(false);
+    }
+  };
+
+  const selectedTtsProviderObj = voiceMeta.ttsProviders.find((p) => p.id === form.tts_provider);
+
+  if (loading) {
+    return (
+      <div className="p-10 text-center text-muted">
+        <Loader2 className="animate-spin inline-block mr-2" size={18} /> Loading AI Agents &amp; Shared Knowledge Status...
+      </div>
+    );
+  }
+
+  if (editingId) {
+    return (
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border max-w-[960px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <button
+            type="button"
+            onClick={() => setEditingId(null)}
+            style={{ color: 'var(--spc-view-muted)' }}
+            className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-sm font-semibold hover:opacity-80"
+          >
+            <ArrowLeft size={16} /> Back to AI Agents
+          </button>
+          <div className="flex flex-wrap gap-2">
+            {onNavigateTab && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('aiknowledgebase')}
+                  style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+                >
+                  <BookOpen size={14} /> Manage Knowledge Base <ExternalLink size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('aiadmin')}
+                  style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+                >
+                  <Cpu size={14} /> Manage AI Models <ExternalLink size={12} />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <h3 style={{ color: 'var(--spc-view-text)' }} className="text-lg font-bold m-0 mb-4">
+          {editingId === 'new' ? 'Create AI Voice Agent' : `Edit AI Voice Agent: ${form.name}`}
+        </h3>
+
+        {statusMsg && (
+          <div
+            style={{
+              background: statusMsg.type === 'error' ? 'var(--spc-view-danger-bg)' : 'var(--spc-view-success-bg)',
+              color: 'var(--spc-view-text)',
+            }}
+            className="p-3 rounded-lg text-sm mb-4 font-medium"
+          >
+            {statusMsg.text}
+          </div>
+        )}
+
+        {/* Core Identity & Voice Pipeline */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Agent Name *</label>
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g., Swan Product Sales Hindi Agent"
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Direction</label>
+            <select
+              value={form.direction}
+              onChange={(e) => setForm({ ...form, direction: e.target.value })}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+            >
+              <option value="both">Both Incoming &amp; Outgoing</option>
+              <option value="inbound">Incoming Calls Only</option>
+              <option value="outbound">Outgoing Campaigns Only</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Voice Transport Mode</label>
+            <select
+              value={form.voice_mode}
+              onChange={(e) => setForm({ ...form, voice_mode: e.target.value })}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+            >
+              <option value="xml_turn">Native Plivo XML + RAG Turn Loop (Ultra Reliable)</option>
+              <option value="stream_ws">Vercel Native WebSocket Bidirectional Stream (bom1)</option>
+              <option value="plivo_agent">Legacy External Plivo Agent Flow</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Primary Language</label>
+            <select
+              value={form.language}
+              onChange={(e) => setForm({ ...form, language: e.target.value })}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+            >
+              <option value="Hindi">Hindi (hi-IN)</option>
+              <option value="English">English-India (en-IN)</option>
+              <option value="Hinglish">Hinglish (Hindi + English)</option>
+              <option value="Punjabi">Punjabi (pa-IN)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Model / STT / TTS reusing AI Admin */}
+        <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-4 rounded-xl border mb-5">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm font-bold flex items-center gap-1.5">
+              <Cpu size={16} /> Model, STT &amp; Plivo Koyal TTS (Powered by AI Admin)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">LLM Provider</label>
+              <select
+                value={form.llm_provider}
+                onChange={(e) => setForm({ ...form, llm_provider: e.target.value })}
+                style={{ borderColor: 'var(--spc-view-border)' }}
+                className="w-full p-2 rounded-lg border bg-surface text-xs"
+              >
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="claude">Anthropic Claude</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Voice-Optimized Model</label>
+              <select
+                value={form.llm_model}
+                onChange={(e) => setForm({ ...form, llm_model: e.target.value })}
+                style={{ borderColor: 'var(--spc-view-border)' }}
+                className="w-full p-2 rounded-lg border bg-surface text-xs"
+              >
+                {(voiceMeta.voiceCapabilities.length > 0
+                  ? voiceMeta.voiceCapabilities.filter((m) => m.provider === form.llm_provider)
+                  : [{ id: 'gpt-4o-mini', voiceReady: true }, { id: 'gemini-2.0-flash', voiceReady: true }, { id: 'claude-3-5-haiku', voiceReady: true }]
+                ).map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.id} {m.voiceReady ? '' : '(Slow/Non-streaming)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Streaming STT</label>
+              <select
+                value={form.stt_provider}
+                onChange={(e) => setForm({ ...form, stt_provider: e.target.value })}
+                style={{ borderColor: 'var(--spc-view-border)' }}
+                className="w-full p-2 rounded-lg border bg-surface text-xs"
+              >
+                {(voiceMeta.sttProviders.length > 0
+                  ? voiceMeta.sttProviders
+                  : [{ id: 'plivo_speech', label: 'Plivo Built-in Speech' }, { id: 'sarvam', label: 'Sarvam AI (India)' }, { id: 'deepgram', label: 'Deepgram Nova-2' }]
+                ).map((s) => (
+                  <option key={s.id} value={s.id}>{s.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Voice Output TTS</label>
+              <select
+                value={form.tts_provider}
+                onChange={(e) => {
+                  const prov = e.target.value;
+                  const meta = voiceMeta.ttsProviders.find((p) => p.id === prov);
+                  setForm({ ...form, tts_provider: prov, voice_id: meta?.voices?.[0] || form.voice_id });
+                }}
+                style={{ borderColor: 'var(--spc-view-border)' }}
+                className="w-full p-2 rounded-lg border bg-surface text-xs"
+              >
+                {(voiceMeta.ttsProviders.length > 0
+                  ? voiceMeta.ttsProviders
+                  : [{ id: 'plivo_koyal', label: 'Plivo Koyal TTS (koyal-v1)' }, { id: 'plivo_polly', label: 'Plivo Polly' }, { id: 'sarvam', label: 'Sarvam Bulbul' }]
+                ).map((t) => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Voice ID ({form.tts_provider})</label>
+              <select
+                value={form.voice_id}
+                onChange={(e) => setForm({ ...form, voice_id: e.target.value })}
+                style={{ borderColor: 'var(--spc-view-border)' }}
+                className="w-full p-2 rounded-lg border bg-surface text-xs"
+              >
+                {(selectedTtsProviderObj?.voices || ['koyal-default', 'koyal-hindi-female', 'koyal-hindi-male', 'Polly.Aditi']).map((v) => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Escalation Target</label>
+              <input
+                value={form.escalation_number || ''}
+                onChange={(e) => setForm({ ...form, escalation_number: e.target.value })}
+                placeholder="+91... (Telecalling Desk fallback)"
+                style={{ borderColor: 'var(--spc-view-border)' }}
+                className="w-full p-2 rounded-lg border bg-surface text-xs"
+              />
+            </div>
+            <div className="flex items-end pb-1">
+              <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!!form.india_only_enforced}
+                  onChange={(e) => setForm({ ...form, india_only_enforced: e.target.checked })}
+                />
+                Enforce India-Region Processing
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* Shared RAG Knowledge Source Selection */}
+        <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-4 rounded-xl border mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h4 className="text-sm font-bold m-0 flex items-center gap-1.5">
+                <BookOpen size={16} /> Knowledge Base Source Rules (Single Source of Truth: /aiknowledgebase)
+              </h4>
+              <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-1">
+                Only active, indexed, public, explicitly External-Voice-Approved documents ({voiceEligibleDocs.length} of {docs.length} docs) can ever be spoken to external callers.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-4">
+            {KNOWLEDGE_MODE_OPTIONS.map((opt) => (
+              <label
+                key={opt.id}
+                style={{
+                  borderColor: form.knowledge_mode === opt.id ? 'var(--spc-view-action)' : 'var(--spc-view-border)',
+                  background: form.knowledge_mode === opt.id ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
+                }}
+                className="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+              >
+                <input
+                  type="radio"
+                  name="knowledge_mode"
+                  checked={form.knowledge_mode === opt.id}
+                  onChange={() => setForm({ ...form, knowledge_mode: opt.id })}
+                  className="mt-0.5"
+                />
+                <div>
+                  <div className="text-xs font-bold">{opt.label}</div>
+                  <div style={{ color: 'var(--spc-view-muted)' }} className="text-[11px] mt-0.5">{opt.desc}</div>
+                </div>
+              </label>
+            ))}
+          </div>
+
+          {form.knowledge_mode === 'selected_categories' && (
+            <div className="mb-3">
+              <label className="block text-xs font-semibold mb-1.5">Allowed Categories</label>
+              <div className="flex flex-wrap gap-2">
+                {uniqueCategories.map((cat) => (
+                  <label key={cat} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs bg-surface cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.selected_categories.includes(cat)}
+                      onChange={() => toggleArrayValue('selected_categories', cat)}
+                    />
+                    <span className="capitalize">{cat}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(form.knowledge_mode === 'selected_documents' || form.knowledge_mode === 'agent_specific') && (
+            <div className="mb-3">
+              <label className="block text-xs font-semibold mb-1.5">
+                {form.knowledge_mode === 'agent_specific'
+                  ? 'Grant Agent-Specific Approved Knowledge Documents'
+                  : 'Select Voice-Approved Documents'}
+              </label>
+              <div className="max-h-52 overflow-y-auto border rounded-lg p-2 bg-surface flex flex-col gap-1.5">
+                {voiceEligibleDocs.length === 0 ? (
+                  <div className="text-xs text-muted p-2">
+                    No documents currently have Public + External Voice Approval enabled in Knowledge Base (/aiknowledgebase).
+                  </div>
+                ) : (
+                  voiceEligibleDocs.map((d) => {
+                    const targetField = form.knowledge_mode === 'agent_specific' ? 'agent_approved_document_ids' : 'selected_document_ids';
+                    const checked = (form[targetField] || []).includes(d.id);
+                    return (
+                      <label key={d.id} className="flex items-center justify-between gap-2 text-xs p-1.5 rounded hover:bg-canvas cursor-pointer">
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input type="checkbox" checked={checked} onChange={() => toggleArrayValue(targetField, d.id)} />
+                          <span className="font-medium truncate">{d.title}</span>
+                        </span>
+                        <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">
+                          {d.category} • {d.indexingStatus || 'indexed'}
+                        </span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {form.knowledge_mode === 'product_specific' && (
+            <div className="mb-3">
+              <label className="block text-xs font-semibold mb-1.5">Link Tenant Catalog Products</label>
+              <div className="max-h-44 overflow-y-auto border rounded-lg p-2 bg-surface flex flex-wrap gap-2">
+                {products.length === 0 ? (
+                  <span className="text-xs text-muted">No catalog products loaded.</span>
+                ) : (
+                  products.map((p) => {
+                    const pid = String(p.id || p.code || p.name);
+                    const checked = form.selected_product_ids.includes(pid);
+                    return (
+                      <label key={pid} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs cursor-pointer">
+                        <input type="checkbox" checked={checked} onChange={() => toggleArrayValue('selected_product_ids', pid)} />
+                        <span>{p.name}</span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Prompts */}
+        <div className="grid grid-cols-1 gap-4 mb-5">
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Opening Spoken Greeting</label>
+            <input
+              value={form.greeting_message}
+              onChange={(e) => setForm({ ...form, greeting_message: e.target.value })}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1.5">Agent System Instructions &amp; Persona</label>
+            <textarea
+              value={form.system_prompt}
+              onChange={(e) => setForm({ ...form, system_prompt: e.target.value })}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="w-full h-28 p-3 rounded-lg border bg-canvas text-ink text-sm"
+            />
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleSaveAgent}
+          disabled={saving}
+          style={{ background: 'var(--spc-view-action)' }}
+          className="inline-flex items-center gap-2 px-5 py-2.5 text-white rounded-lg font-semibold text-sm cursor-pointer disabled:opacity-60"
+        >
+          <Save size={16} /> {saving ? 'Saving Agent...' : 'Save AI Agent'}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Header Banner */}
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h2 style={{ color: 'var(--spc-view-text)' }} className="text-lg font-bold m-0">AI Voice Agents &amp; Knowledge Binding</h2>
+          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs sm:text-sm mt-1 mb-0">
+            Configure voice agents reusing your existing Knowledge Base ({voiceEligibleDocs.length} external-voice-approved / {docs.length} total docs) and AI Models.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {onNavigateTab && (
+            <>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('aiknowledgebase')}
+                style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer hover:opacity-90"
+              >
+                <BookOpen size={15} /> Manage Knowledge Base <ExternalLink size={12} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('aiadmin')}
+                style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer hover:opacity-90"
+              >
+                <Cpu size={15} /> Manage AI Models <ExternalLink size={12} />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={openCreate}
+            style={{ background: 'var(--spc-view-action)' }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer"
+          >
+            <Plus size={15} /> New AI Agent
+          </button>
+        </div>
+      </div>
+
+      {migrationPending && (
+        <div style={{ background: 'var(--spc-view-warning-bg)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border flex items-start gap-3">
+          <AlertTriangle size={18} className="shrink-0 mt-0.5 text-amber-600" />
+          <div className="text-xs">
+            <strong>Database Migration 69 Pending:</strong> Run{' '}
+            <code>migrations/69_shared_rag_permissions_and_ai_voice_center.sql</code> in Supabase SQL Editor to persist custom AI Voice Agents and channel permission columns.
+          </div>
+        </div>
+      )}
+
+      {/* Agent Cards + Knowledge Source Preview */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {agents.map((ag) => (
+          <div key={ag.id} style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }} className="p-2 rounded-lg shrink-0">
+                  <Bot size={20} />
+                </div>
+                <div className="min-w-0">
+                  <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 truncate">{ag.name}</h3>
+                  <div style={{ color: 'var(--spc-view-muted)' }} className="text-xs">
+                    {ag.direction} • {ag.language} • {ag.voice_mode} • {ag.llm_model}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openEdit(ag)}
+                  style={{ borderColor: 'var(--spc-view-border)' }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+                >
+                  <Edit3 size={13} /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAgentDetail(ag);
+                    setRagResult(null);
+                  }}
+                  style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border-none cursor-pointer"
+                >
+                  <Search size={13} /> Test RAG
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                KB Mode: {ag.knowledge_mode}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">
+                TTS: {ag.tts_provider} ({ag.voice_id})
+              </span>
+              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold flex items-center gap-1">
+                <ShieldCheck size={12} /> {ag.authorized_docs_count || 0} Authorized Docs
+              </span>
+            </div>
+
+            {/* Selected Source Preview */}
+            {Array.isArray(ag.authorized_docs_preview) && ag.authorized_docs_preview.length > 0 ? (
+              <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-2.5 rounded-lg border text-xs">
+                <div className="font-semibold mb-1.5 text-[11px] uppercase tracking-wide text-muted">Authorized Knowledge Sources Preview</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {ag.authorized_docs_preview.map((doc) => (
+                    <span key={doc.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface border text-[11px]">
+                      <CheckCircle2 size={11} className="text-emerald-600" />
+                      {doc.title} <span className="text-muted">({doc.indexingStatus || 'indexed'})</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="text-xs text-muted flex items-center gap-1.5">
+                <ShieldAlert size={13} className="text-amber-600" />
+                {ag.knowledge_mode === 'none'
+                  ? 'Knowledge Base disabled for this agent.'
+                  : 'Zero external-voice-approved documents match this agent yet.'}
+              </div>
+            )}
+          </div>
+        ))}
+        {agents.length === 0 && !migrationPending && (
+          <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="col-span-full p-8 rounded-xl border text-center text-muted text-sm">
+            No custom AI Voice Agents created yet. Click <strong>New AI Agent</strong> to bind models, Plivo Koyal voice, and approved Knowledge Base sources.
+          </div>
+        )}
+      </div>
+
+      {/* Inline Knowledge Retrieval Tester */}
+      {selectedAgentDetail && (
+        <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-action)' }} className="p-5 rounded-xl border">
+          <div className="flex justify-between items-center mb-3">
+            <h4 className="m-0 text-sm font-bold flex items-center gap-2">
+              <Sparkles size={16} className="text-indigo-600" /> Knowledge Retrieval Test — {selectedAgentDetail.name}
+            </h4>
+            <button type="button" onClick={() => setSelectedAgentDetail(null)} className="text-xs text-muted bg-transparent border-none cursor-pointer">
+              Close
+            </button>
+          </div>
+          <div className="flex gap-2 mb-3">
+            <input
+              value={testQuery}
+              onChange={(e) => setTestQuery(e.target.value)}
+              placeholder="Ask a customer question (e.g., What is the warranty on Swan Rotavator blades?)"
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="flex-1 p-2.5 rounded-lg border bg-canvas text-sm"
+            />
+            <button
+              type="button"
+              onClick={() => runRetrievalTest(selectedAgentDetail.id)}
+              disabled={testingRag}
+              style={{ background: 'var(--spc-view-action)' }}
+              className="px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {testingRag ? 'Testing...' : 'Test Retrieval'}
+            </button>
+          </div>
+          {ragResult && (
+            <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="p-3 rounded-lg border text-xs">
+              {ragResult.error ? (
+                <div className="text-red-600 font-semibold">{ragResult.error}</div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-3 mb-2 font-semibold">
+                    <span>Chunks Matched: {ragResult.chunks?.length || 0}</span>
+                    <span>Latency: {ragResult.latencyMs || 0} ms</span>
+                    <span>Cache Hit: {ragResult.cacheHit ? 'Yes' : 'No'}</span>
+                    {ragResult.blockedReason && <span className="text-amber-700">Note: {ragResult.blockedReason}</span>}
+                  </div>
+                  {(ragResult.chunks || []).map((c, idx) => (
+                    <div key={idx} className="p-2 rounded border bg-surface mb-2">
+                      <div className="font-bold text-indigo-700 mb-1">
+                        {c.title} (score: {c.score?.toFixed?.(3) ?? c.score})
+                      </div>
+                      <div className="text-ink whitespace-pre-wrap">{c.content}</div>
+                    </div>
+                  ))}
+                  {(ragResult.chunks || []).length === 0 && (
+                    <div className="text-muted">No authorized knowledge chunks matched. Unapproved or internal documents remain strictly blocked.</div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Knowledge Availability Status Summary */}
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
+        <h4 className="text-sm font-bold m-0 mb-2">Shared Knowledge Base Availability for Voice Calls</h4>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+            <div className="font-bold text-base tabular-nums">{voiceEligibleDocs.length}</div>
+            <div>Active, Public &amp; Voice-Approved Docs</div>
+          </div>
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+            <div className="font-bold text-base tabular-nums">{internalOrUnapprovedDocs.length}</div>
+            <div>Protected / Internal Docs (Blocked from External Callers)</div>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900">
+            <div className="font-bold text-base tabular-nums">{docs.filter((d) => (d.indexingStatus || 'indexed') === 'indexed').length}</div>
+            <div>Total Indexed Docs Shared Across Chat &amp; Voice</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

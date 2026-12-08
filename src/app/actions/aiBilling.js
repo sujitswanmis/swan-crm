@@ -209,7 +209,26 @@ export async function getAiBillingSummary(workspace) {
         providers[id] = { status: 'error', message: 'Provider billing report unavailable. Check billing access and try again.' };
       }
     }));
-    return { success: true, providers, periodLabel: window.periodLabel };
+    let voiceUsage = null;
+    try {
+      const { data: vRows, error: vErr } = await db
+        .from('ai_voice_usage_logs')
+        .select('llm_tokens, stt_seconds, tts_chars, plivo_seconds, estimated_cost_usd')
+        .gte('created_at', window.startIso)
+        .limit(2000);
+      if (!vErr && Array.isArray(vRows)) {
+        voiceUsage = vRows.reduce((acc, row) => ({
+          calls: acc.calls + 1,
+          llmTokens: acc.llmTokens + (Number(row.llm_tokens) || 0),
+          sttSeconds: acc.sttSeconds + (Number(row.stt_seconds) || 0),
+          ttsChars: acc.ttsChars + (Number(row.tts_chars) || 0),
+          plivoSeconds: acc.plivoSeconds + (Number(row.plivo_seconds) || 0),
+          estimatedCostUsd: acc.estimatedCostUsd + (Number(row.estimated_cost_usd) || 0),
+        }), { calls: 0, llmTokens: 0, sttSeconds: 0, ttsChars: 0, plivoSeconds: 0, estimatedCostUsd: 0 });
+      }
+    } catch (_) {}
+
+    return { success: true, providers, voiceUsage, periodLabel: window.periodLabel };
   } catch (error) {
     console.error('getAiBillingSummary failed:', error);
     return { success: false, error: 'Billing data unavailable. Try again later.' };

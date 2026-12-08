@@ -6,6 +6,8 @@ import { createClient } from '@/utils/supabase/client';
 import { getSessionSecuritySettings, recordUserActivityHeartbeat, startEmployeeBreak, endEmployeeBreak, getCurrentEmployeeStatus } from '@/app/actions/sessionSettings';
 import { getClientDeviceSignature } from '@/utils/deviceSessionId';
 
+const SESSION_SETTINGS_CACHE_KEY = 'crm_session_security_settings';
+
 const BREAK_TYPES = [
   { id: 'tea', label: 'Tea / Coffee Break', icon: '☕', defaultMins: 15 },
   { id: 'lunch', label: 'Lunch Break', icon: '🍱', defaultMins: 30 },
@@ -64,11 +66,12 @@ function isBreakMatchingRule(breakItemOrType, rule) {
 export default function SessionExpiryTracker({ userEmail = '', userName = '', userRole = '' }) {
   const [settings, setSettings] = useState({
     inactivityTimeoutMinutes: 60,
-    enableAutoLogout: true,
-    showTimerInHeader: true,
+    enableAutoLogout: false,
+    showTimerInHeader: false,
     warningSeconds: 60,
     idleThresholdSeconds: 60
   });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   const [timeLeftSeconds, setTimeLeftSeconds] = useState(60 * 60);
   const [isAway, setIsAway] = useState(false);
@@ -87,6 +90,10 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
   // Refs for tracking without re-triggering intervals
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const settingsLoadedRef = useRef(settingsLoaded);
+  useEffect(() => {
+    settingsLoadedRef.current = settingsLoaded;
+  }, [settingsLoaded]);
 
   const dropdownContainerRef = useRef(null);
   const lastActivityTimestamp = useRef(Date.now());
@@ -112,9 +119,19 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
   // 1. Fetch Admin Session Settings & Current Break Status on mount
   const fetchSettingsAndStatus = useCallback(async () => {
     try {
-      // 1. Instant local restore
+      // 1. Instant local restore (session settings + active break)
       try {
         if (typeof window !== 'undefined') {
+          const cachedSettingsRaw = localStorage.getItem(SESSION_SETTINGS_CACHE_KEY);
+          if (cachedSettingsRaw) {
+            const parsedSettings = JSON.parse(cachedSettingsRaw);
+            if (parsedSettings && typeof parsedSettings === 'object') {
+              setSettings(prev => (JSON.stringify(prev) === JSON.stringify(parsedSettings) ? prev : parsedSettings));
+              const cachedTimeout = (parsedSettings.inactivityTimeoutMinutes || 60) * 60;
+              setTimeLeftSeconds(prev => (prev === cachedTimeout ? prev : cachedTimeout));
+              setSettingsLoaded(true);
+            }
+          }
           const cachedBreak = localStorage.getItem('crm_active_break');
           if (cachedBreak) {
             const parsed = JSON.parse(cachedBreak);
@@ -133,6 +150,12 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
         });
         const fullTimeout = (res.settings.inactivityTimeoutMinutes || 60) * 60;
         setTimeLeftSeconds(prev => (prev === fullTimeout ? prev : fullTimeout));
+        setSettingsLoaded(true);
+        try {
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(SESSION_SETTINGS_CACHE_KEY, JSON.stringify(res.settings));
+          }
+        } catch (e) {}
       }
 
       const statusRes = await getCurrentEmployeeStatus(userEmail);
@@ -269,7 +292,7 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
       // C. Inactivity Timeout Countdown (Session Expiry)
       // Native Mobile APK sessions stay logged in so background field GPS tracking is never interrupted.
       const isNativeMobileApp = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
-      if (settingsRef.current.enableAutoLogout && !isNativeMobileApp) {
+      if (settingsRef.current.enableAutoLogout && settingsLoadedRef.current && !isNativeMobileApp) {
         const remaining = Math.max(0, inactivityMaxSec - timeSinceLastActivitySec);
         setTimeLeftSeconds(prev => (prev === remaining ? prev : remaining));
 
@@ -463,7 +486,7 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
     return `${m}m`;
   };
 
-  if (!settings.showTimerInHeader) return null;
+  if (!settingsLoaded || !settings.showTimerInHeader) return null;
 
   // Determine badge styling based on remaining time & break status
   const isUrgent = timeLeftSeconds <= (settings.warningSeconds || 60);

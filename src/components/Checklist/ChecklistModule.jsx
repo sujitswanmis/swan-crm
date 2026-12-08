@@ -22,8 +22,12 @@ import {
   isDateSunday,
   formatDurationHuman,
   calculateDelayStatus,
-  getISTDateParts
+  getISTDateParts,
+  normalizeBufferMinutes,
+  parseTimeToMinutes,
+  minutesToTimeStr
 } from '@/utils/checklistUtils';
+import { getTenantAttendancePolicy } from '@/app/actions/attendance';
 import {
   getChecklistTemplates,
   saveChecklistTemplate,
@@ -355,6 +359,7 @@ export default function ChecklistModule({
         periodKey: item.currentPeriodKey,
         dueTime: item.slotInfo?.due_time || tmpl.due_time || '18:00',
         bufferMinutes: item.slotInfo?.buffer_minutes || tmpl.buffer_minutes || 20,
+        windowMode: tmpl.window_mode || item.window_mode || tmpl.schedule_config?.window_mode || 'AFTER_START',
         dayOfMonth: tmpl.day_of_month || 1,
         monthOfYear: tmpl.month_of_year || 12,
         quarterMonth: tmpl.quarter_month || 3,
@@ -982,6 +987,38 @@ export default function ChecklistModule({
 
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState(null);
+  const [customBufferInput, setCustomBufferInput] = useState('20');
+  const [tenantShiftPolicy, setTenantShiftPolicy] = useState({
+    start_time: '09:00',
+    end_time: '18:30',
+    shift_name: 'General Shift'
+  });
+
+  const officeShiftBounds = useMemo(() => {
+    const startTime = tenantShiftPolicy?.start_time || '09:00';
+    const endTime = tenantShiftPolicy?.end_time || '18:30';
+    const startMins = parseTimeToMinutes(startTime, 540);
+    const rawEndMins = parseTimeToMinutes(endTime, 1110);
+    const endMins = rawEndMins > startMins ? rawEndMins : 1110;
+    const durationMins = Math.max(60, endMins - startMins);
+    const fmt = (m) => {
+      const h24 = Math.floor(m / 60) % 24;
+      const mm = String(m % 60).padStart(2, '0');
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      const ap = h24 >= 12 ? 'PM' : 'AM';
+      return `${String(h12).padStart(2, '0')}:${mm} ${ap}`;
+    };
+    return {
+      startTime,
+      endTime,
+      startMins,
+      endMins,
+      durationMins,
+      shiftName: tenantShiftPolicy?.shift_name || 'General Shift',
+      displayRange: `${fmt(startMins)} – ${fmt(endMins)}`
+    };
+  }, [tenantShiftPolicy]);
+
   const [templateForm, setTemplateForm] = useState({
     title: '',
     description: '',
@@ -994,6 +1031,9 @@ export default function ChecklistModule({
     assigned_employee_email: '',
     assigned_employee_name: '',
     due_time: '18:00',
+    buffer_minutes: 20,
+    window_mode: 'AFTER_START',
+    enforce_office_hours: true,
     days_of_week: ['Monday'],
     day_of_month: 1,
     quarter_month: 3,
@@ -1043,6 +1083,17 @@ export default function ChecklistModule({
     if (typeof navigator === 'undefined' || navigator.onLine) {
       loadEmployees();
       loadDepartments();
+      getTenantAttendancePolicy(effectiveTenantId, userCompany)
+        .then((res) => {
+          if (res?.success && res.data?.start_time && res.data?.end_time) {
+            setTenantShiftPolicy({
+              start_time: res.data.start_time,
+              end_time: res.data.end_time,
+              shift_name: res.data.shift_name || 'General Shift'
+            });
+          }
+        })
+        .catch(() => {});
     }
   }, [effectiveTenantId, userCompany, userEmail]);
 
@@ -1324,6 +1375,7 @@ export default function ChecklistModule({
       periodKey: executingChecklist.currentPeriodKey,
       dueTime: executingChecklist.slotInfo?.due_time || tmpl.due_time || '18:00',
       bufferMinutes: executingChecklist.slotInfo?.buffer_minutes || tmpl.buffer_minutes || 20,
+      windowMode: tmpl.window_mode || executingChecklist.window_mode || tmpl.schedule_config?.window_mode || 'AFTER_START',
       dayOfMonth: tmpl.day_of_month || 1,
       monthOfYear: tmpl.month_of_year || 12,
       quarterMonth: tmpl.quarter_month || 3,
@@ -1529,6 +1581,8 @@ export default function ChecklistModule({
       daily_slots: generateDefaultDailySlots(1),
       due_time: '18:00',
       buffer_minutes: 20,
+      window_mode: 'AFTER_START',
+      enforce_office_hours: true,
       allow_delayed_submission: false,
       days_of_week: ['Monday'],
       day_of_month: 1,
@@ -1544,6 +1598,7 @@ export default function ChecklistModule({
       status: 'ACTIVE',
       is_active: true
     });
+    setCustomBufferInput('20');
     setTemplateModalOpen(true);
   };
 
@@ -1572,9 +1627,11 @@ export default function ChecklistModule({
     const monthOfYear = tmpl.month_of_year || scheduleConfig.month_of_year || 12;
     const includeSundays = tmpl.include_sundays !== undefined ? (tmpl.include_sundays === true || tmpl.include_sundays === 'true') : (scheduleConfig.include_sundays !== undefined ? (scheduleConfig.include_sundays === true || scheduleConfig.include_sundays === 'true') : true);
     const includeHolidays = tmpl.include_holidays !== undefined ? (tmpl.include_holidays === true || tmpl.include_holidays === 'true') : (scheduleConfig.include_holidays !== undefined ? (scheduleConfig.include_holidays === true || scheduleConfig.include_holidays === 'true') : false);
-    const bufferMinutes = parseInt(tmpl.buffer_minutes || scheduleConfig.buffer_minutes, 10) || 20;
+    const bufferMinutes = normalizeBufferMinutes(tmpl.buffer_minutes || scheduleConfig.buffer_minutes, 20);
     const allowDelayedSubmission = tmpl.allow_delayed_submission !== undefined ? Boolean(tmpl.allow_delayed_submission) : Boolean(scheduleConfig.allow_delayed_submission);
     const completionMode = String(tmpl.completion_mode || scheduleConfig.completion_mode || 'INDIVIDUAL').toUpperCase() === 'ANY_ONE' ? 'ANY_ONE' : 'INDIVIDUAL';
+    const windowMode = String(tmpl.window_mode || scheduleConfig.window_mode || 'AFTER_START').toUpperCase() === 'BEFORE_CUTOFF' ? 'BEFORE_CUTOFF' : 'AFTER_START';
+    const enforceOfficeHours = tmpl.enforce_office_hours !== undefined ? Boolean(tmpl.enforce_office_hours) : Boolean(scheduleConfig.enforce_office_hours);
 
     setTemplateForm({
       id: tmpl.id,
@@ -1592,6 +1649,8 @@ export default function ChecklistModule({
       daily_slots: dailySlots,
       due_time: tmpl.due_time || (dailySlots[0]?.due_time || '18:00'),
       buffer_minutes: bufferMinutes,
+      window_mode: windowMode,
+      enforce_office_hours: enforceOfficeHours,
       allow_delayed_submission: allowDelayedSubmission,
       days_of_week: daysOfWeek,
       day_of_month: dayOfMonth,
@@ -1606,6 +1665,7 @@ export default function ChecklistModule({
       status: currentStatus,
       is_active: currentStatus === 'ACTIVE'
     });
+    setCustomBufferInput(String(bufferMinutes));
     setTemplateModalOpen(true);
   };
 
@@ -1665,9 +1725,11 @@ export default function ChecklistModule({
     const monthOfYear = tmpl.month_of_year || scheduleConfig.month_of_year || 12;
     const includeSundays = tmpl.include_sundays !== undefined ? (tmpl.include_sundays === true || tmpl.include_sundays === 'true') : (scheduleConfig.include_sundays !== undefined ? (scheduleConfig.include_sundays === true || scheduleConfig.include_sundays === 'true') : true);
     const includeHolidays = tmpl.include_holidays !== undefined ? (tmpl.include_holidays === true || tmpl.include_holidays === 'true') : (scheduleConfig.include_holidays !== undefined ? (scheduleConfig.include_holidays === true || scheduleConfig.include_holidays === 'true') : false);
-    const bufferMinutes = parseInt(tmpl.buffer_minutes || scheduleConfig.buffer_minutes, 10) || 20;
+    const bufferMinutes = normalizeBufferMinutes(tmpl.buffer_minutes || scheduleConfig.buffer_minutes, 20);
     const allowDelayedSubmission = tmpl.allow_delayed_submission !== undefined ? Boolean(tmpl.allow_delayed_submission) : Boolean(scheduleConfig.allow_delayed_submission);
     const completionMode = String(tmpl.completion_mode || scheduleConfig.completion_mode || 'INDIVIDUAL').toUpperCase() === 'ANY_ONE' ? 'ANY_ONE' : 'INDIVIDUAL';
+    const windowMode = String(tmpl.window_mode || scheduleConfig.window_mode || 'AFTER_START').toUpperCase() === 'BEFORE_CUTOFF' ? 'BEFORE_CUTOFF' : 'AFTER_START';
+    const enforceOfficeHours = tmpl.enforce_office_hours !== undefined ? Boolean(tmpl.enforce_office_hours) : Boolean(scheduleConfig.enforce_office_hours);
 
     setTemplateForm({
       title: `${tmpl.title} (Copy)`,
@@ -1684,6 +1746,8 @@ export default function ChecklistModule({
       daily_slots: dailySlots,
       due_time: tmpl.due_time || (dailySlots[0]?.due_time || '18:00'),
       buffer_minutes: bufferMinutes,
+      window_mode: windowMode,
+      enforce_office_hours: enforceOfficeHours,
       allow_delayed_submission: allowDelayedSubmission,
       days_of_week: daysOfWeek,
       day_of_month: dayOfMonth,
@@ -1699,6 +1763,7 @@ export default function ChecklistModule({
       status: 'ACTIVE',
       is_active: true
     });
+    setCustomBufferInput(String(bufferMinutes));
     showNotification(`📋 Template cloned! Modify Title, Schedule, Cutoff Time or Questions and save.`);
     setTemplateModalOpen(true);
   };
@@ -1746,12 +1811,43 @@ export default function ChecklistModule({
       return;
     }
 
+    const parsedBuffer = parseInt(String(customBufferInput).trim(), 10);
+    if (String(customBufferInput).trim() === '' || isNaN(parsedBuffer) || parsedBuffer < 1 || parsedBuffer > 1440) {
+      showNotification('Buffer Time valid integer between 1 and 1440 minutes (max 24 hours) hona chahiye.', true);
+      return;
+    }
+
+    const activeWindowMode = String(templateForm.window_mode || 'AFTER_START').toUpperCase() === 'BEFORE_CUTOFF' ? 'BEFORE_CUTOFF' : 'AFTER_START';
+    if (templateForm.enforce_office_hours && (templateForm.frequency === 'DAILY' || activeWindowMode === 'BEFORE_CUTOFF')) {
+      const slotsToCheck = (templateForm.frequency === 'DAILY' && (templateForm.daily_repetition_count || 1) > 1 && Array.isArray(templateForm.daily_slots) && templateForm.daily_slots.length > 0)
+        ? templateForm.daily_slots
+        : [{ due_time: templateForm.due_time || '18:00', label: 'Slot' }];
+
+      const outSlot = slotsToCheck.find((sl) => {
+        const anchorMins = parseTimeToMinutes(sl.due_time || '18:00', 1080);
+        const openMins = activeWindowMode === 'BEFORE_CUTOFF' ? (anchorMins - parsedBuffer) : anchorMins;
+        const closeMins = activeWindowMode === 'BEFORE_CUTOFF' ? anchorMins : (anchorMins + parsedBuffer);
+        return openMins < officeShiftBounds.startMins || closeMins > officeShiftBounds.endMins;
+      });
+
+      if (outSlot) {
+        showNotification(
+          `Window Office Shift (${officeShiftBounds.displayRange}) ke bahar jaa rahi hai! Please click "Adjust to Fit Shift", "Complete Before Cutoff", ya "Keep inside Office Shift" uncheck karein.`,
+          true
+        );
+        return;
+      }
+    }
+
     const finalStatus = (explicitStatus || templateForm.status || 'ACTIVE').toUpperCase();
     const isActive = finalStatus === 'ACTIVE';
 
     try {
       const res = await saveChecklistTemplate({
         ...templateForm,
+        buffer_minutes: parsedBuffer,
+        window_mode: activeWindowMode,
+        enforce_office_hours: Boolean(templateForm.enforce_office_hours),
         id: editingTemplate?.id,
         status: finalStatus,
         is_active: isActive,
@@ -4226,6 +4322,22 @@ export default function ChecklistModule({
                                   ⚠️ Delay OK
                                 </span>
                               )}
+                              {(() => {
+                                const buf = normalizeBufferMinutes(tmpl.buffer_minutes || tmpl.schedule_config?.buffer_minutes, 20);
+                                const isBeforeCut = String(tmpl.window_mode || tmpl.schedule_config?.window_mode || '').toUpperCase() === 'BEFORE_CUTOFF';
+                                return (
+                                  <>
+                                    <span style={{ fontSize: '0.68rem', background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }} title={`Submission window buffer: ${buf} mins`}>
+                                      ⏳ {formatDurationHuman(buf * 60000)}
+                                    </span>
+                                    {isBeforeCut && (
+                                      <span style={{ fontSize: '0.68rem', background: '#ede9fe', color: '#5b21b6', border: '1px solid #ddd6fe', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }} title="Window opens before cutoff time">
+                                        🏁 Before Cutoff
+                                      </span>
+                                    )}
+                                  </>
+                                );
+                              })()}
                               {String(tmpl.completion_mode || tmpl.schedule_config?.completion_mode || '').toUpperCase() === 'ANY_ONE' && (
                                 <span style={{ fontSize: '0.68rem', background: '#ccfbf1', color: '#0f766e', border: '1px solid #99f6e4', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }} title="Any 1 employee from assigned group completes for everyone">
                                   🤝 Any 1 Completes
@@ -5674,7 +5786,7 @@ export default function ChecklistModule({
                             key={count}
                             type="button"
                             onClick={() => {
-                              const newSlots = generateDefaultDailySlots(count);
+                              const newSlots = generateDefaultDailySlots(count, officeShiftBounds.startTime, officeShiftBounds.endTime);
                               setTemplateForm(prev => ({
                                 ...prev,
                                 daily_repetition_count: count,
@@ -5701,10 +5813,12 @@ export default function ChecklistModule({
                     </div>
                   </div>
 
-                  {/* If repetition == 1, show standard single Cutoff Time picker */}
+                  {/* If repetition == 1, show standard single Start / Cutoff Time picker */}
                   {(templateForm.daily_repetition_count || 1) === 1 && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.2rem' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0369a1' }}>Daily Cutoff Time:</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0369a1' }}>
+                        {templateForm.window_mode === 'BEFORE_CUTOFF' ? 'Daily Cutoff (Closing) Time:' : 'Daily Start (Open) Time:'}
+                      </span>
                       <input
                         type="time"
                         value={templateForm.due_time || '18:00'}
@@ -5718,6 +5832,34 @@ export default function ChecklistModule({
                         }}
                         style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
                       />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const fullMins = officeShiftBounds.durationMins;
+                          setCustomBufferInput(String(fullMins));
+                          setTemplateForm(prev => ({
+                            ...prev,
+                            window_mode: 'AFTER_START',
+                            due_time: officeShiftBounds.startTime,
+                            daily_slots: [{ slot_id: 'S1', label: 'Full Office Shift', due_time: officeShiftBounds.startTime }],
+                            buffer_minutes: fullMins,
+                            enforce_office_hours: true
+                          }));
+                        }}
+                        style={{
+                          padding: '0.35rem 0.65rem',
+                          borderRadius: '6px',
+                          border: '1px solid #0ea5e9',
+                          background: '#ffffff',
+                          color: '#0369a1',
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                        title={`Set window across full Office Shift (${officeShiftBounds.displayRange})`}
+                      >
+                        🏢 Full Shift ({officeShiftBounds.startTime} – {officeShiftBounds.endTime})
+                      </button>
                     </div>
                   )}
 
@@ -5731,7 +5873,7 @@ export default function ChecklistModule({
                         <button
                           type="button"
                           onClick={() => {
-                            const resetSlots = generateDefaultDailySlots(templateForm.daily_repetition_count || 1);
+                            const resetSlots = generateDefaultDailySlots(templateForm.daily_repetition_count || 1, officeShiftBounds.startTime, officeShiftBounds.endTime);
                             setTemplateForm(prev => ({
                               ...prev,
                               daily_slots: resetSlots,
@@ -5740,7 +5882,7 @@ export default function ChecklistModule({
                           }}
                           style={{ background: 'none', border: 'none', color: '#0284c7', fontSize: '0.75rem', cursor: 'pointer', fontWeight: 600 }}
                         >
-                          ⚡ Auto-distribute evenly (09:00 AM - 09:00 PM)
+                          ⚡ Auto-distribute in Shift ({officeShiftBounds.startTime} - {officeShiftBounds.endTime})
                         </button>
                       </div>
 
@@ -6144,47 +6286,340 @@ export default function ChecklistModule({
               </div>
 
               {/* Time Window Buffer Setting */}
-              <div style={{ background: 'var(--bg-secondary, #f8fafc)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                <div>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary, #1e293b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    ⏳ Submission Window Buffer Time (Checklist kitni der tak khuli rahegi?)
-                  </span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
-                    Slot time par checklist unlock hogi. Buffer time ke baad agar submit nahi hui to automatically Expired / Missed mark ho jayegi.
-                  </span>
-                </div>
+              {(() => {
+                const bufferPresets = [
+                  { mins: 15, label: '15 Mins' },
+                  { mins: 20, label: '20 Mins (Std)' },
+                  { mins: 30, label: '30 Mins' },
+                  { mins: 45, label: '45 Mins' },
+                  { mins: 60, label: '60 Mins (1 Hr)' },
+                  { mins: 120, label: '120 (2 Hr)' },
+                  { mins: 180, label: '180 (3 Hr)' },
+                  { mins: 240, label: '240 (4 Hr)' },
+                  { mins: 300, label: '300 (5 Hr)' },
+                  { mins: 360, label: '360 (6 Hr)' },
+                  { mins: 420, label: '420 (7 Hr)' },
+                  { mins: 480, label: '480 (8 Hr)' }
+                ];
 
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
-                  {[
-                    { mins: 15, label: '15 Mins' },
-                    { mins: 20, label: '20 Mins (Standard)' },
-                    { mins: 30, label: '30 Mins' },
-                    { mins: 45, label: '45 Mins' },
-                    { mins: 60, label: '60 Mins (1 Hour)' }
-                  ].map(buf => {
-                    const isSelected = (templateForm.buffer_minutes || 20) === buf.mins;
-                    return (
+                const rawParsedBuf = parseInt(String(customBufferInput).trim(), 10);
+                const validCustomBuf = !isNaN(rawParsedBuf) && rawParsedBuf >= 1 && rawParsedBuf <= 1440 ? rawParsedBuf : null;
+                const previewBuf = validCustomBuf || templateForm.buffer_minutes || 20;
+                const activeWindowMode = templateForm.window_mode === 'BEFORE_CUTOFF' ? 'BEFORE_CUTOFF' : 'AFTER_START';
+
+                const fmtTime12 = (totalMins) => {
+                  const dayTag = totalMins < 0 ? ' (Prev Day)' : totalMins >= 1440 ? ' (Next Day)' : '';
+                  const mod = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+                  const h24 = Math.floor(mod / 60);
+                  const mm = String(mod % 60).padStart(2, '0');
+                  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                  const ap = h24 >= 12 ? 'PM' : 'AM';
+                  return `${String(h12).padStart(2, '0')}:${mm} ${ap}${dayTag}`;
+                };
+
+                const previewSlots = (templateForm.frequency === 'DAILY' && (templateForm.daily_repetition_count || 1) > 1 && Array.isArray(templateForm.daily_slots) && templateForm.daily_slots.length > 0)
+                  ? templateForm.daily_slots
+                  : [{ slot_id: 'S1', label: templateForm.frequency === 'DAILY' ? 'Slot' : 'Cutoff Day', due_time: templateForm.due_time || '18:00' }];
+
+                const computedWindows = previewSlots.map((sl, idx) => {
+                  const anchorMins = parseTimeToMinutes(sl.due_time || '18:00', 1080);
+                  const openMins = activeWindowMode === 'BEFORE_CUTOFF' ? (anchorMins - previewBuf) : anchorMins;
+                  const closeMins = activeWindowMode === 'BEFORE_CUTOFF' ? anchorMins : (anchorMins + previewBuf);
+                  const crossesMidnight = openMins < 0 || closeMins >= 1440;
+                  const outsideShift = openMins < officeShiftBounds.startMins || closeMins > officeShiftBounds.endMins;
+                  return {
+                    label: sl.label || `Slot #${idx + 1}`,
+                    anchorMins,
+                    openMins,
+                    closeMins,
+                    openStr: fmtTime12(openMins),
+                    closeStr: fmtTime12(closeMins),
+                    crossesMidnight,
+                    outsideShift
+                  };
+                });
+
+                const sortedByOpen = [...computedWindows].sort((a, b) => a.openMins - b.openMins);
+                const hasSlotOverlap = sortedByOpen.length > 1 && sortedByOpen.some((w, i) => i > 0 && w.openMins < sortedByOpen[i - 1].closeMins);
+                const anyOutsideShift = computedWindows.some(w => w.outsideShift);
+                const anyMidnight = computedWindows.some(w => w.crossesMidnight);
+                const firstWin = computedWindows[0];
+                const isNonDailyAfterStart = templateForm.frequency !== 'DAILY' && activeWindowMode !== 'BEFORE_CUTOFF';
+
+                // Smart fit helper: calculate max buffer remaining inside shift when rep==1
+                const canFitEndMinutes = activeWindowMode === 'AFTER_START' && firstWin && firstWin.anchorMins >= officeShiftBounds.startMins && firstWin.anchorMins < officeShiftBounds.endMins
+                  ? (officeShiftBounds.endMins - firstWin.anchorMins)
+                  : null;
+
+                return (
+                  <div style={{ background: 'var(--bg-secondary, #f8fafc)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.4rem' }}>
+                      <div>
+                        <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary, #1e293b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          ⏳ Submission Window Buffer Time (Checklist kitni der tak khuli rahegi?)
+                        </span>
+                        <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary, #64748b)' }}>
+                          {activeWindowMode === 'BEFORE_CUTOFF'
+                            ? 'Cutoff time se itne minutes pehle checklist unlock hogi aur exact Cutoff par close hogi.'
+                            : 'Slot time par checklist unlock hogi aur Buffer time ke baad Expired / Missed mark ho jayegi.'}
+                        </span>
+                      </div>
+                      <span style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        background: '#e0f2fe',
+                        color: '#0369a1',
+                        border: '1px solid #bae6fd',
+                        padding: '0.2rem 0.55rem',
+                        borderRadius: '6px'
+                      }}>
+                        🏢 Office Shift: {officeShiftBounds.displayRange} ({officeShiftBounds.durationMins}m)
+                      </span>
+                    </div>
+
+                    {/* Window Timing Mode Selector (Start Time + Buffer vs Buffer Before Cutoff) */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.45rem' }}>
                       <button
-                        key={buf.mins}
                         type="button"
-                        onClick={() => setTemplateForm(prev => ({ ...prev, buffer_minutes: buf.mins }))}
+                        onClick={() => setTemplateForm(prev => ({ ...prev, window_mode: 'AFTER_START' }))}
                         style={{
-                          padding: '0.4rem 0.8rem',
-                          borderRadius: '6px',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
+                          textAlign: 'left',
+                          padding: '0.45rem 0.7rem',
+                          borderRadius: '8px',
                           cursor: 'pointer',
-                          border: isSelected ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                          background: isSelected ? '#eff6ff' : '#ffffff',
-                          color: isSelected ? '#1d4ed8' : '#475569'
+                          border: activeWindowMode !== 'BEFORE_CUTOFF' ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                          background: activeWindowMode !== 'BEFORE_CUTOFF' ? '#eff6ff' : '#ffffff',
+                          color: activeWindowMode !== 'BEFORE_CUTOFF' ? '#1e3a8a' : '#475569'
                         }}
                       >
-                        {buf.label}
+                        <div style={{ fontSize: '0.78rem', fontWeight: 800 }}>🟢 Opens At Slot Time (Standard)</div>
+                        <div style={{ fontSize: '0.7rem', opacity: 0.85 }}>Time par khulegi ➔ + Buffer par close hogi</div>
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
+                      <button
+                        type="button"
+                        onClick={() => setTemplateForm(prev => ({ ...prev, window_mode: 'BEFORE_CUTOFF' }))}
+                        style={{
+                          textAlign: 'left',
+                          padding: '0.45rem 0.7rem',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          border: activeWindowMode === 'BEFORE_CUTOFF' ? '2px solid #7c3aed' : '1px solid #cbd5e1',
+                          background: activeWindowMode === 'BEFORE_CUTOFF' ? '#f5f3ff' : '#ffffff',
+                          color: activeWindowMode === 'BEFORE_CUTOFF' ? '#4c1d95' : '#475569'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.78rem', fontWeight: 800 }}>🏁 Complete Before Cutoff</div>
+                        <div style={{ fontSize: '0.7rem', opacity: 0.85 }}>Cutoff se pehle khuli rahegi ➔ Cutoff par close</div>
+                      </button>
+                    </div>
+
+                    {/* Preset Buffer Buttons (15m to 8 Hours) */}
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      {bufferPresets.map(buf => {
+                        const isSelected = validCustomBuf === buf.mins;
+                        return (
+                          <button
+                            key={buf.mins}
+                            type="button"
+                            onClick={() => {
+                              setCustomBufferInput(String(buf.mins));
+                              setTemplateForm(prev => ({ ...prev, buffer_minutes: buf.mins }));
+                            }}
+                            style={{
+                              padding: '0.35rem 0.7rem',
+                              borderRadius: '6px',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: isSelected ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                              background: isSelected ? '#eff6ff' : '#ffffff',
+                              color: isSelected ? '#1d4ed8' : '#475569'
+                            }}
+                          >
+                            {buf.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Custom Minutes Input Row + Full Shift Button */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.2rem' }}>
+                      <label htmlFor="custom_buffer_minutes_input" style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+                        ✏️ Custom Minutes:
+                      </label>
+                      <input
+                        id="custom_buffer_minutes_input"
+                        type="number"
+                        min={1}
+                        max={1440}
+                        placeholder="e.g. 90, 570"
+                        value={customBufferInput}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setCustomBufferInput(raw);
+                          const num = parseInt(raw, 10);
+                          if (!isNaN(num) && num >= 1 && num <= 1440) {
+                            setTemplateForm(prev => ({ ...prev, buffer_minutes: num }));
+                          }
+                        }}
+                        style={{
+                          width: '105px',
+                          padding: '0.35rem 0.55rem',
+                          borderRadius: '6px',
+                          border: validCustomBuf ? '1.5px solid #2563eb' : '1.5px solid #dc2626',
+                          fontSize: '0.82rem',
+                          fontWeight: 700,
+                          background: '#ffffff'
+                        }}
+                      />
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: validCustomBuf ? '#0f766e' : '#dc2626' }}>
+                        {validCustomBuf ? `= ${formatDurationHuman(validCustomBuf * 60000)}` : 'Enter 1–1440 mins'}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomBufferInput(String(officeShiftBounds.durationMins));
+                          setTemplateForm(prev => ({
+                            ...prev,
+                            buffer_minutes: officeShiftBounds.durationMins,
+                            due_time: activeWindowMode === 'BEFORE_CUTOFF' ? officeShiftBounds.endTime : officeShiftBounds.startTime,
+                            daily_slots: (prev.daily_repetition_count || 1) === 1
+                              ? [{ slot_id: 'S1', label: 'Full Office Shift', due_time: activeWindowMode === 'BEFORE_CUTOFF' ? officeShiftBounds.endTime : officeShiftBounds.startTime }]
+                              : prev.daily_slots
+                          }));
+                        }}
+                        style={{
+                          marginLeft: 'auto',
+                          padding: '0.3rem 0.6rem',
+                          borderRadius: '6px',
+                          border: '1px solid #99f6e4',
+                          background: '#f0fdfa',
+                          color: '#0f766e',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                        title={`Set buffer to full ${officeShiftBounds.durationMins} mins (${officeShiftBounds.displayRange})`}
+                      >
+                        ⚡ Use Full Shift ({officeShiftBounds.durationMins}m)
+                      </button>
+                    </div>
+
+                    {/* Office Shift Guard Checkbox & Live Window Preview */}
+                    <div style={{
+                      background: (templateForm.enforce_office_hours && (anyOutsideShift || anyMidnight) && !isNonDailyAfterStart) ? '#fef2f2' : '#ffffff',
+                      border: (templateForm.enforce_office_hours && (anyOutsideShift || anyMidnight) && !isNonDailyAfterStart) ? '1.5px solid #fca5a5' : '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      padding: '0.65rem 0.75rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.45rem'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a' }}>
+                          {isNonDailyAfterStart ? (
+                            <span style={{ color: '#0369a1' }}>
+                              ℹ️ Weekly/Monthly Note: Checklist Cutoff Day par 12:00 AM se {firstWin?.closeStr || templateForm.due_time} tak open rehti hai. X ghante pehle open rakhne ke liye "🏁 Complete Before Cutoff" chunein.
+                            </span>
+                          ) : (
+                            <span>
+                              🕒 Live Window Preview:{' '}
+                              {computedWindows.length === 1 ? (
+                                <strong style={{ color: (anyOutsideShift && templateForm.enforce_office_hours) ? '#dc2626' : '#15803d' }}>
+                                  {firstWin.openStr} ➔ {firstWin.closeStr} ({formatDurationHuman(previewBuf * 60000)})
+                                </strong>
+                              ) : (
+                                <strong style={{ color: (anyOutsideShift && templateForm.enforce_office_hours) ? '#dc2626' : '#15803d' }}>
+                                  {computedWindows.slice(0, 3).map((w, i) => `#${i + 1}: ${w.openStr}–${w.closeStr}`).join(' | ')}
+                                  {computedWindows.length > 3 ? ` (+${computedWindows.length - 3} more)` : ''}
+                                </strong>
+                              )}
+                            </span>
+                          )}
+                        </div>
+
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', fontWeight: 700, color: '#334155', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(templateForm.enforce_office_hours)}
+                            onChange={(e) => setTemplateForm(prev => ({ ...prev, enforce_office_hours: e.target.checked }))}
+                            style={{ cursor: 'pointer', accentColor: '#2563eb' }}
+                          />
+                          Keep inside Office Shift ({officeShiftBounds.startTime}–{officeShiftBounds.endTime})
+                        </label>
+                      </div>
+
+                      {/* Shift / Midnight / Overlap Warnings + 1-Click Auto Fix */}
+                      {!isNonDailyAfterStart && (anyOutsideShift || anyMidnight) && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.45rem', fontSize: '0.75rem', color: templateForm.enforce_office_hours ? '#991b1b' : '#92400e' }}>
+                          <span>
+                            {anyMidnight
+                              ? `⚠️ Window midnight cross kar rahi hai (Next Day/Prev Day) aur Office Shift (${officeShiftBounds.displayRange}) ke bahar hai.`
+                              : `⚠️ Window Office Shift (${officeShiftBounds.displayRange}) ke bahar jaa rahi hai.`}
+                          </span>
+                          {(templateForm.daily_repetition_count || 1) === 1 && (
+                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              {canFitEndMinutes && canFitEndMinutes >= 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCustomBufferInput(String(canFitEndMinutes));
+                                    setTemplateForm(prev => ({ ...prev, buffer_minutes: canFitEndMinutes }));
+                                  }}
+                                  style={{
+                                    padding: '0.22rem 0.55rem',
+                                    borderRadius: '5px',
+                                    border: '1px solid #2563eb',
+                                    background: '#eff6ff',
+                                    color: '#1d4ed8',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  ✂️ Fit till {officeShiftBounds.endTime} ({canFitEndMinutes}m)
+                                </button>
+                              )}
+                              {activeWindowMode === 'AFTER_START' && previewBuf <= officeShiftBounds.durationMins && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTemplateForm(prev => ({
+                                      ...prev,
+                                      window_mode: 'BEFORE_CUTOFF',
+                                      due_time: officeShiftBounds.endTime,
+                                      daily_slots: [{ slot_id: 'S1', label: 'Daily Cutoff', due_time: officeShiftBounds.endTime }]
+                                    }));
+                                  }}
+                                  style={{
+                                    padding: '0.22rem 0.55rem',
+                                    borderRadius: '5px',
+                                    border: '1px solid #7c3aed',
+                                    background: '#f5f3ff',
+                                    color: '#5b21b6',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  🏁 Switch to Cutoff {officeShiftBounds.endTime}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {hasSlotOverlap && (
+                        <div style={{ fontSize: '0.74rem', color: '#92400e', background: '#fffbeb', padding: '0.3rem 0.5rem', borderRadius: '5px', border: '1px solid #fde68a', fontWeight: 600 }}>
+                          ⚠️ Multi-Slot Overlap: Buffer ({previewBuf}m) 2 slots ke gap se zyada hai — ek slot close hone se pehle agla slot open ho jayega.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Delayed / Late Submission Setting Toggle */}
               <div style={{

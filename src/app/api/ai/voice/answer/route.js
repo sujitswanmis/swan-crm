@@ -1,0 +1,200 @@
+import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
+import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
+import {
+  signVoiceSessionToken,
+  verifyVoiceSessionToken,
+  resolvePlivoSpeakVoice,
+  buildPlivoStreamAnswerXml,
+  buildPlivoTurnXml,
+} from '@/lib/aiVoicePipeline';
+import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
+
+export const preferredRegion = ['bom1'];
+export const maxDuration = 60;
+
+function getAdmin() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false } }
+  );
+}
+
+export async function POST(req) {
+  try {
+    const url = new URL(req.url);
+    const rawBody = await req.text().catch(() => '');
+    const form = Object.fromEntries(new URLSearchParams(rawBody));
+    const tokenParam = url.searchParams.get('token') || '';
+    const tokenData = tokenParam ? verifyVoiceSessionToken(tokenParam) : null;
+
+    if (tokenParam && !tokenData) {
+      return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', {
+        status: 403,
+        headers: { 'Content-Type': 'application/xml' },
+      });
+    }
+
+    const supabase = getAdmin();
+    const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
+    const callUuid = form.CallUUID || form.call_uuid || '';
+    const fromNumber = form.From || form.from || '';
+    const toNumber = form.To || form.to || '';
+
+    let callLogId = tokenData?.callLogId || null;
+    let campaignId = tokenData?.campaignId || null;
+    let agentId = tokenData?.agentId || null;
+    let direction = tokenData?.direction || 'incoming';
+    let tenantRaw = tokenData?.tenantId || 'TNT00002';
+    let customer = tokenData?.customer || {};
+
+    let settings = null;
+    if (direction === 'incoming') {
+      let settingsRes = await supabase.from('ai_settings').select('*').eq('inbound_did', toNumber).limit(1).maybeSingle();
+      if (settingsRes.error && isMissingSchemaError(settingsRes.error)) {
+        settingsRes = await supabase.from('ai_settings').select('*').limit(1).maybeSingle();
+      }
+      if (!settingsRes.data) {
+        const fallbackRes = await supabase.from('ai_settings').select('*').limit(1).maybeSingle();
+        settings = fallbackRes.data;
+      } else {
+        settings = settingsRes.data;
+      }
+
+      if (!settings || !settings.is_incoming_ai_enabled) {
+        const transferNum = settings?.human_transfer_number || '';
+        const xml = buildPlivoTurnXml({
+          speakText: 'Namaste. Hum aapko abhi humare executive se connect kar rahe hain.',
+          transferNumber: transferNum,
+          hangup: !transferNum,
+        });
+        return new NextResponse(xml, { headers: { 'Content-Type': 'application/xml' } });
+      }
+
+      tenantRaw = settings.tenant_id || settings.company_id || tenantRaw;
+      agentId = agentId || settings.default_agent_id || null;
+    }
+
+    const tenant = await resolveAiTenantContext(supabase, tenantRaw);
+    const aiConfig = await getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId);
+
+    let agent = null;
+    if (agentId) {
+      const { data } = await supabase.from('ai_agents').select('*').eq('id', agentId).maybeSingle();
+      agent = data || null;
+    }
+    if (!agent && direction === 'incoming') {
+      agent = {
+        id: null,
+        name: 'Inbound AI Assistant',
+        language: settings?.default_language || 'Hindi',
+        system_prompt: settings?.incoming_agent_prompt || '',
+        voice_mode: settings?.voice_mode || aiConfig?.voice_config?.default_voice_mode || 'xml_turn',
+        escalation_number: settings?.human_transfer_number || '',
+        knowledge_mode: 'all_approved_public',
+      };
+    }
+
+    if (!callLogId && callUuid) {
+      const insertPayload = {
+        tenant_id: tenant.dbTenantId,
+        agent_id: agent?.id || null,
+        call_direction: direction,
+        caller_number: fromNumber,
+        receiver_number: toNumber,
+        plivo_call_uuid: callUuid,
+        call_status: 'in-progress',
+        voice_mode: agent?.voice_mode || 'xml_turn',
+        raw_payload: form,
+      };
+      let logRes = await supabase.from('ai_call_logs').insert(insertPayload).select('id').single();
+      if (logRes.error && isMissingSchemaError(logRes.error)) {
+        logRes = await supabase
+          .from('ai_call_logs')
+          .insert({
+            call_direction: direction,
+            caller_number: fromNumber,
+            receiver_number: toNumber,
+            plivo_call_uuid: callUuid,
+            call_status: 'in-progress',
+            raw_payload: form,
+          })
+          .select('id')
+          .single();
+      }
+      callLogId = logRes.data?.id || null;
+    } else if (callLogId && callUuid) {
+      await supabase
+        .from('ai_call_logs')
+        .update({ plivo_call_uuid: callUuid, call_status: 'in-progress' })
+        .eq('id', callLogId);
+    }
+
+    const sessionToken = signVoiceSessionToken({
+      callLogId,
+      campaignId,
+      agentId: agent?.id || null,
+      tenantId: tenant.dbTenantId,
+      company: tenant.companyName,
+      direction,
+      channel: direction === 'incoming' ? 'ai_incoming_calls' : (campaignId ? 'ai_calling_campaigns' : 'ai_outgoing_calls'),
+      callUuid,
+      customer,
+    });
+
+    const language = agent?.language || settings?.default_language || 'Hindi';
+    const { voiceAttr, languageCode } = resolvePlivoSpeakVoice({
+      ttsProvider: agent?.tts_provider || aiConfig?.voice_config?.tts_provider,
+      voiceId: agent?.voice_id || aiConfig?.voice_config?.tts_voice_id,
+      language,
+    });
+
+    const greeting =
+      agent?.greeting_message ||
+      (direction === 'outgoing' && customer?.name
+        ? `Namaste ${customer.name} ji, main New Swan se bol raha hoon. Aap kaise hain?`
+        : 'Namaste! New Swan AI Desk me aapka swagat hai. Bataiye main aapki kya sahayata kar sakta hoon?');
+
+    const hasStreamKey = Boolean(
+      aiConfig?.voice_config?.stt_api_key ||
+      process.env.DEEPGRAM_API_KEY ||
+      process.env.SARVAM_API_KEY
+    );
+    const useStream = (agent?.voice_mode === 'stream_ws') && hasStreamKey;
+
+    const recordUrl = `${baseUrl}/api/ai/call/result?token=${encodeURIComponent(process.env.AI_CALL_CENTER_WEBHOOK_SECRET || '')}`;
+    const xml = useStream
+      ? buildPlivoStreamAnswerXml({
+          streamUrl: `${baseUrl.replace(/^https:/, 'wss:')}/api/ai/voice/stream?token=${encodeURIComponent(sessionToken)}`,
+          greetingText: greeting,
+          voiceAttr,
+          languageCode,
+          recordCallbackUrl: process.env.AI_CALL_CENTER_WEBHOOK_SECRET ? recordUrl : '',
+        })
+      : buildPlivoTurnXml({
+          speakText: greeting,
+          voiceAttr,
+          languageCode,
+          actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(sessionToken)}&turn=1`,
+          recordCallbackUrl: process.env.AI_CALL_CENTER_WEBHOOK_SECRET ? recordUrl : '',
+        });
+
+    return new NextResponse(xml, {
+      status: 200,
+      headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'no-store' },
+    });
+  } catch (error) {
+    console.error('AI Voice Answer Error:', error);
+    return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', {
+      status: 500,
+      headers: { 'Content-Type': 'application/xml' },
+    });
+  }
+}
+
+export async function GET() {
+  return NextResponse.json({ status: 'ok', endpoint: 'AI Voice Answer Webhook', region: 'bom1' });
+}

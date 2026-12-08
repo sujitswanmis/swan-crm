@@ -223,8 +223,14 @@ export const MODULES_CONFIG = [
     subItemsType: 'tabs',
     subItems: [
       { id: 'dashboard', label: 'Dashboard' },
+      { id: 'agents', label: 'AI Agents' },
+      { id: 'test_call', label: 'Test Call' },
       { id: 'campaigns', label: 'Campaigns' },
-      { id: 'settings', label: 'Incoming Settings' }
+      { id: 'settings', label: 'Incoming Settings' },
+      { id: 'live_calls', label: 'Live Calls' },
+      { id: 'call_history', label: 'Call History' },
+      { id: 'usage_cost', label: 'Usage & Cost' },
+      { id: 'diagnostics', label: 'Settings & Diagnostics' }
     ]
   },
   { 

@@ -1,7 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { BookOpen, Upload, FileText, Link as LinkIcon, Trash2, Edit3, Plus, Search, File, Database, Check, Loader2, Globe, Eye, Building2 } from 'lucide-react';
+import { BookOpen, Upload, FileText, Link as LinkIcon, Trash2, Edit3, Plus, Search, File, Database, Check, Loader2, Globe, Eye, Building2, ShieldAlert, PhoneCall, Tag, Package, Power } from 'lucide-react';
 import { PremiumProgressLoader } from '../PremiumProgressLoader';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
+import { getTenantProducts } from '@/app/actions/tenantProducts';
+
+const CHANNEL_OPTIONS = [
+  { id: 'ai_assistant_chat', label: 'AI Assistant Chat' },
+  { id: 'customer_chatbot', label: 'Customer Chatbot' },
+  { id: 'ai_incoming_calls', label: 'AI Incoming Calls' },
+  { id: 'ai_outgoing_calls', label: 'AI Outgoing Calls' },
+  { id: 'ai_calling_campaigns', label: 'AI Calling Campaigns' },
+  { id: 'specific_agents', label: 'Specific AI Agents' }
+];
+
+const CATEGORY_OPTIONS = [
+  { id: 'general', label: 'General Info' },
+  { id: 'product', label: 'Product Specs & Catalog' },
+  { id: 'pricing', label: 'Approved Pricing' },
+  { id: 'policy', label: 'Company Policy' },
+  { id: 'faq', label: 'Customer FAQ' },
+  { id: 'service', label: 'Service & Warranty' }
+];
 
 const loadPdfJs = () => {
   return new Promise((resolve, reject) => {
@@ -50,6 +69,13 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
   const [docUrl, setDocUrl] = useState('');
   const [docFile, setDocFile] = useState(null);
   const [docVisibility, setDocVisibility] = useState('internal');
+  const [docCategory, setDocCategory] = useState('general');
+  const [docAllowedChannels, setDocAllowedChannels] = useState(['ai_assistant_chat']);
+  const [docExternalVoiceApproved, setDocExternalVoiceApproved] = useState(false);
+  const [docIsActive, setDocIsActive] = useState(true);
+  const [docProductIds, setDocProductIds] = useState([]);
+  const [tenantProducts, setTenantProducts] = useState([]);
+  const [channelFilter, setChannelFilter] = useState('all');
   
   const [viewingDoc, setViewingDoc] = useState(null);
   const [savingDoc, setSavingDoc] = useState(false);
@@ -60,19 +86,25 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
 
   useEffect(() => {
     let active = true;
-    async function loadBranches() {
+    async function loadBranchesAndProducts() {
       try {
-        const res = await getTenantBranches(userCompany || 'New Swan Group');
-        if (active && res && res.success && Array.isArray(res.branches)) {
-          setBranches(res.branches);
+        const [brRes, prodRes] = await Promise.all([
+          getTenantBranches(userCompany || 'New Swan Group'),
+          getTenantProducts(tenantId || userCompany || 'Default', 'ALL')
+        ]);
+        if (active && brRes && brRes.success && Array.isArray(brRes.branches)) {
+          setBranches(brRes.branches);
+        }
+        if (active && prodRes && prodRes.success && Array.isArray(prodRes.products)) {
+          setTenantProducts(prodRes.products.filter(p => p.is_active !== false));
         }
       } catch (e) {
-        console.warn('Failed to load tenant branches for knowledge base:', e);
+        console.warn('Failed to load tenant branches/products for knowledge base:', e);
       }
     }
-    loadBranches();
+    loadBranchesAndProducts();
     return () => { active = false; };
-  }, [userCompany]);
+  }, [userCompany, tenantId]);
 
   const fetchDocuments = async () => {
     setLoading(true);
@@ -116,8 +148,33 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
       }
 
       if (viewingDoc && viewingDoc.id) {
-        // Since there is no UPDATE endpoint yet, we can delete and re-insert for now
-        await fetch(`/api/ai/knowledge?id=${viewingDoc.id}`, { method: 'DELETE' });
+        const patchRes = await fetch('/api/ai/knowledge', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: viewingDoc.id,
+            title: docTitle,
+            visibility: docVisibility,
+            branch: selectedBranch,
+            category: docCategory,
+            productIds: docProductIds,
+            allowedChannels: docAllowedChannels,
+            externalVoiceApproved: docVisibility === 'public' ? docExternalVoiceApproved : false,
+            isActive: docIsActive,
+            content: content || docContent
+          })
+        });
+        if (patchRes.ok) {
+          setIsModalOpen(false);
+          setIsViewModalOpen(false);
+          resetForm();
+          fetchDocuments();
+        } else {
+          const errJson = await patchRes.json().catch(() => ({}));
+          alert(errJson.error || 'Failed to update knowledge document');
+        }
+        setSavingDoc(false);
+        return;
       }
 
       const formData = new FormData();
@@ -125,6 +182,11 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
       formData.append('type', docType);
       formData.append('visibility', docVisibility);
       formData.append('branch', selectedBranch);
+      formData.append('category', docCategory);
+      formData.append('productIds', JSON.stringify(docProductIds));
+      formData.append('allowedChannels', JSON.stringify(docAllowedChannels));
+      formData.append('externalVoiceApproved', String(docVisibility === 'public' ? docExternalVoiceApproved : false));
+      formData.append('isActive', String(docIsActive));
       if (tenantId) formData.append('tenantId', tenantId);
       if (userCompany) formData.append('company', userCompany);
       
@@ -205,6 +267,11 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
     setDocType(doc.type || 'text');
     setDocVisibility(doc.visibility || 'internal');
     setSelectedBranch(doc.branch || 'all');
+    setDocCategory(doc.category || 'general');
+    setDocAllowedChannels(Array.isArray(doc.allowedChannels) && doc.allowedChannels.length > 0 ? doc.allowedChannels : ['ai_assistant_chat']);
+    setDocExternalVoiceApproved(Boolean(doc.externalVoiceApproved));
+    setDocIsActive(doc.isActive !== false);
+    setDocProductIds(Array.isArray(doc.productIds) ? doc.productIds : []);
     setIsModalOpen(true);
     
     if (!doc.content) {
@@ -225,7 +292,31 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
     setDocType('text');
     setDocVisibility('internal');
     setSelectedBranch('all');
+    setDocCategory('general');
+    setDocAllowedChannels(['ai_assistant_chat']);
+    setDocExternalVoiceApproved(false);
+    setDocIsActive(true);
+    setDocProductIds([]);
     setViewingDoc(null);
+  };
+
+  const handleVisibilityChange = (nextVis) => {
+    setDocVisibility(nextVis);
+    if (nextVis === 'internal') {
+      setDocExternalVoiceApproved(false);
+      setDocAllowedChannels(['ai_assistant_chat']);
+    } else if (!docAllowedChannels.includes('customer_chatbot')) {
+      setDocAllowedChannels((prev) => Array.from(new Set([...prev, 'customer_chatbot'])));
+    }
+  };
+
+  const toggleDocChannel = (channelId) => {
+    if (docVisibility !== 'public' && channelId !== 'ai_assistant_chat') return;
+    setDocAllowedChannels((prev) => {
+      const has = prev.includes(channelId);
+      const next = has ? prev.filter((c) => c !== channelId) : [...prev, channelId];
+      return next.length > 0 ? next : ['ai_assistant_chat'];
+    });
   };
 
   // Modern UI states
@@ -238,14 +329,19 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
   const urlCount = documents.filter(d => d.type === 'url').length;
   const pdfCount = documents.filter(d => d.type === 'pdf').length;
 
-  // Search & Filter execution (Title, Type, and Branch)
+  // Search & Filter execution (Title, Type, Branch, and Channel)
   const filteredDocuments = documents.filter(doc => {
     const matchesSearch = doc.title.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesType = activeFilterTab === 'all' || doc.type === activeFilterTab;
     const docBranchUpper = (doc.branch || 'ALL').toUpperCase();
     const filterBranchUpper = activeBranchFilter.toUpperCase();
     const matchesBranch = filterBranchUpper === 'ALL' || docBranchUpper === filterBranchUpper;
-    return matchesSearch && matchesType && matchesBranch;
+    const matchesChannel =
+      channelFilter === 'all' ||
+      (channelFilter === 'voice_approved'
+        ? Boolean(doc.externalVoiceApproved && doc.visibility === 'public')
+        : Array.isArray(doc.allowedChannels) && doc.allowedChannels.includes(channelFilter));
+    return matchesSearch && matchesType && matchesBranch && matchesChannel;
   });
 
   return (
@@ -577,6 +673,19 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
                 </select>
               </div>
             )}
+
+            <select
+              value={channelFilter}
+              onChange={(e) => setChannelFilter(e.target.value)}
+              className="px-3.5 py-2 rounded-xl border border-line bg-surface text-ink text-[13px] font-semibold outline-none focus:border-accent cursor-pointer"
+              title="Filter by Channel Permission"
+            >
+              <option value="all">All Channels</option>
+              <option value="voice_approved">External Voice Approved ({documents.filter(d => d.externalVoiceApproved).length})</option>
+              {CHANNEL_OPTIONS.map(ch => (
+                <option key={ch.id} value={ch.id}>{ch.label}</option>
+              ))}
+            </select>
           </div>
 
           <div className="flex gap-1 bg-surface p-1 rounded-xl border border-line overflow-x-auto max-w-full">
@@ -681,9 +790,30 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
                       : "Contains manual instructions & custom rules defined by admin."}
                 </p>
                 
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.18rem 0.5rem', borderRadius: '6px', background: 'rgba(99, 102, 241, 0.08)', color: '#4f46e5', textTransform: 'uppercase' }}>
+                    {doc.category || 'general'}
+                  </span>
+                  {doc.externalVoiceApproved && doc.visibility === 'public' ? (
+                    <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.18rem 0.5rem', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.12)', color: '#047857', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <PhoneCall size={11} /> Voice Approved
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.18rem 0.5rem', borderRadius: '6px', background: 'rgba(100, 116, 139, 0.08)', color: '#64748b' }}>
+                      Voice Blocked
+                    </span>
+                  )}
+                  {(doc.allowedChannels || []).map((ch) => (
+                    <span key={ch} style={{ fontSize: '0.68rem', padding: '0.14rem 0.42rem', borderRadius: '5px', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
+                      {CHANNEL_OPTIONS.find(o => o.id === ch)?.label || ch}
+                    </span>
+                  ))}
+                </div>
+
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '0.75rem', borderTop: '1px solid rgba(0,0,0,0.02)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: '#10b981', fontWeight: 500 }}>
-                    <span className="kb-pulse-dot"></span> Indexed & Active
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: doc.isActive !== false ? '#10b981' : '#ef4444', fontWeight: 500 }}>
+                    <span className="kb-pulse-dot" style={{ backgroundColor: doc.isActive !== false ? '#10b981' : '#ef4444' }}></span>
+                    {doc.isActive !== false ? `${doc.indexingStatus === 'pending' ? 'Pending Index' : 'Indexed & Active'}` : 'Inactive'}
                   </div>
                 </div>
               </div>
@@ -809,7 +939,7 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Document Visibility</label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <div 
-                    onClick={() => setDocVisibility('internal')}
+                    onClick={() => handleVisibilityChange('internal')}
                     className={`kb-selector-card ${docVisibility === 'internal' ? 'active' : ''}`}
                     style={{ padding: '0.75rem', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}
                   >
@@ -817,7 +947,7 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
                     <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>Internal</div>
                   </div>
                   <div 
-                    onClick={() => setDocVisibility('public')}
+                    onClick={() => handleVisibilityChange('public')}
                     className={`kb-selector-card ${docVisibility === 'public' ? 'active' : ''}`}
                     style={{ padding: '0.75rem', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}
                   >
@@ -826,6 +956,124 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
                   </div>
                 </div>
               </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
+                    <Tag size={13} style={{ display: 'inline', marginRight: '0.3rem' }} /> Knowledge Category
+                  </label>
+                  <select
+                    value={docCategory}
+                    onChange={e => setDocCategory(e.target.value)}
+                    style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+                  >
+                    {CATEGORY_OPTIONS.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
+                    <Power size={13} style={{ display: 'inline', marginRight: '0.3rem' }} /> Retrieval Status
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.58rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-light)', cursor: 'pointer', fontSize: '0.85rem' }}>
+                    <input type="checkbox" checked={docIsActive} onChange={e => setDocIsActive(e.target.checked)} />
+                    <span>{docIsActive ? 'Active for Retrieval' : 'Disabled / Paused'}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.45rem', color: 'var(--text-primary)' }}>
+                  Allowed AI Channels
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '0.5rem' }}>
+                  {CHANNEL_OPTIONS.map(ch => {
+                    const disabled = docVisibility !== 'public' && ch.id !== 'ai_assistant_chat';
+                    const checked = docAllowedChannels.includes(ch.id);
+                    return (
+                      <label
+                        key={ch.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.45rem',
+                          padding: '0.5rem 0.65rem',
+                          borderRadius: '8px',
+                          border: `1px solid ${checked ? 'var(--accent-color)' : 'var(--border-light)'}`,
+                          background: disabled ? 'rgba(148, 163, 184, 0.08)' : checked ? 'rgba(37, 99, 235, 0.06)' : 'var(--bg-surface)',
+                          opacity: disabled ? 0.55 : 1,
+                          cursor: disabled ? 'not-allowed' : 'pointer',
+                          fontSize: '0.8rem',
+                          fontWeight: 500
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={disabled}
+                          onChange={() => toggleDocChannel(ch.id)}
+                        />
+                        <span>{ch.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {docVisibility !== 'public' && (
+                  <p style={{ fontSize: '0.74rem', color: '#b45309', marginTop: '0.35rem', marginBottom: 0 }}>
+                    Internal documents are restricted to internal AI Assistant Chat only and cannot be exposed to external callers or public chatbots.
+                  </p>
+                )}
+              </div>
+
+              <div style={{ padding: '0.75rem 0.9rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: docExternalVoiceApproved && docVisibility === 'public' ? 'rgba(16, 185, 129, 0.06)' : 'rgba(245, 158, 11, 0.06)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', cursor: docVisibility === 'public' ? 'pointer' : 'not-allowed', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                  <input
+                    type="checkbox"
+                    checked={docVisibility === 'public' && docExternalVoiceApproved}
+                    disabled={docVisibility !== 'public'}
+                    onChange={e => setDocExternalVoiceApproved(e.target.checked)}
+                  />
+                  <ShieldAlert size={16} color={docExternalVoiceApproved && docVisibility === 'public' ? '#047857' : '#d97706'} />
+                  <span>Explicitly Approve for External AI Voice Calls</span>
+                </label>
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '0.3rem 0 0 1.55rem' }}>
+                  Required before AI Incoming Calls, AI Outgoing Calls, or AI Campaigns can speak answers from this document.
+                </p>
+              </div>
+
+              {tenantProducts.length > 0 && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
+                    <Package size={13} style={{ display: 'inline', marginRight: '0.3rem' }} /> Linked Products (Optional — for Product-Specific Voice Agents)
+                  </label>
+                  <div style={{ maxHeight: '110px', overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px', padding: '0.45rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    {tenantProducts.slice(0, 80).map(prod => {
+                      const pid = String(prod.id);
+                      const active = docProductIds.includes(pid);
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          onClick={() => setDocProductIds(prev => prev.includes(pid) ? prev.filter(x => x !== pid) : [...prev, pid])}
+                          style={{
+                            fontSize: '0.74rem',
+                            padding: '0.25rem 0.55rem',
+                            borderRadius: '6px',
+                            border: `1px solid ${active ? 'var(--accent-color)' : 'var(--border-light)'}`,
+                            background: active ? 'rgba(37, 99, 235, 0.1)' : 'var(--bg-surface)',
+                            color: active ? 'var(--accent-color)' : 'var(--text-secondary)',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {prod.name}{prod.sku ? ` (${prod.sku})` : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {!viewingDoc && (
                 <div>

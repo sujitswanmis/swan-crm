@@ -9,6 +9,14 @@ import {
   isSwanTenantOrCompany,
   authErrorResponse,
 } from '@/lib/serverAuthGuard';
+import { logAuditAction } from '@/app/actions/audit';
+import {
+  KNOWLEDGE_CHANNELS,
+  computeContentHash,
+  invalidateKnowledgeCache,
+  isMissingSchemaError,
+  parseKnowledgeDocumentRow,
+} from '@/lib/aiKnowledgeEngine';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -30,14 +38,15 @@ const SWAN_DOC_IDS = [
   'nsacpl',
 ];
 
-function isDocOwnedByActor(rawTitle, actor) {
+function isDocOwnedByActor(rawTitle, actor, docTenantCol = null) {
   if (actor.isMaster) return true;
   const tenantMatch = String(rawTitle || '').match(/^\[tenant:([^\]]+)\]/);
+  const rawDocTenant = docTenantCol || (tenantMatch ? tenantMatch[1] : null);
   const actorIsSwan = isSwanTenantOrCompany(actor.tenantId, actor.company);
-  if (!tenantMatch) {
+  if (!rawDocTenant) {
     return actorIsSwan;
   }
-  const docTenantLower = tenantMatch[1].toLowerCase().trim();
+  const docTenantLower = String(rawDocTenant).toLowerCase().trim();
   if (actorIsSwan) {
     return SWAN_DOC_IDS.some((id) => docTenantLower.includes(id));
   }
@@ -46,27 +55,108 @@ function isDocOwnedByActor(rawTitle, actor) {
   return docTenantLower === tLower || (cLower && docTenantLower === cLower);
 }
 
+function parseJsonArrayField(val, fallback = []) {
+  if (Array.isArray(val)) return val.map((v) => String(v || '').trim()).filter(Boolean);
+  if (typeof val === 'string' && val.trim()) {
+    try {
+      const parsed = JSON.parse(val);
+      if (Array.isArray(parsed)) return parsed.map((v) => String(v || '').trim()).filter(Boolean);
+    } catch {
+      return val.split(',').map((v) => v.trim()).filter(Boolean);
+    }
+  }
+  return fallback;
+}
+
+function sanitizeChannelList(rawChannels, visibility) {
+  const valid = parseJsonArrayField(rawChannels, [])
+    .map((c) => c.toLowerCase())
+    .filter((c) => KNOWLEDGE_CHANNELS.includes(c));
+  if (valid.length === 0) {
+    return visibility === 'public'
+      ? ['ai_assistant_chat', 'customer_chatbot']
+      : ['ai_assistant_chat'];
+  }
+  if (visibility !== 'public') {
+    // Internal documents are NEVER allowed on public/external voice channels
+    return valid.filter((c) => c === 'ai_assistant_chat');
+  }
+  return [...new Set(valid)];
+}
+
+async function resolveOpenAiEmbeddingKey(tenantId) {
+  let apiKey = process.env.OPENAI_API_KEY || '';
+  if (!apiKey && tenantId) {
+    try {
+      const rawConfig = await getRawTenantAiConfig(tenantId);
+      if (rawConfig?.openai?.api_key) {
+        apiKey = rawConfig.openai.api_key;
+      }
+    } catch (_) {}
+  }
+  return apiKey;
+}
+
+async function generateOpenAiEmbedding(content, apiKey) {
+  const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: 'text-embedding-3-small',
+      input: content,
+    }),
+  });
+
+  if (!embeddingResponse.ok) {
+    const errorData = await embeddingResponse.json().catch(() => ({}));
+    throw new Error(`OpenAI Embedding Error: ${errorData.error?.message || embeddingResponse.status}`);
+  }
+  const embeddingData = await embeddingResponse.json();
+  return embeddingData.data?.[0]?.embedding;
+}
+
+function buildDbTitle({ tenantId, branch, visibility, type, title }) {
+  const tenantPrefix = tenantId ? `[tenant:${tenantId}]` : '';
+  const branchPrefix = branch && branch.toLowerCase() !== 'all' ? `[branch:${branch}]` : '';
+  return `${tenantPrefix}${branchPrefix}[${visibility}][${type}]${title}`;
+}
+
 export async function POST(req) {
   try {
     const actor = await requireAdminUser({
       allowModuleKeys: ['aiknowledgebase', 'aiadmin'],
       requireWrite: true,
     });
-    const formData = await req.formData();
-    const title = formData.get('title');
-    const type = formData.get('type') || 'text';
-    const visibility = formData.get('visibility') || 'internal';
-    let content = '';
+
+    const contentType = req.headers.get('content-type') || '';
+    let payload = {};
+    let file = null;
+    if (contentType.includes('application/json')) {
+      payload = (await req.json().catch(() => null)) || {};
+    } else {
+      const formData = await req.formData();
+      payload = Object.fromEntries(formData.entries());
+      file = formData.get('file');
+    }
+
+    const title = String(payload.title || '').trim();
+    const type = ['text', 'url', 'pdf'].includes(String(payload.type || 'text').toLowerCase())
+      ? String(payload.type || 'text').toLowerCase()
+      : 'text';
+    const visibility = String(payload.visibility || 'internal').toLowerCase() === 'public' ? 'public' : 'internal';
+    let content = typeof payload.content === 'string' ? payload.content : '';
 
     if (!title) {
       return NextResponse.json({ error: 'Title is required' }, { status: 400 });
     }
 
     if (type === 'text') {
-      content = formData.get('content');
-      if (!content) return NextResponse.json({ error: 'Content is required for text type' }, { status: 400 });
+      if (!content.trim()) return NextResponse.json({ error: 'Content is required for text type' }, { status: 400 });
     } else if (type === 'url') {
-      const url = formData.get('url');
+      const url = payload.url;
       if (!url) return NextResponse.json({ error: 'URL is required' }, { status: 400 });
       try {
         const safeUrl = await assertSafePublicUrl(url);
@@ -76,117 +166,261 @@ export async function POST(req) {
         });
         const html = await response.text();
         const $ = cheerio.load(html);
-        // Remove scripts and styles
         $('script, style, nav, footer, header').remove();
         content = $('body').text().replace(/\s+/g, ' ').trim();
-        if (!content) throw new Error("Could not extract any text from the URL");
+        if (!content) throw new Error('Could not extract any text from the URL');
       } catch (err) {
         return NextResponse.json({ error: 'Failed to scrape URL: ' + err.message }, { status: 400 });
       }
     } else if (type === 'pdf') {
-      const file = formData.get('file');
-      content = formData.get('content');
-      
       if (!content && !file) {
         return NextResponse.json({ error: 'PDF file or extracted content is required' }, { status: 400 });
       }
-      
       if (!content) {
         try {
           if (typeof global.DOMMatrix === 'undefined') {
             global.DOMMatrix = class DOMMatrix {};
           }
           let pdfParser = require('pdf-parse');
-          if (pdfParser && pdfParser.default) {
-            pdfParser = pdfParser.default;
-          }
+          if (pdfParser && pdfParser.default) pdfParser = pdfParser.default;
           const bytes = await file.arrayBuffer();
           const buffer = Buffer.from(bytes);
           const pdfData = await pdfParser(buffer);
           content = pdfData.text.replace(/\s+/g, ' ').trim();
-          if (!content) throw new Error("Could not extract text from PDF");
+          if (!content) throw new Error('Could not extract text from PDF');
         } catch (err) {
           return NextResponse.json({ error: 'Failed to parse PDF: ' + err.message }, { status: 400 });
         }
       }
-    } else {
-      return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
     }
 
-    const reqTenantId = formData.get('tenantId') || formData.get('company') || '';
+    const reqTenantId = payload.tenantId || payload.company || '';
     const tenantId = actor.isMaster ? reqTenantId : (actor.tenantId || actor.company || '');
-    const branch = formData.get('branch') || '';
+    const branch = String(payload.branch || 'all').trim() || 'all';
+    const category = String(payload.category || 'general').trim().toLowerCase() || 'general';
+    const productIds = parseJsonArrayField(payload.productIds, []);
+    const allowedChannels = sanitizeChannelList(payload.allowedChannels, visibility);
+    const externalVoiceApproved =
+      visibility === 'public' &&
+      (payload.externalVoiceApproved === true || payload.externalVoiceApproved === 'true');
+    const isActive = payload.isActive !== false && payload.isActive !== 'false';
+    const contentHash = computeContentHash(content);
 
-    // 1. Generate Embeddings using OpenAI
-    let apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey && tenantId) {
-      try {
-        const rawConfig = await getRawTenantAiConfig(tenantId);
-        if (rawConfig?.openai?.api_key) {
-          apiKey = rawConfig.openai.api_key;
-        }
-      } catch (_) {}
-    }
-
+    const apiKey = await resolveOpenAiEmbeddingKey(tenantId);
     if (!apiKey) {
-      return NextResponse.json({ error: 'OpenAI API key missing for knowledge embedding. Please configure OpenAI API Key in AI Admin.' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'OpenAI API key missing for knowledge embedding. Please configure OpenAI API Key in AI Admin.' },
+        { status: 500 }
+      );
     }
 
-    const embeddingResponse = await fetch('https://api.openai.com/v1/embeddings', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model: 'text-embedding-3-small',
-        input: content,
-      })
-    });
+    const embedding = await generateOpenAiEmbedding(content, apiKey);
+    const dbTitle = buildDbTitle({ tenantId, branch, visibility, type, title });
+    const nowIso = new Date().toISOString();
 
-    if (!embeddingResponse.ok) {
-      const errorData = await embeddingResponse.json();
-      throw new Error(`OpenAI Embedding Error: ${errorData.error?.message}`);
-    }
+    const fullInsert = {
+      title: dbTitle,
+      content,
+      embedding,
+      tenant_id: tenantId || null,
+      branch_code: branch,
+      visibility,
+      doc_type: type,
+      category,
+      product_ids: productIds,
+      allowed_channels: allowedChannels,
+      external_voice_approved: externalVoiceApproved,
+      external_voice_approved_by: externalVoiceApproved ? actor.user.id : null,
+      external_voice_approved_at: externalVoiceApproved ? nowIso : null,
+      is_active: isActive,
+      indexing_status: 'indexed',
+      content_hash: contentHash,
+      updated_at: nowIso,
+    };
 
-    const embeddingData = await embeddingResponse.json();
-    const embedding = embeddingData.data[0].embedding;
-
-    // 2. Save to Supabase with optional tenant & branch tags
-    const tenantPrefix = tenantId ? `[tenant:${tenantId}]` : '';
-    const branchPrefix = (branch && branch.toLowerCase() !== 'all') ? `[branch:${branch}]` : '';
-    const dbTitle = `${tenantPrefix}${branchPrefix}[${visibility}][${type}]${title}`;
-    const { data, error } = await supabase
+    let res = await supabase
       .from('company_documents')
-      .insert({
-        title: dbTitle,
-        content,
-        embedding
-      })
-      .select('id, title, created_at')
+      .insert(fullInsert)
+      .select('*')
       .single();
 
-    if (error) {
-      throw error;
+    if (res.error && isMissingSchemaError(res.error)) {
+      res = await supabase
+        .from('company_documents')
+        .insert({ title: dbTitle, content, embedding })
+        .select('id, title, created_at')
+        .single();
     }
 
-    // Return document with clean title, type, and branch
-    return NextResponse.json({ 
-      success: true, 
-      document: {
-        id: data.id,
-        title: title,
-        type: type,
-        visibility: visibility,
-        tenantId: tenantId || null,
-        branch: branch || 'all',
-        created_at: data.created_at
-      } 
-    });
+    if (res.error) throw res.error;
 
+    invalidateKnowledgeCache(tenantId);
+    logAuditAction({
+      action: 'CREATE_KNOWLEDGE_DOC',
+      module: 'aiknowledgebase',
+      target: title,
+      details: {
+        documentId: res.data.id,
+        visibility,
+        branch,
+        category,
+        allowedChannels,
+        externalVoiceApproved,
+      },
+    }).catch(() => {});
+
+    return NextResponse.json({
+      success: true,
+      document: parseKnowledgeDocumentRow(res.data),
+    });
   } catch (error) {
     if (error?.status) return authErrorResponse(error);
     console.error('Knowledge Base Error:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function PATCH(req) {
+  try {
+    const actor = await requireAdminUser({
+      allowModuleKeys: ['aiknowledgebase', 'aiadmin'],
+      requireWrite: true,
+    });
+
+    const body = await req.json().catch(() => null);
+    const id = body?.id;
+    if (!id) {
+      return NextResponse.json({ error: 'Document ID is required' }, { status: 400 });
+    }
+
+    let existingRes = await supabase.from('company_documents').select('*').eq('id', id).maybeSingle();
+    if (existingRes.error && isMissingSchemaError(existingRes.error)) {
+      existingRes = await supabase
+        .from('company_documents')
+        .select('id, title, content, created_at')
+        .eq('id', id)
+        .maybeSingle();
+    }
+    if (existingRes.error) throw existingRes.error;
+    const existingRow = existingRes.data;
+    if (!existingRow) {
+      return NextResponse.json({ error: 'Document not found' }, { status: 404 });
+    }
+
+    if (!isDocOwnedByActor(existingRow.title, actor, existingRow.tenant_id)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const parsedExisting = parseKnowledgeDocumentRow(existingRow);
+    const title = body.title !== undefined ? String(body.title).trim() : parsedExisting.title;
+    if (!title) return NextResponse.json({ error: 'Title cannot be empty' }, { status: 400 });
+
+    const visibility = body.visibility !== undefined
+      ? (String(body.visibility).toLowerCase() === 'public' ? 'public' : 'internal')
+      : parsedExisting.visibility;
+    const branch = body.branch !== undefined ? (String(body.branch).trim() || 'all') : parsedExisting.branch;
+    const type = parsedExisting.type || 'text';
+    const category = body.category !== undefined ? (String(body.category).trim().toLowerCase() || 'general') : parsedExisting.category;
+    const productIds = body.productIds !== undefined ? parseJsonArrayField(body.productIds, []) : parsedExisting.productIds;
+    const allowedChannels = body.allowedChannels !== undefined
+      ? sanitizeChannelList(body.allowedChannels, visibility)
+      : sanitizeChannelList(parsedExisting.allowedChannels, visibility);
+    const externalVoiceApproved =
+      visibility === 'public' &&
+      (body.externalVoiceApproved !== undefined
+        ? (body.externalVoiceApproved === true || body.externalVoiceApproved === 'true')
+        : parsedExisting.externalVoiceApproved);
+    const isActive = body.isActive !== undefined ? body.isActive !== false : parsedExisting.isActive;
+    const nextContent = body.content !== undefined ? String(body.content) : existingRow.content;
+
+    const prevHash = existingRow.content_hash || computeContentHash(existingRow.content || '');
+    const nextHash = computeContentHash(nextContent || '');
+    const contentChanged = nextHash !== prevHash;
+
+    let nextEmbedding = undefined;
+    if (contentChanged) {
+      const apiKey = await resolveOpenAiEmbeddingKey(parsedExisting.tenantId || actor.tenantId);
+      if (!apiKey) {
+        return NextResponse.json({ error: 'OpenAI API key missing to re-index updated content.' }, { status: 500 });
+      }
+      nextEmbedding = await generateOpenAiEmbedding(nextContent, apiKey);
+    }
+
+    const dbTitle = buildDbTitle({
+      tenantId: parsedExisting.tenantId,
+      branch,
+      visibility,
+      type,
+      title,
+    });
+    const nowIso = new Date().toISOString();
+
+    const updatePayload = {
+      title: dbTitle,
+      content: nextContent,
+      branch_code: branch,
+      visibility,
+      category,
+      product_ids: productIds,
+      allowed_channels: allowedChannels,
+      external_voice_approved: externalVoiceApproved,
+      is_active: isActive,
+      indexing_status: 'indexed',
+      content_hash: nextHash,
+      updated_at: nowIso,
+      ...(nextEmbedding ? { embedding: nextEmbedding } : {}),
+      ...(externalVoiceApproved && !parsedExisting.externalVoiceApproved
+        ? { external_voice_approved_by: actor.user.id, external_voice_approved_at: nowIso }
+        : {}),
+    };
+
+    let updateRes = await supabase
+      .from('company_documents')
+      .update(updatePayload)
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (updateRes.error && isMissingSchemaError(updateRes.error)) {
+      updateRes = await supabase
+        .from('company_documents')
+        .update({
+          title: dbTitle,
+          content: nextContent,
+          ...(nextEmbedding ? { embedding: nextEmbedding } : {}),
+        })
+        .eq('id', id)
+        .select('id, title, content, created_at')
+        .single();
+    }
+
+    if (updateRes.error) throw updateRes.error;
+
+    invalidateKnowledgeCache(parsedExisting.tenantId || actor.tenantId);
+    logAuditAction({
+      action: 'UPDATE_KNOWLEDGE_DOC',
+      module: 'aiknowledgebase',
+      target: title,
+      details: {
+        documentId: id,
+        reEmbedded: contentChanged,
+        visibility,
+        branch,
+        category,
+        allowedChannels,
+        externalVoiceApproved,
+        isActive,
+      },
+    }).catch(() => {});
+
+    return NextResponse.json({
+      success: true,
+      reEmbedded: contentChanged,
+      document: parseKnowledgeDocumentRow(updateRes.data),
+    });
+  } catch (error) {
+    if (error?.status) return authErrorResponse(error);
+    console.error('Knowledge Base PATCH Error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -199,104 +433,38 @@ export async function GET(req) {
     const reqCompany = actor.isMaster ? (searchParams.get('company') || '') : (actor.company || '');
     const rawFilter = reqTenantId || reqCompany || '';
 
-    const { data, error } = await supabase
+    const fullCols = 'id, title, created_at, updated_at, tenant_id, branch_code, visibility, doc_type, category, product_ids, allowed_channels, external_voice_approved, external_voice_approved_by, external_voice_approved_at, is_active, indexing_status';
+    let res = await supabase
       .from('company_documents')
-      .select('id, title, created_at')
+      .select(fullCols)
       .order('created_at', { ascending: false });
 
-    if (error) throw error;
-    
-    // Parse the [tenant:xyz], [branch:abc], [visibility], and [type] prefix from titles
-    const parsedDocuments = (data || []).map(doc => {
-      let rawTitle = doc.title || '';
-      let docTenant = null;
-      let docBranch = null;
+    if (res.error && isMissingSchemaError(res.error)) {
+      res = await supabase
+        .from('company_documents')
+        .select('id, title, created_at')
+        .order('created_at', { ascending: false });
+    }
+    if (res.error) throw res.error;
 
-      // Check for [tenant:xxx] prefix
-      const tenantMatch = rawTitle.match(/^\[tenant:([^\]]+)\](.*)$/);
-      if (tenantMatch) {
-        docTenant = tenantMatch[1];
-        rawTitle = tenantMatch[2];
-      }
+    const parsedDocuments = (res.data || []).map((doc) => parseKnowledgeDocumentRow(doc));
 
-      // Check for [branch:xxx] prefix
-      const branchMatch = rawTitle.match(/^\[branch:([^\]]+)\](.*)$/);
-      if (branchMatch) {
-        docBranch = branchMatch[1];
-        rawTitle = branchMatch[2];
-      }
-
-      let docType = 'text';
-      let docVisibility = 'internal';
-      let cleanTitle = rawTitle;
-
-      const fullMatch = rawTitle.match(/^\[(public|internal)\]\[(text|url|pdf)\](.*)$/);
-      if (fullMatch) {
-        docVisibility = fullMatch[1];
-        docType = fullMatch[2];
-        cleanTitle = fullMatch[3];
-      } else {
-        const typeMatch = rawTitle.match(/^\[(text|url|pdf)\](.*)$/);
-        if (typeMatch) {
-          docType = typeMatch[1];
-          cleanTitle = typeMatch[2];
-        }
-      }
-
-      // Auto-detect branch for existing legacy documents if not explicitly tagged
-      if (!docBranch) {
-        const titleLower = cleanTitle.toLowerCase();
-        if (titleLower.includes('multitech') || titleLower.includes('nsmlr') || titleLower.includes('raian')) {
-          docBranch = 'NSMLR';
-        } else if (titleLower.includes('nstlp') || titleLower.includes('paharuwal') || titleLower.includes('technologies')) {
-          docBranch = 'NSTLP';
-        } else {
-          docBranch = 'all';
-        }
-      }
-
-      return {
-        id: doc.id,
-        title: cleanTitle,
-        type: docType,
-        visibility: docVisibility,
-        tenantId: docTenant,
-        branch: docBranch,
-        created_at: doc.created_at
-      };
-    });
-
-    // Filter by tenant if provided
     let finalDocuments = parsedDocuments;
     if (rawFilter && rawFilter.toLowerCase() !== 'all') {
       const tLower = reqTenantId.toLowerCase().trim();
       const cLower = reqCompany.toLowerCase().trim();
 
-      const SWAN_IDENTIFIERS = [
-        '00000000-0000-0000-0000-000000000001',
-        'tnt00002',
-        'swan',
-        'nsmlr',
-        'nstlp',
-        'nstl',
-        'nse',
-        'nse-1',
-        'nse-2',
-        'nse-6',
-        'nscpl',
-        'nsacpl'
-      ];
+      const isSwanRequest = SWAN_DOC_IDS.some(
+        (id) => (tLower && tLower.includes(id)) || (cLower && cLower.includes(id))
+      );
 
-      const isSwanRequest = SWAN_IDENTIFIERS.some(id => (tLower && tLower.includes(id)) || (cLower && cLower.includes(id)));
-
-      finalDocuments = parsedDocuments.filter(d => {
+      finalDocuments = parsedDocuments.filter((d) => {
         if (!d.tenantId) {
-          // Untagged documents belong to primary/swan workspace
           return isSwanRequest;
         }
         const docTenantLower = d.tenantId.toLowerCase().trim();
         if (isSwanRequest) {
-          return SWAN_IDENTIFIERS.some(id => docTenantLower.includes(id));
+          return SWAN_DOC_IDS.some((id) => docTenantLower.includes(id));
         }
         return docTenantLower === tLower || (cLower && docTenantLower === cLower);
       });
@@ -320,12 +488,13 @@ export async function DELETE(req) {
 
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 });
 
+    const { data: docRow } = await supabase
+      .from('company_documents')
+      .select('id, title')
+      .eq('id', id)
+      .maybeSingle();
+
     if (!actor.isMaster) {
-      const { data: docRow } = await supabase
-        .from('company_documents')
-        .select('id, title')
-        .eq('id', id)
-        .maybeSingle();
       if (!docRow) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
       if (!isDocOwnedByActor(docRow.title, actor)) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -334,6 +503,14 @@ export async function DELETE(req) {
 
     const { error } = await supabase.from('company_documents').delete().eq('id', id);
     if (error) throw error;
+
+    invalidateKnowledgeCache(actor.tenantId);
+    logAuditAction({
+      action: 'DELETE_KNOWLEDGE_DOC',
+      module: 'aiknowledgebase',
+      target: docRow?.title || id,
+      details: { documentId: id },
+    }).catch(() => {});
 
     return NextResponse.json({ success: true });
   } catch (error) {

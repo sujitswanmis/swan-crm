@@ -414,3 +414,140 @@ export async function runProviderChatWithTools({
   }
   return runOpenAiChat({ resolvedModel, apiKey, systemPrompt, messages, tools, executeToolFn });
 }
+
+function parseVoiceStructuredReply(rawText = '') {
+  const cleaned = String(rawText || '').trim();
+  const escalateMatch = cleaned.match(/\[\[ESCALATE(?::([^\]]*))?\]\]/i);
+  const outcomeMatch = cleaned.match(/\[\[OUTCOME:([A-Za-z0-9 _-]+)\]\]/i);
+  const spokenReply = cleaned
+    .replace(/\[\[ESCALATE(?::[^\]]*)?\]\]/gi, '')
+    .replace(/\[\[OUTCOME:[^\]]+\]\]/gi, '')
+    .replace(/[*_`#>-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    spokenReply: spokenReply || 'Maaf kijiye, main aapko abhi humare specialist se connect kar raha hoon.',
+    shouldEscalate: Boolean(escalateMatch),
+    escalationReason: escalateMatch?.[1]?.trim() || (escalateMatch ? 'Unanswered or requested transfer' : ''),
+    outcomeHint: outcomeMatch?.[1]?.trim() || null,
+  };
+}
+
+/**
+ * Low-latency, concise conversational completion strictly tuned for spoken phone audio.
+ */
+export async function runVoiceConversationalReply({
+  provider = 'openai',
+  resolvedModel = 'gpt-4o-mini',
+  apiKey,
+  systemPrompt,
+  conversationHistory = [],
+  userUtterance = '',
+  maxTokens = 160,
+  indiaEndpoint = '',
+}) {
+  const cleanMsgs = [
+    ...conversationHistory.slice(-8).map((m) => ({
+      role: m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user',
+      content: String(m.content || '').slice(0, 600),
+    })),
+    ...(userUtterance ? [{ role: 'user', content: String(userUtterance).slice(0, 600) }] : []),
+  ];
+
+  let rawText = '';
+  let totalTokensUsed = 0;
+
+  if (provider === 'gemini') {
+    const contents = cleanMsgs.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+    const endpoint = indiaEndpoint && indiaEndpoint.startsWith('https://')
+      ? indiaEndpoint
+      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(resolvedModel || 'gemini-2.0-flash')}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { temperature: 0.3, maxOutputTokens: maxTokens },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `Gemini Voice HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    totalTokensUsed = data.usageMetadata?.totalTokenCount || 120;
+    rawText = (data.candidates?.[0]?.content?.parts || [])
+      .filter((p) => typeof p.text === 'string' && !p.thought)
+      .map((p) => p.text)
+      .join(' ')
+      .trim();
+  } else if (provider === 'claude') {
+    const modelName = resolveClaudeModelName(resolvedModel);
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: modelName,
+        max_tokens: maxTokens,
+        temperature: 0.3,
+        system: systemPrompt,
+        messages: cleanMsgs.length ? cleanMsgs : [{ role: 'user', content: 'Hello' }],
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `Claude Voice HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    totalTokensUsed = (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0);
+    rawText = (data.content || [])
+      .filter((b) => b.type === 'text' && b.text)
+      .map((b) => b.text)
+      .join(' ')
+      .trim();
+  } else {
+    const endpoint = indiaEndpoint && indiaEndpoint.startsWith('https://')
+      ? indiaEndpoint
+      : 'https://api.openai.com/v1/chat/completions';
+    const headers = endpoint.includes('openai.azure.com')
+      ? { 'Content-Type': 'application/json', 'api-key': apiKey }
+      : { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` };
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: resolvedModel || 'gpt-4o-mini',
+        temperature: 0.3,
+        max_tokens: maxTokens,
+        messages: [{ role: 'system', content: systemPrompt }, ...cleanMsgs],
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `OpenAI Voice HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    totalTokensUsed = data.usage?.total_tokens || 120;
+    rawText = data.choices?.[0]?.message?.content || '';
+  }
+
+  return {
+    ...parseVoiceStructuredReply(rawText),
+    rawText,
+    totalTokensUsed,
+  };
+}

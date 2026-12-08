@@ -15,7 +15,8 @@ import {
   DEFAULT_HOLIDAYS_LIST,
   serializeTemplateDescription,
   parseTemplateDescription,
-  getISTDateParts
+  getISTDateParts,
+  normalizeBufferMinutes
 } from '@/utils/checklistUtils';
 import crypto from 'crypto';
 import { resolveDbTenantUuid } from './partyMaster';
@@ -38,6 +39,19 @@ const resolveCompletionMode = (tmpl = {}, scheduleMeta = {}) => {
     'INDIVIDUAL'
   ).trim().toUpperCase();
   return raw === 'ANY_ONE' ? 'ANY_ONE' : 'INDIVIDUAL';
+};
+
+/**
+ * Normalize window mode ('AFTER_START' default for all legacy templates, or 'BEFORE_CUTOFF').
+ */
+const resolveWindowMode = (tmpl = {}, scheduleMeta = {}) => {
+  const raw = String(
+    tmpl?.window_mode ||
+    scheduleMeta?.window_mode ||
+    tmpl?.schedule_config?.window_mode ||
+    'AFTER_START'
+  ).trim().toUpperCase();
+  return raw === 'BEFORE_CUTOFF' ? 'BEFORE_CUTOFF' : 'AFTER_START';
 };
 
 const getAdminClient = () => {
@@ -116,7 +130,7 @@ export async function getChecklistTemplates(filter = {}, tenantId = DEFAULT_TENA
           ? (scheduleMeta.include_holidays === true || scheduleMeta.include_holidays === 'true')
           : (t.schedule_config?.include_holidays !== undefined ? (t.schedule_config.include_holidays === true || t.schedule_config.include_holidays === 'true') : false));
 
-      const bufferMinutes = parseInt(t.buffer_minutes || scheduleMeta.buffer_minutes || t.schedule_config?.buffer_minutes, 10) || 20;
+      const bufferMinutes = normalizeBufferMinutes(t.buffer_minutes || scheduleMeta.buffer_minutes || t.schedule_config?.buffer_minutes, 20);
 
       const allowDelayedSubmission = t.allow_delayed_submission !== undefined
         ? Boolean(t.allow_delayed_submission)
@@ -125,6 +139,12 @@ export async function getChecklistTemplates(filter = {}, tenantId = DEFAULT_TENA
           : (t.schedule_config?.allow_delayed_submission !== undefined ? Boolean(t.schedule_config.allow_delayed_submission) : false));
 
       const completionMode = resolveCompletionMode(t, scheduleMeta);
+      const windowMode = resolveWindowMode(t, scheduleMeta);
+      const enforceOfficeHours = t.enforce_office_hours !== undefined
+        ? Boolean(t.enforce_office_hours)
+        : (scheduleMeta.enforce_office_hours !== undefined
+          ? Boolean(scheduleMeta.enforce_office_hours)
+          : Boolean(t.schedule_config?.enforce_office_hours));
 
       const scheduleConfig = {
         daily_repetition_count: repCount,
@@ -137,6 +157,8 @@ export async function getChecklistTemplates(filter = {}, tenantId = DEFAULT_TENA
         include_sundays: includeSundays,
         include_holidays: includeHolidays,
         buffer_minutes: bufferMinutes,
+        window_mode: windowMode,
+        enforce_office_hours: enforceOfficeHours,
         allow_delayed_submission: allowDelayedSubmission,
         completion_mode: completionMode,
         status: status.toUpperCase()
@@ -156,6 +178,8 @@ export async function getChecklistTemplates(filter = {}, tenantId = DEFAULT_TENA
         include_sundays: includeSundays,
         include_holidays: includeHolidays,
         buffer_minutes: bufferMinutes,
+        window_mode: windowMode,
+        enforce_office_hours: enforceOfficeHours,
         allow_delayed_submission: allowDelayedSubmission,
         completion_mode: completionMode,
         schedule_config: scheduleConfig
@@ -193,11 +217,13 @@ export async function saveChecklistTemplate(templateData, tenantId = DEFAULT_TEN
     const halfYearlyMonth = parseInt(templateData.half_yearly_month, 10) || 6;
     const includeSundays = templateData.include_sundays !== undefined ? Boolean(templateData.include_sundays) : true;
     const includeHolidays = templateData.include_holidays !== undefined ? Boolean(templateData.include_holidays) : false;
-    const bufferMinutes = parseInt(templateData.buffer_minutes, 10) || 20;
+    const bufferMinutes = normalizeBufferMinutes(templateData.buffer_minutes, 20);
     const allowDelayedSubmission = Boolean(templateData.allow_delayed_submission);
     const completionMode = (templateData.assignment_mode === 'SINGLE')
       ? 'INDIVIDUAL'
       : resolveCompletionMode(templateData);
+    const windowMode = resolveWindowMode(templateData);
+    const enforceOfficeHours = Boolean(templateData.enforce_office_hours);
 
     const { userDescription } = parseTemplateDescription(templateData.description);
     const scheduleConfig = {
@@ -211,6 +237,8 @@ export async function saveChecklistTemplate(templateData, tenantId = DEFAULT_TEN
       include_sundays: includeSundays,
       include_holidays: includeHolidays,
       buffer_minutes: bufferMinutes,
+      window_mode: windowMode,
+      enforce_office_hours: enforceOfficeHours,
       allow_delayed_submission: allowDelayedSubmission,
       completion_mode: completionMode,
       status: resolvedStatus
@@ -305,6 +333,9 @@ export async function saveChecklistTemplate(templateData, tenantId = DEFAULT_TEN
         day_of_month: dayOfMonth,
         include_sundays: includeSundays,
         include_holidays: includeHolidays,
+        buffer_minutes: bufferMinutes,
+        window_mode: windowMode,
+        enforce_office_hours: enforceOfficeHours,
         completion_mode: completionMode,
         schedule_config: scheduleConfig
       }
@@ -459,7 +490,7 @@ export async function getEmployeeChecklistDashboard({
           ? Boolean(scheduleMeta.include_holidays)
           : (tmpl.schedule_config?.include_holidays !== undefined ? Boolean(tmpl.schedule_config.include_holidays) : false));
 
-      const bufferMinutes = parseInt(tmpl.buffer_minutes || scheduleMeta.buffer_minutes || tmpl.schedule_config?.buffer_minutes, 10) || 20;
+      const bufferMinutes = normalizeBufferMinutes(tmpl.buffer_minutes || scheduleMeta.buffer_minutes || tmpl.schedule_config?.buffer_minutes, 20);
       const allowDelayedSubmission = tmpl.allow_delayed_submission !== undefined
         ? Boolean(tmpl.allow_delayed_submission)
         : (scheduleMeta.allow_delayed_submission !== undefined
@@ -467,6 +498,12 @@ export async function getEmployeeChecklistDashboard({
           : (tmpl.schedule_config?.allow_delayed_submission !== undefined ? Boolean(tmpl.schedule_config.allow_delayed_submission) : false));
 
       const completionMode = resolveCompletionMode(tmpl, scheduleMeta);
+      const windowMode = resolveWindowMode(tmpl, scheduleMeta);
+      const enforceOfficeHours = tmpl.enforce_office_hours !== undefined
+        ? Boolean(tmpl.enforce_office_hours)
+        : (scheduleMeta.enforce_office_hours !== undefined
+          ? Boolean(scheduleMeta.enforce_office_hours)
+          : Boolean(tmpl.schedule_config?.enforce_office_hours));
 
       const scheduleConfig = {
         daily_repetition_count: repCount,
@@ -476,6 +513,8 @@ export async function getEmployeeChecklistDashboard({
         include_sundays: includeSundays,
         include_holidays: includeHolidays,
         buffer_minutes: bufferMinutes,
+        window_mode: windowMode,
+        enforce_office_hours: enforceOfficeHours,
         allow_delayed_submission: allowDelayedSubmission,
         completion_mode: completionMode
       };
@@ -490,6 +529,8 @@ export async function getEmployeeChecklistDashboard({
         include_sundays: includeSundays,
         include_holidays: includeHolidays,
         buffer_minutes: bufferMinutes,
+        window_mode: windowMode,
+        enforce_office_hours: enforceOfficeHours,
         allow_delayed_submission: allowDelayedSubmission,
         completion_mode: completionMode,
         schedule_config: scheduleConfig
@@ -623,7 +664,8 @@ export async function getEmployeeChecklistDashboard({
       const items = Array.isArray(tmpl.items) ? tmpl.items : [];
       const scheduleConfig = tmpl.schedule_config || {};
       const freq = (tmpl.frequency || 'DAILY').toUpperCase();
-      const bufferMins = tmpl.buffer_minutes || scheduleConfig.buffer_minutes || 20;
+      const bufferMins = normalizeBufferMinutes(tmpl.buffer_minutes || scheduleConfig.buffer_minutes, 20);
+      const windowMode = resolveWindowMode(tmpl, scheduleConfig);
 
       if (freq === 'DAILY') {
         const repCount = tmpl.daily_repetition_count || scheduleConfig.daily_repetition_count || 1;
@@ -660,6 +702,7 @@ export async function getEmployeeChecklistDashboard({
               periodKey: slotPeriodKey,
               dueTime: slotDueTime,
               bufferMinutes: bufferMins,
+              windowMode,
               dayOfMonth: tmpl.day_of_month || 1,
               submittedAt: sub?.submitted_at || null,
               isCompleted: isDone,
@@ -675,7 +718,8 @@ export async function getEmployeeChecklistDashboard({
                 slot_label: slot.label || `Slot ${sIdx + 1}`,
                 slot_id: slot.slot_id,
                 due_time: slotDueTime,
-                buffer_minutes: bufferMins
+                buffer_minutes: bufferMins,
+                window_mode: windowMode
               },
               slotInfo: slot,
               slotIndex: sIdx + 1,
@@ -683,6 +727,7 @@ export async function getEmployeeChecklistDashboard({
               currentPeriodKey: slotPeriodKey,
               submission: sub,
               completion_mode: tmpl.completion_mode,
+              window_mode: windowMode,
               completedByEmail,
               completedByName,
               isCompletedByTeammate,
@@ -721,6 +766,7 @@ export async function getEmployeeChecklistDashboard({
         periodKey: currentKey,
         dueTime: tmpl.due_time || '18:00',
         bufferMinutes: bufferMins,
+        windowMode,
         dayOfMonth: tmpl.day_of_month || scheduleConfig.day_of_month || 1,
         monthOfYear: tmpl.month_of_year || scheduleConfig.month_of_year || 12,
         quarterMonth: tmpl.quarter_month || scheduleConfig.quarter_month || 3,
@@ -734,11 +780,13 @@ export async function getEmployeeChecklistDashboard({
       result.push({
         template: {
           ...tmpl,
-          buffer_minutes: bufferMins
+          buffer_minutes: bufferMins,
+          window_mode: windowMode
         },
         currentPeriodKey: currentKey,
         submission: sub,
         completion_mode: tmpl.completion_mode,
+        window_mode: windowMode,
         completedByEmail,
         completedByName,
         isCompletedByTeammate,
@@ -801,13 +849,14 @@ export async function submitChecklistResponse(submissionData, tenantId = DEFAULT
 
     if (tmplDoc) {
       const { scheduleMeta } = parseTemplateDescription(tmplDoc.description);
-      const bufferMins = parseInt(tmplDoc.buffer_minutes || scheduleMeta.buffer_minutes || tmplDoc.schedule_config?.buffer_minutes, 10) || 20;
+      const bufferMins = normalizeBufferMinutes(tmplDoc.buffer_minutes || scheduleMeta.buffer_minutes || tmplDoc.schedule_config?.buffer_minutes, 20);
       const allowDelayedSubmission = tmplDoc.allow_delayed_submission !== undefined
         ? Boolean(tmplDoc.allow_delayed_submission)
         : (scheduleMeta.allow_delayed_submission !== undefined
           ? Boolean(scheduleMeta.allow_delayed_submission)
           : (tmplDoc.schedule_config?.allow_delayed_submission !== undefined ? Boolean(tmplDoc.schedule_config.allow_delayed_submission) : false));
       const completionMode = resolveCompletionMode(tmplDoc, scheduleMeta);
+      const windowMode = resolveWindowMode(tmplDoc, scheduleMeta);
       const resolvedPeriodKey = period_key || getCurrentPeriodKey(tmplDoc.frequency || frequency);
 
       // Shared pool guard: prevent duplicate completion if a teammate already completed this ANY_ONE slot
@@ -853,6 +902,7 @@ export async function submitChecklistResponse(submissionData, tenantId = DEFAULT
         periodKey: period_key,
         dueTime: slotDueTime,
         bufferMinutes: bufferMins,
+        windowMode,
         dayOfMonth: tmplDoc.day_of_month || scheduleMeta.day_of_month || 1,
         monthOfYear: tmplDoc.month_of_year || scheduleMeta.month_of_year || 12,
         quarterMonth: tmplDoc.quarter_month || scheduleMeta.quarter_month || 3,
@@ -1020,11 +1070,13 @@ export async function getChecklistComplianceReport({
       let qMonth = 3;
       let hMonth = 6;
       let completionMode = 'INDIVIDUAL';
+      let windowMode = 'AFTER_START';
 
       if (tmpl) {
         const { scheduleMeta } = parseTemplateDescription(tmpl.description);
         completionMode = resolveCompletionMode(tmpl, scheduleMeta);
-        bufferMins = parseInt(tmpl.buffer_minutes || scheduleMeta.buffer_minutes || 20, 10);
+        windowMode = resolveWindowMode(tmpl, scheduleMeta);
+        bufferMins = normalizeBufferMinutes(tmpl.buffer_minutes || scheduleMeta.buffer_minutes, 20);
         allowDelayed = tmpl.allow_delayed_submission !== undefined
           ? Boolean(tmpl.allow_delayed_submission)
           : (scheduleMeta.allow_delayed_submission !== undefined ? Boolean(scheduleMeta.allow_delayed_submission) : false);
@@ -1049,6 +1101,7 @@ export async function getChecklistComplianceReport({
         periodKey: sub.period_key,
         dueTime: slotDueTime,
         bufferMinutes: bufferMins,
+        windowMode,
         dayOfMonth: dMonth,
         monthOfYear: mYear,
         quarterMonth: qMonth,

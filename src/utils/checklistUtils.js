@@ -139,25 +139,52 @@ export function isDateSunday(dateInput = new Date()) {
   return istDate.getDay() === 0;
 }
 
-export function generateDefaultDailySlots(count = 1) {
+export function normalizeBufferMinutes(val, fallback = 20) {
+  if (val === undefined || val === null || val === '') return fallback;
+  const n = parseInt(val, 10);
+  if (isNaN(n) || n < 1) return fallback;
+  return Math.min(1440, n);
+}
+
+export function parseTimeToMinutes(timeStr = '09:00', fallback = 540) {
+  if (!timeStr || typeof timeStr !== 'string') return fallback;
+  const parts = timeStr.trim().split(':');
+  if (parts.length < 2) return fallback;
+  const h = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (isNaN(h) || isNaN(m)) return fallback;
+  return Math.max(0, Math.min(1439, h * 60 + m));
+}
+
+export function minutesToTimeStr(totalMinutes = 540) {
+  const safe = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const h = String(Math.floor(safe / 60)).padStart(2, '0');
+  const m = String(safe % 60).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+export function generateDefaultDailySlots(count = 1, shiftStart = null, shiftEnd = null) {
   const n = Math.max(1, Math.min(24, parseInt(count, 10) || 1));
+  const hasShift = Boolean(shiftStart && shiftEnd);
   if (n === 1) {
-    return [{ slot_id: 'S1', label: 'Daily Cutoff', due_time: '18:00' }];
+    return [{ slot_id: 'S1', label: 'Daily Cutoff', due_time: hasShift ? shiftStart : '18:00' }];
   }
   if (n === 2) {
+    const t1 = hasShift ? shiftStart : '10:30';
+    const t2 = hasShift ? minutesToTimeStr(Math.max(parseTimeToMinutes(shiftStart, 540) + 60, parseTimeToMinutes(shiftEnd, 1110) - 30)) : '20:00';
     return [
-      { slot_id: 'S1', label: 'Morning Slot', due_time: '10:30' },
-      { slot_id: 'S2', label: 'Evening Slot', due_time: '20:00' }
+      { slot_id: 'S1', label: 'Morning Slot', due_time: t1 },
+      { slot_id: 'S2', label: 'Evening Slot', due_time: t2 }
     ];
   }
-  if (n === 3) {
+  if (n === 3 && !hasShift) {
     return [
       { slot_id: 'S1', label: 'Morning Opening', due_time: '10:00' },
       { slot_id: 'S2', label: 'Mid-Day Audit', due_time: '14:30' },
       { slot_id: 'S3', label: 'Evening Closing', due_time: '20:30' }
     ];
   }
-  if (n === 4) {
+  if (n === 4 && !hasShift) {
     return [
       { slot_id: 'S1', label: 'Morning Slot 1', due_time: '09:30' },
       { slot_id: 'S2', label: 'Mid-Day Slot 2', due_time: '13:00' },
@@ -166,14 +193,14 @@ export function generateDefaultDailySlots(count = 1) {
     ];
   }
   const slots = [];
-  const startHour = 9;
-  const endHour = 21;
-  const intervalHours = (endHour - startHour) / n;
+  const startMins = hasShift ? parseTimeToMinutes(shiftStart, 540) : 9 * 60;
+  const endMins = hasShift ? Math.max(startMins + 60, parseTimeToMinutes(shiftEnd, 1110) - 30) : 21 * 60;
+  const stepMins = n > 1 ? (endMins - startMins) / (hasShift ? Math.max(1, n - 1) : n) : 0;
   for (let i = 0; i < n; i++) {
     const slotNum = i + 1;
-    const decimalHour = startHour + i * intervalHours;
-    const h = String(Math.floor(decimalHour)).padStart(2, '0');
-    const m = String(Math.floor((decimalHour % 1) * 60)).padStart(2, '0');
+    const targetMins = startMins + i * stepMins;
+    const h = String(Math.floor(targetMins / 60) % 24).padStart(2, '0');
+    const m = String(Math.floor(targetMins % 60)).padStart(2, '0');
     const label = `Slot ${slotNum} (${h}:${m})`;
     slots.push({
       slot_id: `S${slotNum}`,
@@ -464,6 +491,7 @@ export function calculateDelayStatus({
   periodKey = '',
   dueTime = '18:00',
   bufferMinutes = 20,
+  windowMode = 'AFTER_START',
   dayOfMonth = 1,
   monthOfYear = 12,
   quarterMonth = 3,
@@ -476,6 +504,8 @@ export function calculateDelayStatus({
   const [hours, minutes] = (dueTime || '18:00').split(':').map(Number);
   const currentTime = new Date(now);
   const freq = frequency?.toUpperCase();
+  const mode = String(windowMode || 'AFTER_START').trim().toUpperCase() === 'BEFORE_CUTOFF' ? 'BEFORE_CUTOFF' : 'AFTER_START';
+  const buffer = normalizeBufferMinutes(bufferMinutes, 20);
 
   let startDateTime;
   let expireDateTime;
@@ -483,26 +513,41 @@ export function calculateDelayStatus({
   if (freq === 'DAILY') {
     const rawDate = (periodKey || '').split('_')[0];
     const parts = (rawDate || '').split('-');
+    let anchorDateTime;
     if (parts.length === 3) {
-      startDateTime = createISTDate(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), hours || 0, minutes || 0, 0);
+      anchorDateTime = createISTDate(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), hours || 0, minutes || 0, 0);
     } else {
-      const today = new Date();
-      startDateTime = createISTDate(today.getFullYear(), today.getMonth(), today.getDate(), hours || 0, minutes || 0, 0);
+      const todayParts = getISTDateParts(currentTime);
+      anchorDateTime = createISTDate(todayParts.year, todayParts.month - 1, todayParts.day, hours || 0, minutes || 0, 0);
     }
-    const buffer = parseInt(bufferMinutes, 10) || 20;
-    expireDateTime = new Date(startDateTime.getTime() + buffer * 60 * 1000);
+    if (mode === 'BEFORE_CUTOFF') {
+      expireDateTime = anchorDateTime;
+      startDateTime = new Date(expireDateTime.getTime() - buffer * 60 * 1000);
+    } else {
+      startDateTime = anchorDateTime;
+      expireDateTime = new Date(startDateTime.getTime() + buffer * 60 * 1000);
+    }
   } else {
     expireDateTime = getPeriodCutoffDateTime(frequency, periodKey, dueTime, dayOfMonth, monthOfYear, quarterMonth, halfYearlyMonth);
-    startDateTime = new Date(expireDateTime);
-    startDateTime.setHours(0, 0, 0, 0);
+    if (mode === 'BEFORE_CUTOFF') {
+      startDateTime = new Date(expireDateTime.getTime() - buffer * 60 * 1000);
+    } else {
+      const expParts = getISTDateParts(expireDateTime);
+      startDateTime = createISTDate(expParts.year, expParts.month - 1, expParts.day, 0, 0, 0);
+    }
   }
 
   const isBeforeStart = currentTime.getTime() < startDateTime.getTime();
   const isPastExpire = currentTime.getTime() > expireDateTime.getTime();
   const isInWindow = !isBeforeStart && !isPastExpire;
 
-  const formattedStart = startDateTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
-  const formattedExpire = expireDateTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+  const startDateStr = getISTDateParts(startDateTime).dateStr;
+  const expireDateStr = getISTDateParts(expireDateTime).dateStr;
+
+  const rawStartStr = startDateTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+  const rawExpireStr = expireDateTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
+  const formattedStart = (mode === 'BEFORE_CUTOFF' && startDateStr < expireDateStr) ? `${rawStartStr} (Prev Day)` : rawStartStr;
+  const formattedExpire = (freq === 'DAILY' && mode === 'AFTER_START' && expireDateStr > startDateStr) ? `${rawExpireStr} (Next Day)` : rawExpireStr;
 
   // 1. If submitted already:
   if (isCompleted && submittedAt) {

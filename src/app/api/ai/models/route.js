@@ -5,6 +5,7 @@ import {
   authErrorResponse,
   AuthGuardError,
 } from '@/lib/serverAuthGuard';
+import { STT_PROVIDERS, TTS_PROVIDERS, VOICE_MODEL_CAPABILITIES } from '@/lib/aiConfigInternal';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,9 +26,10 @@ const DEFAULT_MODELS = [
   "o1"
 ];
 
-export async function GET() {
+export async function GET(req) {
   try {
     const actor = await requireAuthenticatedUser();
+    const includeVoice = req ? new URL(req.url).searchParams.get('includeVoice') === 'true' : false;
     const rate = checkRateLimit(`ai_models:${actor.user.id}`, {
       maxRequests: 30,
       windowMs: 5 * 60_000,
@@ -129,7 +131,15 @@ export async function GET() {
       return b.localeCompare(a, undefined, { numeric: true, sensitivity: 'base' });
     });
 
-    return NextResponse.json({ models: sortedModels, liveSynced: fetchedModels.length > 0 }, { status: 200 });
+    return NextResponse.json({
+      models: sortedModels,
+      liveSynced: fetchedModels.length > 0,
+      ...(includeVoice ? {
+        voiceCapabilities: VOICE_MODEL_CAPABILITIES,
+        sttProviders: STT_PROVIDERS,
+        ttsProviders: TTS_PROVIDERS,
+      } : {}),
+    }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) {
       return authErrorResponse(error);
