@@ -9,6 +9,7 @@ import {
   signVoiceSessionToken,
   processVoiceTurn,
   resolvePlivoSpeakVoice,
+  buildVoiceTtsAudioUrl,
   buildPlivoTurnXml,
 } from '@/lib/aiVoicePipeline';
 
@@ -54,15 +55,30 @@ export async function POST(req) {
 
     const { data: settings } = await supabase.from('ai_settings').select('*').limit(1).maybeSingle();
     const transferNumber = agent?.escalation_number || settings?.human_transfer_number || '';
-    const { voiceAttr, languageCode, inputLanguage } = resolvePlivoSpeakVoice({
-      ttsProvider: agent?.tts_provider || aiConfig?.voice_config?.tts_provider,
-      voiceId: agent?.voice_id || aiConfig?.voice_config?.tts_voice_id,
-      language: agent?.language || settings?.default_language || 'Hindi',
+    const language = agent?.language || settings?.default_language || 'Hindi';
+    const effectiveTtsProvider = agent?.tts_provider || aiConfig?.voice_config?.tts_provider || 'plivo_koyal';
+    const effectiveVoiceId = agent?.voice_id || aiConfig?.voice_config?.tts_voice_id || '';
+    const { voiceAttr, languageCode, inputLanguage, useNeuralAudio } = resolvePlivoSpeakVoice({
+      ttsProvider: effectiveTtsProvider,
+      voiceId: effectiveVoiceId,
+      language,
     });
 
+    const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
+    const ttsOpts = {
+      baseUrl,
+      ttsProvider: effectiveTtsProvider,
+      voiceId: effectiveVoiceId,
+      language,
+      tenantId: tenant.dbTenantId,
+      company: tenant.companyName,
+    };
+
     if (forceTransfer) {
+      const transferMsg = 'मैं आपकी कॉल हमारे सीनियर एग्जीक्यूटिव को ट्रांसफर कर रही हूँ।';
       const xml = buildPlivoTurnXml({
-        speakText: 'Main aapki call humare executive ko transfer kar raha hoon.',
+        speakText: transferMsg,
+        playAudioUrl: useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: transferMsg }) : '',
         voiceAttr,
         languageCode,
         transferNumber,
@@ -85,25 +101,31 @@ export async function POST(req) {
     const history = existingTranscript
       .split('\n')
       .filter(Boolean)
-      .slice(-8)
+      .slice(-24)
       .map((line) => ({
         role: line.startsWith('AI:') ? 'assistant' : 'user',
         content: line.replace(/^(AI|Caller):\s*/, ''),
       }));
 
     if (!speech) {
-      const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
       if (turnIndex >= 4) {
+        const endMsg = 'कोई आवाज़ नहीं मिली। धन्यवाद, हम बाद में संपर्क करेंगे।';
         const xml = buildPlivoTurnXml({
-          speakText: 'Koi awaaz nahi mili. Dhanyawad, hum baad me sampark karenge.',
+          speakText: endMsg,
+          playAudioUrl: useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: endMsg }) : '',
           voiceAttr,
           languageCode,
           hangup: true,
         });
         return new NextResponse(xml, { headers: { 'Content-Type': 'application/xml' } });
       }
+      const retryMsg = 'माफ़ कीजिए, आपकी आवाज़ साफ़ नहीं आई। कृपया एक बार फिर बोलें।';
       const xml = buildPlivoTurnXml({
-        speakText: 'Maaf kijiye, main sun nahi paya. Kripya apna sawal dobara bolein.',
+        speakText: retryMsg,
+        playAudioUrl: useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: retryMsg }) : '',
+        repromptPlayUrl: useNeuralAudio
+          ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना सवाल बोलें।' })
+          : '',
         voiceAttr,
         languageCode,
         inputLanguage,
@@ -142,17 +164,22 @@ export async function POST(req) {
         .eq('id', session.callLogId);
     }
 
-    const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
     const refreshedToken = signVoiceSessionToken({ ...session, exp: Date.now() + 3600_000 });
+    const replyPlayUrl = useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: result.spokenReply }) : '';
+    const repromptUrl = useNeuralAudio && !(result.hangup || turnIndex >= 25 || result.escalated)
+      ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना जवाब दें।' })
+      : '';
 
     const xml = buildPlivoTurnXml({
       speakText: result.spokenReply,
+      playAudioUrl: replyPlayUrl,
+      repromptPlayUrl: repromptUrl,
       voiceAttr,
       languageCode,
       inputLanguage,
       transferNumber: result.escalated ? transferNumber : '',
       callerId: tel.fromNumber,
-      hangup: Boolean(result.hangup || turnIndex >= 12),
+      hangup: Boolean(result.hangup || turnIndex >= 25),
       actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(refreshedToken)}&turn=${turnIndex + 1}`,
     });
 

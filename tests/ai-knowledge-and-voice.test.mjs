@@ -13,6 +13,8 @@ import {
   buildPlivoTurnXml,
   buildVoiceSystemPrompt,
   resolvePlivoSpeakVoice,
+  resolveKoyalVoiceId,
+  buildVoiceTtsAudioUrl,
 } from '../src/lib/aiVoiceHelpers.js';
 
 const SWAN_TENANT = {
@@ -257,4 +259,30 @@ test('Plivo GetInput always uses supported en-IN/en-US ASR language while Speak 
   assert.doesNotMatch(xml, /<GetInput[^>]*language="hi-IN"/);
   assert.match(xml, /<Speak[^>]*language="hi-IN"/);
   assert.match(xml, /recordSession="true"/);
+});
+
+test('Plivo Koyal neural voice resolves real IDs and generates <Play> audio XML', () => {
+  assert.equal(resolveKoyalVoiceId('koyal-default', 'Hindi'), '6uWzc4xFj31t4jNJUaED');
+  assert.equal(resolveKoyalVoiceId('Hiqcy02wuf8a4sCMcdNO', 'Hindi'), 'Hiqcy02wuf8a4sCMcdNO');
+
+  const meta = resolvePlivoSpeakVoice({ ttsProvider: 'plivo_koyal', voiceId: '6uWzc4xFj31t4jNJUaED', language: 'Hindi' });
+  assert.equal(meta.useNeuralAudio, true);
+  assert.equal(meta.koyalVoiceId, '6uWzc4xFj31t4jNJUaED');
+  assert.equal(meta.voiceAttr, 'Polly.Kajal');
+
+  const playUrl = buildVoiceTtsAudioUrl({
+    baseUrl: 'https://crm.example.com',
+    text: 'नमस्ते सर! मैं मीरा बोल रही हूँ।',
+    ttsProvider: 'plivo_koyal',
+    voiceId: '6uWzc4xFj31t4jNJUaED',
+    language: 'Hindi',
+  });
+  assert.match(playUrl, /^https:\/\/crm\.example\.com\/api\/ai\/voice\/tts-audio\?token=/);
+
+  const xml = buildPlivoTurnXml({
+    speakText: 'नमस्ते सर!',
+    playAudioUrl: playUrl,
+    actionUrl: 'https://crm.example.com/api/ai/voice/turn?turn=1',
+  });
+  assert.match(xml, /<Play>https:\/\/crm\.example\.com\/api\/ai\/voice\/tts-audio\?token=/);
 });

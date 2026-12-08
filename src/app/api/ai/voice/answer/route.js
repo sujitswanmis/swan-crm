@@ -7,6 +7,7 @@ import {
   signVoiceSessionToken,
   verifyVoiceSessionToken,
   resolvePlivoSpeakVoice,
+  buildVoiceTtsAudioUrl,
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
 } from '@/lib/aiVoicePipeline';
@@ -169,17 +170,19 @@ export async function POST(req) {
     });
 
     const language = agent?.language || settings?.default_language || 'Hindi';
-    const { voiceAttr, languageCode, inputLanguage } = resolvePlivoSpeakVoice({
-      ttsProvider: agent?.tts_provider || aiConfig?.voice_config?.tts_provider,
-      voiceId: agent?.voice_id || aiConfig?.voice_config?.tts_voice_id,
+    const effectiveTtsProvider = agent?.tts_provider || aiConfig?.voice_config?.tts_provider || 'plivo_koyal';
+    const effectiveVoiceId = agent?.voice_id || aiConfig?.voice_config?.tts_voice_id || '';
+    const { voiceAttr, languageCode, inputLanguage, useNeuralAudio } = resolvePlivoSpeakVoice({
+      ttsProvider: effectiveTtsProvider,
+      voiceId: effectiveVoiceId,
       language,
     });
 
     const greeting =
       agent?.greeting_message ||
-      (direction === 'outgoing' && customer?.name
-        ? `Namaste ${customer.name} ji, main New Swan se bol raha hoon. Aap kaise hain?`
-        : 'Namaste! New Swan AI Desk me aapka swagat hai. Bataiye main aapki kya sahayata kar sakta hoon?');
+      (direction === 'outgoing' && customer?.name && customer.name !== 'Test Caller'
+        ? `नमस्ते ${customer.name} जी, मैं मीरा बोल रही हूँ New Swan से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`
+        : 'नमस्ते! मैं मीरा बोल रही हूँ New Swan AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?');
 
     const hasStreamKey = Boolean(
       aiConfig?.voice_config?.stt_api_key ||
@@ -188,17 +191,33 @@ export async function POST(req) {
     );
     const useStream = (agent?.voice_mode === 'stream_ws') && hasStreamKey;
 
+    const ttsOpts = {
+      baseUrl,
+      ttsProvider: effectiveTtsProvider,
+      voiceId: effectiveVoiceId,
+      language,
+      tenantId: tenant.dbTenantId,
+      company: tenant.companyName,
+    };
+    const playAudioUrl = useNeuralAudio ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: greeting }) : '';
+    const repromptPlayUrl = useNeuralAudio
+      ? buildVoiceTtsAudioUrl({ ...ttsOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना सवाल बोलें।' })
+      : '';
+
     const recordUrl = `${baseUrl}/api/ai/call/result?token=${encodeURIComponent(process.env.AI_CALL_CENTER_WEBHOOK_SECRET || '')}`;
     const xml = useStream
       ? buildPlivoStreamAnswerXml({
           streamUrl: `${baseUrl.replace(/^https:/, 'wss:')}/api/ai/voice/stream?token=${encodeURIComponent(sessionToken)}`,
           greetingText: greeting,
+          playAudioUrl,
           voiceAttr,
           languageCode,
           recordCallbackUrl: process.env.AI_CALL_CENTER_WEBHOOK_SECRET ? recordUrl : '',
         })
       : buildPlivoTurnXml({
           speakText: greeting,
+          playAudioUrl,
+          repromptPlayUrl,
           voiceAttr,
           languageCode,
           inputLanguage,

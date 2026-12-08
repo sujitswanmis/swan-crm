@@ -8,6 +8,10 @@ import {
   classifyVoiceIntent,
   buildVoiceSystemPrompt,
   resolvePlivoSpeakVoice,
+  resolvePlivoGetInputLanguage,
+  resolveKoyalVoiceId,
+  resolveKoyalLanguage,
+  buildVoiceTtsAudioUrl,
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
 } from './aiVoiceHelpers.js';
@@ -19,6 +23,10 @@ export {
   classifyVoiceIntent,
   buildVoiceSystemPrompt,
   resolvePlivoSpeakVoice,
+  resolvePlivoGetInputLanguage,
+  resolveKoyalVoiceId,
+  resolveKoyalLanguage,
+  buildVoiceTtsAudioUrl,
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
 };

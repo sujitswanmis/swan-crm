@@ -41,14 +41,14 @@ const DEFAULT_AGENT_FORM = {
   llm_model: 'gpt-4o-mini',
   stt_provider: 'plivo_speech',
   tts_provider: 'plivo_koyal',
-  voice_id: 'koyal-default',
+  voice_id: '6uWzc4xFj31t4jNJUaED',
   knowledge_mode: 'all_approved_public',
   selected_categories: [],
   selected_document_ids: [],
   selected_product_ids: [],
   agent_approved_document_ids: [],
-  greeting_message: 'Namaste! Main SPC AI Assistant bol rahi hoon. Aapko kis product ya jaankari mein madad chahiye?',
-  system_prompt: 'You are a polite, concise Indian customer support and sales voice assistant.',
+  greeting_message: 'नमस्ते! मैं मीरा बोल रही हूँ Swan Agro AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?',
+  system_prompt: 'You are a warm, concise Indian customer support and sales voice executive.',
   escalation_mode: 'telecalling_desk',
   escalation_number: '',
   india_only_enforced: false,
@@ -386,9 +386,20 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                 style={{ borderColor: 'var(--spc-view-border)' }}
                 className="w-full p-2 rounded-lg border bg-surface text-xs"
               >
-                {(selectedTtsProviderObj?.voices || ['koyal-default', 'koyal-hindi-female', 'koyal-hindi-male', 'Polly.Aditi']).map((v) => (
-                  <option key={v} value={v}>{v}</option>
-                ))}
+                {(selectedTtsProviderObj?.voices || [
+                  '6uWzc4xFj31t4jNJUaED',
+                  'Hiqcy02wuf8a4sCMcdNO',
+                  'OmziUEKO4d83QuGMo3bP',
+                  'nzWUWk5ShuIYGSosxESk',
+                  '3gVUACYdS3ibtu8qPruB',
+                  'H25SvwivznBqsIx1R7hX',
+                  '34AUgJTl9p1TLO99Mc7E',
+                  'vGOW5Fzss7kzS9IxCObo',
+                  'Polly.Kajal',
+                ]).map((v) => {
+                  const label = selectedTtsProviderObj?.voiceLabels?.[v] || v;
+                  return <option key={v} value={v}>{label}</option>;
+                })}
               </select>
             </div>
             <div>

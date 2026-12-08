@@ -24,12 +24,33 @@ export const STT_PROVIDERS = [
   { id: 'openai_whisper', label: 'OpenAI Whisper / Transcribe', streaming: false, indiaRegion: false, languages: ['hi', 'en'], desc: 'Chunked audio transcription using OpenAI key.' },
 ];
 
+export const KOYAL_VOICES = [
+  { id: '6uWzc4xFj31t4jNJUaED', label: 'Meera — Female Hindi/Hinglish (Koyal)', language: 'hi' },
+  { id: 'Hiqcy02wuf8a4sCMcdNO', label: 'Ritika — Female Hindi/Hinglish (Koyal)', language: 'hi' },
+  { id: 'OmziUEKO4d83QuGMo3bP', label: 'Aman — Male Hindi/Hinglish (Koyal)', language: 'hi' },
+  { id: 'nzWUWk5ShuIYGSosxESk', label: 'Ishaan — Male Hindi/Hinglish (Koyal)', language: 'hi' },
+  { id: '3gVUACYdS3ibtu8qPruB', label: 'Prerna — Female English-IN (Koyal)', language: 'en-IN' },
+  { id: 'H25SvwivznBqsIx1R7hX', label: 'Nisha — Female English-IN (Koyal)', language: 'en-IN' },
+  { id: '34AUgJTl9p1TLO99Mc7E', label: 'Karan — Male English-IN (Koyal)', language: 'en-IN' },
+  { id: 'vGOW5Fzss7kzS9IxCObo', label: 'Aarav — Male English-IN (Koyal)', language: 'en-IN' },
+];
+
+export const KOYAL_VOICE_LABELS = Object.fromEntries(KOYAL_VOICES.map((v) => [v.id, v.label]));
+
 export const TTS_PROVIDERS = [
-  { id: 'plivo_koyal', label: 'Plivo Koyal TTS (koyal-v1)', streaming: true, indiaRegion: true, voices: ['koyal-default', 'koyal-hindi-female', 'koyal-hindi-male', 'koyal-en-in-female', 'koyal-en-in-male'], desc: 'Plivo native low-latency Indian TTS supporting Hindi, English-IN & regional languages.' },
-  { id: 'plivo_polly', label: 'Plivo Polly Voices (Fallback)', streaming: true, indiaRegion: true, voices: ['Polly.Aditi', 'Polly.Kajal', 'Polly.Raveena'], desc: 'Native Plivo <Speak> Polly Indian voices.' },
+  {
+    id: 'plivo_koyal',
+    label: 'Plivo Koyal TTS (koyal-v1)',
+    streaming: true,
+    indiaRegion: true,
+    voices: KOYAL_VOICES.map((v) => v.id),
+    voiceLabels: KOYAL_VOICE_LABELS,
+    desc: 'Plivo native human-like neural Indian TTS supporting Hindi, Hinglish & English-IN.',
+  },
+  { id: 'plivo_polly', label: 'Plivo Polly Voices (Fallback)', streaming: true, indiaRegion: true, voices: ['Polly.Kajal', 'Polly.Aditi', 'Polly.Raveena'], desc: 'Native Plivo <Speak> Polly Indian voices.' },
   { id: 'sarvam', label: 'Sarvam AI Bulbul TTS (India)', streaming: true, indiaRegion: true, voices: ['meera', 'pavithra', 'maitreyi', 'arvind', 'amol'], desc: 'India-hosted expressive Hindi/Hinglish/regional TTS.' },
   { id: 'elevenlabs', label: 'ElevenLabs Flash v2.5', streaming: true, indiaRegion: false, voices: ['EXAVITQu4vr4xnSDxMaL', 'pNInz6obpgDQGcFmaJgB'], desc: 'Ultra-low-latency multilingual voice synthesis.' },
-  { id: 'openai_tts', label: 'OpenAI TTS (tts-1)', streaming: false, indiaRegion: false, voices: ['alloy', 'nova', 'shimmer', 'echo', 'onyx'], desc: 'Uses configured OpenAI key for <Play> audio synthesis.' },
+  { id: 'openai_tts', label: 'OpenAI TTS (tts-1)', streaming: false, indiaRegion: false, voices: ['nova', 'alloy', 'shimmer', 'echo', 'onyx'], desc: 'Uses configured OpenAI key for <Play> audio synthesis.' },
 ];
 
 export const DEFAULT_VOICE_CONFIG = {
@@ -38,7 +59,7 @@ export const DEFAULT_VOICE_CONFIG = {
   stt_language: 'hi-IN',
   tts_provider: 'plivo_koyal',
   tts_api_key: '',
-  tts_voice_id: 'koyal-default',
+  tts_voice_id: '6uWzc4xFj31t4jNJUaED',
   tts_model_id: 'koyal-v1',
   tts_language: 'hi-IN',
   tts_pace: 1.0,
