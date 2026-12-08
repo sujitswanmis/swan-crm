@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import * as cheerio from 'cheerio';
+import { TENANT_UUID_MAP, UUID_TO_TENANT_CODE, isUuid } from '@/lib/aiChatContext';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
 import {
+  AuthGuardError,
   requireAuthenticatedUser,
   requireAdminUser,
   assertSafePublicUrl,
@@ -10,7 +12,9 @@ import {
   authErrorResponse,
 } from '@/lib/serverAuthGuard';
 import { logAuditAction } from '@/app/actions/audit';
+import { getTenantBranches } from '@/app/actions/tenantBranches';
 import {
+  KNOWLEDGE_CATEGORIES,
   KNOWLEDGE_CHANNELS,
   computeContentHash,
   invalidateKnowledgeCache,
@@ -37,6 +41,188 @@ const SWAN_DOC_IDS = [
   'nscpl',
   'nsacpl',
 ];
+
+const KNOWLEDGE_ADMIN_MODULES = ['aiknowledgebase', 'aiadmin'];
+const MAX_BULK_DOCUMENTS = 1000;
+const BULK_READ_SIZE = 100;
+const BULK_WRITE_CONCURRENCY = 10;
+const BULK_FIELDS = ['branch', 'category', 'visibility', 'allowedChannels', 'externalVoiceApproved', 'isActive'];
+const KNOWLEDGE_METADATA_COLUMNS = 'id, title, created_at, updated_at, tenant_id, branch_code, visibility, doc_type, category, product_ids, allowed_channels, external_voice_approved, external_voice_approved_by, external_voice_approved_at, is_active, indexing_status';
+
+const LEGACY_TENANT_ALIASES = {
+  TNT00001: ['supuja creations', 'supuja creation', 'supuja_creations'],
+  TNT00002: [...SWAN_DOC_IDS, 'new swan', 'new swan group', 'new_swan_group', 'swan agro', 'nsg'],
+  TNT00003: ['testing new swan group', 'testing_new_swan_group', 'testing nsg'],
+};
+
+function normalizeToken(value) {
+  return String(value ?? '').trim().toLowerCase();
+}
+
+function canWriteKnowledge(actor) {
+  return actor.isMaster || actor.isAdmin || KNOWLEDGE_ADMIN_MODULES.some((key) => {
+    const grant = actor.roleRow?.module_access?.[key];
+    return grant?.write === true || grant?.edit === true;
+  });
+}
+
+function readBulkChanges(changes) {
+  const fields = changes && typeof changes === 'object' && !Array.isArray(changes)
+    ? Object.keys(changes)
+    : [];
+
+  if (!fields.length || fields.some((field) => !BULK_FIELDS.includes(field))) {
+    throw new AuthGuardError(400, 'Choose at least one supported field to update.');
+  }
+
+  if (fields.includes('branch') && (typeof changes.branch !== 'string' || !changes.branch.trim() || changes.branch.length > 120)) {
+    throw new AuthGuardError(400, 'Select a valid branch from this workspace.');
+  }
+  if (fields.includes('category') && !KNOWLEDGE_CATEGORIES.includes(changes.category)) {
+    throw new AuthGuardError(400, 'Select a valid category.');
+  }
+  if (fields.includes('visibility') && !['internal', 'public'].includes(changes.visibility)) {
+    throw new AuthGuardError(400, 'Choose Internal or Public visibility.');
+  }
+  if (fields.includes('allowedChannels') && (
+    !Array.isArray(changes.allowedChannels) || !changes.allowedChannels.length ||
+    changes.allowedChannels.length > KNOWLEDGE_CHANNELS.length ||
+    changes.allowedChannels.some((channel) => !KNOWLEDGE_CHANNELS.includes(channel))
+  )) {
+    throw new AuthGuardError(400, 'Choose at least one valid channel.');
+  }
+  if (fields.some((field) => ['externalVoiceApproved', 'isActive'].includes(field) && typeof changes[field] !== 'boolean')) {
+    throw new AuthGuardError(400, 'Select a valid approval and active status.');
+  }
+
+  return changes;
+}
+
+async function resolveBulkWorkspace(actor, { tenantId, company }) {
+  const requestedInput = String((actor.isMaster ? (tenantId || company || actor.tenantId) : actor.tenantId) ?? '').trim();
+  const requestedWorkspace = normalizeToken(requestedInput);
+  if (!requestedWorkspace || ['all', 'all companies', 'all workspaces'].includes(requestedWorkspace)) {
+    throw new AuthGuardError(400, 'Select one workspace before using Bulk Update.');
+  }
+
+  const requestedCode = requestedWorkspace.toUpperCase();
+  const knownCode = Object.keys(LEGACY_TENANT_ALIASES).find((code) => (
+    code === requestedCode || TENANT_UUID_MAP[code] === requestedWorkspace ||
+    LEGACY_TENANT_ALIASES[code].includes(requestedWorkspace)
+  ));
+  const requestedId = knownCode ? TENANT_UUID_MAP[knownCode] : requestedWorkspace;
+  const lookup = supabase.from('tenants').select('id, tenant_code, name');
+  let tenantQuery;
+  if (isUuid(requestedId)) {
+    tenantQuery = lookup.eq('id', requestedId);
+  } else if (/^TNT\d+$/i.test(requestedWorkspace)) {
+    tenantQuery = lookup.eq('tenant_code', requestedCode);
+  } else {
+    tenantQuery = lookup.eq('name', requestedInput);
+  }
+
+  const { data: tenant, error } = await tenantQuery.maybeSingle();
+  if (error && !knownCode) throw error;
+  const id = tenant?.id || TENANT_UUID_MAP[knownCode];
+  const code = tenant?.tenant_code || knownCode || UUID_TO_TENANT_CODE[id];
+  if (!id) throw new AuthGuardError(400, 'Select a valid workspace before using Bulk Update.');
+
+  const legacyAliases = LEGACY_TENANT_ALIASES[UUID_TO_TENANT_CODE[id]] || [];
+  const companyName = normalizeToken(tenant?.name);
+  const conflictingCompany = Object.keys(LEGACY_TENANT_ALIASES).some((legacyCode) =>
+    TENANT_UUID_MAP[legacyCode] !== id && LEGACY_TENANT_ALIASES[legacyCode].includes(companyName));
+  const aliases = new Set([id, code, knownCode, ...(conflictingCompany ? [] : [companyName]), ...legacyAliases].map(normalizeToken));
+  aliases.delete('');
+  if (!actor.isMaster && (!aliases.has(normalizeToken(actor.tenantId)) || (tenantId && !aliases.has(normalizeToken(tenantId))))) {
+    throw new AuthGuardError(403, 'You can update knowledge only in your own workspace.');
+  }
+
+  return { id, code, aliases, isSwan: id === TENANT_UUID_MAP.TNT00002 };
+}
+
+async function resolveBulkBranch(workspace, branch) {
+  if (branch === undefined) return undefined;
+  const token = normalizeToken(branch);
+  if (token === 'all') return { value: 'all', aliases: ['all', 'all branches'] };
+
+  const { success, branches } = await getTenantBranches(workspace.id);
+  if (!success) throw new AuthGuardError(503, 'Unable to load workspace branches. Try again.');
+
+  const scopedBranches = branches.filter((entry) => {
+    const branchCode = normalizeToken(entry.branch_code);
+    const tenant = normalizeToken(entry.tenant_id);
+    const matchesCode = workspace.code && branchCode.startsWith(`${normalizeToken(workspace.code)}-b`);
+    return entry.is_active !== false && Boolean(branchCode) &&
+      (workspace.code ? matchesCode : Boolean(tenant)) && (!tenant || workspace.aliases.has(tenant));
+  });
+  const matches = scopedBranches.filter((entry) => [entry.branch_code, entry.legacy_code, entry.custom_code]
+    .some((value) => normalizeToken(value) === token));
+  const matchesByCode = new Map(matches.map((entry) => [normalizeToken(entry.branch_code), entry]));
+  const target = matchesByCode.get(token) || (matchesByCode.size === 1 ? matches[0] : null);
+  if (!target) throw new AuthGuardError(400, 'Select an active branch from this workspace.');
+
+  // Existing retrieval paths also receive legacy branch tokens. Keep that stored value when available.
+  const preferredToken = target.legacy_code || target.custom_code;
+  const value = preferredToken && /^[^\[\]\r\n]{1,120}$/.test(preferredToken) && normalizeToken(preferredToken) !== 'all'
+    ? preferredToken
+    : target.branch_code;
+  return {
+    value,
+    aliases: [target.branch_code, target.legacy_code, target.custom_code].map(normalizeToken).filter(Boolean),
+  };
+}
+
+function rewriteBulkTitle(title, branch, visibility) {
+  const [, tenantTag = '', branchTag = '', visibilityTag = '', text] = String(title ?? '').match(
+    /^(\[tenant:[^\]]+\])?(\[branch:[^\]]+\])?(\[(?:internal|public)\])?([\s\S]*)$/,
+  );
+  const nextBranchTag = branch === undefined ? branchTag : branch === 'all' ? '' : `[branch:${branch}]`;
+  const nextVisibilityTag = visibility === undefined ? visibilityTag : `[${visibility}]`;
+  return `${tenantTag}${nextBranchTag}${nextVisibilityTag}${text}`;
+}
+
+function buildBulkUpdate(row, document, changes, branch, actorId, nowIso) {
+  const payload = {};
+  const visibility = changes.visibility ?? document.visibility;
+  const nextBranch = branch && !branch.aliases.includes(normalizeToken(document.branch)) ? branch.value : undefined;
+  const nextVisibility = changes.visibility !== undefined && visibility !== document.visibility ? visibility : undefined;
+
+  if (nextBranch !== undefined) payload.branch_code = nextBranch;
+  if (nextVisibility !== undefined) payload.visibility = nextVisibility;
+  if (nextBranch !== undefined || nextVisibility !== undefined) {
+    payload.title = rewriteBulkTitle(row.title, nextBranch, nextVisibility);
+  }
+  if (changes.category !== undefined && changes.category !== document.category) payload.category = changes.category;
+  if (changes.isActive !== undefined && changes.isActive !== document.isActive) payload.is_active = changes.isActive;
+
+  const changesChannels = changes.allowedChannels !== undefined;
+  const makeInternal = visibility === 'internal' && (changes.visibility !== undefined || changesChannels);
+  const makePublic = nextVisibility === 'public';
+  if (makeInternal || (makePublic && !changesChannels)) {
+    payload.allowed_channels = ['ai_assistant_chat'];
+  } else if (changesChannels) {
+    payload.allowed_channels = [...new Set(changes.allowedChannels)];
+  }
+  if (payload.allowed_channels && Array.isArray(row.allowed_channels) &&
+    payload.allowed_channels.length === row.allowed_channels.length &&
+    payload.allowed_channels.every((channel) => row.allowed_channels.includes(channel))) {
+    delete payload.allowed_channels;
+  }
+
+  if (changes.externalVoiceApproved === true && !document.externalVoiceApproved) {
+    payload.external_voice_approved = true;
+    payload.external_voice_approved_by = actorId;
+    payload.external_voice_approved_at = nowIso;
+  } else if (changes.externalVoiceApproved === false || makeInternal || (makePublic && changes.externalVoiceApproved !== true)) {
+    if (row.external_voice_approved || row.external_voice_approved_by || row.external_voice_approved_at) {
+      payload.external_voice_approved = false;
+      payload.external_voice_approved_by = null;
+      payload.external_voice_approved_at = null;
+    }
+  }
+
+  return payload;
+}
 
 function isDocOwnedByActor(rawTitle, actor, docTenantCol = null) {
   if (actor.isMaster) return true;
@@ -425,6 +611,115 @@ export async function PATCH(req) {
   }
 }
 
+export async function PUT(req) {
+  try {
+    const actor = await requireAdminUser({
+      allowModuleKeys: KNOWLEDGE_ADMIN_MODULES,
+      requireWrite: true,
+    });
+    if (!canWriteKnowledge(actor)) throw new AuthGuardError(403, 'Knowledge Base edit permission is required.');
+    const body = await req.json().catch(() => null);
+    if (!Array.isArray(body?.ids) || !body.ids.length || body.ids.length > MAX_BULK_DOCUMENTS ||
+      body.ids.some((id) => typeof id !== 'string' || !isUuid(id))) {
+      throw new AuthGuardError(400, `Select between 1 and ${MAX_BULK_DOCUMENTS} knowledge documents.`);
+    }
+    if ([body.tenantId, body.company].some((value) => value != null && (typeof value !== 'string' || value.length > 160))) {
+      throw new AuthGuardError(400, 'Select a valid workspace before using Bulk Update.');
+    }
+
+    const ids = [...new Set(body.ids.map(normalizeToken))];
+    const changes = readBulkChanges(body.changes);
+    const workspace = await resolveBulkWorkspace(actor, body);
+    const idGroups = [];
+    for (let start = 0; start < ids.length; start += BULK_READ_SIZE) {
+      idGroups.push(ids.slice(start, start + BULK_READ_SIZE));
+    }
+
+    const reads = await Promise.all(idGroups.map((group) => supabase.from('company_documents')
+      .select(KNOWLEDGE_METADATA_COLUMNS).in('id', group)));
+    const readError = reads.find(({ error }) => error)?.error;
+    if (readError && isMissingSchemaError(readError)) {
+      throw new AuthGuardError(409, 'Bulk Update requires the Knowledge Base metadata schema.');
+    }
+    if (readError) throw readError;
+
+    const rowsById = new Map(reads.flatMap(({ data }) => data || []).map((row) => [normalizeToken(row.id), row]));
+    if (rowsById.size !== ids.length) {
+      throw new AuthGuardError(404, 'One or more selected documents could not be found. Refresh your selection and try again.');
+    }
+    const documents = ids.map((id) => {
+      const row = rowsById.get(id);
+      return { row, document: parseKnowledgeDocumentRow(row) };
+    });
+    const hasOtherWorkspace = documents.some(({ document }) => {
+      const tenant = normalizeToken(document.tenantId);
+      return tenant ? !workspace.aliases.has(tenant) : !workspace.isSwan;
+    });
+    if (hasOtherWorkspace) {
+      throw new AuthGuardError(403, 'All selected documents must belong to the selected workspace.');
+    }
+    if (changes.externalVoiceApproved === true && documents.some(({ document }) =>
+      (changes.visibility ?? document.visibility) !== 'public')) {
+      throw new AuthGuardError(400, 'Voice approval requires Public visibility for every selected document.');
+    }
+
+    const branch = await resolveBulkBranch(workspace, changes.branch);
+    const updatedIds = [];
+    const unchangedIds = [];
+    const failed = [];
+    for (let start = 0; start < documents.length; start += BULK_WRITE_CONCURRENCY) {
+      const results = await Promise.all(documents.slice(start, start + BULK_WRITE_CONCURRENCY).map(async ({ row, document }) => {
+        const nowIso = new Date().toISOString();
+        const payload = buildBulkUpdate(row, document, changes, branch, actor.user.id, nowIso);
+        if (!Object.keys(payload).length) return { id: document.id, changed: false };
+
+        try {
+          let update = supabase.from('company_documents')
+            .update({ ...payload, updated_at: nowIso })
+            .eq('id', document.id);
+          for (const field of ['tenant_id', 'title', 'updated_at']) {
+            update = row[field] == null ? update.is(field, null) : update.eq(field, row[field]);
+          }
+          const { data, error } = await update.select('id').maybeSingle();
+          if (error) throw error;
+          if (!data) return { id: document.id, message: 'Document changed during Bulk Update. Refresh and try again.' };
+          return { id: document.id, changed: true };
+        } catch (error) {
+          console.error('Knowledge Base bulk document update error:', error);
+          return { id: document.id, message: 'Could not update this document. Try again.' };
+        }
+      }));
+
+      for (const result of results) {
+        if (result.message) {
+          failed.push({ id: result.id, message: result.message });
+        } else if (result.changed) {
+          updatedIds.push(result.id);
+        } else {
+          unchangedIds.push(result.id);
+        }
+      }
+    }
+
+    if (updatedIds.length) {
+      invalidateKnowledgeCache(workspace.id);
+      if (workspace.code) invalidateKnowledgeCache(workspace.code);
+      await logAuditAction({
+        action: 'BULK_UPDATE_KNOWLEDGE_DOCS',
+        module: 'aiknowledgebase',
+        target: `${updatedIds.length} knowledge documents`,
+        details: { documentIds: updatedIds, changes, failedCount: failed.length },
+      }).catch(() => {});
+    }
+
+    return NextResponse.json({ updatedIds, unchangedIds, failed });
+  } catch (error) {
+    if (error?.status) return authErrorResponse(error);
+    console.error('Knowledge Base PUT Error:', error);
+    return NextResponse.json({ error: 'Unable to complete Bulk Update. Try again.' }, { status: 500 });
+  }
+}
+
 export async function GET(req) {
   try {
     const actor = await requireAuthenticatedUser();
@@ -433,10 +728,9 @@ export async function GET(req) {
     const reqCompany = actor.isMaster ? (searchParams.get('company') || '') : (actor.company || '');
     const rawFilter = reqTenantId || reqCompany || '';
 
-    const fullCols = 'id, title, created_at, updated_at, tenant_id, branch_code, visibility, doc_type, category, product_ids, allowed_channels, external_voice_approved, external_voice_approved_by, external_voice_approved_at, is_active, indexing_status';
     let res = await supabase
       .from('company_documents')
-      .select(fullCols)
+      .select(KNOWLEDGE_METADATA_COLUMNS)
       .order('created_at', { ascending: false });
 
     if (res.error && isMissingSchemaError(res.error)) {
@@ -470,7 +764,7 @@ export async function GET(req) {
       });
     }
 
-    return NextResponse.json({ documents: finalDocuments });
+    return NextResponse.json({ documents: finalDocuments, canBulkUpdate: canWriteKnowledge(actor) });
   } catch (error) {
     if (error?.status) return authErrorResponse(error);
     return NextResponse.json({ error: error.message }, { status: 500 });

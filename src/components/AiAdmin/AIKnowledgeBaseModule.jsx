@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { BookOpen, Upload, FileText, Link as LinkIcon, Trash2, Edit3, Plus, Search, File, Database, Check, Loader2, Globe, Eye, Building2, ShieldAlert, PhoneCall, Tag, Package, Power } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { BookOpen, FileText, Trash2, Edit3, Plus, Search, File, Database, Loader2, Globe, Eye, Building2, ShieldAlert, PhoneCall, Tag, Package, Power } from 'lucide-react';
 import { PremiumProgressLoader } from '../PremiumProgressLoader';
+import UniversalBranchSelect from '../common/UniversalBranchSelect';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { getTenantProducts } from '@/app/actions/tenantProducts';
+import { formatBranchStandard } from '@/utils/branchAccess';
 
 const CHANNEL_OPTIONS = [
   { id: 'ai_assistant_chat', label: 'AI Assistant Chat' },
@@ -21,6 +23,37 @@ const CATEGORY_OPTIONS = [
   { id: 'faq', label: 'Customer FAQ' },
   { id: 'service', label: 'Service & Warranty' }
 ];
+
+const TYPE_OPTIONS = [
+  { id: 'all', label: 'All' },
+  { id: 'text', label: 'Manual Text' },
+  { id: 'url', label: 'Links' },
+  { id: 'pdf', label: 'PDFs' }
+];
+const DOCUMENT_DATE = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric'
+});
+
+function branchToken(value) {
+  return String(value || '').trim().toUpperCase();
+}
+
+function isAllBranches(value) {
+  return ['', 'ALL', 'ALL BRANCHES', 'ALL UNITS'].includes(branchToken(value));
+}
+
+function resolveBranch(value, branches) {
+  const token = branchToken(value);
+  return branches.find(branch => [branch.branch_code, branch.custom_code, branch.legacy_code, branch.id]
+    .some(code => code && branchToken(code) === token));
+}
+
+function branchLabel(value, branches) {
+  if (isAllBranches(value)) return 'All Branches';
+  const branch = resolveBranch(value, branches);
+  if (branch) return formatBranchStandard(branch);
+  return /^TNT\d+-B\d+$/i.test(value) ? branchToken(value) : 'Branch unavailable';
+}
 
 const loadPdfJs = () => {
   return new Promise((resolve, reject) => {
@@ -53,12 +86,228 @@ const extractTextFromPdf = async (file) => {
   return text.trim();
 };
 
-export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterAdmin, userRole, userId }) {
+function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel, onResult }) {
+  const [pending, setPending] = useState(documents);
+  const [changes, setChanges] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const form = useRef(null);
+  const heading = useRef(null);
+  const visibility = changes.visibility || '';
+  const externalAllowed = visibility === 'public' || (!visibility && pending.every(doc => doc.visibility === 'public'));
+  const overwriteChannels = Array.isArray(changes.allowedChannels);
+  const restrictedChannelSelected = !externalAllowed && changes.allowedChannels?.some(channel => channel !== 'ai_assistant_chat');
+  const incomplete = (overwriteChannels && !changes.allowedChannels.length) || restrictedChannelSelected ||
+    (!externalAllowed && changes.externalVoiceApproved === true);
+  const docLabel = pending.length === 1 ? 'document' : 'documents';
+
+  useEffect(() => { heading.current?.focus(); }, []);
+
+  const change = (field, value) => {
+    setError('');
+    setChanges(current => {
+      const next = { ...current, [field]: value };
+      if (value === undefined) delete next[field];
+      if (field === 'visibility' && value === 'internal') {
+        delete next.allowedChannels;
+        delete next.externalVoiceApproved;
+      }
+      return next;
+    });
+  };
+
+  const handleKeys = event => {
+    if (!form.current?.contains(event.target)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (!saving) onCancel();
+    }
+    if (event.key !== 'Tab') return;
+    const controls = [...form.current.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')];
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (event.shiftKey && (event.target === first || event.target === heading.current)) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && event.target === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  };
+
+  const save = async event => {
+    event.preventDefault();
+    if (saving || incomplete || !Object.keys(changes).length) return;
+    setSaving(true);
+    setError('');
+    try {
+      const response = await fetch('/api/ai/knowledge', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: pending.map(doc => doc.id), changes, tenantId, company })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(data.updatedIds) || !Array.isArray(data.failed)) {
+        throw new Error(data.error || 'The bulk update could not be confirmed. Try again.');
+      }
+      if (data.failed.length) {
+        const failedIds = new Set(data.failed.map(item => item.id));
+        setPending(current => current.filter(doc => failedIds.has(doc.id)));
+        setError([...new Set(data.failed.map(item => item.message))].join(' ') || 'Some documents could not be updated.');
+      }
+      await onResult(data);
+    } catch (cause) {
+      setError(cause.message || 'The bulk update could not be confirmed. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="kb-modal-overlay">
+      <form ref={form} className="kb-modal-content kb-bulk-modal" role="dialog" aria-modal="true"
+        aria-labelledby="kb-bulk-title" aria-busy={saving} onKeyDown={handleKeys} onSubmit={save}>
+        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-line px-3 py-2.5 sm:px-4">
+          <div>
+            <h2 ref={heading} id="kb-bulk-title" tabIndex={-1} className="m-0 text-lg font-semibold text-ink outline-none">
+              Bulk Update
+            </h2>
+            <p className="mt-0.5 mb-0 text-xs text-muted">{pending.length} {docLabel} selected. Choose the settings to apply.</p>
+          </div>
+          <button type="button" aria-label="Close bulk update" className="kb-action-btn view" disabled={saving} onClick={onCancel}>×</button>
+        </div>
+
+        <div className="kb-bulk-body space-y-3 px-3 py-3 text-sm text-ink sm:px-4">
+          <label className="block font-semibold">
+            Document Visibility
+            <select className="kb-input mt-1" value={visibility} disabled={saving}
+              onChange={event => change('visibility', event.target.value || undefined)}>
+              <option value="">Keep current visibility</option>
+              <option value="internal">Internal</option>
+              <option value="public">Public</option>
+            </select>
+          </label>
+
+          <fieldset className="m-0 min-w-0 rounded-lg border border-line p-2.5" disabled={saving || visibility === 'internal'}>
+            <legend className="px-1 font-semibold">Allowed AI Channels</legend>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={overwriteChannels}
+                onChange={event => change('allowedChannels', event.target.checked ? ['ai_assistant_chat'] : undefined)} />
+              Replace channels for selected documents
+            </label>
+            {overwriteChannels && (
+              <div className="kb-bulk-fields mt-2 gap-1.5">
+                {CHANNEL_OPTIONS.map(({ id, label }) => (
+                  <label key={id} className="flex items-center gap-1.5 rounded border border-line px-2 py-1 text-xs">
+                    <input type="checkbox" checked={changes.allowedChannels.includes(id)}
+                      disabled={!externalAllowed && id !== 'ai_assistant_chat'}
+                      onChange={event => change('allowedChannels', event.target.checked
+                        ? [...changes.allowedChannels, id]
+                        : changes.allowedChannels.filter(channel => channel !== id))} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            )}
+            {!externalAllowed && (
+              <p className="mt-1.5 mb-0 text-xs text-muted">
+                {visibility === 'internal'
+                  ? 'Internal visibility sets channels to AI Assistant Chat and blocks external voice.'
+                  : 'Choose Public visibility to apply external channels to this selection.'}
+              </p>
+            )}
+          </fieldset>
+
+          <div className="kb-bulk-fields">
+            <label className="block font-semibold">
+              Knowledge Category
+              <select className="kb-input mt-1" value={changes.category || ''} disabled={saving}
+                onChange={event => change('category', event.target.value || undefined)}>
+                <option value="">Keep current category</option>
+                {CATEGORY_OPTIONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <label className="block font-semibold">
+              Retrieval Status
+              <select className="kb-input mt-1" value={String(changes.isActive ?? '')} disabled={saving}
+                onChange={event => change('isActive', event.target.value ? event.target.value === 'true' : undefined)}>
+                <option value="">Keep current status</option>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </label>
+            <label className="block font-semibold">
+              External Voice Approval
+              <select className="kb-input mt-1" value={String(changes.externalVoiceApproved ?? '')} disabled={saving || visibility === 'internal'}
+                onChange={event => change('externalVoiceApproved', event.target.value ? event.target.value === 'true' : undefined)}>
+                <option value="">Keep current approval</option>
+                <option value="false">Block external voice</option>
+                <option value="true" disabled={!externalAllowed}>Approve external voice</option>
+              </select>
+            </label>
+            <div className="min-w-0">
+              <div className="flex items-center justify-between gap-2 font-semibold">
+                <span>Target Branch</span>
+                {changes.branch && (
+                  <button type="button" disabled={saving} className="text-xs text-accent underline"
+                    onClick={() => change('branch', undefined)}>Keep current</button>
+                )}
+              </div>
+              <div className="mt-1">
+                {branches.length ? (
+                  <UniversalBranchSelect branches={branches} allowAll allValue="all" title="Target branch"
+                    placeholder="Keep current branch" value={changes.branch || 'keep'}
+                    onChange={value => change('branch', value)} disabled={saving} />
+                ) : (
+                  <button type="button" className="kb-input text-left" disabled={saving}
+                    onClick={() => change('branch', changes.branch ? undefined : 'all')}>
+                    {changes.branch ? 'All Branches' : 'Keep current branch'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {incomplete && <p role="status" className="m-0 text-xs text-muted">
+            {overwriteChannels && !changes.allowedChannels.length
+              ? 'Choose at least one channel or clear Replace channels.'
+              : 'Choose Public visibility before applying external access.'}
+          </p>}
+          {error && <p role="alert" className="m-0 rounded-lg border border-red-500/30 px-2.5 py-2 text-red-700 dark:text-red-400">{error}</p>}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-3 py-2.5 sm:px-4">
+          <button type="button" onClick={onCancel} disabled={saving} className="kb-action-btn view">Cancel</button>
+          <button type="submit" disabled={saving || incomplete || !Object.keys(changes).length}
+            className="btn-primary flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">
+            {saving && <Loader2 size={15} className="spin" aria-hidden="true" />}
+            {saving ? 'Updating…' : 'Update ' + pending.length + ' ' + docLabel}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default function AIKnowledgeBaseModule({ userCompany, tenantId }) {
+  return <KnowledgeBaseWorkspace key={JSON.stringify([tenantId, userCompany])} userCompany={userCompany} tenantId={tenantId} />;
+}
+
+function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [branches, setBranches] = useState([]);
+  const [workspace, setWorkspace] = useState(null);
   const [selectedBranch, setSelectedBranch] = useState('all');
   const [activeBranchFilter, setActiveBranchFilter] = useState('all');
+  const [canBulkUpdate, setCanBulkUpdate] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkResult, setBulkResult] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const bulkButton = useRef(null);
+  const searchInput = useRef(null);
+  const documentRequest = useRef(0);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
@@ -81,19 +330,20 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
   const [savingDoc, setSavingDoc] = useState(false);
 
   useEffect(() => {
-    fetchDocuments();
-  }, [tenantId, userCompany]);
-
-  useEffect(() => {
     let active = true;
     async function loadBranchesAndProducts() {
       try {
+        const workspaceKey = tenantId || userCompany;
         const [brRes, prodRes] = await Promise.all([
-          getTenantBranches(userCompany || 'New Swan Group'),
+          workspaceKey ? getTenantBranches(workspaceKey) : null,
           getTenantProducts(tenantId || userCompany || 'Default', 'ALL')
         ]);
-        if (active && brRes && brRes.success && Array.isArray(brRes.branches)) {
-          setBranches(brRes.branches);
+        const tenant = brRes?.tenant;
+        if (active && brRes?.success && tenant?.tenantCode && (!tenantId ||
+          [tenant.tenantId, tenant.tenantCode].some(value => branchToken(value) === branchToken(tenantId)))) {
+          setWorkspace(tenant);
+          const prefix = `${branchToken(tenant.tenantCode)}-B`;
+          setBranches((brRes.branches || []).filter(branch => branchToken(branch.branch_code).startsWith(prefix)));
         }
         if (active && prodRes && prodRes.success && Array.isArray(prodRes.products)) {
           setTenantProducts(prodRes.products.filter(p => p.is_active !== false));
@@ -106,23 +356,35 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
     return () => { active = false; };
   }, [userCompany, tenantId]);
 
-  const fetchDocuments = async () => {
-    setLoading(true);
+  const fetchDocuments = useCallback(async (signal) => {
+    const request = ++documentRequest.current;
+    const isCurrent = () => !signal?.aborted && documentRequest.current === request;
     try {
       const q = new URLSearchParams();
       if (tenantId) q.set('tenantId', tenantId);
       if (userCompany) q.set('company', userCompany);
       const url = `/api/ai/knowledge${q.toString() ? `?${q.toString()}` : ''}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        setDocuments(data.documents || []);
-      }
-    } catch (e) {
-      console.error(e);
+      const res = await fetch(url, { signal });
+      if (!res.ok) throw new Error('Knowledge documents could not be loaded.');
+      const data = await res.json();
+      if (!isCurrent()) return;
+      setDocuments(data.documents || []);
+      setCanBulkUpdate(data.canBulkUpdate === true);
+      setLoadError('');
+    } catch {
+      if (isCurrent()) setLoadError('Knowledge documents could not be loaded.');
+    } finally {
+      if (isCurrent()) setLoading(false);
     }
-    setLoading(false);
-  };
+  }, [tenantId, userCompany]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return fetchDocuments(controller.signal);
+    });
+    return () => controller.abort();
+  }, [fetchDocuments]);
 
   const handleSaveDocument = async () => {
     if (!docTitle) return alert('Please enter a title');
@@ -331,11 +593,11 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
 
   // Search & Filter execution (Title, Type, Branch, and Channel)
   const filteredDocuments = documents.filter(doc => {
-    const matchesSearch = doc.title.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = doc.title.toLowerCase().includes(searchQuery.trim().toLowerCase());
     const matchesType = activeFilterTab === 'all' || doc.type === activeFilterTab;
-    const docBranchUpper = (doc.branch || 'ALL').toUpperCase();
-    const filterBranchUpper = activeBranchFilter.toUpperCase();
-    const matchesBranch = filterBranchUpper === 'ALL' || docBranchUpper === filterBranchUpper;
+    const docBranch = resolveBranch(doc.branch, branches);
+    const matchesBranch = activeBranchFilter === 'all' ||
+      branchToken(docBranch?.branch_code || doc.branch) === branchToken(activeBranchFilter);
     const matchesChannel =
       channelFilter === 'all' ||
       (channelFilter === 'voice_approved'
@@ -343,33 +605,83 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
         : Array.isArray(doc.allowedChannels) && doc.allowedChannels.includes(channelFilter));
     return matchesSearch && matchesType && matchesBranch && matchesChannel;
   });
+  const activeBranches = branches.filter(branch => branch.is_active !== false);
+  const branchFilterOptions = activeBranches.map(branch => ({ ...branch, custom_code: null, legacy_code: null }));
+  const selectedDocuments = filteredDocuments.filter(doc => selectedIds.has(doc.id));
+  const allMatchingSelected = selectedDocuments.length > 0 && selectedDocuments.length === filteredDocuments.length;
+  const companyName = workspace?.companyName || userCompany || '';
+  const workspaceLabel = [workspace?.tenantCode, companyName !== workspace?.tenantCode && !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(companyName) ? companyName : '']
+    .filter(Boolean).join(' — ');
+
+  const changeFilter = (setFilter, value) => {
+    setFilter(value);
+    setSelectedIds(new Set());
+    setBulkResult('');
+  };
+
+  const toggleDocument = (id, checked) => {
+    setSelectedIds(previous => {
+      const next = new Set(previous);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    setBulkResult('');
+  };
+
+  const closeBulk = () => {
+    setBulkOpen(false);
+    requestAnimationFrame(() => {
+      const trigger = bulkButton.current;
+      (trigger && !trigger.disabled ? trigger : searchInput.current)?.focus();
+    });
+  };
+
+  const finishBulk = async ({ updatedIds, unchangedIds = [], failed }) => {
+    setSelectedIds(new Set(failed.map(item => item.id)));
+    const updated = `${updatedIds.length} ${updatedIds.length === 1 ? 'document' : 'documents'} updated.`;
+    setBulkResult([
+      updated,
+      unchangedIds.length ? `${unchangedIds.length} already matched.` : '',
+      failed.length ? `${failed.length} could not be updated.` : ''
+    ].filter(Boolean).join(' '));
+    if (!failed.length) closeBulk();
+    if (updatedIds.length) await fetchDocuments();
+  };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 w-full">
+    <div className="kb-workspace w-full min-w-0 p-3 sm:p-4 lg:p-5">
       <style>{`
-        .kb-stat-card {
+        .kb-toolbar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: .5rem;
+          padding: .625rem;
           background: var(--bg-surface);
           border: 1px solid var(--border-light);
-          border-radius: 14px;
-          padding: 1.25rem;
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          transition: all 0.25s ease;
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+          border-radius: 12px;
         }
-        .kb-stat-card:hover {
-          border-color: var(--accent-color);
-          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-          transform: translateY(-2px);
+        .kb-toolbar-search { position: relative; flex: 2 1 12rem; min-width: 0; }
+        .kb-toolbar-branch, .kb-toolbar-channel { flex: 1 1 11rem; min-width: 0; }
+        .kb-input {
+          width: 100%;
+          min-height: 38px;
+          padding: .45rem .625rem;
+          border: 1px solid var(--border-light);
+          border-radius: 8px;
+          background: var(--bg-surface);
+          color: var(--text-primary);
+          font-size: .85rem;
         }
-        .kb-stat-icon {
-          padding: 0.65rem;
-          border-radius: 10px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+        .kb-input:focus-visible, .kb-workspace button:focus-visible {
+          outline: 2px solid var(--accent-color);
+          outline-offset: 2px;
         }
+        .kb-workspace input[type='checkbox'] { accent-color: var(--accent-color); }
+        .kb-grid, .kb-bulk-fields { display: grid; gap: .75rem; }
+        .kb-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); }
+        .kb-bulk-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
         .kb-card {
           background: var(--bg-surface);
           border: 1px solid var(--border-light);
@@ -377,12 +689,11 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
           overflow: hidden;
           display: flex;
           flex-direction: column;
-          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+          min-width: 0;
+          transition: border-color 0.2s ease;
           box-shadow: 0 1px 3px rgba(0,0,0,0.02), 0 1px 2px rgba(0,0,0,0.04);
         }
-        .kb-card:hover {
-          transform: translateY(-4px);
-          box-shadow: 0 16px 32px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.04);
+        .kb-card:hover, .kb-card-selected {
           border-color: var(--accent-color);
         }
         .kb-icon-container {
@@ -450,7 +761,7 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
         .kb-filter-tab {
           background: none;
           border: none;
-          padding: 0.5rem 1rem;
+          padding: .375rem .65rem;
           border-radius: 6px;
           font-size: 0.85rem;
           font-weight: 500;
@@ -517,7 +828,7 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
           align-items: center;
           justify-content: center;
           z-index: 1000;
-          padding: 2rem;
+          padding: clamp(.5rem, 3vw, 1.25rem);
           animation: kb-fadeIn 0.2s ease-out;
         }
         .kb-modal-content {
@@ -525,10 +836,19 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
           border: 1px solid var(--border-light);
           border-radius: 16px;
           box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-          padding: 2rem;
+          padding: clamp(.875rem, 3vw, 1.25rem);
           width: 100%;
           animation: kb-slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
+        .kb-bulk-modal {
+          max-width: 42rem;
+          max-height: calc(100dvh - 2rem);
+          display: flex;
+          flex-direction: column;
+          padding: 0;
+          overflow: hidden;
+        }
+        .kb-bulk-body { min-height: 0; overflow-y: auto; }
         .kb-selector-card {
           border: 1.5px solid var(--border-light);
           border-radius: 12px;
@@ -561,288 +881,187 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
         }
       `}</style>
 
-      {/* Header Panel */}
-      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-        <div className="min-w-0">
-          <h1 className="m-0 flex items-center gap-3 text-2xl sm:text-3xl font-bold text-ink">
-            <BookOpen size={30} style={{ color: 'var(--accent-color)' }} className="shrink-0" />
-            <span>AI Knowledge Base (RAG)</span>
-          </h1>
-          <p className="mt-1.5 mb-0 text-muted text-sm sm:text-base">
-            Upload documents, rules, and data that the Swan AI assistant should learn from.
-          </p>
-          {(userCompany || tenantId) && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-accent text-xs font-semibold mt-2 border border-blue-500/20">
-              <Building2 size={13} className="shrink-0" />
-              <span>Workspace: {userCompany || 'Default Workspace'}</span>
-            </div>
-          )}
-        </div>
-        
-        <button 
-          type="button"
-          onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="btn-primary flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm shrink-0 cursor-pointer"
-        >
-          <Plus size={18} /> <span>Add Knowledge</span>
-        </button>
-      </div>
-
-      {/* Stats Dashboard */}
-      {!loading && documents.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="kb-stat-card">
-            <div className="kb-stat-icon bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <Database size={24} />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-ink leading-tight tabular-nums">{totalCount}</div>
-              <div className="text-xs text-muted">Total Documents</div>
-            </div>
+      <div inert={bulkOpen}>
+        <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-ink sm:text-2xl">
+              <BookOpen size={23} className="shrink-0 text-accent" aria-hidden="true" />
+              <span>AI Knowledge Base (RAG)</span>
+            </h1>
+            {workspaceLabel && (
+              <p className="mt-1 mb-0 flex items-center gap-1.5 text-xs text-muted">
+                <Building2 size={13} className="shrink-0" aria-hidden="true" /> {workspaceLabel}
+              </p>
+            )}
           </div>
+          <button type="button" onClick={() => { resetForm(); setIsModalOpen(true); }}
+            className="btn-primary flex shrink-0 items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold">
+            <Plus size={16} aria-hidden="true" /> Add Knowledge
+          </button>
+        </header>
 
-          <div className="kb-stat-card">
-            <div className="kb-stat-icon bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <FileText size={24} />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-ink leading-tight tabular-nums">{textCount}</div>
-              <div className="text-xs text-muted">Manual Text Blocks</div>
-            </div>
-          </div>
-
-          <div className="kb-stat-card">
-            <div className="kb-stat-icon bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
-              <Globe size={24} />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-ink leading-tight tabular-nums">{urlCount}</div>
-              <div className="text-xs text-muted">Website Links</div>
-            </div>
-          </div>
-
-          <div className="kb-stat-card">
-            <div className="kb-stat-icon bg-violet-500/10 text-violet-600 dark:text-violet-400">
-              <File size={24} />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-ink leading-tight tabular-nums">{pdfCount}</div>
-              <div className="text-xs text-muted">PDF Documents</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Toolbar: Search and Filter */}
-      {!loading && documents.length > 0 && (
-        <div className="flex flex-wrap gap-4 justify-between items-center mb-8">
-          <div className="flex items-center gap-3 flex-wrap w-full sm:w-auto">
-            <div className="relative w-full sm:min-w-[260px] sm:max-w-[340px]">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted flex items-center pointer-events-none">
-                <Search size={17} />
-              </span>
-              <input 
-                type="text"
-                placeholder="Search documents by title..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full py-2.5 pr-4 pl-10 rounded-xl text-sm border border-line bg-surface text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
-              />
-            </div>
-
-            {branches.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <Building2 size={16} className="text-muted shrink-0" />
-                <select
-                  value={activeBranchFilter}
-                  onChange={(e) => setActiveBranchFilter(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-line bg-surface text-ink text-[13px] font-semibold outline-none focus:border-accent cursor-pointer"
-                  title="Filter by Branch / Plant"
-                >
-                  <option value="all">All Branches ({documents.length})</option>
-                  {branches.map(br => {
-                    const bVal = br.legacy_code || br.custom_code || br.branch_code;
-                    const bCount = documents.filter(d => (d.branch || '').toUpperCase() === (bVal || '').toUpperCase()).length;
-                    const bLabel = br.legacy_code ? `${br.legacy_code} (${br.branch_code})` : br.branch_name;
-                    return (
-                      <option key={br.id || br.branch_code} value={bVal}>
-                        {bLabel} ({bCount})
-                      </option>
-                    );
-                  })}
+        {!loading && documents.length > 0 && (
+          <section aria-label="Document filters" className="mb-3">
+            <div className="kb-toolbar">
+              <div className="kb-toolbar-search">
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <input ref={searchInput} type="search" aria-label="Search documents" placeholder="Search documents"
+                  value={searchQuery} onChange={event => changeFilter(setSearchQuery, event.target.value)}
+                  className="kb-input" style={{ paddingInlineStart: '2.15rem' }} />
+              </div>
+              {branchFilterOptions.length > 0 && (
+                <div className="kb-toolbar-branch">
+                  <UniversalBranchSelect branches={branchFilterOptions} mode="filter" value={activeBranchFilter}
+                    onChange={value => changeFilter(setActiveBranchFilter, value)}
+                    title="Filter by branch" allValue="all" />
+                </div>
+              )}
+              <div className="kb-toolbar-channel">
+                <select aria-label="Filter by AI channel" className="kb-input" value={channelFilter}
+                  onChange={event => changeFilter(setChannelFilter, event.target.value)}>
+                  <option value="all">All Channels</option>
+                  <option value="voice_approved">External Voice Approved</option>
+                  {CHANNEL_OPTIONS.map(channel => <option key={channel.id} value={channel.id}>{channel.label}</option>)}
                 </select>
               </div>
-            )}
+              {canBulkUpdate && (
+                <button ref={bulkButton} type="button" disabled={!selectedDocuments.length}
+                  onClick={() => setBulkOpen(true)} className="btn-primary flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                  <Edit3 size={15} aria-hidden="true" /> Bulk Update
+                </button>
+              )}
+            </div>
 
-            <select
-              value={channelFilter}
-              onChange={(e) => setChannelFilter(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-line bg-surface text-ink text-[13px] font-semibold outline-none focus:border-accent cursor-pointer"
-              title="Filter by Channel Permission"
-            >
-              <option value="all">All Channels</option>
-              <option value="voice_approved">External Voice Approved ({documents.filter(d => d.externalVoiceApproved).length})</option>
-              {CHANNEL_OPTIONS.map(ch => (
-                <option key={ch.id} value={ch.id}>{ch.label}</option>
-              ))}
-            </select>
-          </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <div role="group" aria-label="Document type" className="flex max-w-full flex-wrap gap-0.5">
+                {TYPE_OPTIONS.map(({ id, label }, index) => (
+                  <button key={id} type="button" aria-pressed={activeFilterTab === id}
+                    onClick={() => changeFilter(setActiveFilterTab, id)}
+                    className={'kb-filter-tab' + (activeFilterTab === id ? ' active' : '')}>
+                    {label} <span className="tabular-nums opacity-80">{[totalCount, textCount, urlCount, pdfCount][index]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
+                {canBulkUpdate && filteredDocuments.length > 0 ? (
+                  <>
+                    <button type="button" className="font-semibold text-accent" onClick={() => {
+                      setSelectedIds(new Set(filteredDocuments.map(doc => doc.id)));
+                      setBulkResult('');
+                    }} disabled={allMatchingSelected}>
+                      Select all {filteredDocuments.length} matching
+                    </button>
+                    <span role="status">{selectedDocuments.length} selected</span>
+                    {selectedDocuments.length > 0 && (
+                      <button type="button" className="underline" onClick={() => setSelectedIds(new Set())}>Clear selection</button>
+                    )}
+                  </>
+                ) : <span>{filteredDocuments.length} matching</span>}
+              </div>
+            </div>
+          </section>
+        )}
 
-          <div className="flex gap-1 bg-surface p-1 rounded-xl border border-line overflow-x-auto max-w-full">
-            <button 
-              onClick={() => setActiveFilterTab('all')}
-              className={`kb-filter-tab ${activeFilterTab === 'all' ? 'active' : ''}`}
-            >
-              All
-            </button>
-            <button 
-              onClick={() => setActiveFilterTab('text')}
-              className={`kb-filter-tab ${activeFilterTab === 'text' ? 'active' : ''}`}
-            >
-              Manual Text
-            </button>
-            <button 
-              onClick={() => setActiveFilterTab('url')}
-              className={`kb-filter-tab ${activeFilterTab === 'url' ? 'active' : ''}`}
-            >
-              Links
-            </button>
-            <button 
-              onClick={() => setActiveFilterTab('pdf')}
-              className={`kb-filter-tab ${activeFilterTab === 'pdf' ? 'active' : ''}`}
-            >
-              PDFs
-            </button>
+        {bulkResult && <p role="status" className="mt-0 mb-2 text-sm text-ink">{bulkResult}</p>}
+        {loadError && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface p-2.5 text-sm text-ink">
+            {loadError}
+            <button type="button" className="font-semibold text-accent" onClick={() => fetchDocuments()}>Retry</button>
           </div>
-        </div>
-      )}
+        )}
 
       {/* Documents Grid / Main Section */}
       {loading ? (
         <PremiumProgressLoader message="Loading Knowledge Base" active={loading} />
       ) : documents.length === 0 ? (
-        <div style={{ background: 'var(--bg-surface)', padding: '5rem 2rem', textAlign: 'center', borderRadius: '16px', border: '2px dashed var(--border-light)' }}>
-          <div style={{ background: 'rgba(37, 99, 235, 0.05)', width: '80px', height: '80px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem', color: 'var(--accent-color)' }}>
-            <Database size={40} />
-          </div>
-          <h3 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-primary)', fontSize: '1.4rem', fontWeight: 600 }}>Knowledge Base is Empty</h3>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem', maxWidth: '460px', margin: '0 auto 2rem', fontSize: '0.95rem', lineHeight: 1.5 }}>
-            Add PDFs, manuals, text rules, or website URLs to train your AI assistant on your business data.
-          </p>
-          <button 
-            onClick={() => { resetForm(); setIsModalOpen(true); }}
-            className="btn-primary" 
-            style={{ padding: '0.65rem 1.5rem', borderRadius: '8px', margin: '0 auto' }}
-          >
-            Add First Document
-          </button>
+        !loadError && <div className="rounded-xl border border-dashed border-line bg-surface px-3 py-6 text-center">
+          <Database size={22} className="mx-auto mb-2 text-accent" aria-hidden="true" />
+          <h2 className="m-0 text-sm font-semibold text-ink">No knowledge documents yet</h2>
+          <p className="mt-1 mb-0 text-xs text-muted">Add text, a website link, or a PDF to get started.</p>
         </div>
       ) : filteredDocuments.length === 0 ? (
-        <div style={{ background: 'var(--bg-surface)', padding: '4rem 2rem', textAlign: 'center', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-          <Search size={36} color="var(--text-secondary)" style={{ marginBottom: '1rem' }} />
-          <h4 style={{ color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>No results found</h4>
-          <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.9rem' }}>We couldn't find any documents matching your criteria.</p>
+        <div className="rounded-xl border border-line bg-surface px-3 py-6 text-center">
+          <Search size={22} className="mx-auto mb-2 text-muted" aria-hidden="true" />
+          <h2 className="m-0 text-sm font-semibold text-ink">No matching documents</h2>
+          <button type="button" className="mt-1 text-xs font-semibold text-accent" onClick={() => {
+            setSearchQuery('');
+            setActiveBranchFilter('all');
+            setChannelFilter('all');
+            changeFilter(setActiveFilterTab, 'all');
+          }}>Clear filters</button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.5rem' }}>
-          {filteredDocuments.map(doc => (
-            <div key={doc.id} className="kb-card">
-              <div style={{ padding: '1.25rem', display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-                <div className={`kb-icon-container ${doc.type}`}>
-                  {doc.type === 'url' ? <Globe size={20} /> : doc.type === 'pdf' ? <File size={20} /> : <FileText size={20} />}
-                </div>
-                <div style={{ flex: 1, overflow: 'hidden' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.35rem' }}>
-                    <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                      <span className={`kb-badge ${doc.type}`}>
-                        {doc.type === 'url' ? 'Link' : doc.type === 'pdf' ? 'PDF' : 'Text'}
-                      </span>
-                      <span className={`kb-badge`} style={{ 
-                        background: doc.visibility === 'public' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(107, 114, 128, 0.08)',
-                        color: doc.visibility === 'public' ? '#10b981' : '#6b7280'
-                      }}>
+        <div className="kb-grid">
+          {filteredDocuments.map(doc => {
+            const selected = selectedIds.has(doc.id);
+            const date = doc.created_at ? new Date(doc.created_at) : null;
+            const voiceApproved = doc.visibility === 'public' && doc.externalVoiceApproved;
+            const status = doc.isActive === false ? 'Inactive' : doc.indexingStatus === 'pending' ? 'Pending Index' : 'Indexed & Active';
+            const type = doc.type === 'url' ? 'Link' : doc.type === 'pdf' ? 'PDF' : 'Text';
+            return (
+              <article key={doc.id} className={'kb-card' + (selected ? ' kb-card-selected' : '')}>
+                <div className="flex items-start gap-2.5 px-3 pt-3">
+                  {canBulkUpdate && (
+                    <input type="checkbox" aria-label={'Select ' + doc.title}
+                      className="mt-1 h-4 w-4 shrink-0" checked={selected}
+                      onChange={event => toggleDocument(doc.id, event.target.checked)} />
+                  )}
+                  <div className={'kb-icon-container shrink-0 ' + doc.type}>
+                    {doc.type === 'url' ? <Globe size={16} /> : doc.type === 'pdf' ? <File size={16} /> : <FileText size={16} />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="m-0 text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{doc.title}</h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted">
+                      <span className={'kb-badge ' + doc.type}>{type}</span>
+                      <span className={doc.visibility === 'public' ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'font-semibold'}>
                         {doc.visibility === 'public' ? 'Public' : 'Internal'}
                       </span>
-                      <span className={`kb-badge`} style={{ 
-                        background: (doc.branch && doc.branch.toLowerCase() !== 'all') ? 'rgba(37, 99, 235, 0.08)' : 'rgba(107, 114, 128, 0.08)',
-                        color: (doc.branch && doc.branch.toLowerCase() !== 'all') ? '#2563eb' : 'var(--text-secondary)',
-                        fontWeight: 600
-                      }}>
-                        {doc.branch && doc.branch.toLowerCase() !== 'all' ? `🏢 ${doc.branch}` : '🌐 All Units'}
-                      </span>
+                      {date && !Number.isNaN(date.getTime()) && <time dateTime={doc.created_at}>{DOCUMENT_DATE.format(date)}</time>}
                     </div>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      {new Date(doc.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col gap-1.5 px-3 py-2 text-xs">
+                  <div className="flex min-w-0 items-start gap-1.5 text-muted">
+                    <Building2 size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span className="[overflow-wrap:anywhere]">{branchLabel(doc.branch, branches)}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="font-medium text-ink">{CATEGORY_OPTIONS.find(category => category.id === doc.category)?.label || 'General Info'}</span>
+                    <span className={'inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 ' + (voiceApproved ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted')}>
+                      {voiceApproved && <PhoneCall size={11} aria-hidden="true" />}
+                      {voiceApproved ? 'Voice Approved' : 'Voice Blocked'}
                     </span>
                   </div>
-                  <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={doc.title}>
-                    {doc.title}
-                  </h4>
+                  <div className="flex flex-wrap gap-1">
+                    {(doc.allowedChannels || []).map(channel => (
+                      <span key={channel} className="rounded border border-line px-1.5 py-0.5 text-muted">
+                        {CHANNEL_OPTIONS.find(option => option.id === channel)?.label || channel}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              
-              <div style={{ padding: '0 1.25rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', flex: 1 }}>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.45 }}>
-                  {doc.type === 'url' 
-                    ? "Scraped web page content. Useful for product info, company history, and online FAQs." 
-                    : doc.type === 'pdf' 
-                      ? "Extracted PDF text document. Ideal for manuals, catalogs, and extensive company brochures." 
-                      : "Contains manual instructions & custom rules defined by admin."}
-                </p>
-                
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.18rem 0.5rem', borderRadius: '6px', background: 'rgba(99, 102, 241, 0.08)', color: '#4f46e5', textTransform: 'uppercase' }}>
-                    {doc.category || 'general'}
+
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 border-t border-line px-3 py-1.5">
+                  <span className="flex items-center gap-1.5 text-xs text-muted">
+                    <span className="kb-pulse-dot" style={{ backgroundColor: doc.isActive === false ? '#dc2626' : status === 'Pending Index' ? '#d97706' : '#059669' }} />
+                    {status}
                   </span>
-                  {doc.externalVoiceApproved && doc.visibility === 'public' ? (
-                    <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.18rem 0.5rem', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.12)', color: '#047857', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                      <PhoneCall size={11} /> Voice Approved
-                    </span>
-                  ) : (
-                    <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.18rem 0.5rem', borderRadius: '6px', background: 'rgba(100, 116, 139, 0.08)', color: '#64748b' }}>
-                      Voice Blocked
-                    </span>
-                  )}
-                  {(doc.allowedChannels || []).map((ch) => (
-                    <span key={ch} style={{ fontSize: '0.68rem', padding: '0.14rem 0.42rem', borderRadius: '5px', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                      {CHANNEL_OPTIONS.find(o => o.id === ch)?.label || ch}
-                    </span>
-                  ))}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '0.75rem', borderTop: '1px solid rgba(0,0,0,0.02)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: doc.isActive !== false ? '#10b981' : '#ef4444', fontWeight: 500 }}>
-                    <span className="kb-pulse-dot" style={{ backgroundColor: doc.isActive !== false ? '#10b981' : '#ef4444' }}></span>
-                    {doc.isActive !== false ? `${doc.indexingStatus === 'pending' ? 'Pending Index' : 'Indexed & Active'}` : 'Inactive'}
+                  <div className="ml-auto flex flex-wrap gap-1">
+                    <button type="button" onClick={() => openViewModal(doc)} className="kb-action-btn view" title="View Content">
+                      <Eye size={14} aria-hidden="true" /> View
+                    </button>
+                    <button type="button" onClick={() => openEditModal(doc)} className="kb-action-btn edit" title="Edit">
+                      <Edit3 size={14} aria-hidden="true" /> Edit
+                    </button>
+                    <button type="button" onClick={() => handleDelete(doc.id)} className="kb-action-btn delete" aria-label={'Delete ' + doc.title}>
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
-              </div>
-
-              <div style={{ padding: '0.85rem 1.25rem', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', background: 'rgba(0,0,0,0.01)' }}>
-                <button 
-                  onClick={() => openViewModal(doc)}
-                  className="kb-action-btn view"
-                  title="View Content"
-                >
-                  <Eye size={14} /> View
-                </button>
-                <button 
-                  onClick={() => openEditModal(doc)}
-                  className="kb-action-btn edit"
-                  title="Edit"
-                >
-                  <Edit3 size={14} /> Edit
-                </button>
-                <button 
-                  onClick={() => handleDelete(doc.id)}
-                  className="kb-action-btn delete"
-                  title="Delete"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </div>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -910,29 +1129,21 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
                   Target Company / Branch
                 </label>
-                <select 
-                  value={selectedBranch} 
-                  onChange={e => setSelectedBranch(e.target.value)}
-                  style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', outline: 'none', fontSize: '0.9rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', cursor: 'pointer' }}
-                >
-                  <option value="all">🌐 All Branches / Entire Group (Common Policy/Catalog)</option>
-                  {branches.map(br => {
-                    const branchCode = br.branch_code || br.id || '';
-                    const customCode = br.legacy_code || br.custom_code || '';
-                    const label = customCode 
-                      ? `${customCode} (${branchCode}) - ${br.branch_name}`
-                      : `${br.branch_name} (${branchCode})`;
-                    const val = customCode || branchCode;
-                    return (
-                      <option key={br.id || branchCode} value={val}>
-                        🏢 {label}
-                      </option>
-                    );
-                  })}
-                </select>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.35rem', marginBottom: 0 }}>
-                  Select whether this knowledge applies across all units (e.g. New Swan Group general) or specifically to a unit like NSMLR, NSTLP, etc.
-                </p>
+                {activeBranches.length ? (
+                  <UniversalBranchSelect branches={activeBranches.map(branch => ({ ...branch, custom_code: branch.legacy_code || branch.custom_code }))}
+                    allowAll allValue="all" title="Target branch" placeholder="Select a branch"
+                    value={isAllBranches(selectedBranch) ? 'all' : resolveBranch(selectedBranch, branches)?.branch_code || selectedBranch}
+                    onChange={setSelectedBranch} />
+                ) : (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                    {branchLabel(selectedBranch, branches)}
+                    {!isAllBranches(selectedBranch) && (
+                      <button type="button" className="font-semibold text-accent" onClick={() => setSelectedBranch('all')}>
+                        Use All Branches
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -1179,6 +1390,11 @@ export default function AIKnowledgeBaseModule({ userCompany, tenantId, isMasterA
             </div>
           </div>
         </div>
+      )}
+      </div>
+      {bulkOpen && (
+        <BulkKnowledgeDialog documents={selectedDocuments} branches={branchFilterOptions} tenantId={tenantId} company={userCompany}
+          onCancel={closeBulk} onResult={finishBulk} />
       )}
     </div>
   );
