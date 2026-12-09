@@ -865,6 +865,9 @@ export default function CRMContainer({
     if (path === 'aiadmin' || path.startsWith('aiadmin/')) {
       return 'aiadmin';
     }
+    if (path === 'aicallcenter' || path.startsWith('aicallcenter/')) {
+      return 'aicallcenter';
+    }
     if (path === 'calladmin' || path === 'call-admin' || (path && (path.startsWith('calladmin/') || path.startsWith('call-admin/')))) {
       return 'calladmin';
     }
@@ -3757,6 +3760,8 @@ export default function CRMContainer({
       tab = 'sales_target_locations';
     } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
       tab = 'aiadmin';
+    } else if (tab === 'aicallcenter' || (tab && tab.startsWith('aicallcenter/'))) {
+      tab = 'aicallcenter';
     } else if (tab === 'party' || (tab && tab.startsWith('party/'))) {
       let sub = '';
       if (tab.startsWith('party/')) {
@@ -3955,6 +3960,8 @@ export default function CRMContainer({
         tab = 'sales_target_locations';
       } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
         tab = 'aiadmin';
+      } else if (tab === 'aicallcenter' || (tab && tab.startsWith('aicallcenter/'))) {
+        tab = 'aicallcenter';
       } else if (tab === 'party' || (tab && tab.startsWith('party/'))) {
         let sub = '';
         if (tab.startsWith('party/')) {
@@ -4286,6 +4293,18 @@ export default function CRMContainer({
     if (tabId === 'aiadmin') {
       setActiveTab('aiadmin');
       window.history.pushState(null, '', '/aiadmin/models');
+      if (window.innerWidth <= 768) setIsSidebarOpen(false);
+      return;
+    }
+
+    if (tabId === 'aicallcenter' || (tabId && tabId.startsWith('aicallcenter/'))) {
+      setActiveTab('aicallcenter');
+      const subSeg = explicitSubTab || (tabId.startsWith('aicallcenter/') ? tabId.slice('aicallcenter/'.length) : '');
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+      const targetUrl = subSeg
+        ? `/aicallcenter/${subSeg}`
+        : (currentPath.toLowerCase().startsWith('/aicallcenter/') ? `${currentPath}${window.location.search || ''}` : '/aicallcenter/dashboard');
+      window.history.pushState(null, '', targetUrl);
       if (window.innerWidth <= 768) setIsSidebarOpen(false);
       return;
     }

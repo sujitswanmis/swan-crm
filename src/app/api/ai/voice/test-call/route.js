@@ -68,6 +68,10 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Plivo credentials or caller ID not configured for this workspace.' }, { status: 400 });
     }
 
+    const rawVoiceMode = String(body?.voiceMode || '').trim();
+    const voiceModeOverride = (rawVoiceMode === 'stream_ws' || rawVoiceMode === 'xml_turn') ? rawVoiceMode : '';
+    const effectiveVoiceMode = voiceModeOverride || agent?.voice_mode || 'xml_turn';
+
     const logInsert = {
       tenant_id: tenant.dbTenantId,
       branch_code: agent?.branch_code || 'all',
@@ -76,7 +80,7 @@ export async function POST(req) {
       caller_number: tel.fromNumber,
       receiver_number: toNumber,
       call_status: 'dialing',
-      voice_mode: agent?.voice_mode || 'xml_turn',
+      voice_mode: effectiveVoiceMode,
       ai_summary: 'Admin Test Call',
     };
     let logRes = await supabase.from('ai_call_logs').insert(logInsert).select('id').single();
@@ -104,6 +108,7 @@ export async function POST(req) {
       direction: 'outgoing',
       channel: 'ai_outgoing_calls',
       customer: { name: body?.customerName || 'Test Caller' },
+      ...(voiceModeOverride ? { voiceModeOverride } : {}),
     });
 
     const answerUrl = `${baseUrl}/api/ai/voice/answer?token=${encodeURIComponent(token)}`;
@@ -127,7 +132,7 @@ export async function POST(req) {
     return NextResponse.json({
       success: true,
       mode: 'live_call',
-      voiceMode: agent?.voice_mode || 'xml_turn',
+      voiceMode: effectiveVoiceMode,
       callLogId,
       requestUuid,
       from: tel.fromNumber,

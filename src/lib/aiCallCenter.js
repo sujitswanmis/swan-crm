@@ -166,7 +166,13 @@ export async function triggerAiCall({ contact, campaign, callLogId, env = proces
   }
 }
 
-async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenantId, agentId, baseUrl }) {
+export function clampCampaignConcurrency(value = 1) {
+  const num = Number.parseInt(String(value ?? 1), 10);
+  if (!Number.isFinite(num) || num < 1) return 1;
+  return Math.min(10, num);
+}
+
+async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenantId, agentId, baseUrl, concurrencyOverride = null }) {
   const { getWorkspaceTelephonyConfig } = await import('../utils/telephonyConfig.js');
   const { signVoiceSessionToken } = await import('./aiVoicePipeline.js');
   const plivoMod = await import('plivo');
@@ -179,6 +185,7 @@ async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenan
   const to = normalizeAiNumber(contact.mobile);
   if (!to) throw new Error('Invalid Indian phone number');
 
+  const effConcurrency = clampCampaignConcurrency(concurrencyOverride ?? campaign?.max_concurrent_calls ?? 1);
   const token = signVoiceSessionToken({
     callLogId,
     campaignId: campaign.id,
@@ -186,6 +193,8 @@ async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenan
     tenantId: tenantId || campaign.tenant_id || '00000000-0000-0000-0000-000000000001',
     direction: 'outgoing',
     channel: 'ai_calling_campaigns',
+    ...(campaign?.language ? { language: campaign.language } : {}),
+    campaignConcurrency: effConcurrency,
     customer: {
       name: contact.name || '',
       company_name: contact.company_name || '',
@@ -200,37 +209,14 @@ async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenan
   return { request_uuid: res?.requestUuid || res?.request_uuid || null, fromNumber: tel.fromNumber };
 }
 
-export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '' } = {}) {
-  const { data: campaign, error: campaignError } = await adminClient.from('ai_campaigns')
-    .select('*').eq('id', campaignId).single();
-  if (campaignError || !campaign || campaign.status !== 'running') throw new Error('Campaign is not running');
-
-  const useNativeVoice = campaign.voice_mode !== 'plivo_agent';
-  if (!useNativeVoice) {
-    const readiness = aiReadiness();
-    if (!readiness.outgoingReady) throw new Error(`AI setup incomplete: ${readiness.missing.join(', ')}`);
-  }
-
-  // Conditional update claims one pending contact even when a manual click and cron overlap.
-  const { data: pending, error: pendingError } = await adminClient.from('ai_campaign_contacts')
-    .select('id,mobile,name,company_name,product_interest,call_attempts')
-    .eq('campaign_id', campaignId).eq('call_status', 'pending')
-    .order('created_at', { ascending: true }).limit(1);
-  if (pendingError) throw pendingError;
-  if (!pending?.length) {
-    const { count } = await adminClient.from('ai_campaign_contacts')
-      .select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('call_status', 'dialing');
-    if (!count) await adminClient.from('ai_campaigns').update({ status: 'completed' }).eq('id', campaignId).eq('status', 'running');
-    return { dialed: 0, message: count ? 'Waiting for active calls' : 'No more pending contacts' };
-  }
-
-  const contact = pending[0];
+async function claimAndDialSingleContact(adminClient, campaign, contact, { baseUrl = '', concurrencyOverride = null } = {}) {
   const to = normalizeAiNumber(contact.mobile);
   if (!to) {
     await adminClient.from('ai_campaign_contacts').update({ call_status: 'failed', ai_result: 'Invalid phone number' })
       .eq('id', contact.id).eq('call_status', 'pending');
     return { dialed: 0, message: 'Invalid contact number skipped' };
   }
+
   const { data: claimed, error: claimError } = await adminClient.from('ai_campaign_contacts')
     .update({ call_status: 'dialing', call_attempts: (contact.call_attempts || 0) + 1, last_call_at: istNow() })
     .eq('id', contact.id).eq('call_status', 'pending').select('id').maybeSingle();
@@ -238,7 +224,7 @@ export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '' 
   if (!claimed) return { dialed: 0, message: 'Contact already claimed' };
 
   const logBase = {
-    campaign_id: campaignId,
+    campaign_id: campaign.id,
     contact_id: contact.id,
     call_direction: 'outgoing',
     caller_number: normalizeAiNumber(process.env.PLIVO_FROM_NUMBER) || '+918035340622',
@@ -263,6 +249,7 @@ export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '' 
   }
 
   try {
+    const useNativeVoice = campaign.voice_mode !== 'plivo_agent';
     const trigger = useNativeVoice
       ? await triggerNativePlivoVoiceCall({
           contact: { ...contact, mobile: to },
@@ -271,6 +258,7 @@ export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '' 
           tenantId: campaign.tenant_id,
           agentId: campaign.agent_id,
           baseUrl,
+          concurrencyOverride,
         })
       : await triggerAiCall({ contact: { ...contact, mobile: to }, campaign, callLogId: log.id });
 
@@ -287,6 +275,109 @@ export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '' 
     await adminClient.from('ai_campaign_contacts').update({ call_status: 'failed', ai_result: error.message }).eq('id', contact.id);
     throw error;
   }
+}
+
+export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '', concurrencyOverride = null } = {}) {
+  const { data: campaign, error: campaignError } = await adminClient.from('ai_campaigns')
+    .select('*').eq('id', campaignId).single();
+  if (campaignError || !campaign || campaign.status !== 'running') throw new Error('Campaign is not running');
+
+  const useNativeVoice = campaign.voice_mode !== 'plivo_agent';
+  if (!useNativeVoice) {
+    const readiness = aiReadiness();
+    if (!readiness.outgoingReady) throw new Error(`AI setup incomplete: ${readiness.missing.join(', ')}`);
+  }
+
+  const { data: pending, error: pendingError } = await adminClient.from('ai_campaign_contacts')
+    .select('id,mobile,name,company_name,product_interest,call_attempts')
+    .eq('campaign_id', campaignId).eq('call_status', 'pending')
+    .order('created_at', { ascending: true }).limit(1);
+  if (pendingError) throw pendingError;
+  if (!pending?.length) {
+    const { count } = await adminClient.from('ai_campaign_contacts')
+      .select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('call_status', 'dialing');
+    if (!count) await adminClient.from('ai_campaigns').update({ status: 'completed' }).eq('id', campaignId).eq('status', 'running');
+    return { dialed: 0, message: count ? 'Waiting for active calls' : 'No more pending contacts' };
+  }
+
+  return claimAndDialSingleContact(adminClient, campaign, pending[0], { baseUrl, concurrencyOverride });
+}
+
+/**
+ * Launches up to `slotsAvailable` simultaneous campaign calls respecting `max_concurrent_calls` (1..10).
+ */
+export async function dialCampaignBatch(adminClient, campaignId, { baseUrl = '', concurrency = null } = {}) {
+  const { data: campaign, error: campaignError } = await adminClient.from('ai_campaigns')
+    .select('*').eq('id', campaignId).single();
+  if (campaignError || !campaign || campaign.status !== 'running') {
+    return { dialed: 0, activeDialing: 0, targetConcurrency: 1, message: 'Campaign is not running', results: [] };
+  }
+
+  const useNativeVoice = campaign.voice_mode !== 'plivo_agent';
+  if (!useNativeVoice) {
+    const readiness = aiReadiness();
+    if (!readiness.outgoingReady) throw new Error(`AI setup incomplete: ${readiness.missing.join(', ')}`);
+  }
+
+  const targetConcurrency = clampCampaignConcurrency(concurrency ?? campaign.max_concurrent_calls ?? 1);
+  const { count: activeDialingCount } = await adminClient.from('ai_campaign_contacts')
+    .select('id', { count: 'exact', head: true })
+    .eq('campaign_id', campaignId)
+    .eq('call_status', 'dialing');
+
+  const slotsAvailable = Math.max(0, targetConcurrency - (activeDialingCount || 0));
+  if (slotsAvailable === 0) {
+    return {
+      dialed: 0,
+      activeDialing: activeDialingCount || 0,
+      targetConcurrency,
+      message: `Already handling ${activeDialingCount} simultaneous call(s)`,
+      results: [],
+    };
+  }
+
+  const { data: pending, error: pendingError } = await adminClient.from('ai_campaign_contacts')
+    .select('id,mobile,name,company_name,product_interest,call_attempts')
+    .eq('campaign_id', campaignId)
+    .eq('call_status', 'pending')
+    .order('created_at', { ascending: true })
+    .limit(slotsAvailable);
+  if (pendingError) throw pendingError;
+
+  if (!pending?.length) {
+    if (!activeDialingCount) {
+      await adminClient.from('ai_campaigns').update({ status: 'completed' }).eq('id', campaignId).eq('status', 'running');
+    }
+    return {
+      dialed: 0,
+      activeDialing: activeDialingCount || 0,
+      targetConcurrency,
+      message: activeDialingCount ? 'Waiting for active calls to complete' : 'No more pending contacts',
+      results: [],
+    };
+  }
+
+  const settled = await Promise.allSettled(
+    pending.map((contact) =>
+      claimAndDialSingleContact(adminClient, campaign, contact, {
+        baseUrl,
+        concurrencyOverride: targetConcurrency,
+      })
+    )
+  );
+
+  const results = settled.map((s) => (s.status === 'fulfilled' ? s.value : { dialed: 0, error: s.reason?.message || 'Dial failed' }));
+  const dialed = results.reduce((sum, r) => sum + (Number(r.dialed) || 0), 0);
+
+  return {
+    dialed,
+    activeDialing: (activeDialingCount || 0) + dialed,
+    targetConcurrency,
+    results,
+    message: dialed > 0
+      ? `Dialed ${dialed} contact(s) in parallel (concurrency limit: ${targetConcurrency})`
+      : 'No contacts could be dialed',
+  };
 }
 
 /**

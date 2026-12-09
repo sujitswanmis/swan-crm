@@ -20,6 +20,21 @@ import {
 } from 'lucide-react';
 import { getTenantProducts } from '@/app/actions/tenantProducts';
 
+export const VOICE_LANGUAGE_OPTIONS = [
+  { id: 'Hindi', label: 'Hindi (hi-IN)' },
+  { id: 'Hinglish', label: 'Hinglish (Hindi + English)' },
+  { id: 'English', label: 'English-India (en-IN)' },
+  { id: 'Punjabi', label: 'Punjabi (pa-IN)' },
+  { id: 'Marathi', label: 'Marathi (mr-IN)' },
+  { id: 'Gujarati', label: 'Gujarati (gu-IN)' },
+  { id: 'Bengali', label: 'Bengali (bn-IN)' },
+  { id: 'Tamil', label: 'Tamil (ta-IN)' },
+  { id: 'Telugu', label: 'Telugu (te-IN)' },
+  { id: 'Kannada', label: 'Kannada (kn-IN)' },
+  { id: 'Malayalam', label: 'Malayalam (ml-IN)' },
+  { id: 'Auto', label: 'Auto (Match Caller Language)' },
+];
+
 const KNOWLEDGE_MODE_OPTIONS = [
   { id: 'all_approved_public', label: 'All Approved Public Knowledge', desc: 'Retrieves any active, indexed, external-voice-approved public document for this organization/branch.' },
   { id: 'selected_categories', label: 'Selected Knowledge Categories', desc: 'Restricts agent retrieval to specific knowledge categories (e.g., products, warranty, support).' },
@@ -47,13 +62,70 @@ const DEFAULT_AGENT_FORM = {
   selected_document_ids: [],
   selected_product_ids: [],
   agent_approved_document_ids: [],
-  greeting_message: 'नमस्ते! मैं मीरा बोल रही हूँ Swan Agro AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?',
+  greeting_message: 'नमस्ते! मैं मीरा बोल रही हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?',
   system_prompt: 'You are a warm, concise Indian customer support and sales voice executive.',
   escalation_mode: 'telecalling_desk',
   escalation_number: '',
   india_only_enforced: false,
   max_call_seconds: 740,
 };
+
+function buildTenantAgentPresets(companyLabel = 'our company') {
+  const co = String(companyLabel || 'our company').trim() || 'our company';
+  return [
+    {
+      id: 'smart_router',
+      label: 'All-in-One Smart Router (Customer / Dealer / Distributor)',
+      greeting: `नमस्ते सर! मैं मीरा बोल रही हूँ ${co} से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`,
+      prompt: [
+        `Role: ${co} Voice Qualification Executive (Hinglish).`,
+        `1. Identify Caller Role politely if unclear: ask whether they are an End-Customer/Farmer, looking for Retail Dealership (Dealer), or Wholesale Distributorship (Distributor). Immediately follow whichever role the caller mentions.`,
+        `2. If End-Customer / Farmer: ask which product/machine they want, required size/capacity/spec, and their City/District/State/Pincode. Never ask business/warehouse/capital questions. Offer local team follow-up + WhatsApp catalog and mark [[OUTCOME:Interested]].`,
+        `3. If Retail Dealer / Dealership: NEVER ask "how many dealers do you have?". Ask Firm/Showroom name, City/State, showroom/outlet availability, current brands dealt, monthly customer walk-ins, and planned initial investment budget.`,
+        `4. If Wholesale Distributor / Distributorship: ask Firm name, Territory (State/District), existing brands distributed, number of dealers in network, warehouse & sales team, and planned investment/working capital.`,
+        `5. Knowledge & Objections: answer product/company/objection questions strictly from Knowledge Base first. Never invent fixed pricing, margins, or unverified investment amounts — say our Regional/Area Sales Manager will share complete commercial terms within 24-48 hours.`,
+        `6. Closing: confirm their WhatsApp number for company profile/catalogue, thank them warmly, mark [[OUTCOME:Interested]], and append [[END_CALL]] after final goodbye.`,
+      ].join('\n'),
+    },
+    {
+      id: 'dealer_recruitment',
+      label: 'B2B Dealer Recruitment (Retail Dealership)',
+      greeting: `नमस्ते सर! मैं मीरा बोल रही हूँ ${co} से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`,
+      prompt: [
+        `Role: ${co} Authorized Dealer Recruitment Executive.`,
+        `1. Purpose: tell caller ${co} is appointing Authorized Dealers in selected areas to expand local customer reach.`,
+        `2. Qualify one turn at a time: Firm/Showroom name & City/District/State, whether they currently run an outlet/showroom, brands handled, monthly customer enquiries, and planned initial investment budget.`,
+        `3. Never ask a single Dealer how many sub-dealers they manage, and never invent exact margins/pricing unless explicitly in Knowledge Base.`,
+        `4. Benefits: highlight strong dealer support, marketing & technical training, and wide product range from Knowledge Base.`,
+        `5. Next Step: confirm WhatsApp number to share dealership profile & Area Sales Manager callback within 24-48 hours, mark [[OUTCOME:Interested]], and append [[END_CALL]] at goodbye.`,
+      ].join('\n'),
+    },
+    {
+      id: 'distributor_recruitment',
+      label: 'B2B Distributor Recruitment (Regional Network)',
+      greeting: `नमस्ते सर! मैं मीरा बोल रही हूँ ${co} से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`,
+      prompt: [
+        `Role: ${co} Regional Distributor Recruitment Executive.`,
+        `1. Purpose: explain ${co} is appointing regional Distributors to build and supply a dealer network.`,
+        `2. Qualify step-by-step: Firm name & State/District, current brands distributed, approximate dealer count in their network, warehouse/godown facility, dedicated sales team, and planned investment budget.`,
+        `3. If caller asks specifically for single Retail Dealership instead of Distributorship, smoothly switch to Dealer questions (no sub-dealer count needed).`,
+        `4. Next Step: confirm WhatsApp number for company presentation & Regional Business Manager call within 24-48 hours, mark [[OUTCOME:Interested]], and append [[END_CALL]] at goodbye.`,
+      ].join('\n'),
+    },
+    {
+      id: 'customer_advisory',
+      label: 'Customer / Farmer Enquiry & Product Advisory',
+      greeting: `नमस्ते! मैं मीरा बोल रही हूँ ${co} AI Desk से। बताइए, आपको किस प्रोडक्ट या सर्विस की जानकारी चाहिए?`,
+      prompt: [
+        `Role: ${co} Customer Product Advisor.`,
+        `1. Greet warmly and answer caller's product/feature questions strictly from authorized Knowledge Base in simple 1-2 sentence Hinglish.`,
+        `2. Collect exact need: product/model name, size/capacity/spec requirement, purchase timeline, and Location (City/District/State/Pincode).`,
+        `3. Never ask end-customers B2B dealer/warehouse questions.`,
+        `4. Confirm nearest dealer / sales executive callback + WhatsApp brochure, mark [[OUTCOME:Interested]], and append [[END_CALL]] at closing.`,
+      ].join('\n'),
+    },
+  ];
+}
 
 export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
   const [agents, setAgents] = useState([]);
@@ -112,7 +184,13 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
   const uniqueCategories = [...new Set(docs.map((d) => String(d.category || 'general').toLowerCase()))].sort();
 
   const openCreate = () => {
-    setForm({ ...DEFAULT_AGENT_FORM });
+    const companyLabel = userCompany || 'our company';
+    const smartPreset = buildTenantAgentPresets(companyLabel)[0];
+    setForm({
+      ...DEFAULT_AGENT_FORM,
+      greeting_message: smartPreset?.greeting || DEFAULT_AGENT_FORM.greeting_message,
+      system_prompt: smartPreset?.prompt || DEFAULT_AGENT_FORM.system_prompt,
+    });
     setEditingId('new');
     setStatusMsg(null);
   };
@@ -190,6 +268,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
   };
 
   const selectedTtsProviderObj = voiceMeta.ttsProviders.find((p) => p.id === form.tts_provider);
+  const rolePresets = buildTenantAgentPresets(userCompany || 'our company');
 
   if (loading) {
     return (
@@ -297,11 +376,13 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
               style={{ borderColor: 'var(--spc-view-border)' }}
               className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
             >
-              <option value="Hindi">Hindi (hi-IN)</option>
-              <option value="English">English-India (en-IN)</option>
-              <option value="Hinglish">Hinglish (Hindi + English)</option>
-              <option value="Punjabi">Punjabi (pa-IN)</option>
+              {VOICE_LANGUAGE_OPTIONS.map((lang) => (
+                <option key={lang.id} value={lang.id}>{lang.label}</option>
+              ))}
             </select>
+            <div className="text-[11px] text-muted mt-1">
+              Regional Indian languages &amp; Auto work best with WebSocket Stream (stream_ws) or Sarvam Bulbul TTS.
+            </div>
           </div>
         </div>
 
@@ -438,8 +519,15 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                 <BookOpen size={16} /> Knowledge Base Source Rules (Single Source of Truth: /aiknowledgebase)
               </h4>
               <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-1">
-                Only active, indexed, public, explicitly External-Voice-Approved documents ({voiceEligibleDocs.length} of {docs.length} docs) can ever be spoken to external callers.
+                Only active, indexed, public, explicitly External-Voice-Approved documents for this organization ({voiceEligibleDocs.length} of {docs.length} docs) can ever be spoken to external callers.
               </p>
+              {internalOrUnapprovedDocs.length > 0 && (
+                <div className="mt-2 p-2.5 rounded-lg border border-amber-200/80 bg-amber-50/70 text-[11px] text-amber-900">
+                  <strong>{internalOrUnapprovedDocs.length} doc(s) currently locked from voice calls</strong> (marked Internal or missing External Voice Approval in <code>/aiknowledgebase</code>) — e.g.:{' '}
+                  {internalOrUnapprovedDocs.slice(0, 5).map((d) => d.title).filter(Boolean).join(', ')}
+                  {internalOrUnapprovedDocs.length > 5 ? ` (+${internalOrUnapprovedDocs.length - 5} more)` : ''}.
+                </div>
+              )}
             </div>
           </div>
 
@@ -542,8 +630,34 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           )}
         </div>
 
-        {/* Prompts */}
+        {/* Prompts & Tenant Role Training */}
         <div className="grid grid-cols-1 gap-4 mb-5">
+          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
+            <div className="text-xs font-bold mb-1.5 flex items-center gap-1.5">
+              <Sparkles size={14} className="text-indigo-600" /> Quick Role &amp; Script Training Templates ({userCompany || 'Active Tenant'})
+            </div>
+            <p style={{ color: 'var(--spc-view-muted)' }} className="text-[11px] m-0 mb-2.5">
+              Load a structured role playbook below, then customize freely. Upload tenant-specific scripts, objection guides, and product sheets in Knowledge Base (<code>/aiknowledgebase</code>).
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {rolePresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => setForm((prev) => ({
+                    ...prev,
+                    greeting_message: preset.greeting,
+                    system_prompt: preset.prompt,
+                  }))}
+                  style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+                  className="px-2.5 py-1.5 rounded-lg border bg-surface text-[11px] font-semibold cursor-pointer hover:opacity-85"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold mb-1.5">Opening Spoken Greeting</label>
             <input
@@ -559,12 +673,12 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
             )}
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1.5">Agent System Instructions &amp; Persona</label>
+            <label className="block text-xs font-semibold mb-1.5">Agent System Instructions, Qualification Steps &amp; Rules</label>
             <textarea
               value={form.system_prompt}
               onChange={(e) => setForm({ ...form, system_prompt: e.target.value })}
               style={{ borderColor: 'var(--spc-view-border)' }}
-              className="w-full h-28 p-3 rounded-lg border bg-canvas text-ink text-sm"
+              className="w-full h-56 p-3 rounded-lg border bg-canvas text-ink text-sm font-mono leading-relaxed"
             />
           </div>
         </div>
@@ -730,7 +844,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
             <input
               value={testQuery}
               onChange={(e) => setTestQuery(e.target.value)}
-              placeholder="Ask a customer question (e.g., What is the warranty on Swan Rotavator blades?)"
+              placeholder="Ask a customer question from this agent's approved Knowledge Base..."
               style={{ borderColor: 'var(--spc-view-border)' }}
               className="flex-1 p-2.5 rounded-lg border bg-canvas text-sm"
             />

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { aiReadiness } from '@/lib/aiCallCenter';
+import { aiReadiness, dialCampaignBatch, clampCampaignConcurrency } from '@/lib/aiCallCenter';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
 import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
+import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
 import { logAuditAction } from '@/app/actions/audit';
 
 const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
@@ -14,7 +15,7 @@ export async function POST(req) {
     const actor = await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES, requireWrite: true });
 
     const body = await req.json().catch(() => null);
-    const { campaign_id } = body || {};
+    const { campaign_id, concurrency = null, auto_dial = true } = body || {};
 
     if (!campaign_id) {
       return NextResponse.json({ error: 'Missing campaign_id' }, { status: 400 });
@@ -56,26 +57,44 @@ export async function POST(req) {
       }, { status: 503 });
     }
 
-    const { error } = await adminClient
+    const targetConcurrency = clampCampaignConcurrency(concurrency ?? campaign.max_concurrent_calls ?? 1);
+    let { error } = await adminClient
       .from('ai_campaigns')
-      .update({ status: 'running' })
+      .update({
+        status: 'running',
+        ...(concurrency != null ? { max_concurrent_calls: targetConcurrency } : {}),
+      })
       .eq('id', campaign_id);
+    if (error && /column|schema/i.test(error.message || '')) {
+      const retry = await adminClient
+        .from('ai_campaigns')
+        .update({ status: 'running' })
+        .eq('id', campaign_id);
+      error = retry.error;
+    }
     if (error) throw error;
+
+    const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
+    const batchResult = auto_dial !== false
+      ? await dialCampaignBatch(adminClient, campaign_id, { baseUrl, concurrency: targetConcurrency }).catch((e) => ({ dialed: 0, error: e.message }))
+      : { dialed: 0, message: 'Auto-dial skipped' };
 
     await logAuditAction({
       userId: actor.user.id,
       userEmail: actor.user.email,
       action: 'START_AI_CAMPAIGN',
       module: 'aicallcenter',
-      details: { campaignId: campaign_id, voiceMode: campaign.voice_mode || 'xml_turn' },
+      details: { campaignId: campaign_id, voiceMode: campaign.voice_mode || 'xml_turn', concurrency: targetConcurrency, dialed: batchResult.dialed || 0 },
     }).catch(() => {});
 
     return NextResponse.json({
       success: true,
       voiceMode: campaign.voice_mode || 'xml_turn',
-      message: readiness.schedulerReady
-        ? 'Campaign active for automatic & manual AI calling'
-        : 'Campaign active; use Dial Next Contact or configure CRON_SECRET for background dialing',
+      concurrency: targetConcurrency,
+      dialed: batchResult.dialed || 0,
+      message: batchResult.dialed > 0
+        ? `Campaign started! ${batchResult.dialed} parallel call(s) dialed right now (limit: ${targetConcurrency} simultaneous, auto-chaining active).`
+        : (batchResult.message || 'Campaign active for automatic & manual AI calling'),
     }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);

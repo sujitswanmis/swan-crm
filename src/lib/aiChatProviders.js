@@ -415,22 +415,27 @@ export async function runProviderChatWithTools({
   return runOpenAiChat({ resolvedModel, apiKey, systemPrompt, messages, tools, executeToolFn });
 }
 
-function parseVoiceStructuredReply(rawText = '') {
+export function parseVoiceStructuredReply(rawText = '') {
   const cleaned = String(rawText || '').trim();
   const escalateMatch = cleaned.match(/\[\[ESCALATE(?::([^\]]*))?\]\]/i);
   const outcomeMatch = cleaned.match(/\[\[OUTCOME:([A-Za-z0-9 _-]+)\]\]/i);
+  const endCallMatch = cleaned.match(/\[\[END_CALL\]\]/i);
   const spokenReply = cleaned
     .replace(/\[\[ESCALATE(?::[^\]]*)?\]\]/gi, '')
     .replace(/\[\[OUTCOME:[^\]]+\]\]/gi, '')
+    .replace(/\[\[END_CALL\]\]/gi, '')
     .replace(/[*_`#>-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
   return {
-    spokenReply: spokenReply || 'Maaf kijiye, main aapko abhi humare specialist se connect kar raha hoon.',
+    spokenReply: spokenReply || (endCallMatch
+      ? 'Dhanyawad sir, aapka din shubh ho!'
+      : 'Maaf kijiye, main aapko abhi humare specialist se connect kar raha hoon.'),
     shouldEscalate: Boolean(escalateMatch),
     escalationReason: escalateMatch?.[1]?.trim() || (escalateMatch ? 'Unanswered or requested transfer' : ''),
     outcomeHint: outcomeMatch?.[1]?.trim() || null,
+    shouldHangup: Boolean(endCallMatch),
   };
 }
 
@@ -444,16 +449,16 @@ export async function runVoiceConversationalReply({
   systemPrompt,
   conversationHistory = [],
   userUtterance = '',
-  maxTokens = 85,
+  maxTokens = 65,
   indiaEndpoint = '',
   onSentence = null,
 }) {
   const cleanMsgs = [
-    ...conversationHistory.slice(-12).map((m) => ({
+    ...conversationHistory.slice(-24).map((m) => ({
       role: m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user',
-      content: String(m.content || '').slice(0, 500),
+      content: String(m.content || '').slice(0, 420),
     })),
-    ...(userUtterance ? [{ role: 'user', content: String(userUtterance).slice(0, 500) }] : []),
+    ...(userUtterance ? [{ role: 'user', content: String(userUtterance).slice(0, 420) }] : []),
   ];
 
   let rawText = '';

@@ -2,6 +2,8 @@
 
 import MobileTableView from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { getTenantBranches } from '@/app/actions/tenantBranches';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Bot,
@@ -27,10 +29,23 @@ import {
   X,
   Search,
   Filter,
+  Trash2,
+  Eye,
+  RotateCcw,
+  ChevronLeft,
+  ChevronRight,
+  Building2,
+  User,
+  Phone,
+  Mail,
+  MapPin,
+  FileSpreadsheet,
 } from 'lucide-react';
 import Papa from 'papaparse';
+import { INDIAN_DISTRICTS_MAP } from '@/constants/indianLocations';
+import { formatLeadStage, mapCsvOrSubmittedContact } from '@/lib/aiCampaignContacts';
 import { filterVisibleSubTabs } from '@/utils/permissionUtils';
-import AiAgentsTab from './AiAgentsTab';
+import AiAgentsTab, { VOICE_LANGUAGE_OPTIONS } from './AiAgentsTab';
 import {
   TestCallTab,
   LiveCallsTab,
@@ -40,19 +55,67 @@ import {
 } from './AiVoiceOpsTabs';
 
 const ALL_AICALL_TABS = [
-  { id: 'dashboard', label: 'Dashboard', icon: <Megaphone size={17} /> },
-  { id: 'agents', label: 'AI Agents', icon: <Bot size={17} /> },
-  { id: 'test_call', label: 'Test Call', icon: <PhoneCall size={17} /> },
-  { id: 'campaigns', label: 'Campaigns', icon: <PhoneOutgoing size={17} /> },
-  { id: 'settings', label: 'Incoming Settings', icon: <Settings2 size={17} /> },
-  { id: 'live_calls', label: 'Live Calls', icon: <Activity size={17} /> },
-  { id: 'call_history', label: 'Call History', icon: <History size={17} /> },
-  { id: 'usage_cost', label: 'Usage & Cost', icon: <Coins size={17} /> },
-  { id: 'diagnostics', label: 'Settings & Diagnostics', icon: <Wrench size={17} /> },
+  { id: 'dashboard', slug: 'dashboard', label: 'Dashboard', icon: <Megaphone size={17} /> },
+  { id: 'agents', slug: 'agents', label: 'AI Agents', icon: <Bot size={17} /> },
+  { id: 'test_call', slug: 'test-call', label: 'Test Call', icon: <PhoneCall size={17} /> },
+  { id: 'campaigns', slug: 'campaigns', label: 'Campaigns', icon: <PhoneOutgoing size={17} /> },
+  { id: 'settings', slug: 'incoming-settings', label: 'Incoming Settings', icon: <Settings2 size={17} /> },
+  { id: 'live_calls', slug: 'live-calls', label: 'Live Calls', icon: <Activity size={17} /> },
+  { id: 'call_history', slug: 'call-history', label: 'Call History', icon: <History size={17} /> },
+  { id: 'usage_cost', slug: 'usage-cost', label: 'Usage & Cost', icon: <Coins size={17} /> },
+  { id: 'diagnostics', slug: 'diagnostics', label: 'Settings & Diagnostics', icon: <Wrench size={17} /> },
 ];
 
-const AI_CAMPAIGN_WIDTHS = [240, 140, 150, 140, 120];
-const AI_CONTACT_WIDTHS = [175, 190, 135, 165, 175, 110, 105, 125];
+const AICALL_TAB_SLUG_MAP = Object.fromEntries(ALL_AICALL_TABS.map((t) => [t.id, t.slug]));
+
+function resolveAiCallTabFromLocation(visibleTabs = []) {
+  const allowedIds = new Set(visibleTabs.map((t) => t.id));
+  const fallback = visibleTabs[0]?.id || 'dashboard';
+  if (typeof window === 'undefined') return { tabId: fallback, campaignId: null };
+  try {
+    const cleanPath = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+    const campaignIdParam = params.get('id') || null;
+    let rawToken = '';
+    if (cleanPath.startsWith('aicallcenter/')) {
+      rawToken = cleanPath.slice('aicallcenter/'.length).split('/')[0];
+    } else if (cleanPath === 'aicallcenter') {
+      rawToken = (params.get('tab') || params.get('subtab') || '').toLowerCase().trim();
+    }
+    if (!rawToken) return { tabId: fallback, campaignId: null };
+    const aliasMap = {
+      dashboard: 'dashboard',
+      agents: 'agents',
+      'ai-agents': 'agents',
+      'test-call': 'test_call',
+      test_call: 'test_call',
+      testcall: 'test_call',
+      campaigns: 'campaigns',
+      'incoming-settings': 'settings',
+      incoming_settings: 'settings',
+      settings: 'settings',
+      'live-calls': 'live_calls',
+      live_calls: 'live_calls',
+      livecalls: 'live_calls',
+      'call-history': 'call_history',
+      call_history: 'call_history',
+      callhistory: 'call_history',
+      history: 'call_history',
+      'usage-cost': 'usage_cost',
+      usage_cost: 'usage_cost',
+      usage: 'usage_cost',
+      diagnostics: 'diagnostics',
+    };
+    const resolved = aliasMap[rawToken] || fallback;
+    const finalTab = allowedIds.has(resolved) ? resolved : fallback;
+    return { tabId: finalTab, campaignId: finalTab === 'campaigns' ? campaignIdParam : null };
+  } catch {
+    return { tabId: fallback, campaignId: null };
+  }
+}
+
+const AI_CAMPAIGN_WIDTHS = [240, 130, 140, 120, 175];
+const AI_CONTACT_WIDTHS = [42, 200, 165, 195, 165, 195, 105, 130, 115];
 
 export default function AiCallCenterModule({
   moduleAccess = {},
@@ -63,9 +126,47 @@ export default function AiCallCenterModule({
 }) {
   const visibleTabs = filterVisibleSubTabs(moduleAccess, userRole, 'aicallcenter', ALL_AICALL_TABS);
 
-  const [activeTab, setActiveTab] = useState(() => visibleTabs[0]?.id || 'dashboard');
+  const [activeTab, setActiveTab] = useState(() => resolveAiCallTabFromLocation(visibleTabs).tabId);
   const currentTab = visibleTabs.some((t) => t.id === activeTab) ? activeTab : visibleTabs[0]?.id;
-  const [activeCampaignId, setActiveCampaignId] = useState(null);
+  const [activeCampaignId, setActiveCampaignId] = useState(() => resolveAiCallTabFromLocation(visibleTabs).campaignId);
+
+  const pushSubRouteUrl = useCallback((nextTabId, campaignId = null) => {
+    if (typeof window === 'undefined') return;
+    try {
+      const slug = AICALL_TAB_SLUG_MAP[nextTabId] || 'dashboard';
+      const targetUrl = campaignId && nextTabId === 'campaigns'
+        ? `/aicallcenter/${slug}?id=${encodeURIComponent(campaignId)}`
+        : `/aicallcenter/${slug}`;
+      if (window.location.pathname + window.location.search !== targetUrl) {
+        window.history.pushState(null, '', targetUrl);
+      }
+    } catch {}
+  }, []);
+
+  const handleSelectSubTab = useCallback((nextTabId) => {
+    setActiveCampaignId(null);
+    setActiveTab(nextTabId);
+    pushSubRouteUrl(nextTabId, null);
+  }, [pushSubRouteUrl]);
+
+  const handleOpenCampaign = useCallback((campaignId) => {
+    setActiveTab('campaigns');
+    setActiveCampaignId(campaignId || null);
+    pushSubRouteUrl('campaigns', campaignId || null);
+  }, [pushSubRouteUrl]);
+
+  useEffect(() => {
+    const syncFromBrowser = () => {
+      if (typeof window === 'undefined') return;
+      const p = window.location.pathname.toLowerCase();
+      if (!p.startsWith('/aicallcenter')) return;
+      const { tabId, campaignId } = resolveAiCallTabFromLocation(visibleTabs);
+      setActiveTab(tabId);
+      setActiveCampaignId(campaignId);
+    };
+    window.addEventListener('popstate', syncFromBrowser);
+    return () => window.removeEventListener('popstate', syncFromBrowser);
+  }, [visibleTabs]);
 
   const renderTab = () => {
     if (visibleTabs.length === 0) {
@@ -78,20 +179,20 @@ export default function AiCallCenterModule({
     }
 
     if (activeCampaignId) {
-      return <CampaignDetail id={activeCampaignId} onBack={() => setActiveCampaignId(null)} />;
+      return <CampaignDetail id={activeCampaignId} onBack={() => handleOpenCampaign(null)} />;
     }
 
     switch (currentTab) {
       case 'dashboard':
-        return <DashboardTab tenantId={tenantId} onNavigateTab={onNavigateTab} onSwitchSubTab={setActiveTab} />;
+        return <DashboardTab tenantId={tenantId} onNavigateTab={onNavigateTab} onSwitchSubTab={handleSelectSubTab} />;
       case 'agents':
         return <AiAgentsTab tenantId={tenantId} userCompany={userCompany} onNavigateTab={onNavigateTab} />;
       case 'test_call':
         return <TestCallTab tenantId={tenantId} />;
       case 'campaigns':
-        return <CampaignsTab tenantId={tenantId} onSelectCampaign={setActiveCampaignId} />;
+        return <CampaignsTab tenantId={tenantId} onSelectCampaign={handleOpenCampaign} />;
       case 'settings':
-        return <SettingsTab tenantId={tenantId} />;
+        return <SettingsTab tenantId={tenantId} userCompany={userCompany} />;
       case 'live_calls':
         return <LiveCallsTab />;
       case 'call_history':
@@ -147,7 +248,7 @@ export default function AiCallCenterModule({
             <button
               key={t.id}
               type="button"
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => handleSelectSubTab(t.id)}
               style={{
                 background: currentTab === t.id ? 'var(--spc-view-info-bg)' : 'transparent',
                 color: currentTab === t.id ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
@@ -265,38 +366,109 @@ function useTableWidths(key, defaults) {
   return [widths, setWidths];
 }
 
-function ResizableHeader({ label, index, width, defaultWidth, onWidth }) {
+function ResizableHeader({ label, index, width, defaultWidth, onWidth, resizable = true }) {
   const drag = useRef(null);
-  return <th style={{ padding: '0.75rem 1rem', width, minWidth: 70, position: 'relative', userSelect: 'none' }}>
-    {label}
-    <span role="separator" aria-label={`Resize ${label} column`} aria-orientation="vertical" tabIndex={0}
-      onPointerDown={(event) => {
-        event.preventDefault();
-        drag.current = { x: event.clientX, width };
-        event.currentTarget.setPointerCapture(event.pointerId);
-        event.currentTarget.style.background = 'var(--accent-color, #2563eb)';
+  return (
+    <th
+      style={{
+        padding: '0.7rem 0.75rem',
+        width,
+        minWidth: resizable ? 70 : width,
+        position: 'relative',
+        userSelect: 'none',
+        fontSize: '0.72rem',
+        fontWeight: 700,
+        letterSpacing: '0.03em',
+        textTransform: 'uppercase',
+        borderRight: '1px solid var(--spc-view-border)',
       }}
-      onPointerMove={(event) => { if (drag.current) onWidth(index, Math.max(70, drag.current.width + event.clientX - drag.current.x)); }}
-      onPointerUp={(event) => { drag.current = null; event.currentTarget.style.background = '#cbd5e1'; event.currentTarget.releasePointerCapture(event.pointerId); }}
-      onPointerCancel={(event) => { drag.current = null; event.currentTarget.style.background = '#cbd5e1'; }}
-      onDoubleClick={() => onWidth(index, defaultWidth)}
-      onKeyDown={(event) => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') onWidth(index, Math.max(70, width + (event.key === 'ArrowRight' ? 10 : -10))); }}
-      style={{ position: 'absolute', right: 0, top: 0, height: '100%', width: 8, cursor: 'col-resize', touchAction: 'none', background: '#cbd5e1' }} />
-  </th>;
+    >
+      <span className="block truncate pr-1.5">{label}</span>
+      {resizable && (
+        <span
+          role="separator"
+          aria-label={`Resize ${label} column`}
+          aria-orientation="vertical"
+          tabIndex={0}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            drag.current = { x: event.clientX, width };
+            event.currentTarget.setPointerCapture(event.pointerId);
+            event.currentTarget.style.background = 'rgba(37, 99, 235, 0.45)';
+          }}
+          onPointerMove={(event) => {
+            if (drag.current) onWidth(index, Math.max(70, drag.current.width + event.clientX - drag.current.x));
+          }}
+          onPointerUp={(event) => {
+            drag.current = null;
+            event.currentTarget.style.background = 'transparent';
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+          onPointerCancel={(event) => {
+            drag.current = null;
+            event.currentTarget.style.background = 'transparent';
+          }}
+          onMouseEnter={(event) => {
+            if (!drag.current) event.currentTarget.style.background = 'rgba(100, 116, 139, 0.25)';
+          }}
+          onMouseLeave={(event) => {
+            if (!drag.current) event.currentTarget.style.background = 'transparent';
+          }}
+          onDoubleClick={() => onWidth(index, defaultWidth)}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+              onWidth(index, Math.max(70, width + (event.key === 'ArrowRight' ? 10 : -10)));
+            }
+          }}
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: 0,
+            height: '100%',
+            width: 5,
+            cursor: 'col-resize',
+            touchAction: 'none',
+            background: 'transparent',
+            transition: 'background 0.15s ease',
+          }}
+        />
+      )}
+    </th>
+  );
 }
 
 // ── Incoming Settings ────────────────────────────────────────────────────
-function SettingsTab({ tenantId }) {
+function SettingsTab({ tenantId, userCompany = '' }) {
   const [settings, setSettings] = useState({});
   const [readiness, setReadiness] = useState(null);
   const [agents, setAgents] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const inboundAnswerUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/api/ai/voice/answer`
+      : 'https://app.supujacreations.com/api/ai/voice/answer';
 
   useEffect(() => {
     const q = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
     fetch(`/api/ai/settings${q}`).then((r) => r.json()).then((d) => { setSettings(d.settings || {}); setReadiness(d.readiness || null); }).catch(() => {});
     fetch(`/api/ai/agents${q}`).then((r) => r.json()).then((d) => setAgents(d.agents || [])).catch(() => {});
-  }, [tenantId]);
+    const workspaceKey = tenantId || userCompany;
+    if (workspaceKey) {
+      getTenantBranches(workspaceKey)
+        .then((res) => {
+          if (res?.success && Array.isArray(res.branches)) {
+            setBranches(res.branches);
+          } else {
+            setBranches([]);
+          }
+        })
+        .catch(() => setBranches([]));
+    } else {
+      setBranches([]);
+    }
+  }, [tenantId, userCompany]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -390,14 +562,27 @@ function SettingsTab({ tenantId }) {
 
         <div>
           <label className="block font-semibold text-xs mb-1.5">Branch Scope</label>
-          <input
-            type="text"
-            value={settings.branch_code || 'all'}
-            onChange={(e) => setSettings({ ...settings, branch_code: e.target.value })}
-            placeholder="all or TNT00002-B1"
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
-          />
+          {branches.length > 0 ? (
+            <UniversalBranchSelect
+              branches={branches}
+              allowAll
+              allValue="all"
+              allLabel="All Branches"
+              title="Branch Scope"
+              placeholder="All Branches"
+              value={settings.branch_code || 'all'}
+              onChange={(val) => setSettings({ ...settings, branch_code: val || 'all' })}
+            />
+          ) : (
+            <input
+              type="text"
+              value={settings.branch_code || 'all'}
+              onChange={(e) => setSettings({ ...settings, branch_code: e.target.value })}
+              placeholder="all or TNT00002-B1"
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+            />
+          )}
         </div>
       </div>
 
@@ -420,10 +605,13 @@ function SettingsTab({ tenantId }) {
             style={{ borderColor: 'var(--spc-view-border)' }}
             className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
           >
-            <option value="Hindi">Hindi</option>
-            <option value="English">English</option>
-            <option value="Punjabi">Punjabi</option>
+            {VOICE_LANGUAGE_OPTIONS.map((lang) => (
+              <option key={lang.id} value={lang.id}>{lang.label}</option>
+            ))}
           </select>
+          <div className="text-[11px] text-muted mt-1">
+            Auto detects caller&apos;s spoken language in WebSocket Stream mode.
+          </div>
         </div>
         <div>
           <label style={{ color: 'var(--spc-view-text)' }} className="block font-semibold text-sm mb-2">Human Transfer Number (Telecalling Desk)</label>
@@ -436,6 +624,33 @@ function SettingsTab({ tenantId }) {
             className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
           />
         </div>
+      </div>
+
+      <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <span style={{ color: 'var(--spc-view-text)' }} className="font-semibold text-xs sm:text-sm">
+            Plivo Inbound Answer URL (POST) — Paste in Plivo DID / Application
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(inboundAnswerUrl).then(() => {
+                setCopiedWebhook(true);
+                setTimeout(() => setCopiedWebhook(false), 2000);
+              }).catch(() => {});
+            }}
+            style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+            className="px-3 py-1 rounded-md border text-xs font-semibold cursor-pointer hover:opacity-90"
+          >
+            {copiedWebhook ? 'Copied!' : 'Copy Inbound URL'}
+          </button>
+        </div>
+        <code className="block text-[11px] sm:text-xs break-all select-all text-indigo-700 font-mono">
+          {inboundAnswerUrl}
+        </code>
+        <p style={{ color: 'var(--spc-view-muted)' }} className="text-[11px] mt-1.5 mb-0">
+          Assign this Answer URL to your Plivo DID application and ensure your Plivo Inbound DID above matches your purchased number.
+        </p>
       </div>
 
       <button
@@ -491,6 +706,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
   const [widths, setWidths] = useTableWidths('ai-campaigns-column-widths', defaults);
   const setWidth = (index, width) => setWidths((current) => current.map((item, i) => (i === index ? width : item)));
   const [showCreate, setShowCreate] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useCrmPageSize();
   const [newCampaign, setNewCampaign] = useState({
@@ -499,13 +715,18 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
     script: '',
     agent_id: '',
     voice_mode: 'xml_turn',
+    max_concurrent_calls: 1,
   });
 
-  useEffect(() => {
+  const loadCampaigns = useCallback(() => {
     const q = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
     fetch(`/api/ai/campaigns${q}`).then((r) => r.json()).then((d) => setCampaigns(d.campaigns || [])).catch(() => {});
     fetch(`/api/ai/agents${q}`).then((r) => r.json()).then((d) => setAgents(d.agents || [])).catch(() => {});
-  }, [showCreate, tenantId]);
+  }, [tenantId]);
+
+  useEffect(() => {
+    loadCampaigns();
+  }, [showCreate, loadCampaigns]);
 
   const handleCreate = async () => {
     const r = await fetch('/api/ai/campaign/create', {
@@ -517,6 +738,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
         script: newCampaign.script,
         agent_id: newCampaign.agent_id || null,
         voice_mode: newCampaign.voice_mode,
+        max_concurrent_calls: Number(newCampaign.max_concurrent_calls) || 1,
         tenantId,
       }),
     });
@@ -526,6 +748,31 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
       onSelectCampaign(d.campaign.id);
     } else {
       alert(d.error || 'Failed to create campaign');
+    }
+  };
+
+  const handleDeleteCampaign = async (campaign) => {
+    const ok = window.confirm(
+      `Delete campaign "${campaign.campaign_name}" (${campaign.total_contacts || 0} contacts)?\n\nAll contacts inside this campaign will be removed. Historical call logs & transcripts remain preserved.`
+    );
+    if (!ok) return;
+    setDeletingId(campaign.id);
+    try {
+      const r = await fetch(`/api/ai/campaign/${campaign.id}?mode=campaign`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deleteCampaign: true }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) {
+        alert(d.error || 'Failed to delete campaign');
+        return;
+      }
+      loadCampaigns();
+    } catch {
+      alert('Failed to delete campaign');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -547,7 +794,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           className="w-full p-3 mb-4 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           <div>
             <label className="block text-xs font-semibold mb-1">Bind AI Voice Agent</label>
             <select
@@ -592,10 +839,24 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
               style={{ borderColor: 'var(--spc-view-border)' }}
               className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
             >
-              <option value="Hindi">Hindi</option>
-              <option value="English">English</option>
-              <option value="Hinglish">Hinglish</option>
-              <option value="Punjabi">Punjabi</option>
+              {VOICE_LANGUAGE_OPTIONS.map((lang) => (
+                <option key={lang.id} value={lang.id}>{lang.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Simultaneous Calls</label>
+            <select
+              value={newCampaign.max_concurrent_calls}
+              onChange={(e) => setNewCampaign({ ...newCampaign, max_concurrent_calls: Number(e.target.value) })}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+            >
+              <option value={1}>1 Call at a time (Sequential)</option>
+              <option value={2}>2 Parallel Calls</option>
+              <option value={3}>3 Parallel Calls</option>
+              <option value={5}>5 Parallel Calls</option>
+              <option value={10}>10 Parallel Calls (Fast)</option>
             </select>
           </div>
         </div>
@@ -624,8 +885,8 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
   const paginatedCampaigns = campaigns.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border">
-      <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-6 rounded-xl border">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
         <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-lg font-bold">Outgoing Campaigns ({campaigns.length})</h3>
         <button
           type="button"
@@ -636,28 +897,69 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           <Plus size={16} /> <span>New Campaign</span>
         </button>
       </div>
-      <MobileTableView id="AiCallCenter/AiCallCenterModule-1"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse' }}>
-        <thead style={{ backgroundColor: 'var(--th-bg)' }}>
-          <tr style={{ textAlign: 'left', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-            {['Name', 'Status', 'Contacts', 'Interested', 'Action'].map((label, index) => <ResizableHeader key={label} label={label} index={index} width={widths[index]} defaultWidth={defaults[index]} onWidth={setWidth} />)}
-          </tr>
-        </thead>
-        <tbody>
-          {paginatedCampaigns.map((c) => (
-            <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }}>
-              <td style={{ padding: '1rem', fontWeight: 600 }}>
-                <div>{c.campaign_name}</div>
-                {c.agent?.name && <div className="text-xs text-muted font-normal">Agent: {c.agent.name} ({c.voice_mode || 'xml_turn'})</div>}
-              </td>
-              <td style={{ padding: '1rem' }}>{c.status}</td>
-              <td style={{ padding: '1rem' }} className="tabular-nums">{c.completed_calls} / {c.total_contacts}</td>
-              <td style={{ padding: '1rem', color: 'var(--spc-view-success)', fontWeight: 600 }} className="tabular-nums">{c.interested_count}</td>
-              <td style={{ padding: '1rem' }}><button type="button" onClick={() => onSelectCampaign(c.id)} style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }} className="px-3 py-1.5 rounded-md cursor-pointer font-semibold text-xs border-none">Manage</button></td>
+      <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--spc-view-border)' }}>
+        <MobileTableView id="AiCallCenter/AiCallCenterModule-1"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse' }}>
+          <thead style={{ backgroundColor: 'var(--th-bg)' }}>
+            <tr style={{ textAlign: 'left', color: 'var(--text-secondary)', borderBottom: '1px solid var(--spc-view-border)' }}>
+              {['Name', 'Status', 'Contacts', 'Interested', 'Action'].map((label, index) => (
+                <ResizableHeader key={label} label={label} index={index} width={widths[index]} defaultWidth={defaults[index]} onWidth={setWidth} />
+              ))}
             </tr>
-          ))}
-          {campaigns.length === 0 && <tr><td colSpan="5" style={{ padding: '2rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>No campaigns found.</td></tr>}
-        </tbody>
-      </table></MobileTableView>
+          </thead>
+          <tbody>
+            {paginatedCampaigns.map((c) => (
+              <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }} className="hover:bg-canvas/50 transition">
+                <td style={{ padding: '0.85rem 0.9rem', fontWeight: 600 }}>
+                  <div className="truncate">{c.campaign_name}</div>
+                  <div className="flex flex-wrap gap-1.5 mt-1 font-normal text-[11px] text-muted">
+                    {c.agent?.name && <span>Agent: {c.agent.name}</span>}
+                    <span>• {c.voice_mode || 'xml_turn'}</span>
+                    {c.language && <span>• {c.language}</span>}
+                  </div>
+                </td>
+                <td style={{ padding: '0.85rem 0.9rem' }}>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                      c.status === 'running'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : c.status === 'completed'
+                          ? 'bg-indigo-50 text-indigo-700'
+                          : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {c.status}
+                  </span>
+                </td>
+                <td style={{ padding: '0.85rem 0.9rem' }} className="tabular-nums font-medium">{c.completed_calls} / {c.total_contacts}</td>
+                <td style={{ padding: '0.85rem 0.9rem', color: 'var(--spc-view-success)', fontWeight: 600 }} className="tabular-nums">{c.interested_count}</td>
+                <td style={{ padding: '0.85rem 0.9rem' }}>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onSelectCampaign(c.id)}
+                      style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
+                      className="px-3 py-1.5 rounded-md cursor-pointer font-semibold text-xs border-none"
+                    >
+                      Manage
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingId === c.id}
+                      onClick={() => handleDeleteCampaign(c)}
+                      title="Delete Campaign"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md cursor-pointer font-semibold text-xs border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
+                    >
+                      {deletingId === c.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {campaigns.length === 0 && <tr><td colSpan="5" style={{ padding: '2rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>No campaigns found.</td></tr>}
+          </tbody>
+        </table></MobileTableView>
+      </div>
       {campaigns.length > 0 && (
         <StandardTablePagination
           currentPage={safePage}
@@ -675,6 +977,179 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
   );
 }
 
+function ContactLeadDetailModal({ item, onClose }) {
+  if (!item) return null;
+  const ld = item.lead_details || item;
+  const isLead = item.source_type === 'leads' || Boolean(ld.lead_id || ld.lead_ref_id);
+  const businessName = ld.company_name || item.company_name || '';
+  const cpNames = Array.isArray(ld.cp_names) && ld.cp_names.length > 0
+    ? ld.cp_names
+    : [ld.cp1_name || item.name, ld.cp2_name, ld.cp3_name].filter(Boolean);
+  const allPhones = Array.isArray(ld.all_contacts) && ld.all_contacts.length > 0
+    ? ld.all_contacts
+    : (item.mobile ? [{ label: 'Primary Mobile', number: item.mobile, group: 'cp' }] : []);
+  const bizEmails = Array.isArray(ld.business_emails) ? ld.business_emails : [];
+  const cpEmails = Array.isArray(ld.cp_emails) ? ld.cp_emails : [];
+  const locationParts = [ld.address, ld.city, ld.tehsil, ld.block, ld.district || item.district, ld.state || item.state, ld.pin_code].filter(Boolean);
+
+  return (
+    <div style={{ background: 'rgba(15, 23, 42, 0.58)' }} className="fixed inset-0 z-[60] flex items-center justify-center p-4" onClick={onClose}>
+      <div
+        style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+        className="w-full max-w-3xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-4 border-b flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="m-0 text-base font-bold truncate">{businessName || cpNames[0] || item.mobile || 'Contact Details'}</h3>
+              {ld.lead_ref_id && (
+                <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-mono font-semibold">
+                  Ref: {ld.lead_ref_id}
+                </span>
+              )}
+              {ld.our_company && (
+                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px] font-semibold">{ld.our_company}</span>
+              )}
+              {ld.stage && (
+                <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+                  {ld.stage_breadcrumb || ld.stage}
+                </span>
+              )}
+            </div>
+            <p style={{ color: 'var(--spc-view-muted)' }} className="m-0 mt-1 text-xs">
+              {isLead ? 'Full CRM Lead Profile (Business, Contact Persons, Contacts & Pipeline)' : 'Campaign Contact Details'}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} style={{ color: 'var(--spc-view-muted)' }} className="p-1.5 rounded-lg bg-transparent border-none cursor-pointer">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-auto p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
+            <div className="font-bold text-xs uppercase tracking-wide text-muted mb-2.5 flex items-center gap-1.5">
+              <Building2 size={14} /> Business / Firm Details
+            </div>
+            <dl className="m-0 grid grid-cols-[120px_1fr] gap-y-1.5 gap-x-2">
+              <dt className="text-muted">Business Name</dt>
+              <dd className="m-0 font-semibold">{businessName || '—'}</dd>
+              <dt className="text-muted">Business Type</dt>
+              <dd className="m-0">{ld.business_type || '—'}</dd>
+              <dt className="text-muted">GSTIN</dt>
+              <dd className="m-0 font-mono">{ld.business_gst || '—'}</dd>
+              <dt className="text-muted">Lead Source</dt>
+              <dd className="m-0">{[ld.source, ld.source_name].filter(Boolean).join(' • ') || item.custom_3 || '—'}</dd>
+              <dt className="text-muted">Lead Date</dt>
+              <dd className="m-0">{ld.lead_date || '—'}</dd>
+              <dt className="text-muted">Client Status</dt>
+              <dd className="m-0">{[ld.client_status, ld.priority].filter(Boolean).join(' • ') || '—'}</dd>
+              <dt className="text-muted">Business Email</dt>
+              <dd className="m-0 break-all">{bizEmails.join(', ') || '—'}</dd>
+            </dl>
+          </div>
+
+          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
+            <div className="font-bold text-xs uppercase tracking-wide text-muted mb-2.5 flex items-center gap-1.5">
+              <User size={14} /> Contact Persons (CP1 / CP2 / CP3)
+            </div>
+            {Array.isArray(ld.contact_persons) && ld.contact_persons.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {ld.contact_persons.map((cp) => (
+                  <div key={cp.slot} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="p-2 rounded-lg border">
+                    <div className="font-semibold">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 mr-1.5">{cp.slot}</span>
+                      {cp.name || <span className="text-muted italic font-normal">CP Name not specified</span>}
+                    </div>
+                    {cp.phones?.length > 0 && (
+                      <div className="text-muted mt-1 tabular-nums">Phones: {cp.phones.join(', ')}</div>
+                    )}
+                    {cp.emails?.length > 0 && (
+                      <div className="text-muted mt-0.5 break-all">Email: {cp.emails.join(', ')}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <dl className="m-0 grid grid-cols-[110px_1fr] gap-y-1.5 gap-x-2">
+                <dt className="text-muted">CP Name(s)</dt>
+                <dd className="m-0 font-semibold">{cpNames.join(', ') || <span className="text-muted italic font-normal">Not specified in CRM Lead</span>}</dd>
+                <dt className="text-muted">CP Email</dt>
+                <dd className="m-0 break-all">{cpEmails.join(', ') || '—'}</dd>
+              </dl>
+            )}
+          </div>
+
+          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
+            <div className="font-bold text-xs uppercase tracking-wide text-muted mb-2.5 flex items-center gap-1.5">
+              <Phone size={14} /> All Phone Numbers ({allPhones.length})
+            </div>
+            {allPhones.length === 0 ? (
+              <div className="text-muted">No valid 10-digit phone numbers available.</div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {allPhones.map((p, idx) => (
+                  <div key={`${p.key || p.number}-${idx}`} className="flex items-center justify-between gap-2">
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${p.group === 'business' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                      {p.label}
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums">{p.number}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {(bizEmails.length > 0 || cpEmails.length > 0) && (
+              <div className="mt-3 pt-2 border-t border-line flex items-start gap-1.5">
+                <Mail size={13} className="text-muted shrink-0 mt-0.5" />
+                <div className="break-all text-muted">{[...bizEmails, ...cpEmails].join(', ')}</div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
+            <div className="font-bold text-xs uppercase tracking-wide text-muted mb-2.5 flex items-center gap-1.5">
+              <MapPin size={14} /> Location &amp; Requirement
+            </div>
+            <dl className="m-0 grid grid-cols-[110px_1fr] gap-y-1.5 gap-x-2">
+              <dt className="text-muted">Location</dt>
+              <dd className="m-0">{locationParts.join(', ') || '—'}</dd>
+              <dt className="text-muted">Requirement</dt>
+              <dd className="m-0 font-medium">{ld.product_interest || item.product_interest || '—'}</dd>
+              <dt className="text-muted">Investment</dt>
+              <dd className="m-0">{ld.investment || '—'}</dd>
+              <dt className="text-muted">Timeline</dt>
+              <dd className="m-0">{ld.buying_timeline || '—'}</dd>
+              {item.call_status && (
+                <>
+                  <dt className="text-muted">Call Status</dt>
+                  <dd className="m-0 font-semibold">{item.call_status}{item.ai_result ? ` • ${item.ai_result}` : ''}</dd>
+                </>
+              )}
+              {item.summary && (
+                <>
+                  <dt className="text-muted">AI Summary</dt>
+                  <dd className="m-0">{item.summary}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+        </div>
+
+        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-t flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+            className="px-4 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CampaignImportModal({ campaignId, source, onClose, onImported }) {
   const isLeads = source === 'leads';
   const [loading, setLoading] = useState(true);
@@ -682,13 +1157,19 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
   const [error, setError] = useState('');
   const [payload, setPayload] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [detailItem, setDetailItem] = useState(null);
 
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState('100');
   const [stage, setStage] = useState('');
   const [stateFilter, setStateFilter] = useState('');
+  const [districtFilter, setDistrictFilter] = useState('');
   const [ourCompany, setOurCompany] = useState('');
   const [sourceName, setSourceName] = useState('');
+  const [businessType, setBusinessType] = useState('');
+  const [hideAdded, setHideAdded] = useState(false);
+  const [excludeDrafts, setExcludeDrafts] = useState(false);
   const [contactScope, setContactScope] = useState('all');
   const [groupId, setGroupId] = useState('');
   const [branch, setBranch] = useState('all');
@@ -700,14 +1181,19 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
       const qs = new URLSearchParams({
         campaign_id: campaignId,
         source,
+        page: String(page),
         limit,
       });
       if (search.trim()) qs.set('search', search.trim());
+      if (hideAdded) qs.set('hideAdded', '1');
       if (isLeads) {
         if (stage) qs.set('stage', stage);
         if (stateFilter) qs.set('state', stateFilter);
+        if (districtFilter) qs.set('district', districtFilter);
         if (ourCompany) qs.set('ourCompany', ourCompany);
         if (sourceName) qs.set('sourceName', sourceName);
+        if (businessType) qs.set('businessType', businessType);
+        if (excludeDrafts) qs.set('excludeDrafts', '1');
       } else {
         qs.set('contactScope', contactScope);
         if (groupId) qs.set('groupId', groupId);
@@ -721,24 +1207,60 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
         return;
       }
       setPayload(json);
-      const ready = new Set((json.items || []).filter((i) => !i.alreadyInCampaign).map((i) => i.id));
-      setSelectedIds(ready);
+      setSelectedIds(new Set());
     } catch (err) {
       setError(err?.message || 'Failed to load preview');
     } finally {
       setLoading(false);
     }
-  }, [campaignId, source, limit, search, isLeads, stage, stateFilter, ourCompany, sourceName, contactScope, groupId, branch]);
+  }, [
+    campaignId,
+    source,
+    page,
+    limit,
+    search,
+    hideAdded,
+    isLeads,
+    stage,
+    stateFilter,
+    districtFilter,
+    ourCompany,
+    sourceName,
+    businessType,
+    excludeDrafts,
+    contactScope,
+    groupId,
+    branch,
+  ]);
 
   useEffect(() => {
-    const timer = setTimeout(loadPreview, search ? 250 : 0);
+    const timer = setTimeout(loadPreview, search ? 280 : 0);
     return () => clearTimeout(timer);
   }, [loadPreview, search]);
 
   const items = payload?.items || [];
-  const readyItems = items.filter((i) => !i.alreadyInCampaign);
+  const readyItems = items.filter((i) => !i.alreadyInCampaign && i.hasValidMobile !== false);
   const selectedContacts = readyItems.filter((i) => selectedIds.has(i.id));
   const allReadySelected = readyItems.length > 0 && selectedContacts.length === readyItems.length;
+  const totalPages = payload?.totalPages || 1;
+  const totalMatched = payload?.totalMatched ?? 0;
+  const districtOptions = stateFilter && INDIAN_DISTRICTS_MAP[stateFilter] ? INDIAN_DISTRICTS_MAP[stateFilter] : [];
+
+  const resetFilters = () => {
+    setSearch('');
+    setStage('');
+    setStateFilter('');
+    setDistrictFilter('');
+    setOurCompany('');
+    setSourceName('');
+    setBusinessType('');
+    setHideAdded(false);
+    setExcludeDrafts(false);
+    setContactScope('all');
+    setGroupId('');
+    setBranch('all');
+    setPage(1);
+  };
 
   const toggleAll = () => {
     if (allReadySelected) {
@@ -787,13 +1309,60 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
     }
   };
 
+  const handleImportAllMatched = async () => {
+    if (!isLeads || totalMatched === 0) return;
+    const cap = Math.min(totalMatched, 5000);
+    const ok = window.confirm(
+      `Import up to ${cap.toLocaleString('en-IN')} matching CRM Leads (with valid 10-digit numbers) into this campaign?\n\nDuplicates are automatically skipped.`
+    );
+    if (!ok) return;
+    setImporting(true);
+    setError('');
+    try {
+      const r = await fetch('/api/ai/campaign/upload-contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campaign_id: campaignId,
+          source: 'leads',
+          importAllMatched: true,
+          filters: {
+            search: search.trim(),
+            stage,
+            state: stateFilter,
+            district: districtFilter,
+            ourCompany,
+            sourceName,
+            businessType,
+            excludeDrafts,
+            hideAdded,
+          },
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) {
+        setError(d.error || 'Bulk import failed');
+        return;
+      }
+      const skipNote = d.skippedDuplicates > 0 ? ` (${d.skippedDuplicates} duplicates skipped)` : '';
+      alert(`Imported ${d.count} CRM Leads${skipNote}!`);
+      await onImported();
+      onClose();
+    } catch (err) {
+      setError(err?.message || 'Bulk import failed');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
-    <div style={{ background: 'rgba(15, 23, 42, 0.55)' }} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div style={{ background: 'rgba(15, 23, 42, 0.55)' }} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+      {detailItem && <ContactLeadDetailModal item={detailItem} onClose={() => setDetailItem(null)} />}
       <div
         style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-        className="w-full max-w-5xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-6xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
       >
-        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-4 border-b flex items-start justify-between gap-3">
+        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3.5 border-b flex items-start justify-between gap-3">
           <div>
             <h3 className="m-0 text-base font-bold flex items-center gap-2">
               {isLeads ? <Users size={18} /> : <Contact size={18} />}
@@ -801,7 +1370,7 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
             </h3>
             <p style={{ color: 'var(--spc-view-muted)' }} className="m-0 mt-1 text-xs">
               {isLeads
-                ? 'Source: CRM Leads table (leads) — maps Firm Name, Contact Person, Business/CP Mobile, State/District, Stage & Requirement.'
+                ? 'Shows complete CRM Leads across all records — Business / Firm Name, separated CP1/CP2/CP3 Names, Business & CP Mobiles, Location & Stage.'
                 : 'Source: Call Center Contact List (call_contacts & call_contact_groups) — filter Shared/Private contacts by Group & Branch.'}
             </p>
           </div>
@@ -816,80 +1385,127 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
         </div>
 
         <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-b flex flex-wrap items-center gap-2 text-xs">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search size={14} className="absolute left-2.5 top-2.5 text-muted" />
+          <div className="relative flex-1 min-w-[230px]">
+            <Search size={14} className="absolute left-2.5 top-2 text-muted" />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={isLeads ? 'Search firm, name, mobile, city, requirement...' : 'Search name, mobile, branch, group...'}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              placeholder={isLeads ? 'Search firm, CP name, mobile, Ref ID, city, requirement...' : 'Search name, mobile, branch, group...'}
               style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg border text-xs"
+              className="w-full pl-8 pr-7 py-1.5 rounded-lg border text-xs"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => { setSearch(''); setPage(1); }}
+                className="absolute right-2 top-1.5 bg-transparent border-none text-muted cursor-pointer p-0.5"
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
 
           {isLeads ? (
             <>
-              <select value={ourCompany} onChange={(e) => setOurCompany(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={ourCompany} onChange={(e) => { setOurCompany(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
                 <option value="">All Companies</option>
                 {(payload?.filters?.companies || []).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
-              <select value={stage} onChange={(e) => setStage(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs max-w-[165px]">
                 <option value="">All Lead Stages</option>
                 {(payload?.filters?.stages || []).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
-              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setDistrictFilter(''); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs max-w-[155px]">
                 <option value="">All States</option>
                 {(payload?.filters?.states || []).map((st) => <option key={st} value={st}>{st}</option>)}
               </select>
-              <select value={sourceName} onChange={(e) => setSourceName(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              {districtOptions.length > 0 && (
+                <select value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs max-w-[155px]">
+                  <option value="">All Districts</option>
+                  {districtOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              )}
+              <select value={sourceName} onChange={(e) => { setSourceName(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs max-w-[155px]">
                 <option value="">All Sources</option>
                 {(payload?.filters?.sources || []).map((src) => <option key={src} value={src}>{src}</option>)}
+              </select>
+              <select value={businessType} onChange={(e) => { setBusinessType(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+                <option value="">All Business Types</option>
+                {(payload?.filters?.businessTypes || []).map((bt) => <option key={bt} value={bt}>{bt}</option>)}
               </select>
             </>
           ) : (
             <>
-              <select value={contactScope} onChange={(e) => setContactScope(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={contactScope} onChange={(e) => { setContactScope(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
                 <option value="all">Shared + My Private</option>
                 <option value="shared">Shared Directory Only</option>
                 <option value="private">My Private Only</option>
               </select>
-              <select value={groupId} onChange={(e) => setGroupId(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={groupId} onChange={(e) => { setGroupId(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
                 <option value="">All Contact Groups</option>
                 {(payload?.filters?.groups || []).map((g) => <option key={g.id} value={g.id}>{g.name} ({g.scope})</option>)}
               </select>
-              <select value={branch} onChange={(e) => setBranch(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={branch} onChange={(e) => { setBranch(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
                 <option value="all">All Branches</option>
                 {(payload?.filters?.branches || []).map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
             </>
           )}
 
-          <select value={limit} onChange={(e) => setLimit(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
-            <option value="50">Show 50</option>
-            <option value="100">Show 100</option>
-            <option value="250">Show 250</option>
+          <select value={limit} onChange={(e) => { setLimit(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+            <option value="50">50 / page</option>
+            <option value="100">100 / page</option>
+            <option value="250">250 / page</option>
           </select>
+
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded border border-line bg-surface">
+            <input type="checkbox" checked={hideAdded} onChange={(e) => { setHideAdded(e.target.checked); setPage(1); }} />
+            <span>Hide Added</span>
+          </label>
+          {isLeads && (
+            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded border border-line bg-surface">
+              <input type="checkbox" checked={excludeDrafts} onChange={(e) => { setExcludeDrafts(e.target.checked); setPage(1); }} />
+              <span>Exclude DRAFT</span>
+            </label>
+          )}
+          <button type="button" onClick={resetFilters} style={{ borderColor: 'var(--spc-view-border)' }} className="px-2.5 py-1 rounded-lg border bg-surface text-xs font-medium cursor-pointer hover:opacity-85">
+            Reset
+          </button>
         </div>
 
         <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <Filter size={13} className="text-muted" />
             <span>
-              Matched: <strong>{payload?.totalMatched ?? 0}</strong> • Showing: <strong>{items.length}</strong> • Ready to Import:{' '}
-              <strong style={{ color: 'var(--spc-view-success)' }}>{readyItems.length}</strong> • Already Added:{' '}
+              Total Matched: <strong>{totalMatched.toLocaleString('en-IN')}</strong> • Page{' '}
+              <strong>{page}</strong> of <strong>{totalPages}</strong> • Ready on Page:{' '}
+              <strong style={{ color: 'var(--spc-view-success)' }}>{readyItems.length}</strong> • Already Added on Page:{' '}
               <strong style={{ color: 'var(--spc-view-muted)' }}>{payload?.alreadyAddedCount ?? 0}</strong>
             </span>
           </div>
-          {readyItems.length > 0 && (
-            <button
-              type="button"
-              onClick={toggleAll}
-              style={{ color: 'var(--spc-view-info)' }}
-              className="bg-transparent border-none text-xs font-semibold cursor-pointer underline"
-            >
-              {allReadySelected ? 'Clear Selection' : `Select All Ready (${readyItems.length})`}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {readyItems.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleAll}
+                style={{ color: 'var(--spc-view-info)' }}
+                className="bg-transparent border-none text-xs font-semibold cursor-pointer underline"
+              >
+                {allReadySelected ? 'Clear Page Selection' : `Select Page Ready (${readyItems.length})`}
+              </button>
+            )}
+            {isLeads && totalMatched > readyItems.length && totalMatched > 0 && (
+              <button
+                type="button"
+                disabled={importing}
+                onClick={handleImportAllMatched}
+                style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
+                className="px-2.5 py-1 rounded-md border-none text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Import All Matched ({Math.min(totalMatched, 5000).toLocaleString('en-IN')})
+              </button>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -902,48 +1518,98 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
           {loading ? (
             <div className="py-12 text-center text-muted text-sm"><Loader2 size={18} className="animate-spin inline-block mr-2" /> Loading {isLeads ? 'CRM Leads' : 'Contact List'}...</div>
           ) : items.length === 0 ? (
-            <div className="py-12 text-center text-muted text-sm">No matching contacts with valid 10-digit phone numbers found for the active filters.</div>
+            <div className="py-12 text-center text-muted text-sm">No matching contacts found for the active filters.</div>
           ) : (
             <table className="w-full text-xs border-collapse">
-              <thead style={{ backgroundColor: 'var(--th-bg)' }}>
+              <thead style={{ backgroundColor: 'var(--th-bg)' }} className="sticky top-0 z-10">
                 <tr className="text-left border-b border-line" style={{ color: 'var(--text-secondary)' }}>
-                  <th className="py-2 px-2.5 w-9">
+                  <th className="py-2.5 px-2.5 w-9">
                     <input type="checkbox" checked={allReadySelected} onChange={toggleAll} disabled={readyItems.length === 0} />
                   </th>
-                  <th className="py-2 px-2.5 font-semibold">Name</th>
-                  <th className="py-2 px-2.5 font-semibold">{isLeads ? 'Firm / Company' : 'Department / Role'}</th>
-                  <th className="py-2 px-2.5 font-semibold">Mobile</th>
-                  <th className="py-2 px-2.5 font-semibold">{isLeads ? 'Location' : 'Branch & Groups'}</th>
-                  <th className="py-2 px-2.5 font-semibold">{isLeads ? 'Requirement & Stage' : 'Scope & Status'}</th>
+                  <th className="py-2.5 px-2.5 font-semibold">{isLeads ? 'Business / Firm Name' : 'Name'}</th>
+                  <th className="py-2.5 px-2.5 font-semibold">{isLeads ? 'CP Name(s)' : 'Company / Role'}</th>
+                  <th className="py-2.5 px-2.5 font-semibold">{isLeads ? 'Contacts (Biz & CP)' : 'Mobile & Email'}</th>
+                  <th className="py-2.5 px-2.5 font-semibold">{isLeads ? 'Location' : 'Branch & Groups'}</th>
+                  <th className="py-2.5 px-2.5 font-semibold">{isLeads ? 'Requirement & Stage' : 'Scope & Status'}</th>
+                  <th className="py-2.5 px-2.5 font-semibold text-right">Details</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((item) => {
                   const checked = selectedIds.has(item.id);
+                  const canSelect = !item.alreadyInCampaign && item.hasValidMobile !== false;
+                  const cpDisplay = Array.isArray(item.cp_names) && item.cp_names.length > 0
+                    ? item.cp_names.join(', ')
+                    : item.name;
+                  const extraPhones = (item.all_contacts || []).slice(1);
+                  const primaryEmail = (item.business_emails?.[0] || item.cp_emails?.[0] || '');
+                  const locText = [item.city, item.district, item.state].filter(Boolean).join(', ') || '—';
+
                   return (
                     <tr
                       key={item.id}
-                      onClick={() => !item.alreadyInCampaign && toggleOne(item.id)}
+                      onClick={() => canSelect && toggleOne(item.id)}
                       style={{ borderBottom: '1px solid var(--spc-view-border)' }}
-                      className={item.alreadyInCampaign ? 'opacity-55' : 'cursor-pointer hover:bg-canvas/70'}
+                      className={!canSelect ? 'opacity-60' : 'cursor-pointer hover:bg-canvas/70'}
                     >
-                      <td className="py-2 px-2.5">
+                      <td className="py-2.5 px-2.5 align-top">
                         <input
                           type="checkbox"
                           checked={checked}
-                          disabled={item.alreadyInCampaign}
+                          disabled={!canSelect}
                           onChange={() => {}}
                         />
                       </td>
-                      <td className="py-2 px-2.5 font-semibold">
-                        <div>{item.name || '—'}</div>
-                        {item.lead_ref_id && <div className="text-[10px] text-muted font-normal">Ref: {item.lead_ref_id}</div>}
+                      {isLeads ? (
+                        <>
+                          <td className="py-2.5 px-2.5 align-top">
+                            <div className="font-semibold text-ink">{item.company_name || <span className="text-muted italic font-normal">Individual / No Firm</span>}</div>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-muted">
+                              {item.lead_ref_id && <span className="font-mono">Ref: {item.lead_ref_id}</span>}
+                              {item.business_type && <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700">{item.business_type}</span>}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2.5 align-top">
+                            {cpDisplay ? (
+                              <div className="font-medium text-ink">{cpDisplay}</div>
+                            ) : (
+                              <span className="text-muted italic">—</span>
+                            )}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="py-2.5 px-2.5 align-top font-semibold">{item.name || '—'}</td>
+                          <td className="py-2.5 px-2.5 align-top">{item.company_name || '—'}</td>
+                        </>
+                      )}
+                      <td className="py-2.5 px-2.5 align-top">
+                        {item.mobile ? (
+                          <div>
+                            <div className="tabular-nums font-semibold flex items-center gap-1.5">
+                              <span>{item.mobile}</span>
+                              {item.mobile_label && (
+                                <span className={`px-1 py-0.2 rounded text-[9px] font-semibold ${item.mobile_label.startsWith('Business') ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                                  {item.mobile_label.replace(' Mobile 1', '').replace(' Contact ', ' ')}
+                                </span>
+                              )}
+                            </div>
+                            {extraPhones.length > 0 && (
+                              <div className="text-[10px] text-muted mt-0.5 tabular-nums">
+                                +{extraPhones.length}: {extraPhones.slice(0, 2).map((p) => p.number).join(', ')}
+                              </div>
+                            )}
+                            {primaryEmail && (
+                              <div className="text-[10px] text-muted truncate max-w-[180px]" title={primaryEmail}>{primaryEmail}</div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-semibold">No valid 10-digit mobile</span>
+                        )}
                       </td>
-                      <td className="py-2 px-2.5">{item.company_name || '—'}</td>
-                      <td className="py-2 px-2.5 tabular-nums font-medium">{item.mobile}</td>
-                      <td className="py-2 px-2.5 text-muted">
+                      <td className="py-2.5 px-2.5 align-top text-muted">
                         {isLeads ? (
-                          <span>{[item.district, item.state].filter(Boolean).join(', ') || '—'}</span>
+                          <span>{locText}</span>
                         ) : (
                           <div>
                             <div>{item.branch_code || 'All Branches'}</div>
@@ -951,20 +1617,40 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
                           </div>
                         )}
                       </td>
-                      <td className="py-2 px-2.5">
-                        {item.alreadyInCampaign ? (
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">Already in Campaign</span>
-                        ) : isLeads ? (
-                          <div className="flex flex-wrap gap-1 items-center">
-                            {item.stage && <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">{item.stage}</span>}
-                            {item.our_company && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-semibold">{item.our_company}</span>}
-                            {item.product_interest && <span className="text-[11px] text-muted">{item.product_interest}</span>}
-                          </div>
-                        ) : (
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${item.scope === 'private' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
-                            {item.scope}
-                          </span>
-                        )}
+                      <td className="py-2.5 px-2.5 align-top">
+                        <div className="flex flex-wrap gap-1 items-center">
+                          {item.alreadyInCampaign && (
+                            <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold">Already Added</span>
+                          )}
+                          {isLeads ? (
+                            <>
+                              {item.stage && (
+                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${item.stage === 'DRAFT' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700'}`}>
+                                  {item.stage}
+                                </span>
+                              )}
+                              {item.our_company && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-semibold">{item.our_company}</span>}
+                              {(item.source_name || item.source) && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">{item.source_name || item.source}</span>
+                              )}
+                              {item.product_interest && <div className="w-full text-[11px] text-muted mt-0.5">{item.product_interest}</div>}
+                            </>
+                          ) : (
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${item.scope === 'private' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
+                              {item.scope}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-2.5 align-top text-right" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => setDetailItem(item)}
+                          style={{ borderColor: 'var(--spc-view-border)' }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border bg-surface text-[11px] font-semibold cursor-pointer hover:opacity-85"
+                        >
+                          <Eye size={12} /> View
+                        </button>
                       </td>
                     </tr>
                   );
@@ -974,9 +1660,32 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
           )}
         </div>
 
-        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3.5 border-t flex items-center justify-between gap-3">
-          <div style={{ color: 'var(--spc-view-muted)' }} className="text-xs">
-            Selected: <strong>{selectedContacts.length}</strong> contact(s) will be added cleanly with full metadata (duplicates automatically skipped).
+        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-t flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer disabled:opacity-45"
+            >
+              <ChevronLeft size={13} /> Prev
+            </button>
+            <span className="tabular-nums text-muted">
+              Page <strong>{page}</strong> / <strong>{totalPages}</strong>
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer disabled:opacity-45"
+            >
+              Next <ChevronRight size={13} />
+            </button>
+            <span style={{ color: 'var(--spc-view-muted)' }} className="hidden sm:inline ml-2">
+              Selected on page: <strong>{selectedContacts.length}</strong> (duplicates automatically skipped)
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -1008,22 +1717,33 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
 function CampaignDetail({ id, onBack }) {
   const [data, setData] = useState(null);
   const [dialing, setDialing] = useState(false);
+  const [batchConcurrency, setBatchConcurrency] = useState(null);
+  const [busyAction, setBusyAction] = useState(false);
   const [importModalSource, setImportModalSource] = useState(null);
+  const [detailItem, setDetailItem] = useState(null);
+  const [csvPreview, setCsvPreview] = useState(null);
   const [contactSearch, setContactSearch] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedContactIds, setSelectedContactIds] = useState(new Set());
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useCrmPageSize();
   const defaults = AI_CONTACT_WIDTHS;
-  const [widths, setWidths] = useTableWidths('ai-contacts-v2-widths', defaults);
+  const [widths, setWidths] = useTableWidths('ai-contacts-v3-widths', defaults);
   const setWidth = (index, width) => setWidths((current) => current.map((item, i) => (i === index ? width : item)));
 
   const fetchDetail = useCallback(async () => {
     const res = await fetch(`/api/ai/campaign/${id}`);
     const json = await res.json();
     setData(json);
+    setSelectedContactIds(new Set());
   }, [id]);
 
   useEffect(() => {
-    fetch(`/api/ai/campaign/${id}`).then((response) => response.json()).then(setData).catch(() => setData({ error: 'Could not load campaign' }));
+    fetch(`/api/ai/campaign/${id}`)
+      .then((response) => response.json())
+      .then(setData)
+      .catch(() => setData({ error: 'Could not load campaign' }));
   }, [id]);
 
   const handleUpload = (e) => {
@@ -1032,31 +1752,56 @@ function CampaignDetail({ id, onBack }) {
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
-      transformHeader: (h) => h.toLowerCase().trim(),
-      complete: async (results) => {
-        const r = await fetch('/api/ai/campaign/upload-contacts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ campaign_id: id, source: 'csv', contacts: results.data }),
+      transformHeader: (h) => h.trim(),
+      complete: (results) => {
+        const rawRows = results.data || [];
+        const previewMapped = rawRows.map((row) => mapCsvOrSubmittedContact(row, 'csv')).filter(Boolean);
+        setCsvPreview({
+          fileName: file.name,
+          headers: results.meta?.fields || [],
+          totalRows: rawRows.length,
+          validCount: previewMapped.length,
+          invalidCount: rawRows.length - previewMapped.length,
+          sample: previewMapped.slice(0, 8),
+          rawRows,
         });
-        const d = await r.json();
-        if (d.success) {
-          const skipNote = d.skippedDuplicates > 0 ? ` (${d.skippedDuplicates} duplicates skipped)` : '';
-          alert(`Uploaded ${d.count} valid contacts${skipNote}!`);
-          fetchDetail();
-        } else {
-          alert(d.error);
-        }
       },
     });
   };
+
+  const confirmCsvUpload = async () => {
+    if (!csvPreview || csvPreview.validCount === 0) return;
+    setBusyAction(true);
+    try {
+      const r = await fetch('/api/ai/campaign/upload-contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaign_id: id, source: 'csv', contacts: csvPreview.rawRows }),
+      });
+      const d = await r.json();
+      if (d.success) {
+        const skipNote = d.skippedDuplicates > 0 ? ` (${d.skippedDuplicates} duplicates skipped)` : '';
+        alert(`Uploaded ${d.count} valid contacts${skipNote}!`);
+        setCsvPreview(null);
+        await fetchDetail();
+      } else {
+        alert(d.error || 'CSV upload failed');
+      }
+    } catch {
+      alert('CSV upload failed');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const effectiveConcurrency = Number(batchConcurrency || data?.campaign?.max_concurrent_calls || 1);
 
   const handleStart = async () => {
     try {
       const response = await fetch('/api/ai/campaign/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: id }),
+        body: JSON.stringify({ campaign_id: id, concurrency: effectiveConcurrency }),
       });
       const result = await response.json();
       if (!response.ok) alert(result.error || 'Could not start campaign');
@@ -1082,13 +1827,86 @@ function CampaignDetail({ id, onBack }) {
       const r = await fetch('/api/ai/campaign/dial-next', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: id }),
+        body: JSON.stringify({ campaign_id: id, concurrency: effectiveConcurrency }),
       });
       const d = await r.json();
-      alert(d.success ? (d.dialed ? 'AI call initiated for one contact' : d.message) : (d.error || 'Call failed'));
+      const dialedCount = Number(d.dialedCount || (d.dialed ? 1 : 0));
+      alert(d.success ? (dialedCount > 0 ? `Initiated ${dialedCount} parallel AI call(s)` : d.message) : (d.error || 'Call failed'));
       await fetchDetail();
     } catch { alert('Call failed'); }
     finally { setDialing(false); }
+  };
+
+  const handleRemoveContacts = async (payload, confirmMsg) => {
+    if (confirmMsg && !window.confirm(confirmMsg)) return;
+    setBusyAction(true);
+    try {
+      const r = await fetch(`/api/ai/campaign/${id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) {
+        alert(d.error || 'Failed to remove contacts');
+        return;
+      }
+      await fetchDetail();
+    } catch {
+      alert('Failed to remove contacts');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleResetDialing = async (contactIds = null) => {
+    setBusyAction(true);
+    try {
+      const r = await fetch(`/api/ai/campaign/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reset_status',
+          fromStatus: 'dialing',
+          ...(contactIds ? { contactIds } : {}),
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) {
+        alert(d.error || 'Failed to reset status');
+        return;
+      }
+      await fetchDetail();
+    } catch {
+      alert('Failed to reset status');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleDeleteCurrentCampaign = async () => {
+    const ok = window.confirm(
+      `Delete campaign "${data?.campaign?.campaign_name}" permanently?\n\nAll ${data?.contacts?.length || 0} campaign contacts will be removed while call history & recordings remain preserved.`
+    );
+    if (!ok) return;
+    setBusyAction(true);
+    try {
+      const r = await fetch(`/api/ai/campaign/${id}?mode=campaign`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deleteCampaign: true }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) {
+        alert(d.error || 'Failed to delete campaign');
+        return;
+      }
+      onBack();
+    } catch {
+      alert('Failed to delete campaign');
+    } finally {
+      setBusyAction(false);
+    }
   };
 
   if (!data) return <div className="p-8 text-center text-muted"><Loader2 className="animate-spin inline-block" /></div>;
@@ -1096,19 +1914,115 @@ function CampaignDetail({ id, onBack }) {
   if (!data.campaign) return <div className="p-8 text-muted">Campaign not found.</div>;
 
   const { campaign, contacts = [] } = data;
+  const dialingCount = contacts.filter((c) => c.call_status === 'dialing').length;
+  const pendingCount = contacts.filter((c) => c.call_status === 'pending').length;
+  const completedCount = contacts.filter((c) => c.call_status === 'completed').length;
+  const failedCount = contacts.filter((c) => c.call_status === 'failed').length;
+
   const filteredContacts = contacts.filter((c) => {
+    if (sourceFilter !== 'all' && (c.source_type || 'csv') !== sourceFilter) return false;
+    if (statusFilter !== 'all' && (c.call_status || 'pending') !== statusFilter) return false;
     if (!contactSearch.trim()) return true;
     const term = contactSearch.toLowerCase();
-    return `${c.name || ''} ${c.company_name || ''} ${c.mobile || ''} ${c.state || ''} ${c.district || ''} ${c.product_interest || ''} ${c.custom_1 || ''} ${c.source_type || ''}`
+    const ld = c.lead_details || {};
+    const extraPhones = (ld.all_contacts || []).map((p) => p.number).join(' ');
+    return `${c.name || ''} ${ld.cp2_name || ''} ${ld.cp3_name || ''} ${c.company_name || ''} ${c.mobile || ''} ${extraPhones} ${ld.lead_ref_id || ''} ${c.state || ''} ${c.district || ''} ${ld.city || ''} ${c.product_interest || ''} ${c.custom_1 || ''} ${c.custom_2 || ''} ${c.custom_3 || ''} ${c.source_type || ''}`
       .toLowerCase()
       .includes(term);
   });
+
   const totalContactPages = Math.max(1, Math.ceil(filteredContacts.length / Math.max(1, pageSize)));
   const safeContactPage = Math.min(currentPage, totalContactPages);
   const paginatedContacts = filteredContacts.slice((safeContactPage - 1) * pageSize, safeContactPage * pageSize);
 
+  const pageIds = paginatedContacts.map((c) => c.id);
+  const allPageSelected = pageIds.length > 0 && pageIds.every((cid) => selectedContactIds.has(cid));
+  const selectedInCampaign = contacts.filter((c) => selectedContactIds.has(c.id));
+  const hasActiveFilter = Boolean(contactSearch.trim() || sourceFilter !== 'all' || statusFilter !== 'all');
+
+  const toggleContactPage = () => {
+    setSelectedContactIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) {
+        pageIds.forEach((cid) => next.delete(cid));
+      } else {
+        pageIds.forEach((cid) => next.add(cid));
+      }
+      return next;
+    });
+  };
+
+  const toggleContactOne = (cid) => {
+    setSelectedContactIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cid)) next.delete(cid);
+      else next.add(cid);
+      return next;
+    });
+  };
+
   return (
     <div className="flex flex-col gap-5">
+      {detailItem && <ContactLeadDetailModal item={detailItem} onClose={() => setDetailItem(null)} />}
+
+      {csvPreview && (
+        <div style={{ background: 'rgba(15, 23, 42, 0.55)' }} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }} className="w-full max-w-4xl max-h-[86vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden">
+            <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-4 border-b flex items-center justify-between">
+              <div>
+                <h3 className="m-0 text-base font-bold flex items-center gap-2"><FileSpreadsheet size={18} /> CSV Import Preview — {csvPreview.fileName}</h3>
+                <p className="m-0 mt-1 text-xs text-muted">
+                  Total Rows: <strong>{csvPreview.totalRows}</strong> • Valid (with 10-digit Mobile): <strong className="text-emerald-700">{csvPreview.validCount}</strong> • Skipped (No valid mobile): <strong>{csvPreview.invalidCount}</strong>
+                </p>
+              </div>
+              <button type="button" onClick={() => setCsvPreview(null)} className="bg-transparent border-none text-muted cursor-pointer p-1"><X size={18} /></button>
+            </div>
+            <div className="px-5 py-2.5 border-b border-line bg-canvas text-xs text-muted">
+              Detected CSV Columns: {csvPreview.headers.join(', ') || 'None'}
+            </div>
+            <div className="flex-1 overflow-auto p-5">
+              {csvPreview.validCount === 0 ? (
+                <div className="p-6 text-center text-red-700 text-xs font-semibold">
+                  No valid 10-digit mobile numbers detected. Ensure CSV has a column like Mobile, Phone, Business Contact 1, Business Contact in AIO, or CP Mobile in AIO.
+                </div>
+              ) : (
+                <table className="w-full text-xs border-collapse">
+                  <thead style={{ backgroundColor: 'var(--th-bg)' }}>
+                    <tr className="text-left border-b border-line">
+                      <th className="py-2 px-2.5">Business / Firm Name</th>
+                      <th className="py-2 px-2.5">CP Name</th>
+                      <th className="py-2 px-2.5">Mobile</th>
+                      <th className="py-2 px-2.5">Location</th>
+                      <th className="py-2 px-2.5">Requirement / Stage</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {csvPreview.sample.map((row, idx) => (
+                      <tr key={idx} className="border-b border-line">
+                        <td className="py-2 px-2.5 font-medium">{row.company_name || '—'}</td>
+                        <td className="py-2 px-2.5">{row.name || '—'}</td>
+                        <td className="py-2 px-2.5 tabular-nums">{row.mobile}</td>
+                        <td className="py-2 px-2.5 text-muted">{[row.district, row.state].filter(Boolean).join(', ') || '—'}</td>
+                        <td className="py-2 px-2.5 text-muted">{[row.product_interest, row.custom_1].filter(Boolean).join(' • ') || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+            <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-t flex items-center justify-between gap-3">
+              <span className="text-xs text-muted">Showing first {csvPreview.sample.length} of {csvPreview.validCount} valid contacts.</span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setCsvPreview(null)} style={{ borderColor: 'var(--spc-view-border)' }} className="px-4 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer">Cancel</button>
+                <button type="button" disabled={busyAction || csvPreview.validCount === 0} onClick={confirmCsvUpload} style={{ background: 'var(--spc-view-action)' }} className="px-4 py-2 rounded-lg text-white text-xs font-semibold border-none cursor-pointer disabled:opacity-50">
+                  {busyAction ? 'Uploading...' : `Confirm & Upload (${csvPreview.validCount})`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {importModalSource && (
         <CampaignImportModal
           campaignId={id}
@@ -1117,7 +2031,8 @@ function CampaignDetail({ id, onBack }) {
           onImported={fetchDetail}
         />
       )}
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div className="min-w-0">
           <button type="button" onClick={onBack} style={{ color: 'var(--spc-view-muted)' }} className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer mb-2 text-sm hover:opacity-80">
             <ArrowLeft size={16} /> <span>Back to Campaigns</span>
@@ -1126,9 +2041,11 @@ function CampaignDetail({ id, onBack }) {
             <span>{campaign.campaign_name}</span>
             <span style={{ background: 'var(--spc-view-raised)' }} className="text-xs px-2 py-0.5 rounded-md font-semibold">{campaign.status}</span>
             <span className="text-xs px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-semibold">{campaign.voice_mode || 'xml_turn'}</span>
+            <span className="text-xs px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold">{campaign.language || 'Hindi'}</span>
+            <span className="text-xs px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-semibold">Parallel Limit: {effectiveConcurrency}x</span>
           </h2>
         </div>
-        <div className="flex flex-wrap gap-2.5 shrink-0">
+        <div className="flex flex-wrap gap-2 shrink-0">
           {campaign.status === 'draft' || campaign.status === 'stopped' ? (
             <button type="button" onClick={handleStart} style={{ background: 'var(--spc-view-success-fill)' }} className="inline-flex items-center gap-2 px-4 py-2 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition">
               <PlayCircle size={18} /> <span>Start Campaign</span>
@@ -1157,70 +2074,380 @@ function CampaignDetail({ id, onBack }) {
             <Users size={16} /> <span>Import CRM Leads</span>
           </button>
 
-          <label style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }} className="inline-flex items-center gap-2 px-4 py-2 border rounded-lg cursor-pointer font-semibold text-sm hover:opacity-90 transition">
-            <Upload size={18} /> <span>Upload CSV</span>
+          <label style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }} className="inline-flex items-center gap-2 px-3.5 py-2 border rounded-lg cursor-pointer font-semibold text-xs sm:text-sm hover:opacity-90 transition">
+            <Upload size={16} /> <span>Upload CSV</span>
             <input type="file" accept=".csv" onClick={(e) => { e.target.value = null; }} onChange={handleUpload} className="hidden" />
           </label>
+
+          <button
+            type="button"
+            disabled={busyAction}
+            onClick={handleDeleteCurrentCampaign}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-red-200 bg-red-50 text-red-700 rounded-lg cursor-pointer font-semibold text-xs sm:text-sm hover:bg-red-100 disabled:opacity-50"
+          >
+            <Trash2 size={15} /> <span>Delete Campaign</span>
+          </button>
         </div>
       </div>
 
       {campaign.status === 'running' && (
         <div style={{ background: 'var(--spc-view-info-bg)', borderColor: 'var(--spc-view-info-border)' }} className="border p-5 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h4 style={{ color: 'var(--spc-view-info)' }} className="m-0 mb-1 font-bold text-sm">Campaign is Running ({campaign.voice_mode || 'xml_turn'})</h4>
-            <p style={{ color: 'var(--spc-view-info)' }} className="m-0 text-xs sm:text-sm">Dial one contact manually or let the scheduled worker trigger Plivo AI calls automatically.</p>
+            <h4 style={{ color: 'var(--spc-view-info)' }} className="m-0 mb-1 font-bold text-sm">Campaign is Running ({campaign.voice_mode || 'xml_turn'} • {effectiveConcurrency}x Parallel Auto-Dialer)</h4>
+            <p style={{ color: 'var(--spc-view-info)' }} className="m-0 text-xs sm:text-sm">When any call completes, the next pending contact auto-dials up to {effectiveConcurrency} simultaneous calls.</p>
           </div>
-          <button type="button" onClick={dialNext} disabled={dialing} style={{ background: 'var(--spc-view-action)' }} className="inline-flex items-center gap-2 px-5 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm shrink-0 disabled:opacity-60">
-            <PhoneOutgoing size={18} /> <span>{dialing ? 'Dialing...' : 'Dial Next Contact'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              value={effectiveConcurrency}
+              onChange={(e) => setBatchConcurrency(Number(e.target.value))}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="px-3 py-2 rounded-lg border bg-canvas text-ink text-xs font-semibold"
+              aria-label="Simultaneous call slots"
+            >
+              <option value={1}>1x Parallel</option>
+              <option value={2}>2x Parallel</option>
+              <option value={3}>3x Parallel</option>
+              <option value={5}>5x Parallel</option>
+              <option value={10}>10x Parallel</option>
+            </select>
+            <button type="button" onClick={dialNext} disabled={dialing} style={{ background: 'var(--spc-view-action)' }} className="inline-flex items-center gap-2 px-5 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm shrink-0 disabled:opacity-60">
+              <PhoneOutgoing size={18} /> <span>{dialing ? 'Dialing...' : effectiveConcurrency > 1 ? `Dial Batch (${effectiveConcurrency}x)` : 'Dial Next Contact'}</span>
+            </button>
+          </div>
         </div>
       )}
 
       <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
-        <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
-          <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-base font-bold tabular-nums">
-            Contacts ({filteredContacts.length}{contactSearch ? ` of ${contacts.length}` : ''})
-          </h3>
-          <input
-            value={contactSearch}
-            onChange={(e) => { setContactSearch(e.target.value); setCurrentPage(1); }}
-            placeholder="Search name, company, mobile, city..."
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="px-3 py-1.5 rounded-lg border bg-canvas text-xs min-w-[220px]"
-          />
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-3">
+          <div>
+            <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-base font-bold tabular-nums">
+              Contacts ({filteredContacts.length}{hasActiveFilter ? ` of ${contacts.length}` : ''})
+            </h3>
+            <div className="flex flex-wrap gap-2 mt-1.5 text-[11px]">
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold tabular-nums">Pending: {pendingCount}</span>
+              {dialingCount > 0 && (
+                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold tabular-nums inline-flex items-center gap-1.5">
+                  Dialing: {dialingCount}
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => handleResetDialing()}
+                    className="underline bg-transparent border-none text-amber-900 font-bold cursor-pointer p-0 text-[10px]"
+                    title="Reset stuck dialing rows back to pending"
+                  >
+                    Reset to Pending
+                  </button>
+                </span>
+              )}
+              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold tabular-nums">Completed: {completedCount}</span>
+              {failedCount > 0 && <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 font-semibold tabular-nums">Failed: {failedCount}</span>}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[260px]">
+              <Search size={14} className="absolute left-2.5 top-2.5 text-muted" />
+              <input
+                value={contactSearch}
+                onChange={(e) => { setContactSearch(e.target.value); setCurrentPage(1); }}
+                placeholder="Search firm, CP name, mobile, city, requirement..."
+                style={{ borderColor: 'var(--spc-view-border)' }}
+                className="w-full pl-8 pr-7 py-2 rounded-lg border bg-canvas text-xs"
+              />
+              {contactSearch && (
+                <button
+                  type="button"
+                  onClick={() => { setContactSearch(''); setCurrentPage(1); }}
+                  className="absolute right-2 top-2 bg-transparent border-none text-muted cursor-pointer p-0.5"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            <select
+              value={sourceFilter}
+              onChange={(e) => { setSourceFilter(e.target.value); setCurrentPage(1); setSelectedContactIds(new Set()); }}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="px-2.5 py-2 rounded-lg border bg-canvas text-xs font-medium"
+            >
+              <option value="all">All Sources</option>
+              <option value="leads">CRM Leads</option>
+              <option value="contact_list">Contact List</option>
+              <option value="csv">CSV</option>
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); setSelectedContactIds(new Set()); }}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="px-2.5 py-2 rounded-lg border bg-canvas text-xs font-medium"
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="dialing">Dialing</option>
+              <option value="completed">Completed</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
         </div>
-        <div className="overflow-x-auto">
-          <MobileTableView id="AiCallCenter/AiCallCenterModule-2"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+
+        {contacts.length > 0 && (
+          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="mb-3 px-3 py-2 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedInCampaign.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => handleRemoveContacts(
+                      { contactIds: selectedInCampaign.map((c) => c.id) },
+                      `Remove ${selectedInCampaign.length} selected contact(s) from this campaign?`
+                    )}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-red-600 text-white font-semibold border-none cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 size={13} /> Remove Selected ({selectedInCampaign.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedContactIds(new Set())}
+                    style={{ borderColor: 'var(--spc-view-border)' }}
+                    className="px-2.5 py-1 rounded-md border bg-surface text-xs cursor-pointer"
+                  >
+                    Clear Selection
+                  </button>
+                </>
+              ) : (
+                <span className="text-muted">Select rows using checkboxes to remove specific contacts, or remove by source/status filter.</span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {(sourceFilter !== 'all' || statusFilter !== 'all') && !contactSearch.trim() && filteredContacts.length > 0 && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => handleRemoveContacts(
+                    { sourceType: sourceFilter, callStatus: statusFilter },
+                    `Remove all ${filteredContacts.length} contact(s) matching current filter (${sourceFilter !== 'all' ? sourceFilter : 'all sources'} / ${statusFilter !== 'all' ? statusFilter : 'all statuses'})?`
+                  )}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-red-200 bg-red-50 text-red-700 font-semibold cursor-pointer hover:bg-red-100 disabled:opacity-50"
+                >
+                  <Trash2 size={12} /> Remove Filtered ({filteredContacts.length})
+                </button>
+              )}
+              {contactSearch.trim() && filteredContacts.length > 0 && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => handleRemoveContacts(
+                    { contactIds: filteredContacts.map((c) => c.id) },
+                    `Remove all ${filteredContacts.length} contact(s) matching "${contactSearch.trim()}"?`
+                  )}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-red-200 bg-red-50 text-red-700 font-semibold cursor-pointer hover:bg-red-100 disabled:opacity-50"
+                >
+                  <Trash2 size={12} /> Remove Search Results ({filteredContacts.length})
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={() => handleRemoveContacts(
+                  { removeAll: true },
+                  `Clear ALL ${contacts.length} contacts from "${campaign.campaign_name}"?\n\nHistorical call logs remain preserved.`
+                )}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-red-200 bg-surface text-red-700 font-semibold cursor-pointer hover:bg-red-50 disabled:opacity-50"
+              >
+                <Trash2 size={12} /> Clear All Contacts
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--spc-view-border)' }}>
+          <MobileTableView id="AiCallCenter/AiCallCenterModule-2"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
             <thead style={{ backgroundColor: 'var(--th-bg)' }}>
-              <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}>
-                {['Name', 'Company / Firm', 'Mobile', 'Location / Branch', 'Requirement / Stage', 'Source', 'Status', 'AI Result'].map((label, index) => <ResizableHeader key={label} label={label} index={index} width={widths[index]} defaultWidth={defaults[index]} onWidth={setWidth} />)}
+              <tr style={{ textAlign: 'left', color: 'var(--text-secondary)', borderBottom: '1px solid var(--spc-view-border)' }}>
+                <th style={{ padding: '0.7rem 0.65rem', width: widths[0], borderRight: '1px solid var(--spc-view-border)' }}>
+                  <input type="checkbox" checked={allPageSelected} onChange={toggleContactPage} disabled={pageIds.length === 0} aria-label="Select page contacts" />
+                </th>
+                {[
+                  ['Business / Firm Name', 1],
+                  ['CP Name', 2],
+                  ['Contacts (Biz & CP)', 3],
+                  ['Location', 4],
+                  ['Requirement & Stage', 5],
+                  ['Source', 6],
+                  ['Status / AI Result', 7],
+                  ['Actions', 8],
+                ].map(([label, index]) => (
+                  <ResizableHeader
+                    key={label}
+                    label={label}
+                    index={index}
+                    width={widths[index]}
+                    defaultWidth={defaults[index]}
+                    onWidth={setWidth}
+                    resizable={index !== 8}
+                  />
+                ))}
               </tr>
             </thead>
             <tbody>
               {paginatedContacts.map((c) => {
-                const locationText = [c.district, c.state].filter(Boolean).join(', ') || c.custom_1 || '—';
-                const interestParts = [c.product_interest, c.custom_1 && c.state ? c.custom_1 : '', c.custom_2].filter(Boolean);
+                const ld = c.lead_details || {};
+                const cd = c.contact_details || {};
+                const isChecked = selectedContactIds.has(c.id);
+                const locationText = [ld.city, c.district, c.state].filter(Boolean).join(', ') || '—';
+                const cleanStage = formatLeadStage(ld.stage || c.custom_1 || '');
+                const cpNames = Array.isArray(ld.cp_names) && ld.cp_names.length > 0
+                  ? ld.cp_names.join(', ')
+                  : (c.name || '');
+                const allPhones = ld.all_contacts || cd.all_contacts || [];
+                const primaryPhoneLabel = ld.mobile_label || '';
+                const extraPhones = allPhones.slice(1);
+                const primaryEmail = (ld.business_emails?.[0] || ld.cp_emails?.[0] || cd.business_emails?.[0] || '');
+
                 return (
-                  <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }}>
-                    <td style={{ padding: '0.7rem 0.9rem' }} className="font-medium truncate">{c.name || c.company_name || '—'}</td>
-                    <td style={{ padding: '0.7rem 0.9rem' }} className="text-muted truncate">{c.company_name || '—'}</td>
-                    <td style={{ padding: '0.7rem 0.9rem' }} className="tabular-nums">{c.mobile}</td>
-                    <td style={{ padding: '0.7rem 0.9rem' }} className="text-muted truncate">{locationText}</td>
-                    <td style={{ padding: '0.7rem 0.9rem' }} className="text-muted truncate" title={interestParts.join(' • ')}>
-                      {interestParts.length > 0 ? interestParts.join(' • ') : '—'}
+                  <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }} className="hover:bg-canvas/55 transition">
+                    <td style={{ padding: '0.7rem 0.65rem' }} className="align-top">
+                      <input type="checkbox" checked={isChecked} onChange={() => toggleContactOne(c.id)} />
                     </td>
-                    <td style={{ padding: '0.7rem 0.9rem' }}>
-                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                        {c.source_type === 'leads' ? 'CRM Leads' : c.source_type === 'contact_list' ? 'Contact List' : (c.source_type || 'CSV')}
+                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                      <div className="font-semibold text-ink truncate" title={c.company_name || ''}>
+                        {c.company_name || <span className="text-muted italic font-normal">—</span>}
+                      </div>
+                      {(ld.lead_ref_id || ld.business_type) && (
+                        <div className="flex flex-wrap gap-1 mt-0.5 text-[10px] text-muted">
+                          {ld.lead_ref_id && <span className="font-mono">Ref: {ld.lead_ref_id}</span>}
+                          {ld.business_type && <span className="px-1 py-0.2 rounded bg-slate-100 text-slate-700">{ld.business_type}</span>}
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                      {cpNames ? (
+                        <div className="font-medium text-ink truncate" title={cpNames}>{cpNames}</div>
+                      ) : (
+                        <span className="text-muted italic text-xs">—</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                      <div className="tabular-nums font-semibold flex items-center gap-1.5">
+                        <span>{c.mobile}</span>
+                        {primaryPhoneLabel && (
+                          <span className={`px-1 py-0.2 rounded text-[9px] font-semibold ${primaryPhoneLabel.startsWith('Business') ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                            {primaryPhoneLabel.replace(' Mobile 1', '').replace(' Contact ', ' ')}
+                          </span>
+                        )}
+                      </div>
+                      {extraPhones.length > 0 && (
+                        <div className="text-[10px] text-muted mt-0.5 tabular-nums truncate" title={extraPhones.map((p) => `${p.label}: ${p.number}`).join(' | ')}>
+                          +{extraPhones.length}: {extraPhones.slice(0, 2).map((p) => p.number).join(', ')}
+                        </div>
+                      )}
+                      {primaryEmail && (
+                        <div className="text-[10px] text-muted truncate" title={primaryEmail}>{primaryEmail}</div>
+                      )}
+                    </td>
+                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top text-muted">
+                      <div className="line-clamp-2" title={locationText}>{locationText}</div>
+                    </td>
+                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                      <div className="flex flex-wrap gap-1 items-center">
+                        {cleanStage && (
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">
+                            {cleanStage}
+                          </span>
+                        )}
+                        {c.custom_2 && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-semibold">
+                            {c.custom_2}
+                          </span>
+                        )}
+                        {c.custom_3 && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
+                            {c.custom_3}
+                          </span>
+                        )}
+                      </div>
+                      {c.product_interest && (
+                        <div className="text-[11px] text-muted mt-0.5 truncate" title={c.product_interest}>
+                          {c.product_interest}
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                      <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                        c.source_type === 'leads'
+                          ? 'bg-indigo-50 text-indigo-700'
+                          : c.source_type === 'contact_list'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {c.source_type === 'leads' ? 'CRM Leads' : c.source_type === 'contact_list' ? 'Contact List' : (c.source_type || 'CSV').toUpperCase()}
                       </span>
                     </td>
-                    <td style={{ padding: '0.7rem 0.9rem' }}>{c.call_status}</td>
-                    <td style={{ padding: '0.7rem 0.9rem', fontWeight: 600, color: c.ai_result === 'Interested' ? 'var(--spc-view-success)' : 'inherit' }}>{c.ai_result || '—'}</td>
+                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold capitalize ${
+                          c.call_status === 'completed'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : c.call_status === 'dialing'
+                              ? 'bg-amber-100 text-amber-800'
+                              : c.call_status === 'failed'
+                                ? 'bg-red-50 text-red-700'
+                                : 'bg-slate-100 text-slate-700'
+                        }`}>
+                          {c.call_status}
+                        </span>
+                        {c.call_status === 'dialing' && (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() => handleResetDialing([c.id])}
+                            title="Reset to pending"
+                            className="p-0.5 rounded border border-amber-300 bg-amber-50 text-amber-800 cursor-pointer"
+                          >
+                            <RotateCcw size={11} />
+                          </button>
+                        )}
+                      </div>
+                      {c.ai_result && (
+                        <div className="text-[11px] font-semibold mt-0.5" style={{ color: c.ai_result === 'Interested' ? 'var(--spc-view-success)' : 'inherit' }}>
+                          {c.ai_result}
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDetailItem(c)}
+                          title="View full lead / contact details"
+                          style={{ borderColor: 'var(--spc-view-border)' }}
+                          className="p-1.5 rounded border bg-surface text-ink cursor-pointer hover:opacity-80"
+                        >
+                          <Eye size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => handleRemoveContacts(
+                            { contactIds: [c.id] },
+                            `Remove "${c.company_name || c.name || c.mobile}" from this campaign?`
+                          )}
+                          title="Remove from campaign"
+                          className="p-1.5 rounded border border-red-200 bg-red-50 text-red-700 cursor-pointer hover:bg-red-100 disabled:opacity-50"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
               {filteredContacts.length === 0 && (
-                <tr><td colSpan={8} style={{ padding: '2rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>No contacts found. Use Import CRM Leads, Import Contact List, or Upload CSV above.</td></tr>
+                <tr><td colSpan={9} style={{ padding: '2rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>No contacts found. Use Import CRM Leads, Import Contact List, or Upload CSV above.</td></tr>
               )}
             </tbody>
           </table></MobileTableView>

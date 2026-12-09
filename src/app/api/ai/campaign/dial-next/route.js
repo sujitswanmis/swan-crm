@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { dialNextAiContact } from '@/lib/aiCallCenter';
+import { dialNextAiContact, dialCampaignBatch, clampCampaignConcurrency } from '@/lib/aiCallCenter';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
 import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
@@ -13,7 +13,7 @@ export async function POST(req) {
     const actor = await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES, requireWrite: true });
 
     const body = await req.json().catch(() => null);
-    const { campaign_id } = body || {};
+    const { campaign_id, count = null, concurrency = null } = body || {};
     if (!campaign_id) return NextResponse.json({ error: 'Missing campaign_id' }, { status: 400 });
 
     const adminClient = createClient(
@@ -35,7 +35,13 @@ export async function POST(req) {
     }
 
     const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
-    const result = await dialNextAiContact(adminClient, campaign_id, { baseUrl });
+    const requestedBatch = count != null || concurrency != null
+      ? clampCampaignConcurrency(count ?? concurrency ?? 1)
+      : null;
+
+    const result = requestedBatch && requestedBatch > 1
+      ? await dialCampaignBatch(adminClient, campaign_id, { baseUrl, concurrency: requestedBatch })
+      : await dialNextAiContact(adminClient, campaign_id, { baseUrl });
 
     await logAuditAction({
       userId: actor.user.id,

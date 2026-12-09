@@ -4,6 +4,7 @@ import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serve
 import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { logAuditAction } from '@/app/actions/audit';
 import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
+import { clampCampaignConcurrency } from '@/lib/aiCallCenter';
 
 const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 const ALLOWED_VOICE_MODES = ['xml_turn', 'stream_ws', 'plivo_agent'];
@@ -19,6 +20,7 @@ export async function POST(req) {
       script,
       agent_id = null,
       voice_mode = 'xml_turn',
+      max_concurrent_calls = 1,
       branch_code = 'all',
       tenantId = null,
     } = body || {};
@@ -69,6 +71,7 @@ export async function POST(req) {
         branch_code: branch_code || 'all',
         agent_id: agent_id || null,
         voice_mode: safeVoiceMode,
+        max_concurrent_calls: clampCampaignConcurrency(max_concurrent_calls),
       })
       .select()
       .single();
@@ -76,9 +79,22 @@ export async function POST(req) {
     if (res.error && isMissingSchemaError(res.error)) {
       res = await adminClient
         .from('ai_campaigns')
-        .insert(baseRow)
+        .insert({
+          ...baseRow,
+          tenant_id: tenant.dbTenantId,
+          branch_code: branch_code || 'all',
+          agent_id: agent_id || null,
+          voice_mode: safeVoiceMode,
+        })
         .select()
         .single();
+      if (res.error && isMissingSchemaError(res.error)) {
+        res = await adminClient
+          .from('ai_campaigns')
+          .insert(baseRow)
+          .select()
+          .single();
+      }
     }
 
     if (res.error) throw res.error;

@@ -3,7 +3,7 @@ import { getRawTenantAiConfig, DEFAULT_VOICE_CONFIG } from './aiConfigInternal.j
 import { retrieveAuthorizedKnowledge, prewarmVoiceKnowledgeCache, isMissingSchemaError } from './aiKnowledgeEngine.js';
 import { runVoiceConversationalReply } from './aiChatProviders.js';
 import { getWorkspaceTelephonyConfig } from '../utils/telephonyConfig.js';
-import { normalizeAiOutcome, normalizeIstDeadline, syncAiCallOutcomeToCrmLead } from './aiCallCenter.js';
+import { normalizeAiOutcome, normalizeIstDeadline, syncAiCallOutcomeToCrmLead, dialCampaignBatch } from './aiCallCenter.js';
 import {
   escapeXml,
   signVoiceSessionToken,
@@ -14,11 +14,15 @@ import {
   resolvePlivoGetInputLanguage,
   resolveKoyalVoiceId,
   resolveKoyalLanguage,
+  resolveSarvamLanguageCode,
+  resolveOpenAiRealtimeLanguage,
   buildVoiceTtsAudioUrl,
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
   saveInterimVoiceSpeech,
   consumeInterimVoiceSpeech,
+  boostPcm16ToLoudWav,
+  boostMulawBase64,
 } from './aiVoiceHelpers.js';
 
 const hostedAudioUrlCache = new Map();
@@ -42,6 +46,8 @@ export {
   saveInterimVoiceSpeech,
   consumeInterimVoiceSpeech,
   prewarmVoiceKnowledgeCache,
+  boostPcm16ToLoudWav,
+  boostMulawBase64,
 };
 
 export async function getCachedVoiceRuntimeContext({
@@ -222,10 +228,12 @@ export async function processVoiceTurn({
   utterance = '',
   history = [],
   turnIndex = 0,
+  language = '',
   customer = {},
   aiConfig = null,
   persistAudit = true,
   scheduleBackground = null,
+  onSentence = null,
 }) {
   const startedAt = Date.now();
   const intentInfo = classifyVoiceIntent(utterance);
@@ -349,12 +357,29 @@ export async function processVoiceTurn({
       forVoice: true,
       excludeScriptDocs: hasCustomAgentPrompt,
     });
+    if ((!ragResult.citations || ragResult.citations.length === 0) && hasCustomAgentPrompt) {
+      ragResult = await retrieveAuthorizedKnowledge({
+        supabase,
+        query: utterance,
+        tenant,
+        branch: agent?.branch_code || 'all',
+        channel,
+        openAiEmbeddingKey: creds.openAiEmbeddingKey,
+        agentConfig: agent?.id ? agent : null,
+        agentApprovedDocIds,
+        maxChunks: 2,
+        maxCharsPerChunk: 420,
+        forVoice: true,
+        excludeScriptDocs: false,
+      });
+    }
   }
 
   const systemPrompt = buildVoiceSystemPrompt({
     agent,
     customer,
-    language: agent?.language || 'Hindi',
+    company: tenant?.companyName || '',
+    language: language || agent?.language || 'Hindi',
     knowledgeContext: ragResult.contextPrompt,
     hasAuthorizedKnowledge: ragResult.citations.length > 0,
     ragAttempted: intentInfo.needsRag,
@@ -368,8 +393,9 @@ export async function processVoiceTurn({
     systemPrompt,
     conversationHistory: history,
     userUtterance: utterance,
-    maxTokens: 85,
+    maxTokens: 65,
     indiaEndpoint: creds.indiaEndpoint,
+    onSentence,
   });
 
   const totalLatency = Date.now() - startedAt;
@@ -403,7 +429,7 @@ export async function processVoiceTurn({
     citations: ragResult.citations,
     escalated: llmRes.shouldEscalate,
     escalationReason: llmRes.escalationReason,
-    hangup: false,
+    hangup: Boolean(llmRes.shouldHangup),
     outcomeHint: llmRes.outcomeHint,
     totalTokensUsed: llmRes.totalTokensUsed,
     latencyMs: totalLatency,
@@ -481,7 +507,8 @@ export async function synthesizeVoiceAudio({ text, voiceConfig = {}, plivoConfig
           voice_id: voiceConfig.tts_voice_id || 'koyal-default',
           language: voiceConfig.tts_language || 'auto',
           pace: Number(voiceConfig.tts_pace) || 1.0,
-          volume: Number(voiceConfig.tts_volume) || 1.0,
+          volume: Math.min(2.0, Math.max(0.5, Number(voiceConfig.tts_volume) || 2.0)),
+          text_normalization: true,
         }),
         signal: AbortSignal.timeout(6000),
       });
@@ -500,10 +527,8 @@ export async function synthesizeVoiceAudio({ text, voiceConfig = {}, plivoConfig
 let voiceBucketEnsured = false;
 
 /**
- * Synthesizes Koyal 16kHz Mono PCM WAV (or Sarvam/ElevenLabs/OpenAI fallback) and
- * hosts it on Supabase Storage public CDN with a clean extension path (`.../v1/<hash>.wav`)
- * and zero query parameters so Plivo `<Play>` fetches and decodes audio reliably.
- * Returns `''` on failure so `<Speak voice="Polly.Kajal">` fallback executes automatically.
+ * Synthesizes loud telephony audio (Plivo Koyal 16kHz soft-limited WAV or Sarvam/ElevenLabs/OpenAI)
+ * and hosts on Supabase Storage CDN (`.../v2/<hash>.wav|mp3`) for reliable Plivo `<Play>`.
  */
 export async function synthesizeAndHostVoiceAudio({
   supabase,
@@ -524,13 +549,16 @@ export async function synthesizeAndHostVoiceAudio({
       effectiveProvider === 'plivo_koyal'
         ? resolveKoyalVoiceId(voiceId, language)
         : String(voiceId || '');
-    const resolvedLang = resolveKoyalLanguage(language);
+    const resolvedLang = effectiveProvider === 'sarvam'
+      ? resolveSarvamLanguageCode(language)
+      : resolveKoyalLanguage(language, resolvedVoice);
     const pace = Math.min(1.2, Math.max(0.7, Number(aiConfig?.voice_config?.tts_pace) || 1.0));
-    const ext = ['plivo_koyal', 'elevenlabs', 'openai_tts'].includes(effectiveProvider) ? 'mp3' : 'wav';
-    const contentType = ext === 'mp3' ? 'audio/mpeg' : 'audio/wav';
+    const volume = Math.min(2.0, Math.max(0.5, Number(aiConfig?.voice_config?.tts_volume) || 2.0));
+    let ext = ['elevenlabs', 'openai_tts'].includes(effectiveProvider) ? 'mp3' : 'wav';
+    let contentType = ext === 'mp3' ? 'audio/mpeg' : 'audio/wav';
 
     const hash = createHash('sha256')
-      .update(`${effectiveProvider}|${resolvedVoice}|${resolvedLang}|${pace}|${cleanText}`)
+      .update(`${effectiveProvider}|${resolvedVoice}|${resolvedLang}|${pace}|v2vol${volume}|${cleanText}`)
       .digest('hex')
       .slice(0, 20);
 
@@ -548,7 +576,7 @@ export async function synthesizeAndHostVoiceAudio({
     };
 
     const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
-    const objectPath = `v1/${hash}.${ext}`;
+    let objectPath = `v2/${hash}.${ext}`;
 
     if (supabaseUrl && !skipHeadCheck) {
       const candidateUrl = `${supabaseUrl}/storage/v1/object/public/ai_voice_audio/${objectPath}`;
@@ -569,9 +597,9 @@ export async function synthesizeAndHostVoiceAudio({
           headers: { 'Content-Type': 'application/json', 'api-subscription-key': key },
           body: JSON.stringify({
             inputs: [cleanText.slice(0, 500)],
-            target_language_code: resolvedLang === 'en-IN' ? 'en-IN' : 'hi-IN',
+            target_language_code: resolveSarvamLanguageCode(language),
             speaker: resolvedVoice || 'meera',
-            model: 'bulbul:v1',
+            model: 'bulbul:v2',
           }),
           signal: AbortSignal.timeout(9000),
         });
@@ -611,10 +639,10 @@ export async function synthesizeAndHostVoiceAudio({
       }
     }
 
-    // Default or fallback: Plivo Koyal compact 24kHz MP3 (~10x smaller upload & faster Plivo fetch)
+    // Default or fallback: Plivo Koyal 16kHz PCM -> loud normalized WAV, with MP3 volume=2.0 fallback
     if (!buffer && tel?.authId && tel?.authToken) {
       const basic = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
-      const res = await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/TTS/`, {
+      const pcmRes = await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/TTS/`, {
         method: 'POST',
         headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -623,16 +651,51 @@ export async function synthesizeAndHostVoiceAudio({
           language: resolvedLang,
           text: cleanText,
           pace,
-          output_format: { container: 'mp3', encoding: 'mp3', sample_rate: 24000 },
+          volume,
+          text_normalization: true,
+          output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 16000 },
         }),
         signal: AbortSignal.timeout(7000),
-      });
-      if (res.ok) {
-        const arr = Buffer.from(await res.arrayBuffer());
-        if (arr.length > 0) buffer = arr;
-      } else {
-        const errTxt = await res.text().catch(() => '');
-        console.warn('Plivo Koyal TTS non-200:', res.status, errTxt.slice(0, 120));
+      }).catch(() => null);
+
+      if (pcmRes?.ok) {
+        const rawPcm = Buffer.from(await pcmRes.arrayBuffer());
+        if (rawPcm.length >= 64) {
+          buffer = boostPcm16ToLoudWav(rawPcm, 16000, 1.75);
+          ext = 'wav';
+          contentType = 'audio/wav';
+          objectPath = `v2/${hash}.wav`;
+        }
+      }
+
+      if (!buffer) {
+        const mp3Res = await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/TTS/`, {
+          method: 'POST',
+          headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            voice_id: resolvedVoice,
+            model_id: 'koyal-v1',
+            language: resolvedLang,
+            text: cleanText,
+            pace,
+            volume,
+            text_normalization: true,
+            output_format: { container: 'mp3', encoding: 'mp3', sample_rate: 24000 },
+          }),
+          signal: AbortSignal.timeout(7000),
+        });
+        if (mp3Res.ok) {
+          const arr = Buffer.from(await mp3Res.arrayBuffer());
+          if (arr.length > 0) {
+            buffer = arr;
+            ext = 'mp3';
+            contentType = 'audio/mpeg';
+            objectPath = `v2/${hash}.mp3`;
+          }
+        } else {
+          const errTxt = await mp3Res.text().catch(() => '');
+          console.warn('Plivo Koyal TTS non-200:', mp3Res.status, errTxt.slice(0, 120));
+        }
       }
     }
 
@@ -737,6 +800,8 @@ export async function finalizeVoiceCallOutcome({
   durationSeconds = 0,
   hangupCause = '',
   customerFallback = {},
+  campaignConcurrency = null,
+  baseUrl = '',
 } = {}) {
   if (!supabase || !callLogId) return null;
   try {
@@ -866,6 +931,20 @@ export async function finalizeVoiceCallOutcome({
     }
 
     if (callLog.campaign_id) {
+      let campRes = await supabase
+        .from('ai_campaigns')
+        .select('id, status, max_concurrent_calls, auto_dial')
+        .eq('id', callLog.campaign_id)
+        .maybeSingle();
+      if (campRes.error && /column|schema/i.test(campRes.error.message || '')) {
+        campRes = await supabase
+          .from('ai_campaigns')
+          .select('id, status')
+          .eq('id', callLog.campaign_id)
+          .maybeSingle();
+      }
+      const campRow = campRes.data || null;
+
       const { count } = await supabase
         .from('ai_campaign_contacts')
         .select('id', { count: 'exact', head: true })
@@ -878,6 +957,11 @@ export async function finalizeVoiceCallOutcome({
           .eq('id', callLog.campaign_id)
           .eq('status', 'running')
           .catch(() => {});
+      } else if (campRow?.status === 'running' && campRow?.auto_dial !== false) {
+        await dialCampaignBatch(supabase, callLog.campaign_id, {
+          baseUrl,
+          concurrency: campaignConcurrency ?? campRow?.max_concurrent_calls ?? null,
+        }).catch(() => {});
       }
     }
 

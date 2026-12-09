@@ -29,10 +29,83 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
+  Copy,
+  Check,
 } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { supabase } from '@/lib/supabase';
 
 const USD_TO_INR_RATE = 85;
+const ACTIVE_CALL_STATUSES = new Set(['dialing', 'ringing', 'in-progress', 'initiated']);
+
+function resolveDisplayCallUuid(call) {
+  return String(call?.plivo_call_uuid || call?.plivo_request_uuid || call?.call_log_id || call?.id || '').trim();
+}
+
+function CopyCallUuidChip({ uuid, fallback = '—' }) {
+  const [copied, setCopied] = useState(false);
+  const val = String(uuid || '').trim();
+  if (!val) return <span className="text-muted text-[11px]">{fallback}</span>;
+  const shortVal = val.length > 16 ? `${val.slice(0, 8)}...${val.slice(-4)}` : val;
+  return (
+    <span className="inline-flex items-center gap-1 font-mono text-[11px] bg-canvas border border-line rounded px-1.5 py-0.5 max-w-[165px]" title={val}>
+      <span className="truncate select-all">{shortVal}</span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          navigator.clipboard?.writeText(val).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }).catch(() => {});
+        }}
+        title={`Copy Call UUID (${val})`}
+        className="bg-transparent border-none p-0 text-muted hover:text-ink cursor-pointer inline-flex items-center shrink-0"
+      >
+        {copied ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+      </button>
+    </span>
+  );
+}
+
+function isCallActiveStatus(status) {
+  return ACTIVE_CALL_STATUSES.has(String(status || '').toLowerCase());
+}
+
+function renderLiveTranscript(transcript, emptyText = 'Waiting for conversation turns...') {
+  const lines = String(transcript || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) {
+    return <div className="text-xs text-muted italic">{emptyText}</div>;
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      {lines.map((line, idx) => {
+        const isAi = /^AI:/i.test(line);
+        const isCaller = /^Caller:/i.test(line);
+        const cleanBody = line.replace(/^(AI|Caller):\s*/i, '');
+        return (
+          <div
+            key={idx}
+            className={`px-2.5 py-1.5 rounded-lg text-xs leading-relaxed ${
+              isAi
+                ? 'bg-indigo-50/80 border border-indigo-200/70 text-slate-900'
+                : isCaller
+                  ? 'bg-emerald-50/80 border border-emerald-200/70 text-slate-900'
+                  : 'bg-surface border border-line text-ink'
+            }`}
+          >
+            {isAi && <span className="font-bold text-indigo-700 mr-1.5">AI:</span>}
+            {isCaller && <span className="font-bold text-emerald-700 mr-1.5">Caller:</span>}
+            <span>{cleanBody}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function formatDualCost(usdVal, rate = USD_TO_INR_RATE) {
   const num = Number(usdVal);
@@ -280,8 +353,11 @@ export function TestCallTab({ tenantId }) {
   const [simulating, setSimulating] = useState(false);
 
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [voiceModeOverride, setVoiceModeOverride] = useState('');
   const [dialing, setDialing] = useState(false);
   const [callStatusMsg, setCallStatusMsg] = useState(null);
+  const [liveCallLogId, setLiveCallLogId] = useState(null);
+  const [liveCallRow, setLiveCallRow] = useState(null);
 
   useEffect(() => {
     const q = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
@@ -294,6 +370,65 @@ export function TestCallTab({ tenantId }) {
       })
       .catch(() => {});
   }, [tenantId]);
+
+  useEffect(() => {
+    if (!liveCallLogId) return undefined;
+    let active = true;
+    let postCompletePolls = 0;
+
+    const pullCallState = async () => {
+      try {
+        const res = await fetch('/api/ai/calls?mode=history');
+        if (!res.ok) return;
+        const json = await res.json();
+        const found = (json.calls || []).find((c) => c.id === liveCallLogId);
+        if (found && active) {
+          setLiveCallRow(found);
+          if (!isCallActiveStatus(found.call_status)) {
+            postCompletePolls += 1;
+            if (postCompletePolls >= 2) {
+              clearInterval(timer);
+            }
+          }
+        }
+      } catch {
+        // Ignore transient network poll errors during live call monitoring
+      }
+    };
+
+    pullCallState();
+    const timer = setInterval(pullCallState, 1500);
+
+    let channel = null;
+    try {
+      if (supabase && typeof supabase.channel === 'function') {
+        channel = supabase
+          .channel(`ai-test-call-${liveCallLogId}`)
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'ai_call_logs', filter: `id=eq.${liveCallLogId}` },
+            (payload) => {
+              if (payload?.new && active) {
+                setLiveCallRow((prev) => ({ ...(prev || {}), ...payload.new }));
+              }
+            }
+          )
+          .subscribe();
+      }
+    } catch {
+      // Polling fallback remains active even if Realtime is disabled
+    }
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+      if (channel && supabase?.removeChannel) {
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
+      }
+    };
+  }, [liveCallLogId]);
 
   const runSimulation = async () => {
     if (!utterance.trim()) return;
@@ -329,6 +464,7 @@ export function TestCallTab({ tenantId }) {
     if (!phoneNumber.trim()) return;
     setDialing(true);
     setCallStatusMsg(null);
+    setLiveCallRow(null);
     try {
       const res = await fetch('/api/ai/voice/test-call', {
         method: 'POST',
@@ -337,10 +473,20 @@ export function TestCallTab({ tenantId }) {
           mode: 'live_call',
           agentId: agentId || null,
           phoneNumber,
+          ...(voiceModeOverride ? { voiceMode: voiceModeOverride } : {}),
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to place live test call');
+      setLiveCallLogId(json.callLogId || null);
+      if (json.callLogId) {
+        setLiveCallRow({
+          id: json.callLogId,
+          call_status: 'dialing',
+          voice_mode: json.voiceMode || 'xml_turn',
+          transcript: '',
+        });
+      }
       setCallStatusMsg({
         type: 'success',
         text: `Live test call placed (${json.voiceMode || 'xml_turn'}). Call Log ID: ${json.callLogId || 'N/A'}`,
@@ -449,7 +595,7 @@ export function TestCallTab({ tenantId }) {
           Dials your phone via configured workspace Plivo telephony and connects your selected AI Agent + Plivo Koyal voice.
         </p>
 
-        <div className="mb-4">
+        <div className="mb-3">
           <label className="block text-xs font-semibold mb-1">Target Mobile Number</label>
           <input
             value={phoneNumber}
@@ -458,6 +604,20 @@ export function TestCallTab({ tenantId }) {
             style={{ borderColor: 'var(--spc-view-border)' }}
             className="w-full p-2.5 rounded-lg border bg-canvas text-sm"
           />
+        </div>
+
+        <div className="mb-4">
+          <label className="block text-xs font-semibold mb-1">Voice Transport Mode (Test Override)</label>
+          <select
+            value={voiceModeOverride}
+            onChange={(e) => setVoiceModeOverride(e.target.value)}
+            style={{ borderColor: 'var(--spc-view-border)' }}
+            className="w-full p-2.5 rounded-lg border bg-canvas text-xs font-medium"
+          >
+            <option value="">Use Agent Configured Default</option>
+            <option value="stream_ws">Real-Time Full-Duplex Stream (stream_ws / OpenAI Realtime)</option>
+            <option value="xml_turn">Native Plivo XML + RAG Turn Loop (xml_turn)</option>
+          </select>
         </div>
 
         <button
@@ -480,6 +640,29 @@ export function TestCallTab({ tenantId }) {
             {callStatusMsg.text}
           </div>
         )}
+
+        {liveCallLogId && (
+          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="mt-4 p-3.5 rounded-xl border">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="text-xs font-bold flex items-center gap-1.5">
+                {isCallActiveStatus(liveCallRow?.call_status) && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold animate-pulse">
+                    LIVE
+                  </span>
+                )}
+                <span>Live Call Script Monitor</span>
+              </div>
+              <div className="text-[11px] text-muted">
+                Status: <strong className="text-ink">{liveCallRow?.call_status || 'dialing'}</strong>
+                {liveCallRow?.voice_mode ? ` • ${liveCallRow.voice_mode}` : ''}
+                {liveCallRow?.duration_seconds ? ` • ${liveCallRow.duration_seconds}s` : ''}
+              </div>
+            </div>
+            <div className="max-h-72 overflow-y-auto pr-1">
+              {renderLiveTranscript(liveCallRow?.transcript, 'Waiting for caller pickup and first greeting...')}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -491,20 +674,42 @@ export function LiveCallsTab() {
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState(null);
 
-  const loadLive = useCallback(async () => {
+  const loadLive = useCallback(async (silent = false) => {
     try {
       const res = await fetch('/api/ai/calls?mode=live');
       const json = await res.json();
       setCalls(json.calls || []);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadLive();
-    const timer = setInterval(loadLive, 8000);
-    return () => clearInterval(timer);
+    loadLive(false);
+    const timer = setInterval(() => loadLive(true), 1500);
+
+    let channel = null;
+    try {
+      if (supabase && typeof supabase.channel === 'function') {
+        channel = supabase
+          .channel('ai-live-calls-tab')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_call_logs' }, () => {
+            loadLive(true);
+          })
+          .subscribe();
+      }
+    } catch {
+      // Polling fallback handles updates cleanly
+    }
+
+    return () => {
+      clearInterval(timer);
+      if (channel && supabase?.removeChannel) {
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
+      }
+    };
   }, [loadLive]);
 
   const sendControl = async (callLogId, action) => {
@@ -528,11 +733,11 @@ export function LiveCallsTab() {
           <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
             <Activity size={17} className="text-emerald-600" /> Active Live AI Voice Calls
           </h3>
-          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">Auto-refreshes every 8 seconds. Hangup or escalate to a human Telecalling agent anytime.</p>
+          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">Live real-time script stream (1.5s + Realtime sync). Hangup or escalate to a human Telecalling agent anytime.</p>
         </div>
         <button
           type="button"
-          onClick={loadLive}
+          onClick={() => loadLive(false)}
           style={{ borderColor: 'var(--spc-view-border)' }}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
         >
@@ -547,33 +752,39 @@ export function LiveCallsTab() {
       ) : (
         <div className="flex flex-col gap-3">
           {calls.map((c) => (
-            <div key={c.id} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-4 rounded-xl border flex flex-wrap justify-between items-center gap-3">
-              <div>
-                <div className="font-bold text-sm">{c.call_direction === 'incoming' ? c.caller_number : c.receiver_number}</div>
-                <div className="text-xs text-muted">
-                  Status: <span className="font-semibold text-emerald-700">{c.call_status}</span> • Mode: {c.voice_mode || 'xml_turn'} • Started: {formatIST(c.created_at)} IST
+            <div key={c.id} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-4 rounded-xl border flex flex-col gap-3">
+              <div className="flex flex-wrap justify-between items-center gap-3">
+                <div>
+                  <div className="font-bold text-sm flex flex-wrap items-center gap-2">
+                    <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>{c.call_direction === 'incoming' ? c.caller_number : c.receiver_number}</span>
+                    <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
+                  </div>
+                  <div className="text-xs text-muted">
+                    Status: <span className="font-semibold text-emerald-700">{c.call_status}</span> • Mode: {c.voice_mode || 'xml_turn'} • Started: {formatIST(c.created_at)} IST
+                  </div>
                 </div>
-                {c.transcript && (
-                  <div className="text-xs mt-1.5 text-ink max-w-2xl line-clamp-2">{c.transcript}</div>
-                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={actingId === c.id}
+                    onClick={() => sendControl(c.id, 'transfer')}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <PhoneForwarded size={13} /> Escalate Human
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actingId === c.id}
+                    onClick={() => sendControl(c.id, 'hangup')}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <PhoneOff size={13} /> Hangup
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={actingId === c.id}
-                  onClick={() => sendControl(c.id, 'transfer')}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <PhoneForwarded size={13} /> Escalate Human
-                </button>
-                <button
-                  type="button"
-                  disabled={actingId === c.id}
-                  onClick={() => sendControl(c.id, 'hangup')}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <PhoneOff size={13} /> Hangup
-                </button>
+              <div className="max-h-56 overflow-y-auto pr-1">
+                {renderLiveTranscript(c.transcript, 'Waiting for first spoken turn...')}
               </div>
             </div>
           ))}
@@ -601,26 +812,59 @@ export function CallHistoryTab() {
     setCalls((prev) => prev.map((row) => (row.id === callId ? { ...row, recording_url: recUrl } : row)));
   }, []);
 
-  const loadHistory = useCallback(async () => {
-    setLoading(true);
+  const loadHistory = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch('/api/ai/calls?mode=history');
+      if (!res.ok) return;
       const json = await res.json();
       setCalls(json.calls || []);
+    } catch {
+      // Ignore transient refresh failure during live call sync
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    fetch('/api/ai/calls?mode=history')
-      .then((res) => res.json())
-      .then((json) => { if (active) setCalls(json.calls || []); })
-      .catch(() => {})
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+    loadHistory(false);
+  }, [loadHistory]);
+
+  const hasActiveCalls = calls.some((c) => isCallActiveStatus(c.call_status));
+
+  useEffect(() => {
+    const shouldPoll = hasActiveCalls || Boolean(expandedId);
+    const timer = shouldPoll ? setInterval(() => loadHistory(true), 2000) : null;
+
+    let debounceTimer = null;
+    const scheduleSilentRefresh = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => loadHistory(true), 250);
+    };
+
+    let channel = null;
+    try {
+      if (supabase && typeof supabase.channel === 'function') {
+        channel = supabase
+          .channel('ai-history-live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_call_logs' }, scheduleSilentRefresh)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_call_knowledge_audits' }, scheduleSilentRefresh)
+          .subscribe();
+      }
+    } catch {
+      // Silent polling fallback handles updates cleanly
+    }
+
+    return () => {
+      if (timer) clearInterval(timer);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      if (channel && supabase?.removeChannel) {
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
+      }
+    };
+  }, [hasActiveCalls, expandedId, loadHistory]);
 
   const filtered = calls.filter((c) => {
     if (directionFilter !== 'all' && c.call_direction !== directionFilter) return false;
@@ -633,6 +877,8 @@ export function CallHistoryTab() {
     return (
       String(c.caller_number || '').toLowerCase().includes(term) ||
       String(c.receiver_number || '').toLowerCase().includes(term) ||
+      resolveDisplayCallUuid(c).toLowerCase().includes(term) ||
+      String(c.id || '').toLowerCase().includes(term) ||
       outcome.includes(term) ||
       String(c.ai_summary || '').toLowerCase().includes(term) ||
       String(c.transcript || '').toLowerCase().includes(term)
@@ -650,6 +896,7 @@ export function CallHistoryTab() {
       const sheet = workbook.addWorksheet('AI Call History');
       sheet.columns = [
         { header: 'Call ID', key: 'id', width: 38 },
+        { header: 'Call UUID (Plivo)', key: 'plivo_call_uuid', width: 38 },
         { header: 'Date / Time (IST)', key: 'created_at', width: 24 },
         { header: 'Direction', key: 'direction', width: 12 },
         { header: 'Caller Number', key: 'caller_number', width: 18 },
@@ -690,6 +937,7 @@ export function CallHistoryTab() {
         const customerPhone = c.call_direction === 'incoming' ? c.caller_number : c.receiver_number;
         sheet.addRow({
           id: c.id,
+          plivo_call_uuid: resolveDisplayCallUuid(c),
           created_at: formatIST(c.created_at),
           direction: c.call_direction === 'incoming' ? 'Inbound' : 'Outbound',
           caller_number: c.caller_number || '—',
@@ -752,6 +1000,11 @@ export function CallHistoryTab() {
             <span style={{ background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)' }} className="text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
               {filtered.length}
             </span>
+            {hasActiveCalls && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold animate-pulse">
+                LIVE
+              </span>
+            )}
           </h3>
           <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
             Inspect full transcripts, CRM lead sync links, recordings, and exact RAG Knowledge Documents cited per voice turn.
@@ -819,7 +1072,7 @@ export function CallHistoryTab() {
           </button>
           <button
             type="button"
-            onClick={loadHistory}
+            onClick={() => loadHistory(false)}
             style={{ borderColor: 'var(--spc-view-border)' }}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
           >
@@ -838,6 +1091,7 @@ export function CallHistoryTab() {
             <thead style={{ backgroundColor: 'var(--th-bg)' }}>
               <tr className="text-left border-b border-line" style={{ color: 'var(--text-secondary)' }}>
                 <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Time (IST)</th>
+                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Call UUID</th>
                 <th className="py-2.5 px-3 font-semibold">Direction</th>
                 <th className="py-2.5 px-3 font-semibold">Customer Number</th>
                 <th className="py-2.5 px-3 font-semibold">Outcome</th>
@@ -861,6 +1115,9 @@ export function CallHistoryTab() {
                   <React.Fragment key={c.id}>
                     <tr className="border-b border-line hover:bg-canvas/60 transition">
                       <td className="py-2.5 px-3 whitespace-nowrap text-muted tabular-nums">{formatIST(c.created_at)}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
+                      </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${c.call_direction === 'incoming' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'}`}>
                           {c.call_direction === 'incoming' ? 'Inbound' : 'Outbound'}
@@ -925,14 +1182,18 @@ export function CallHistoryTab() {
                     </tr>
                     {isOpen && (
                       <tr className="bg-canvas/70 border-b border-line">
-                        <td colSpan={11} className="p-4">
+                        <td colSpan={12} className="p-4">
                           <div className="flex flex-col gap-3 text-xs">
+                            <div className="flex flex-wrap items-center gap-2 text-muted">
+                              <strong>Call UUID:</strong>
+                              <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
+                            </div>
                             {c.ai_summary && (
                               <div><strong>Summary:</strong> {c.ai_summary}</div>
                             )}
-                            {c.transcript && (
-                              <div className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap">{c.transcript}</div>
-                            )}
+                            <div className="p-2.5 rounded bg-surface border border-line max-h-80 overflow-y-auto">
+                              {renderLiveTranscript(c.transcript, 'Waiting for live transcript...')}
+                            </div>
                             <div>
                               <div className="font-bold mb-1.5">Knowledge Documents Used (Audit Trail):</div>
                               {audits.length === 0 ? (
@@ -993,8 +1254,9 @@ export function CallHistoryTab() {
                         <span className="ml-1.5 px-2 py-0.5 rounded text-[11px] bg-amber-100 text-amber-800 font-semibold">Escalated</span>
                       )}
                     </div>
-                    <div className="text-xs text-muted mt-0.5">
-                      {formatIST(c.created_at)} IST • Duration: {c.duration_seconds || 0}s • Status: {c.call_status}{costLabel} • RAG Turns Audited: {audits.length}
+                    <div className="text-xs text-muted mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span>{formatIST(c.created_at)} IST • Duration: {c.duration_seconds || 0}s • Status: {c.call_status}{costLabel} • RAG Turns Audited: {audits.length}</span>
+                      <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1020,9 +1282,9 @@ export function CallHistoryTab() {
                     {c.ai_summary && (
                       <div><strong>Summary:</strong> {c.ai_summary}</div>
                     )}
-                    {c.transcript && (
-                      <div className="p-2.5 rounded bg-surface border whitespace-pre-wrap">{c.transcript}</div>
-                    )}
+                    <div className="p-2.5 rounded bg-surface border max-h-80 overflow-y-auto">
+                      {renderLiveTranscript(c.transcript, 'Waiting for live transcript...')}
+                    </div>
                     <div>
                       <div className="font-bold mb-1.5">Knowledge Documents Used (Audit Trail):</div>
                       {audits.length === 0 ? (
@@ -1158,6 +1420,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                 <thead>
                   <tr className="text-left border-b border-line text-muted">
                     <th className="py-2 pr-3">Time (IST)</th>
+                    <th className="py-2 pr-3">Call UUID</th>
                     <th className="py-2 pr-3">Provider / Model</th>
                     <th className="py-2 pr-3">STT / TTS</th>
                     <th className="py-2 pr-3">Tokens</th>
@@ -1170,7 +1433,10 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                     const rowCost = formatDualCost(r.estimated_cost_usd);
                     return (
                       <tr key={r.id} className="border-b border-line">
-                        <td className="py-2 pr-3">{formatIST(r.created_at)}</td>
+                        <td className="py-2 pr-3 whitespace-nowrap">{formatIST(r.created_at)}</td>
+                        <td className="py-2 pr-3 whitespace-nowrap">
+                          <CopyCallUuidChip uuid={r.plivo_call_uuid || r.call_log_id || r.id} />
+                        </td>
                         <td className="py-2 pr-3">{r.llm_provider} / {r.llm_model}</td>
                         <td className="py-2 pr-3">{r.stt_provider} / {r.tts_provider}</td>
                         <td className="py-2 pr-3 tabular-nums">{r.llm_tokens}</td>

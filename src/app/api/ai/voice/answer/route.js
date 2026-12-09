@@ -74,6 +74,8 @@ export async function POST(req) {
               durationSeconds: durationSec,
               hangupCause: form.HangupCauseName || form.HangupCause || '',
               customerFallback: tokenData?.customer || {},
+              campaignConcurrency: tokenData?.campaignConcurrency || null,
+              baseUrl: getPlivoWebhookBaseUrl(req).replace(/\/$/, ''),
             })
           );
         }
@@ -147,7 +149,20 @@ export async function POST(req) {
       };
     }
 
-    const language = agent?.language || settings?.default_language || 'Hindi';
+    const requestedVoiceMode = tokenData?.voiceModeOverride || agent?.voice_mode || 'xml_turn';
+    const hasStreamKey = Boolean(
+      aiConfig?.voice_config?.stt_api_key ||
+      aiConfig?.openai?.api_key ||
+      process.env.OPENAI_API_KEY ||
+      process.env.DEEPGRAM_API_KEY ||
+      process.env.SARVAM_API_KEY
+    );
+    const wsBaseUrl = String(process.env.VOICE_STREAM_WS_URL || '').trim().replace(/\/+$/, '');
+    const wsRuntimeReady = Boolean(process.env.VERCEL || wsBaseUrl);
+    const useStream = (requestedVoiceMode === 'stream_ws') && hasStreamKey && wsRuntimeReady;
+    const activeVoiceMode = useStream ? 'stream_ws' : (requestedVoiceMode === 'stream_ws' ? 'xml_turn' : requestedVoiceMode);
+
+    const language = tokenData?.language || agent?.language || settings?.default_language || 'Hindi';
     const effectiveTtsProvider = agent?.tts_provider || aiConfig?.voice_config?.tts_provider || 'plivo_koyal';
     const effectiveVoiceId = agent?.voice_id || aiConfig?.voice_config?.tts_voice_id || '';
     const { voiceAttr, languageCode, inputLanguage, useNeuralAudio } = resolvePlivoSpeakVoice({
@@ -156,11 +171,12 @@ export async function POST(req) {
       language,
     });
 
+    const companyLabel = tenant?.companyName || 'our team';
     const greeting =
       agent?.greeting_message ||
       (direction === 'outgoing' && customer?.name && customer.name !== 'Test Caller'
-        ? `नमस्ते ${customer.name} जी, मैं मीरा बोल रही हूँ New Swan से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`
-        : 'नमस्ते! मैं मीरा बोल रही हूँ New Swan AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?');
+        ? `नमस्ते ${customer.name} जी, मैं मीरा बोल रही हूँ ${companyLabel} से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`
+        : `नमस्ते! मैं मीरा बोल रही हूँ ${companyLabel} AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?`);
 
     if (!callLogId && callUuid) {
       const insertPayload = {
@@ -171,7 +187,7 @@ export async function POST(req) {
         receiver_number: toNumber,
         plivo_call_uuid: callUuid,
         call_status: 'in-progress',
-        voice_mode: agent?.voice_mode || 'xml_turn',
+        voice_mode: activeVoiceMode,
         transcript: `AI: ${greeting}`,
         raw_payload: form,
       };
@@ -195,7 +211,12 @@ export async function POST(req) {
     } else if (callLogId && callUuid) {
       await supabase
         .from('ai_call_logs')
-        .update({ plivo_call_uuid: callUuid, call_status: 'in-progress', transcript: `AI: ${greeting}` })
+        .update({
+          plivo_call_uuid: callUuid,
+          call_status: 'in-progress',
+          voice_mode: activeVoiceMode,
+          transcript: `AI: ${greeting}`,
+        })
         .eq('id', callLogId);
     }
 
@@ -210,17 +231,6 @@ export async function POST(req) {
       })
     );
 
-    const hasStreamKey = Boolean(
-      aiConfig?.voice_config?.stt_api_key ||
-      aiConfig?.openai?.api_key ||
-      process.env.OPENAI_API_KEY ||
-      process.env.DEEPGRAM_API_KEY ||
-      process.env.SARVAM_API_KEY
-    );
-    const wsBaseUrl = String(process.env.VOICE_STREAM_WS_URL || '').trim().replace(/\/+$/, '');
-    const wsRuntimeReady = Boolean(process.env.VERCEL || wsBaseUrl);
-    const useStream = (agent?.voice_mode === 'stream_ws') && hasStreamKey && wsRuntimeReady;
-
     const sessionToken = signVoiceSessionToken({
       callLogId,
       campaignId,
@@ -231,6 +241,8 @@ export async function POST(req) {
       channel: activeChannel,
       callUuid,
       customer,
+      language,
+      ...(tokenData?.campaignConcurrency ? { campaignConcurrency: tokenData.campaignConcurrency } : {}),
       ...(useStream ? { greeting: greeting.slice(0, 180) } : {}),
     });
 
@@ -279,10 +291,12 @@ export async function POST(req) {
           voiceAttr,
           languageCode,
           inputLanguage,
-          actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(sessionToken)}&turn=1`,
-          // Keep xml_turn <GetInput> clean & compact so Plivo ASR triggers reliably on local tunnels and cloud.
-          interimCallbackUrl: '',
-          recordCallbackUrl: '',
+          speechEndTimeout: '2',
+          executionTimeout: 32,
+          repromptTimeout: 20,
+          actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(sessionToken)}&turn=1&retry=0`,
+          interimCallbackUrl: `${baseUrl}/api/ai/voice/interim?token=${encodeURIComponent(sessionToken)}&turn=1`,
+          recordCallbackUrl: recordUrl,
         });
 
     return new NextResponse(xml, {

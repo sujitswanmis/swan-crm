@@ -57,6 +57,7 @@ export async function POST(req) {
       form.Speech || form.SpeechResult || form.speech || form.speech_result || form.Digits || ''
     ).trim();
     turnIndex = Math.max(1, Number.parseInt(url.searchParams.get('turn') || '1', 10) || 1);
+    const retryCount = Math.max(0, Number.parseInt(url.searchParams.get('retry') || '0', 10) || 0);
     const forceTransfer = url.searchParams.get('forceTransfer') === '1';
     const noInputRedirect = url.searchParams.get('noinput') === '1';
 
@@ -92,7 +93,7 @@ export async function POST(req) {
     }
 
     const transferNumber = agent?.escalation_number || settings?.human_transfer_number || '';
-    const language = agent?.language || settings?.default_language || 'Hindi';
+    const language = session?.language || agent?.language || settings?.default_language || 'Hindi';
     const effectiveTtsProvider = agent?.tts_provider || aiConfig?.voice_config?.tts_provider || 'plivo_koyal';
     const effectiveVoiceId = agent?.voice_id || aiConfig?.voice_config?.tts_voice_id || '';
     const { voiceAttr, languageCode, inputLanguage, useNeuralAudio } = resolvePlivoSpeakVoice({
@@ -132,15 +133,27 @@ export async function POST(req) {
     if (!speech) {
       console.warn('AI Voice empty speech webhook', {
         turn: turnIndex,
+        retryCount,
         callLogId: session.callLogId,
         noInputRedirect,
         inputType: form.InputType || null,
         confidence: form.SpeechConfidenceScore || null,
         formKeys: Object.keys(form),
       });
-      if (turnIndex >= 4) {
+      if (retryCount >= 2) {
         const endMsg = 'कोई आवाज़ नहीं मिली। धन्यवाद, हम बाद में संपर्क करेंगे।';
         const endAudioUrl = await synthesizeAudio(endMsg, false);
+        if (session.callLogId) {
+          waitUntil(
+            finalizeVoiceCallOutcome({
+              supabase,
+              callLogId: session.callLogId,
+              customerFallback: session.customer || {},
+              campaignConcurrency: session?.campaignConcurrency || null,
+              baseUrl,
+            })
+          );
+        }
         const xml = buildPlivoTurnXml({
           speakText: endMsg,
           playAudioUrl: endAudioUrl,
@@ -151,7 +164,7 @@ export async function POST(req) {
         return new NextResponse(xml, { headers: { 'Content-Type': 'application/xml' } });
       }
       const nextToken = signVoiceSessionToken({ ...session, exp: Date.now() + 3600_000 });
-      const retryMsg = 'माफ़ कीजिए, आपकी आवाज़ साफ़ नहीं आई। कृपया एक बार फिर बोलें।';
+      const retryMsg = 'जी, आपकी आवाज़ ठीक से नहीं आई — कृपया फिर से बोलें।';
       const [retryAudioUrl, repromptAudioUrl] = useNeuralAudio
         ? await Promise.all([
             synthesizeAudio(retryMsg, false),
@@ -165,8 +178,11 @@ export async function POST(req) {
         voiceAttr,
         languageCode,
         inputLanguage,
-        actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(nextToken)}&turn=${turnIndex + 1}`,
-        interimCallbackUrl: `${baseUrl}/api/ai/voice/interim?token=${encodeURIComponent(nextToken)}&turn=${turnIndex + 1}`,
+        speechEndTimeout: '2',
+        executionTimeout: 28,
+        repromptTimeout: 18,
+        actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(nextToken)}&turn=${turnIndex}&retry=${retryCount + 1}`,
+        interimCallbackUrl: `${baseUrl}/api/ai/voice/interim?token=${encodeURIComponent(nextToken)}&turn=${turnIndex}`,
       });
       return new NextResponse(xml, { headers: { 'Content-Type': 'application/xml' } });
     }
@@ -181,6 +197,9 @@ export async function POST(req) {
         content: line.replace(/^(AI|Caller):\s*/, ''),
       }));
 
+    let prewarmedSentenceText = '';
+    let prewarmedSentencePromise = null;
+
     const [result, cachedRepromptUrl] = await Promise.all([
       measure('aiMs', () => processVoiceTurn({
         supabase,
@@ -192,9 +211,16 @@ export async function POST(req) {
         utterance: speech,
         history,
         turnIndex,
+        language,
         customer: session.customer || {},
         aiConfig,
         scheduleBackground: (promise) => waitUntil(promise),
+        onSentence: (firstSentence) => {
+          if (useNeuralAudio && !prewarmedSentencePromise && firstSentence) {
+            prewarmedSentenceText = String(firstSentence).replace(/\s+/g, ' ').trim();
+            prewarmedSentencePromise = synthesizeAudio(prewarmedSentenceText, true);
+          }
+        },
       })),
       useNeuralAudio
         ? synthesizeAndHostVoiceAudio({ ...hostOpts, text: 'क्या आप लाइन पर हैं? कृपया बोलें।', skipHeadCheck: false })
@@ -205,8 +231,13 @@ export async function POST(req) {
       .filter(Boolean)
       .join('\n');
 
+    const normalizedReply = String(result.spokenReply || '').replace(/\s+/g, ' ').trim();
+    const audioPromise = prewarmedSentencePromise && prewarmedSentenceText === normalizedReply
+      ? prewarmedSentencePromise
+      : synthesizeAudio(result.spokenReply, true);
+
     const [replyPlayUrl] = await Promise.all([
-      synthesizeAudio(result.spokenReply, true),
+      audioPromise,
       session.callLogId
         ? measure('persistMs', async () => {
             await supabase
@@ -218,12 +249,14 @@ export async function POST(req) {
                 ...(result.hangup ? { call_status: 'completed' } : {}),
               })
               .eq('id', session.callLogId);
-            if (result.hangup) {
+            if (result.hangup || turnIndex >= 25) {
               waitUntil(
                 finalizeVoiceCallOutcome({
                   supabase,
                   callLogId: session.callLogId,
                   customerFallback: session.customer || {},
+                  campaignConcurrency: session?.campaignConcurrency || null,
+                  baseUrl,
                 })
               );
             }
@@ -240,10 +273,13 @@ export async function POST(req) {
       voiceAttr,
       languageCode,
       inputLanguage,
+      speechEndTimeout: '2',
+      executionTimeout: 30,
+      repromptTimeout: 20,
       transferNumber: result.escalated ? transferNumber : '',
       callerId: tel.fromNumber,
       hangup: Boolean(result.hangup || turnIndex >= 25),
-      actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(refreshedToken)}&turn=${turnIndex + 1}`,
+      actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(refreshedToken)}&turn=${turnIndex + 1}&retry=0`,
       interimCallbackUrl: `${baseUrl}/api/ai/voice/interim?token=${encodeURIComponent(refreshedToken)}&turn=${turnIndex + 1}`,
     });
 

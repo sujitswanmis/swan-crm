@@ -50,7 +50,30 @@ export async function GET(req) {
       { totalCalls: 0, totalTokens: 0, totalSttSeconds: 0, totalTtsChars: 0, totalPlivoSeconds: 0, estimatedCostUsd: 0 }
     );
 
-    return NextResponse.json({ summary, logs: list.slice(0, 100), migrationPending: false });
+    const sliced = list.slice(0, 100);
+    const callLogIds = [...new Set(sliced.map((r) => r.call_log_id).filter(Boolean))];
+    const callUuidMap = new Map();
+    if (callLogIds.length > 0) {
+      const { data: callRows } = await supabase
+        .from('ai_call_logs')
+        .select('id, plivo_call_uuid, plivo_request_uuid, call_direction, caller_number, receiver_number')
+        .in('id', callLogIds);
+      for (const c of callRows || []) {
+        callUuidMap.set(String(c.id), c);
+      }
+    }
+
+    const enrichedLogs = sliced.map((r) => {
+      const linked = r.call_log_id ? callUuidMap.get(String(r.call_log_id)) : null;
+      return {
+        ...r,
+        plivo_call_uuid: linked?.plivo_call_uuid || linked?.plivo_request_uuid || null,
+        call_direction: linked?.call_direction || null,
+        customer_number: linked ? (linked.call_direction === 'incoming' ? linked.caller_number : linked.receiver_number) : null,
+      };
+    });
+
+    return NextResponse.json({ summary, logs: enrichedLogs, migrationPending: false });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
     return NextResponse.json({ error: 'Failed to load usage metrics' }, { status: 500 });

@@ -6,6 +6,7 @@ import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
 import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
+import { VOICE_LANGUAGE_CATALOG, resolveVoiceLanguageMeta } from '@/lib/aiVoiceHelpers';
 
 const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 
@@ -76,10 +77,14 @@ export async function POST(req) {
       actor.isMaster ? (submitted.tenantId || submitted.company || 'TNT00002') : (actor.tenantId || actor.company || 'TNT00002')
     );
 
+    const requestedLang = String(submitted.default_language || '').trim();
+    const resolvedLanguage = requestedLang
+      ? resolveVoiceLanguageMeta(requestedLang).id
+      : 'Hindi';
     const baseUpdates = {
       is_incoming_ai_enabled: submitted.is_incoming_ai_enabled === true,
       incoming_agent_prompt: String(submitted.incoming_agent_prompt || '').slice(0, 12000),
-      default_language: ['Hindi', 'English', 'Punjabi'].includes(submitted.default_language) ? submitted.default_language : 'Hindi',
+      default_language: VOICE_LANGUAGE_CATALOG.some((item) => item.id === resolvedLanguage) ? resolvedLanguage : 'Hindi',
       human_transfer_number: submitted.human_transfer_number || null,
     };
     if (baseUpdates.human_transfer_number && !/^\+?[1-9]\d{9,14}$/.test(baseUpdates.human_transfer_number)) {

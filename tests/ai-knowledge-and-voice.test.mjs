@@ -21,8 +21,22 @@ import {
   saveInterimVoiceSpeech,
   consumeInterimVoiceSpeech,
   formatVoiceCostParts,
+  VOICE_LANGUAGE_CATALOG,
+  resolveVoiceLanguageMeta,
+  resolveKoyalLanguage,
+  resolveSarvamLanguageCode,
+  resolveOpenAiRealtimeLanguage,
+  resolveRealtimeVoiceName,
+  boostPcm16ToLoudWav,
+  boostMulawBase64,
+  mulawByteToLinear,
   USD_TO_INR_RATE,
 } from '../src/lib/aiVoiceHelpers.js';
+import {
+  clampCampaignConcurrency,
+  dialCampaignBatch,
+} from '../src/lib/aiCallCenter.js';
+import { parseVoiceStructuredReply } from '../src/lib/aiChatProviders.js';
 
 const SWAN_TENANT = {
   dbTenantId: '00000000-0000-0000-0000-000000000001',
@@ -319,7 +333,8 @@ test('Plivo Koyal neural voice resolves real IDs and generates <Play> audio XML'
     actionUrl: 'https://crm.example.com/api/ai/voice/turn?turn=1',
   });
   assert.match(fallbackXml, /<Speak voice="Polly\.Kajal" language="hi-IN">नमस्ते सर!<\/Speak>/);
-  assert.match(staticXml, /speechEndTimeout="auto"/);
+  assert.match(staticXml, /speechEndTimeout="2"/);
+  assert.match(staticXml, /executionTimeout="30"/);
   assert.doesNotMatch(staticXml, /speechModel=/);
   assert.match(staticXml, /hints="[^"]*dealership,distributorship/);
 
@@ -449,4 +464,185 @@ test('Voice KB retrieval uses in-memory cached keyword index before calling Open
   });
   assert.equal(res2.totalMatched, 1);
   assert.equal(queryCount, 1);
+});
+
+test('Voice reply parser strips [[END_CALL]], [[OUTCOME:...]], and [[ESCALATE:...]] cleanly while flagging hangup', () => {
+  const bye = parseVoiceStructuredReply(
+    'Dhanyawad sir, aapka din shubh ho! [[OUTCOME:Interested]] [[END_CALL]]'
+  );
+  assert.equal(bye.spokenReply, 'Dhanyawad sir, aapka din shubh ho!');
+  assert.equal(bye.outcomeHint, 'Interested');
+  assert.equal(bye.shouldHangup, true);
+  assert.equal(bye.shouldEscalate, false);
+
+  const active = parseVoiceStructuredReply('Bilkul sir, aap apna district aur warehouse detail bataiye.');
+  assert.equal(active.shouldHangup, false);
+  assert.equal(active.shouldEscalate, false);
+
+  const prompt = buildVoiceSystemPrompt({ company: 'Swan Agro', language: 'Hinglish' });
+  assert.match(prompt, /\[\[END_CALL\]\]/);
+});
+
+test('Realtime voice selector & signed session token preserve stream_ws override safely', () => {
+  assert.equal(resolveRealtimeVoiceName('coral'), 'coral');
+  assert.equal(resolveRealtimeVoiceName('unknown-plivo-voice'), 'marin');
+
+  const tok = signVoiceSessionToken({
+    callLogId: 'call-999',
+    tenantId: '00000000-0000-0000-0000-000000000001',
+    voiceModeOverride: 'stream_ws',
+  });
+  const decoded = verifyVoiceSessionToken(tok);
+  assert.equal(decoded?.callLogId, 'call-999');
+  assert.equal(decoded?.voiceModeOverride, 'stream_ws');
+});
+
+test('Recording XML includes action+callbackUrl and DSP gain boosts quiet PCM & mulaw cleanly without clipping', () => {
+  const turnXml = buildPlivoTurnXml({
+    speakText: 'Namaste',
+    actionUrl: 'https://crm.example.com/api/ai/voice/turn?token=abc&turn=1',
+    recordCallbackUrl: 'https://crm.example.com/api/ai/call/result?token=rec1',
+  });
+  assert.match(turnXml, /<Record action="https:\/\/crm\.example\.com\/api\/ai\/call\/result\?token=rec1" callbackUrl="https:\/\/crm\.example\.com\/api\/ai\/call\/result\?token=rec1"/);
+
+  const pcm = Buffer.alloc(64);
+  for (let i = 0; i < 32; i++) {
+    pcm.writeInt16LE(Math.round(Math.sin(i / 4) * 5000), i * 2);
+  }
+  const wav = boostPcm16ToLoudWav(pcm, 16000, 2.0);
+  assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(wav.length, 44 + 64);
+  let boostedPeak = 0;
+  for (let i = 0; i < 32; i++) {
+    boostedPeak = Math.max(boostedPeak, Math.abs(wav.readInt16LE(44 + i * 2)));
+  }
+  assert.ok(boostedPeak > 7500 && boostedPeak <= 32767);
+
+  // Silence mulaw byte 0xff stays silent, quiet frame gets louder
+  const quiet = Buffer.from([0xff, 0xee, 0x6e]);
+  const louder = Buffer.from(boostMulawBase64(quiet.toString('base64')), 'base64');
+  assert.equal(louder[0], 0xff);
+  assert.ok(Math.abs(mulawByteToLinear(louder[1])) > Math.abs(mulawByteToLinear(quiet[1])));
+});
+
+test('Tenant-agnostic intent & system prompt route Customer/Farmer, Dealer, Distributor & Investment queries cleanly', () => {
+  for (const q of [
+    'mujhe dealership chahiye ludhiana mein',
+    'kitna investment lagega dealership ke liye?',
+    'main kisan hu rotavator dekh raha hu',
+    'oem partnership karna hai',
+  ]) {
+    const res = classifyVoiceIntent(q);
+    assert.equal(res.intent, 'knowledge_query');
+    assert.equal(res.needsRag, true);
+  }
+
+  const acmePrompt = buildVoiceSystemPrompt({ company: 'Acme Agro', language: 'Hinglish' });
+  assert.match(acmePrompt, /Acme Agro/);
+  assert.doesNotMatch(acmePrompt, /Swan Agro/);
+  assert.match(acmePrompt, /Dealership/);
+});
+
+test('12-language voice catalog & Auto mode safely map Plivo Koyal, Sarvam, OpenAI Realtime & prompts', () => {
+  assert.equal(VOICE_LANGUAGE_CATALOG.length, 12);
+
+  // Auto mode leaves OpenAI transcription language blank for live caller language detection & Koyal uses 'auto'
+  assert.equal(resolveOpenAiRealtimeLanguage('Auto'), '');
+  assert.equal(resolveKoyalLanguage('Auto', '6uWzc4xFj31t4jNJUaED'), 'auto');
+  const autoPrompt = buildVoiceSystemPrompt({ company: 'Acme', language: 'Auto' });
+  assert.match(autoPrompt, /auto-detecting and replying in the exact language the caller speaks/i);
+
+  // Regional Indian languages preserve Sarvam BCP-47 + OpenAI ISO while protecting Koyal from HTTP 400
+  for (const [lang, expectedIso, expectedSarvam] of [
+    ['Punjabi', 'pa', 'pa-IN'],
+    ['Marathi', 'mr', 'mr-IN'],
+    ['Gujarati', 'gu', 'gu-IN'],
+    ['Bengali', 'bn', 'bn-IN'],
+    ['Tamil', 'ta', 'ta-IN'],
+    ['Telugu', 'te', 'te-IN'],
+    ['Kannada', 'kn', 'kn-IN'],
+    ['Malayalam', 'ml', 'ml-IN'],
+  ]) {
+    const meta = resolveVoiceLanguageMeta(lang);
+    assert.equal(meta.id, lang);
+    assert.equal(resolveOpenAiRealtimeLanguage(lang), expectedIso);
+    assert.equal(resolveSarvamLanguageCode(lang), expectedSarvam);
+    assert.equal(resolveKoyalLanguage(lang, '6uWzc4xFj31t4jNJUaED'), 'auto');
+    assert.match(buildVoiceSystemPrompt({ company: 'Acme', language: lang }), new RegExp(lang, 'i'));
+  }
+
+  // English agent automatically chooses an English Koyal voice when a Hindi-only voice ID was leftover
+  assert.equal(resolveKoyalVoiceId('meera', 'English'), '3gVUACYdS3ibtu8qPruB');
+  assert.equal(resolveKoyalLanguage('English', '3gVUACYdS3ibtu8qPruB'), 'en-IN');
+});
+
+test('Parallel campaign concurrency clamp & dialCampaignBatch slot enforcement', async () => {
+  assert.equal(clampCampaignConcurrency(undefined), 1);
+  assert.equal(clampCampaignConcurrency(0), 1);
+  assert.equal(clampCampaignConcurrency(4), 4);
+  assert.equal(clampCampaignConcurrency(99), 10);
+
+  let updatedCampaignStatus = null;
+  const makeMockSupabase = ({ status = 'running', maxConcurrent = 3, dialingCount = 3, pending = [] } = {}) => ({
+    from(table) {
+      const filters = {};
+      const builder = {
+        _update: null,
+        select(_cols, opts) {
+          this._headCount = Boolean(opts?.count === 'exact' && opts?.head);
+          return this;
+        },
+        update(patch) {
+          this._update = patch;
+          return this;
+        },
+        eq(col, val) {
+          filters[col] = val;
+          return this;
+        },
+        order() { return this; },
+        limit() {
+          if (table === 'ai_campaign_contacts') return Promise.resolve({ data: pending, error: null });
+          return Promise.resolve({ data: [], error: null });
+        },
+        single() {
+          if (table === 'ai_campaigns') {
+            return Promise.resolve({
+              data: { id: 'camp-1', status, voice_mode: 'xml_turn', max_concurrent_calls: maxConcurrent },
+              error: null,
+            });
+          }
+          return Promise.resolve({ data: null, error: null });
+        },
+        then(resolve, reject) {
+          if (this._update && table === 'ai_campaigns') {
+            updatedCampaignStatus = this._update.status || null;
+            return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+          }
+          if (this._headCount && table === 'ai_campaign_contacts' && filters.call_status === 'dialing') {
+            return Promise.resolve({ count: dialingCount, error: null }).then(resolve, reject);
+          }
+          return Promise.resolve({ data: [], error: null }).then(resolve, reject);
+        },
+      };
+      return builder;
+    },
+  });
+
+  // When 3 calls are already active and limit is 3, batch must NOT dial more
+  const fullRes = await dialCampaignBatch(
+    makeMockSupabase({ status: 'running', maxConcurrent: 3, dialingCount: 3 }),
+    'camp-1'
+  );
+  assert.equal(fullRes.dialed, 0);
+  assert.equal(fullRes.targetConcurrency, 3);
+  assert.match(fullRes.message, /Already handling 3/);
+
+  // When campaign has 0 active & 0 pending contacts, batch marks campaign completed
+  const doneRes = await dialCampaignBatch(
+    makeMockSupabase({ status: 'running', maxConcurrent: 5, dialingCount: 0, pending: [] }),
+    'camp-1'
+  );
+  assert.equal(doneRes.dialed, 0);
+  assert.equal(updatedCampaignStatus, 'completed');
 });
