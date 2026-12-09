@@ -70,7 +70,20 @@ export async function parseAiWebhook(request) {
 export function normalizeAiCallbackData(payload) {
   if (!payload || typeof payload !== 'object') return {};
   const object = payload.data?.object;
-  if (!object || typeof object !== 'object') return payload;
+  if (!object || typeof object !== 'object') {
+    const recUrl = payload.RecordUrl || payload.RecordingUrl || payload.record_url || null;
+    const plivoUuid = payload.CallUUID || payload.call_uuid || null;
+    if (recUrl || plivoUuid || payload.RecordingDuration) {
+      return {
+        ...payload,
+        ...(plivoUuid ? { call_uuid: plivoUuid } : {}),
+        ...(recUrl ? { recording_url: recUrl } : {}),
+        ...(payload.RecordingDuration ? { duration_seconds: payload.RecordingDuration } : {}),
+        ...(payload.Event ? { event_name: String(payload.Event).toLowerCase() } : {}),
+      };
+    }
+    return payload;
+  }
   const eventData = object.event_data && typeof object.event_data === 'object' ? object.event_data : {};
   const usable = (value) => {
     if (typeof value !== 'string' && typeof value !== 'number') return null;
@@ -277,13 +290,17 @@ export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '' 
 }
 
 /**
- * Sync qualified AI Call Center outcomes (`Interested` / `Callback`) with CRM Leads & Follow-ups.
+ * Sync qualified AI Call Center outcomes (`Interested` / `Callback`) with CRM Leads & Follow-ups
+ * using verified production `leads` columns (`requirement`, `follow_up_date`, `state_name`, `district_name`).
  */
 export async function syncAiCallOutcomeToCrmLead(adminClient, {
   tenantId = '00000000-0000-0000-0000-000000000001',
   phone,
   name = '',
   companyName = '',
+  stateName = '',
+  districtName = '',
+  requirement = '',
   outcome = '',
   summary = '',
   callbackDatetime = null,
@@ -293,19 +310,27 @@ export async function syncAiCallOutcomeToCrmLead(adminClient, {
     const normalized = normalizeAiNumber(phone);
     if (!normalized || !['Interested', 'Callback'].includes(outcome)) return null;
     const digits = normalized.slice(-10);
+    const istDateStr = istNow().slice(0, 10);
+    const noteLine = `[AI Call ${istDateStr}] ${outcome}${summary ? ` — ${summary}` : ''}`;
 
     const { data: existingLeads } = await adminClient
       .from('leads')
-      .select('id, status, notes')
+      .select('id, status, requirement, follow_up_date, state_name, district_name')
       .or(`phone.ilike.%${digits}%,business_contact_1.ilike.%${digits}%`)
       .limit(1);
 
     if (existingLeads && existingLeads.length > 0) {
       const lead = existingLeads[0];
-      const noteLine = `[AI Call ${istNow()}] Outcome: ${outcome}${summary ? ` — ${summary}` : ''}`;
+      const nextRequirement = [lead.requirement, requirement, noteLine]
+        .filter(Boolean)
+        .filter((v, idx, arr) => arr.indexOf(v) === idx)
+        .join(' | ')
+        .slice(0, 1200);
       await adminClient.from('leads').update({
-        ...(callbackDatetime ? { next_follow_up_date: callbackDatetime } : {}),
-        notes: [lead.notes, noteLine].filter(Boolean).join('\n'),
+        ...(callbackDatetime ? { follow_up_date: callbackDatetime } : {}),
+        ...(stateName && !lead.state_name ? { state_name: stateName } : {}),
+        ...(districtName && !lead.district_name ? { district_name: districtName } : {}),
+        requirement: nextRequirement,
       }).eq('id', lead.id);
       if (callLogId) {
         await adminClient.from('ai_call_logs').update({ lead_id: String(lead.id) }).eq('id', callLogId).catch(() => {});
@@ -313,15 +338,24 @@ export async function syncAiCallOutcomeToCrmLead(adminClient, {
       return String(lead.id);
     }
 
+    const leadRefId = `${istDateStr.replace(/-/g, '')}${String(Date.now()).slice(-7)}`;
+    const defaultCompanyCode = tenantId === '00000000-0000-0000-0000-000000000001' ? 'NSMLR' : 'Default';
     const { data: created } = await adminClient.from('leads').insert({
       tenant_id: tenantId,
+      our_company: defaultCompanyCode,
+      lead_ref_id: leadRefId,
+      lead_date: istDateStr,
       name: name || `AI Caller ${digits}`,
       company: companyName || 'Direct Enquiry',
       phone: normalized,
+      business_contact_1: normalized,
+      state_name: stateName || null,
+      district_name: districtName || null,
       source: 'AI Voice Call Center',
-      status: outcome === 'Interested' ? '03 - Qualification Stage' : '04 - Follow Up Stage',
-      next_follow_up_date: callbackDatetime || null,
-      notes: `[AI Call ${istNow()}] Outcome: ${outcome}${summary ? ` — ${summary}` : ''}`,
+      source_name: 'AI Voice Agent',
+      status: '1;01>New Stage>New Lead',
+      follow_up_date: callbackDatetime || null,
+      requirement: [requirement, noteLine].filter(Boolean).join(' | ').slice(0, 1200),
     }).select('id').maybeSingle();
 
     if (created?.id && callLogId) {

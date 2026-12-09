@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   PhoneCall,
   Play,
+  Pause,
+  RotateCcw,
+  RotateCw,
   Activity,
   History,
   Coins,
@@ -20,7 +23,235 @@ import {
   Volume2,
   Loader2,
   CheckCircle2,
+  FileSpreadsheet,
+  Table2,
+  LayoutList,
+  Download,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+
+const USD_TO_INR_RATE = 85;
+
+function formatDualCost(usdVal, rate = USD_TO_INR_RATE) {
+  const num = Number(usdVal);
+  if (!Number.isFinite(num) || num <= 0) {
+    return { hasCost: false, usd: '—', inr: '—', combined: '—' };
+  }
+  const usd = `$${num.toFixed(4)}`;
+  const inr = `₹${(num * rate).toFixed(2)}`;
+  return { hasCost: true, usd, inr, combined: `${usd} / ${inr}` };
+}
+
+function readCrmDefaultPageSize() {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem('crmPageNavSettings') : null;
+    if (!raw) return 25;
+    const parsed = JSON.parse(raw);
+    const def = parsed?.defaultPageSize;
+    if (def === 'All') return 100000;
+    const n = parseInt(def, 10);
+    return Number.isFinite(n) && n > 0 ? n : 25;
+  } catch {
+    return 25;
+  }
+}
+
+function useCrmPageSize() {
+  const [pageSize, setPageSize] = useState(25);
+  useEffect(() => {
+    const sync = () => setPageSize(readCrmDefaultPageSize());
+    const t = setTimeout(sync, 0);
+    window.addEventListener('crm_page_nav_updated', sync);
+    window.addEventListener('crm_config_updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('crm_page_nav_updated', sync);
+      window.removeEventListener('crm_config_updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  return [pageSize, setPageSize];
+}
+
+function formatAudioSeconds(sec) {
+  const clean = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(clean / 60);
+  const s = clean % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function CallRecordingPlayer({ call, activePlayingId, onActivatePlay, onRecordingResolved }) {
+  const audioRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(Number(call.duration_seconds) || 0);
+
+  const hasKnownRecording = Boolean(call.recording_url);
+  const canProbeRecording = !hasKnownRecording && Boolean(call.plivo_call_uuid) && Number(call.duration_seconds) > 0;
+  const proxySrc = `/api/ai/voice/recording?id=${encodeURIComponent(call.id)}`;
+  const downloadHref = `/api/ai/voice/recording?id=${encodeURIComponent(call.id)}&download=1`;
+
+  useEffect(() => {
+    if (activePlayingId && activePlayingId !== call.id && playing && audioRef.current) {
+      audioRef.current.pause();
+    }
+  }, [activePlayingId, call.id, playing]);
+
+  const togglePlay = async () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (!el.src) el.src = proxySrc;
+    if (playing) {
+      el.pause();
+      return;
+    }
+    onActivatePlay?.(call.id);
+    try {
+      await el.play();
+    } catch {
+      setUnavailable(true);
+    }
+  };
+
+  const seekBy = (deltaSec) => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (!el.src) el.src = proxySrc;
+    const maxDur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : duration || 600;
+    const next = Math.max(0, Math.min(maxDur, (el.currentTime || currentTime) + deltaSec));
+    el.currentTime = next;
+    setCurrentTime(next);
+  };
+
+  const handleScrub = (e) => {
+    const next = Number(e.target.value) || 0;
+    setCurrentTime(next);
+    if (audioRef.current) {
+      if (!audioRef.current.src) audioRef.current.src = proxySrc;
+      audioRef.current.currentTime = next;
+    }
+  };
+
+  const handleProbe = async () => {
+    setChecking(true);
+    try {
+      const res = await fetch(`${proxySrc}&check=1`);
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.available && json.recordingUrl) {
+        onRecordingResolved?.(call.id, json.recordingUrl);
+      } else {
+        setUnavailable(true);
+      }
+    } catch {
+      setUnavailable(true);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  if (unavailable) {
+    return <span className="text-[11px] text-muted">No Audio</span>;
+  }
+
+  if (!hasKnownRecording) {
+    if (!canProbeRecording) {
+      return <span className="text-[11px] text-muted">—</span>;
+    }
+    return (
+      <button
+        type="button"
+        onClick={handleProbe}
+        disabled={checking}
+        style={{ borderColor: 'var(--spc-view-border)' }}
+        className="inline-flex items-center gap-1 px-2 py-1 rounded border bg-canvas text-[11px] font-medium text-ink cursor-pointer hover:opacity-85 disabled:opacity-60"
+        title="Check Plivo for call recording"
+      >
+        {checking ? <Loader2 size={11} className="animate-spin" /> : <Volume2 size={11} />}
+        <span>{checking ? 'Checking...' : 'Check Audio'}</span>
+      </button>
+    );
+  }
+
+  const sliderMax = Math.max(1, Number.isFinite(duration) && duration > 0 ? duration : 1);
+
+  return (
+    <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-line bg-canvas min-w-[265px] max-w-[320px]">
+      <audio
+        ref={audioRef}
+        preload="none"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setCurrentTime(0);
+        }}
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setDuration(d);
+        }}
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime || 0)}
+        onError={() => {
+          setPlaying(false);
+          setUnavailable(true);
+        }}
+      />
+      <button
+        type="button"
+        onClick={togglePlay}
+        title={playing ? 'Pause Recording' : 'Play Recording'}
+        style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
+        className="w-6 h-6 rounded-full inline-flex items-center justify-center border-none cursor-pointer shrink-0"
+      >
+        {playing ? <Pause size={11} /> : <Play size={11} />}
+      </button>
+      <button
+        type="button"
+        onClick={() => seekBy(-10)}
+        title="Back 10 seconds"
+        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-transparent border border-line text-[10px] font-semibold text-ink cursor-pointer shrink-0 hover:opacity-80"
+      >
+        <RotateCcw size={10} />
+        <span>10</span>
+      </button>
+      <div className="flex flex-col flex-1 min-w-[84px]">
+        <input
+          type="range"
+          min={0}
+          max={sliderMax}
+          step={0.2}
+          value={Math.min(currentTime, sliderMax)}
+          onChange={handleScrub}
+          aria-label="Seek recording"
+          className="w-full h-1.5 accent-indigo-600 cursor-pointer"
+        />
+        <div className="text-[9px] text-muted tabular-nums text-center leading-tight mt-0.5">
+          {formatAudioSeconds(currentTime)} / {formatAudioSeconds(duration)}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => seekBy(10)}
+        title="Forward 10 seconds"
+        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-transparent border border-line text-[10px] font-semibold text-ink cursor-pointer shrink-0 hover:opacity-80"
+      >
+        <span>10</span>
+        <RotateCw size={10} />
+      </button>
+      <a
+        href={downloadHref}
+        title="Download MP3 Recording"
+        className="inline-flex items-center justify-center w-6 h-6 rounded border border-line bg-surface text-ink no-underline shrink-0 hover:opacity-80"
+      >
+        <Download size={11} />
+      </a>
+    </div>
+  );
+}
 
 function formatIST(dateStr) {
   if (!dateStr) return '—';
@@ -357,7 +588,18 @@ export function CallHistoryTab() {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
+  const [activePlayingId, setActivePlayingId] = useState(null);
   const [search, setSearch] = useState('');
+  const [directionFilter, setDirectionFilter] = useState('all');
+  const [outcomeFilter, setOutcomeFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('table');
+  const [exporting, setExporting] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useCrmPageSize();
+
+  const handleRecordingResolved = useCallback((callId, recUrl) => {
+    setCalls((prev) => prev.map((row) => (row.id === callId ? { ...row, recording_url: recUrl } : row)));
+  }, []);
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
@@ -371,19 +613,135 @@ export function CallHistoryTab() {
   }, []);
 
   useEffect(() => {
-    loadHistory();
-  }, [loadHistory]);
+    let active = true;
+    fetch('/api/ai/calls?mode=history')
+      .then((res) => res.json())
+      .then((json) => { if (active) setCalls(json.calls || []); })
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const filtered = calls.filter((c) => {
+    if (directionFilter !== 'all' && c.call_direction !== directionFilter) return false;
+    const outcome = String(c.call_result || c.ai_outcome || '').toLowerCase();
+    const isEsc = Boolean(c.transfer_required || c.escalated);
+    if (outcomeFilter === 'escalated' && !isEsc) return false;
+    if (outcomeFilter !== 'all' && outcomeFilter !== 'escalated' && outcome !== outcomeFilter.toLowerCase()) return false;
     if (!search.trim()) return true;
     const term = search.toLowerCase();
     return (
       String(c.caller_number || '').toLowerCase().includes(term) ||
       String(c.receiver_number || '').toLowerCase().includes(term) ||
-      String(c.ai_outcome || '').toLowerCase().includes(term) ||
-      String(c.ai_summary || '').toLowerCase().includes(term)
+      outcome.includes(term) ||
+      String(c.ai_summary || '').toLowerCase().includes(term) ||
+      String(c.transcript || '').toLowerCase().includes(term)
     );
   });
+
+  const exportToExcel = async () => {
+    if (filtered.length === 0) return;
+    setExporting(true);
+    try {
+      const ExcelJS = (await import('exceljs')).default;
+      const { saveAs } = await import('file-saver');
+      const workbook = new ExcelJS.Workbook();
+
+      const sheet = workbook.addWorksheet('AI Call History');
+      sheet.columns = [
+        { header: 'Call ID', key: 'id', width: 38 },
+        { header: 'Date / Time (IST)', key: 'created_at', width: 24 },
+        { header: 'Direction', key: 'direction', width: 12 },
+        { header: 'Caller Number', key: 'caller_number', width: 18 },
+        { header: 'Receiver Number', key: 'receiver_number', width: 18 },
+        { header: 'Voice Mode', key: 'voice_mode', width: 12 },
+        { header: 'Call Status', key: 'call_status', width: 14 },
+        { header: 'Outcome', key: 'outcome', width: 16 },
+        { header: 'Escalated', key: 'escalated', width: 12 },
+        { header: 'Duration (s)', key: 'duration_seconds', width: 14 },
+        { header: 'Est. Cost (USD)', key: 'estimated_cost_usd', width: 15 },
+        { header: 'Est. Cost (INR)', key: 'estimated_cost_inr', width: 15 },
+        { header: 'RAG Turns Audited', key: 'rag_turns', width: 16 },
+        { header: 'AI Summary', key: 'ai_summary', width: 38 },
+        { header: 'Recording URL', key: 'recording_url', width: 42 },
+        { header: 'Full Transcript', key: 'transcript', width: 60 },
+      ];
+      sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+
+      const auditSheet = workbook.addWorksheet('RAG Knowledge Audits');
+      auditSheet.columns = [
+        { header: 'Call ID', key: 'call_id', width: 38 },
+        { header: 'Customer Phone', key: 'phone', width: 18 },
+        { header: 'Turn #', key: 'turn_index', width: 10 },
+        { header: 'Caller Speech', key: 'utterance', width: 34 },
+        { header: 'Detected Intent', key: 'intent', width: 18 },
+        { header: 'RAG Triggered', key: 'rag_triggered', width: 14 },
+        { header: 'Documents Cited', key: 'citations', width: 36 },
+        { header: 'Latency (ms)', key: 'latency_ms', width: 14 },
+        { header: 'AI Reply Preview', key: 'response_preview', width: 42 },
+        { header: 'Timestamp (IST)', key: 'created_at', width: 24 },
+      ];
+      auditSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      auditSheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+
+      filtered.forEach((c) => {
+        const audits = Array.isArray(c.knowledge_audits) ? c.knowledge_audits : [];
+        const customerPhone = c.call_direction === 'incoming' ? c.caller_number : c.receiver_number;
+        sheet.addRow({
+          id: c.id,
+          created_at: formatIST(c.created_at),
+          direction: c.call_direction === 'incoming' ? 'Inbound' : 'Outbound',
+          caller_number: c.caller_number || '—',
+          receiver_number: c.receiver_number || '—',
+          voice_mode: c.voice_mode || 'xml_turn',
+          call_status: c.call_status || '—',
+          outcome: c.call_result || c.ai_outcome || '—',
+          escalated: c.transfer_required || c.escalated ? 'Yes' : 'No',
+          duration_seconds: Number(c.duration_seconds) || 0,
+          estimated_cost_usd: Number(c.estimated_cost_usd || 0).toFixed(5),
+          estimated_cost_inr: (Number(c.estimated_cost_usd || 0) * USD_TO_INR_RATE).toFixed(2),
+          rag_turns: audits.length,
+          ai_summary: c.ai_summary || '—',
+          recording_url: c.recording_url || '',
+          transcript: c.transcript || '',
+        });
+
+        audits.forEach((a) => {
+          const citationTitles = Array.isArray(a.citations) && a.citations.length > 0
+            ? a.citations.map((ct) => ct.title || ct.documentId).filter(Boolean)
+            : (Array.isArray(a.matched_titles) ? a.matched_titles : []);
+          auditSheet.addRow({
+            call_id: c.id,
+            phone: customerPhone || '—',
+            turn_index: a.turn_index ?? '—',
+            utterance: a.user_utterance || a.query_text || '',
+            intent: a.detected_intent || a.intent || '—',
+            rag_triggered: a.rag_triggered ? 'Yes' : 'No',
+            citations: citationTitles.join(', ') || 'None',
+            latency_ms: Number(a.latency_ms) || 0,
+            response_preview: a.response_preview || '',
+            created_at: formatIST(a.created_at || c.created_at),
+          });
+        });
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const istDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      saveAs(
+        new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+        `AI_Call_History_${istDate}.xlsx`
+      );
+    } catch (err) {
+      alert(`Excel export failed: ${err?.message || 'Unknown error'}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / Math.max(1, pageSize)));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedCalls = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
@@ -391,19 +749,74 @@ export function CallHistoryTab() {
         <div>
           <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
             <History size={17} /> Call History &amp; Knowledge Audit Logs
+            <span style={{ background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)' }} className="text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
+              {filtered.length}
+            </span>
           </h3>
           <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
-            Inspect full transcripts, CRM lead sync links, and exact RAG Knowledge Documents cited per voice turn.
+            Inspect full transcripts, CRM lead sync links, recordings, and exact RAG Knowledge Documents cited per voice turn.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search number / outcome..."
+            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
+            placeholder="Search number / outcome / text..."
             style={{ borderColor: 'var(--spc-view-border)' }}
             className="px-3 py-1.5 rounded-lg border bg-canvas text-xs"
           />
+          <select
+            value={directionFilter}
+            onChange={(e) => { setDirectionFilter(e.target.value); setCurrentPage(1); }}
+            style={{ borderColor: 'var(--spc-view-border)' }}
+            className="px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-medium"
+          >
+            <option value="all">All Directions</option>
+            <option value="outgoing">Outbound</option>
+            <option value="incoming">Inbound</option>
+          </select>
+          <select
+            value={outcomeFilter}
+            onChange={(e) => { setOutcomeFilter(e.target.value); setCurrentPage(1); }}
+            style={{ borderColor: 'var(--spc-view-border)' }}
+            className="px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-medium"
+          >
+            <option value="all">All Outcomes</option>
+            <option value="Interested">Interested</option>
+            <option value="Callback">Callback</option>
+            <option value="Not Interested">Not Interested</option>
+            <option value="Completed">Completed</option>
+            <option value="No Answer">No Answer</option>
+            <option value="escalated">Escalated</option>
+          </select>
+          <div style={{ borderColor: 'var(--spc-view-border)' }} className="inline-flex rounded-lg border overflow-hidden bg-canvas">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              style={viewMode === 'table' ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' } : undefined}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border-none cursor-pointer bg-transparent"
+            >
+              <Table2 size={13} /> Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              style={viewMode === 'cards' ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' } : undefined}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border-none cursor-pointer bg-transparent"
+            >
+              <LayoutList size={13} /> Cards
+            </button>
+          </div>
+          <button
+            type="button"
+            disabled={exporting || filtered.length === 0}
+            onClick={exportToExcel}
+            style={{ background: 'var(--spc-view-success-fill)' }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold border-none cursor-pointer disabled:opacity-50"
+          >
+            {exporting ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
+            <span>{exporting ? 'Exporting...' : `Export Excel (${filtered.length})`}</span>
+          </button>
           <button
             type="button"
             onClick={loadHistory}
@@ -419,39 +832,178 @@ export function CallHistoryTab() {
         <div className="p-6 text-center text-muted text-sm"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Loading call logs...</div>
       ) : filtered.length === 0 ? (
         <div className="p-8 text-center text-muted text-sm border rounded-xl bg-canvas">No call logs found.</div>
+      ) : viewMode === 'table' ? (
+        <div className="overflow-x-auto border rounded-xl" style={{ borderColor: 'var(--spc-view-border)' }}>
+          <table className="w-full text-xs border-collapse min-w-[1240px]">
+            <thead style={{ backgroundColor: 'var(--th-bg)' }}>
+              <tr className="text-left border-b border-line" style={{ color: 'var(--text-secondary)' }}>
+                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Time (IST)</th>
+                <th className="py-2.5 px-3 font-semibold">Direction</th>
+                <th className="py-2.5 px-3 font-semibold">Customer Number</th>
+                <th className="py-2.5 px-3 font-semibold">Outcome</th>
+                <th className="py-2.5 px-3 font-semibold">Duration</th>
+                <th className="py-2.5 px-3 font-semibold">Status</th>
+                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Cost ($ / ₹)</th>
+                <th className="py-2.5 px-3 font-semibold">RAG</th>
+                <th className="py-2.5 px-3 font-semibold">AI Summary</th>
+                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Recording File</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paginatedCalls.map((c) => {
+                const isOpen = expandedId === c.id;
+                const audits = Array.isArray(c.knowledge_audits) ? c.knowledge_audits : [];
+                const outcomeLabel = c.call_result || c.ai_outcome || '';
+                const customerPhone = c.call_direction === 'incoming' ? c.caller_number : c.receiver_number;
+                const cost = formatDualCost(c.estimated_cost_usd);
+                return (
+                  <React.Fragment key={c.id}>
+                    <tr className="border-b border-line hover:bg-canvas/60 transition">
+                      <td className="py-2.5 px-3 whitespace-nowrap text-muted tabular-nums">{formatIST(c.created_at)}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${c.call_direction === 'incoming' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'}`}>
+                          {c.call_direction === 'incoming' ? 'Inbound' : 'Outbound'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap font-semibold tabular-nums">{customerPhone || '—'}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {outcomeLabel ? (
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                outcomeLabel === 'Interested'
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : outcomeLabel === 'Callback'
+                                    ? 'bg-amber-50 text-amber-700'
+                                    : 'bg-indigo-50 text-indigo-700'
+                              }`}
+                            >
+                              {outcomeLabel}
+                            </span>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                          {(c.transfer_required || c.escalated) && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 font-semibold">Escalated</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">{c.duration_seconds || 0}s</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-muted">{c.call_status || '—'}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">
+                        {cost.hasCost ? (
+                          <div className="leading-tight">
+                            <div className="font-semibold text-ink">{cost.usd}</div>
+                            <div className="text-[11px] text-muted">{cost.inr}</div>
+                          </div>
+                        ) : '—'}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums text-center">{audits.length}</td>
+                      <td className="py-2.5 px-3 max-w-[200px] truncate text-muted" title={c.ai_summary || ''}>
+                        {c.ai_summary || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <CallRecordingPlayer
+                          call={c}
+                          activePlayingId={activePlayingId}
+                          onActivatePlay={setActivePlayingId}
+                          onRecordingResolved={handleRecordingResolved}
+                        />
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedId(isOpen ? null : c.id)}
+                          style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border-none cursor-pointer"
+                        >
+                          {isOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                          {isOpen ? 'Hide' : 'Audit'}
+                        </button>
+                      </td>
+                    </tr>
+                    {isOpen && (
+                      <tr className="bg-canvas/70 border-b border-line">
+                        <td colSpan={11} className="p-4">
+                          <div className="flex flex-col gap-3 text-xs">
+                            {c.ai_summary && (
+                              <div><strong>Summary:</strong> {c.ai_summary}</div>
+                            )}
+                            {c.transcript && (
+                              <div className="p-2.5 rounded bg-surface border border-line whitespace-pre-wrap">{c.transcript}</div>
+                            )}
+                            <div>
+                              <div className="font-bold mb-1.5">Knowledge Documents Used (Audit Trail):</div>
+                              {audits.length === 0 ? (
+                                <div className="text-muted">No RAG knowledge chunks were retrieved during this call.</div>
+                              ) : (
+                                audits.map((a, idx) => {
+                                  const intentName = a.detected_intent || a.intent || 'unknown';
+                                  const queryText = a.user_utterance || a.query_text || '';
+                                  const citationTitles = Array.isArray(a.citations) && a.citations.length > 0
+                                    ? a.citations.map((ct) => ct.title || ct.documentId).filter(Boolean)
+                                    : (Array.isArray(a.matched_titles) ? a.matched_titles : []);
+                                  return (
+                                    <div key={idx} className="p-2 rounded bg-surface border border-line mb-1.5">
+                                      <div className="font-semibold">
+                                        Turn {a.turn_index} • Intent: <code>{intentName}</code> • RAG: {a.rag_triggered ? 'Yes' : 'Skipped'} • Latency: {a.latency_ms}ms
+                                      </div>
+                                      <div className="text-muted">Caller: &quot;{queryText}&quot;</div>
+                                      {a.response_preview && (
+                                        <div className="text-ink mt-0.5">AI: &quot;{a.response_preview}&quot;</div>
+                                      )}
+                                      <div className="mt-0.5">
+                                        Docs Used:{' '}
+                                        {citationTitles.length > 0 ? citationTitles.join(', ') : 'None'}
+                                      </div>
+                                    </div>
+                                  );
+                                })
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {filtered.map((c) => {
+          {paginatedCalls.map((c) => {
             const isOpen = expandedId === c.id;
             const audits = Array.isArray(c.knowledge_audits) ? c.knowledge_audits : [];
+            const outcomeLabel = c.call_result || c.ai_outcome || '';
+            const cost = formatDualCost(c.estimated_cost_usd);
+            const costLabel = cost.hasCost ? ` • Cost: ${cost.combined}` : '';
             return (
               <div key={c.id} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-4 rounded-xl border">
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <div>
                     <div className="text-sm font-bold">
                       {c.call_direction === 'incoming' ? `Inbound: ${c.caller_number}` : `Outbound: ${c.receiver_number}`}
-                      {c.ai_outcome && (
-                        <span className="ml-2 px-2 py-0.5 rounded text-[11px] bg-indigo-50 text-indigo-700 font-semibold">{c.ai_outcome}</span>
+                      {outcomeLabel && (
+                        <span className="ml-2 px-2 py-0.5 rounded text-[11px] bg-indigo-50 text-indigo-700 font-semibold">{outcomeLabel}</span>
                       )}
-                      {c.transfer_required && (
+                      {(c.transfer_required || c.escalated) && (
                         <span className="ml-1.5 px-2 py-0.5 rounded text-[11px] bg-amber-100 text-amber-800 font-semibold">Escalated</span>
                       )}
                     </div>
                     <div className="text-xs text-muted mt-0.5">
-                      {formatIST(c.created_at)} IST • Duration: {c.duration_seconds || 0}s • Status: {c.call_status} • RAG Sources Audited: {audits.length}
+                      {formatIST(c.created_at)} IST • Duration: {c.duration_seconds || 0}s • Status: {c.call_status}{costLabel} • RAG Turns Audited: {audits.length}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {c.recording_url && (
-                      <a
-                        href={c.recording_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs bg-surface text-ink no-underline"
-                      >
-                        <Volume2 size={13} /> Recording
-                      </a>
-                    )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CallRecordingPlayer
+                      call={c}
+                      activePlayingId={activePlayingId}
+                      onActivatePlay={setActivePlayingId}
+                      onRecordingResolved={handleRecordingResolved}
+                    />
                     <button
                       type="button"
                       onClick={() => setExpandedId(isOpen ? null : c.id)}
@@ -476,18 +1028,28 @@ export function CallHistoryTab() {
                       {audits.length === 0 ? (
                         <div className="text-muted">No RAG knowledge chunks were retrieved during this call.</div>
                       ) : (
-                        audits.map((a, idx) => (
-                          <div key={idx} className="p-2 rounded bg-surface border mb-1.5">
-                            <div className="font-semibold">
-                              Turn {a.turn_index} • Intent: <code>{a.intent}</code> • Latency: {a.latency_ms}ms
+                        audits.map((a, idx) => {
+                          const intentName = a.detected_intent || a.intent || 'unknown';
+                          const queryText = a.user_utterance || a.query_text || '';
+                          const citationTitles = Array.isArray(a.citations) && a.citations.length > 0
+                            ? a.citations.map((ct) => ct.title || ct.documentId).filter(Boolean)
+                            : (Array.isArray(a.matched_titles) ? a.matched_titles : []);
+                          return (
+                            <div key={idx} className="p-2 rounded bg-surface border mb-1.5">
+                              <div className="font-semibold">
+                                Turn {a.turn_index} • Intent: <code>{intentName}</code> • RAG: {a.rag_triggered ? 'Yes' : 'Skipped'} • Latency: {a.latency_ms}ms
+                              </div>
+                              <div className="text-muted">Caller: &quot;{queryText}&quot;</div>
+                              {a.response_preview && (
+                                <div className="text-ink mt-0.5">AI: &quot;{a.response_preview}&quot;</div>
+                              )}
+                              <div className="mt-0.5">
+                                Docs Used:{' '}
+                                {citationTitles.length > 0 ? citationTitles.join(', ') : 'None'}
+                              </div>
                             </div>
-                            <div className="text-muted">Query: &quot;{a.query_text}&quot;</div>
-                            <div>
-                              Docs Used:{' '}
-                              {(a.matched_titles || []).length > 0 ? (a.matched_titles || []).join(', ') : 'None'}
-                            </div>
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   </div>
@@ -497,6 +1059,20 @@ export function CallHistoryTab() {
           })}
         </div>
       )}
+
+      {!loading && filtered.length > 0 && (
+        <StandardTablePagination
+          currentPage={safePage}
+          totalRecords={filtered.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(n) => {
+            setPageSize(n);
+            setCurrentPage(1);
+          }}
+          style={{ borderRadius: '0 0 12px 12px', marginTop: '10px', border: '1px solid var(--spc-view-border)' }}
+        />
+      )}
     </div>
   );
 }
@@ -504,6 +1080,8 @@ export function CallHistoryTab() {
 // ── Usage & Cost Tab ─────────────────────────────────────────────────────
 export function UsageCostTab({ tenantId, onNavigateTab }) {
   const [data, setData] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useCrmPageSize();
 
   useEffect(() => {
     const q = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
@@ -521,6 +1099,11 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
     totalPlivoSeconds: 0,
     estimatedCostUsd: 0,
   };
+  const summaryCost = formatDualCost(summary.estimatedCostUsd);
+  const logs = data?.logs || [];
+  const totalPages = Math.max(1, Math.ceil(logs.length / Math.max(1, pageSize)));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedLogs = logs.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <div className="flex flex-col gap-5">
@@ -551,40 +1134,70 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         <Stat label="STT Seconds" value={summary.totalSttSeconds} />
         <Stat label="TTS Characters" value={summary.totalTtsChars.toLocaleString('en-IN')} />
         <Stat label="Plivo Call Sec" value={summary.totalPlivoSeconds} />
-        <Stat label="Est. Voice Cost" value={`$${summary.estimatedCostUsd}`} />
+        <Stat
+          label="Est. Voice Cost ($ / ₹)"
+          value={
+            summaryCost.hasCost ? (
+              <div className="leading-tight">
+                <div>{summaryCost.usd}</div>
+                <div className="text-xs font-semibold text-emerald-700 mt-0.5">{summaryCost.inr}</div>
+              </div>
+            ) : '$0'
+          }
+        />
       </div>
 
       <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
-        <h4 className="text-sm font-bold m-0 mb-3">Recent Voice Usage Logs</h4>
-        {(data?.logs || []).length === 0 ? (
+        <h4 className="text-sm font-bold m-0 mb-3">Recent Voice Usage Logs ({logs.length})</h4>
+        {logs.length === 0 ? (
           <div className="text-xs text-muted">No voice usage records logged yet.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="text-left border-b border-line text-muted">
-                  <th className="py-2 pr-3">Time (IST)</th>
-                  <th className="py-2 pr-3">Provider / Model</th>
-                  <th className="py-2 pr-3">STT / TTS</th>
-                  <th className="py-2 pr-3">Tokens</th>
-                  <th className="py-2 pr-3">TTS Chars</th>
-                  <th className="py-2">Est. Cost</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.logs || []).slice(0, 25).map((r) => (
-                  <tr key={r.id} className="border-b border-line">
-                    <td className="py-2 pr-3">{formatIST(r.created_at)}</td>
-                    <td className="py-2 pr-3">{r.llm_provider} / {r.llm_model}</td>
-                    <td className="py-2 pr-3">{r.stt_provider} / {r.tts_provider}</td>
-                    <td className="py-2 pr-3 tabular-nums">{r.llm_tokens}</td>
-                    <td className="py-2 pr-3 tabular-nums">{r.tts_chars}</td>
-                    <td className="py-2 tabular-nums">${Number(r.estimated_cost_usd || 0).toFixed(4)}</td>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="text-left border-b border-line text-muted">
+                    <th className="py-2 pr-3">Time (IST)</th>
+                    <th className="py-2 pr-3">Provider / Model</th>
+                    <th className="py-2 pr-3">STT / TTS</th>
+                    <th className="py-2 pr-3">Tokens</th>
+                    <th className="py-2 pr-3">TTS Chars</th>
+                    <th className="py-2">Est. Cost ($ / ₹)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {paginatedLogs.map((r) => {
+                    const rowCost = formatDualCost(r.estimated_cost_usd);
+                    return (
+                      <tr key={r.id} className="border-b border-line">
+                        <td className="py-2 pr-3">{formatIST(r.created_at)}</td>
+                        <td className="py-2 pr-3">{r.llm_provider} / {r.llm_model}</td>
+                        <td className="py-2 pr-3">{r.stt_provider} / {r.tts_provider}</td>
+                        <td className="py-2 pr-3 tabular-nums">{r.llm_tokens}</td>
+                        <td className="py-2 pr-3 tabular-nums">{r.tts_chars}</td>
+                        <td className="py-2 tabular-nums">
+                          {rowCost.hasCost ? (
+                            <span>{rowCost.usd} <span className="text-muted">/ {rowCost.inr}</span></span>
+                          ) : '$0.0000 / ₹0.00'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <StandardTablePagination
+              currentPage={safePage}
+              totalRecords={logs.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(n) => {
+                setPageSize(n);
+                setCurrentPage(1);
+              }}
+              style={{ marginTop: '10px', border: '1px solid var(--spc-view-border)', borderRadius: '10px' }}
+            />
+          </>
         )}
       </div>
     </div>
@@ -658,7 +1271,9 @@ export function DiagnosticsTab({ tenantId, onNavigateTab }) {
           </div>
           <ul className="m-0 pl-4 flex flex-col gap-1.5">
             <li>Plivo Workspace Mode: <strong>{diag?.telephony?.mode || 'managed'}</strong> ({diag?.telephony?.fromNumber || 'Not set'})</li>
-            <li>Native Voice Pipeline Ready: <strong>{diag?.readiness?.nativeVoiceReady ? 'YES' : `NO (${(diag?.readiness?.nativeMissing || []).join(', ')})`}</strong></li>
+            <li>Native Voice Pipeline Ready: <strong>{diag?.readiness?.nativeVoiceReady ? 'YES (Active for xml_turn & stream_ws)' : `NO (${(diag?.readiness?.nativeMissing || []).join(', ')})`}</strong></li>
+            <li>Call Recording Webhook: <strong>Enabled via Signed Session Token</strong> (no extra secret required)</li>
+            <li>Legacy External Plivo Agent Flow: <strong>{diag?.readiness?.outgoingReady ? 'Configured' : 'Optional / Not used by Native Voice'}</strong></li>
             <li>Vercel WebSocket Stream Endpoint: <strong>/api/ai/voice/stream</strong> (Preferred Region: <code>bom1</code>, Max Duration: {diag?.runtime?.maxStreamSeconds || 800}s)</li>
             <li>Active Request Vercel Pop: <code>{diag?.runtime?.vercelId || 'local'}</code></li>
           </ul>

@@ -327,7 +327,12 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
   const [channelFilter, setChannelFilter] = useState('all');
   
   const [viewingDoc, setViewingDoc] = useState(null);
+  const [editingDoc, setEditingDoc] = useState(null);
+  const [editContentState, setEditContentState] = useState('ready');
+  const editContentRequest = useRef(null);
   const [savingDoc, setSavingDoc] = useState(false);
+
+  useEffect(() => () => editContentRequest.current?.abort(), []);
 
   useEffect(() => {
     let active = true;
@@ -387,34 +392,21 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
   }, [fetchDocuments]);
 
   const handleSaveDocument = async () => {
+    if (savingDoc || (editingDoc && editContentState !== 'ready')) return;
     if (!docTitle) return alert('Please enter a title');
-    
-    if (docType === 'text' && !docContent) return alert('Please enter some text');
-    if (docType === 'url' && !docUrl) return alert('Please enter a valid URL');
-    if (docType === 'pdf' && !docFile) return alert('Please select a PDF file');
+    const contentChanged = editingDoc && docContent !== editingDoc.content;
+    if ((docType === 'text' || contentChanged) && !docContent.trim()) return alert('Please enter some text');
+    if (!editingDoc && docType === 'url' && !docUrl) return alert('Please enter a valid URL');
+    if (!editingDoc && docType === 'pdf' && !docFile) return alert('Please select a PDF file');
     
     setSavingDoc(true);
     try {
-      let content = docContent;
-      
-      // Extract text from PDF in the browser
-      if (docType === 'pdf') {
-        try {
-          content = await extractTextFromPdf(docFile);
-          if (!content) {
-            throw new Error("Extracted text is empty. PDF might be scanned/image-only.");
-          }
-        } catch (err) {
-          console.warn("Client-side PDF extraction failed, will fallback to server-side parser:", err);
-        }
-      }
-
-      if (viewingDoc && viewingDoc.id) {
+      if (editingDoc) {
         const patchRes = await fetch('/api/ai/knowledge', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            id: viewingDoc.id,
+            id: editingDoc.id,
             title: docTitle,
             visibility: docVisibility,
             branch: selectedBranch,
@@ -423,7 +415,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
             allowedChannels: docAllowedChannels,
             externalVoiceApproved: docVisibility === 'public' ? docExternalVoiceApproved : false,
             isActive: docIsActive,
-            content: content || docContent
+            ...(contentChanged ? { content: docContent } : {})
           })
         });
         if (patchRes.ok) {
@@ -435,8 +427,17 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
           const errJson = await patchRes.json().catch(() => ({}));
           alert(errJson.error || 'Failed to update knowledge document');
         }
-        setSavingDoc(false);
         return;
+      }
+
+      let content = docContent;
+      if (docType === 'pdf') {
+        try {
+          content = await extractTextFromPdf(docFile);
+          if (!content) throw new Error('Extracted text is empty. PDF might be scanned or image-only.');
+        } catch (err) {
+          console.warn('Client-side PDF extraction failed. Falling back to the server-side parser:', err);
+        }
       }
 
       const formData = new FormData();
@@ -491,8 +492,9 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
       }
     } catch (e) {
       alert("Error: " + e.message);
+    } finally {
+      setSavingDoc(false);
     }
-    setSavingDoc(false);
   };
 
   const handleDelete = async (id) => {
@@ -507,11 +509,9 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
     }
   };
 
-  const fetchFullDocument = async (id) => {
-    // Current GET returns only title, id, created_at. We need full content to edit.
-    // However, if the API doesn't return content, we might need to fetch it from Supabase directly here for viewing.
-    // For now, let's fetch directly from Supabase for View/Edit since we just need the text.
-    return fetch(`/api/ai/knowledge/content?id=${id}`).then(res => res.json()); // Will create this endpoint next
+  const fetchFullDocument = async (id, signal) => {
+    const response = await fetch(`/api/ai/knowledge/content?id=${encodeURIComponent(id)}`, { signal });
+    return response.ok ? response.json() : null;
   };
 
   const openViewModal = async (doc) => {
@@ -520,11 +520,30 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
     // Fetch content if missing
     if (!doc.content) {
       const data = await fetchFullDocument(doc.id);
-      setViewingDoc({ ...doc, content: data.content });
+      setViewingDoc({ ...doc, content: data?.content });
     }
   };
 
-  const openEditModal = async (doc) => {
+  const loadEditContent = async (doc) => {
+    editContentRequest.current?.abort();
+    const request = new AbortController();
+    editContentRequest.current = request;
+    setEditContentState('loading');
+    try {
+      const data = await fetchFullDocument(doc.id, request.signal);
+      if (request.signal.aborted) return;
+      if (typeof data?.content !== 'string') throw new Error('Knowledge text is unavailable');
+      setEditingDoc({ ...doc, content: data.content });
+      setDocContent(data.content);
+      setEditContentState('ready');
+    } catch {
+      if (!request.signal.aborted) setEditContentState('error');
+    }
+  };
+
+  const openEditModal = (doc) => {
+    editContentRequest.current?.abort();
+    setEditingDoc(doc);
     setDocTitle(doc.title);
     setDocType(doc.type || 'text');
     setDocVisibility(doc.visibility || 'internal');
@@ -535,18 +554,19 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
     setDocIsActive(doc.isActive !== false);
     setDocProductIds(Array.isArray(doc.productIds) ? doc.productIds : []);
     setIsModalOpen(true);
-    
-    if (!doc.content) {
-      const data = await fetchFullDocument(doc.id);
-      setDocContent(data.content || '');
-      setViewingDoc({ ...doc, content: data.content });
-    } else {
+    if (doc.content) {
       setDocContent(doc.content);
-      setViewingDoc(doc);
+      setEditContentState('ready');
+    } else {
+      setDocContent('');
+      loadEditContent(doc);
     }
   };
 
   const resetForm = () => {
+    editContentRequest.current?.abort();
+    setEditingDoc(null);
+    setEditContentState('ready');
     setDocTitle('');
     setDocContent('');
     setDocUrl('');
@@ -1108,9 +1128,9 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
           <div className="kb-modal-content" style={{ maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', pb: '1rem', borderBottom: '1px solid var(--border-light)' }}>
               <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {viewingDoc ? 'Edit Document' : 'Add Knowledge Document'}
+                {editingDoc ? 'Edit Document' : 'Add Knowledge Document'}
               </h3>
-              <button onClick={() => { setIsModalOpen(false); resetForm(); }} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>×</button>
+              <button onClick={() => { setIsModalOpen(false); resetForm(); }} disabled={savingDoc} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>×</button>
             </div>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -1286,7 +1306,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                 </div>
               )}
 
-              {!viewingDoc && (
+              {!editingDoc && (
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.75rem', color: 'var(--text-primary)' }}>Source Type</label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
@@ -1319,7 +1339,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
               )}
 
               {/* Notice when editing documents */}
-              {viewingDoc && (
+              {editingDoc && (
                 <div style={{ padding: '0.75rem 1rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Database size={16} />
                   <span>
@@ -1329,11 +1349,22 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
               )}
 
               {/* Type specific fields */}
-              {(docType === 'text' || viewingDoc) && (
+              {(docType === 'text' || editingDoc) && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Knowledge Text / Rules</label>
+                  <label htmlFor="kb-document-text" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Knowledge Text / Rules</label>
+                  {editContentState === 'loading' && (
+                    <p role="status" className="mt-0 mb-2 text-sm text-muted">Loading knowledge text…</p>
+                  )}
+                  {editContentState === 'error' && (
+                    <p role="alert" className="mt-0 mb-2 text-sm text-ink">
+                      Could not load the saved knowledge text.{' '}
+                      <button type="button" className="font-semibold text-accent" onClick={() => loadEditContent(editingDoc)}>Retry</button>
+                    </p>
+                  )}
                   <textarea 
+                    id="kb-document-text"
                     value={docContent} 
+                    disabled={editContentState !== 'ready' || savingDoc}
                     onChange={e => setDocContent(e.target.value)}
                     placeholder="Paste your text content here. The AI will read this to answer queries..."
                     style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', minHeight: '200px', resize: 'vertical', fontFamily: 'inherit', fontSize: '0.9rem', lineHeight: 1.5, outline: 'none' }} 
@@ -1341,7 +1372,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                 </div>
               )}
 
-              {!viewingDoc && docType === 'url' && (
+              {!editingDoc && docType === 'url' && (
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Website URL</label>
                   <input 
@@ -1355,7 +1386,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                 </div>
               )}
 
-              {!viewingDoc && docType === 'pdf' && (
+              {!editingDoc && docType === 'pdf' && (
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Upload PDF File</label>
                   <div style={{ position: 'relative' }}>
@@ -1381,11 +1412,11 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
               </button>
               <button 
                 onClick={handleSaveDocument}
-                disabled={savingDoc}
+                disabled={savingDoc || (Boolean(editingDoc) && editContentState !== 'ready')}
                 className="btn-primary"
                 style={{ padding: '0.55rem 1.5rem', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem' }}
               >
-                {savingDoc ? <><Loader2 size={16} className="spin"/> Saving...</> : viewingDoc ? 'Update Knowledge' : 'Save Knowledge'}
+                {savingDoc ? <><Loader2 size={16} className="spin"/> Saving...</> : editingDoc ? 'Update Knowledge' : 'Save Knowledge'}
               </button>
             </div>
           </div>

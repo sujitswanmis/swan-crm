@@ -1,6 +1,7 @@
 'use client';
 
 import MobileTableView from '@/components/common/MobileTableView';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Bot,
@@ -23,6 +24,9 @@ import {
   Cpu,
   ExternalLink,
   Contact,
+  X,
+  Search,
+  Filter,
 } from 'lucide-react';
 import Papa from 'papaparse';
 import { filterVisibleSubTabs } from '@/utils/permissionUtils';
@@ -48,7 +52,7 @@ const ALL_AICALL_TABS = [
 ];
 
 const AI_CAMPAIGN_WIDTHS = [240, 140, 150, 140, 120];
-const AI_CONTACT_WIDTHS = [220, 180, 140, 180];
+const AI_CONTACT_WIDTHS = [175, 190, 135, 165, 175, 110, 105, 125];
 
 export default function AiCallCenterModule({
   moduleAccess = {},
@@ -448,6 +452,38 @@ function SettingsTab({ tenantId }) {
 }
 
 // ── Campaigns ────────────────────────────────────────────────────────
+function readCrmDefaultPageSize() {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem('crmPageNavSettings') : null;
+    if (!raw) return 25;
+    const parsed = JSON.parse(raw);
+    const def = parsed?.defaultPageSize;
+    if (def === 'All') return 100000;
+    const n = parseInt(def, 10);
+    return Number.isFinite(n) && n > 0 ? n : 25;
+  } catch {
+    return 25;
+  }
+}
+
+function useCrmPageSize() {
+  const [pageSize, setPageSize] = useState(25);
+  useEffect(() => {
+    const sync = () => setPageSize(readCrmDefaultPageSize());
+    const t = setTimeout(sync, 0);
+    window.addEventListener('crm_page_nav_updated', sync);
+    window.addEventListener('crm_config_updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('crm_page_nav_updated', sync);
+      window.removeEventListener('crm_config_updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  return [pageSize, setPageSize];
+}
+
 function CampaignsTab({ tenantId, onSelectCampaign }) {
   const [campaigns, setCampaigns] = useState([]);
   const [agents, setAgents] = useState([]);
@@ -455,6 +491,8 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
   const [widths, setWidths] = useTableWidths('ai-campaigns-column-widths', defaults);
   const setWidth = (index, width) => setWidths((current) => current.map((item, i) => (i === index ? width : item)));
   const [showCreate, setShowCreate] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useCrmPageSize();
   const [newCampaign, setNewCampaign] = useState({
     name: '',
     language: 'Hindi',
@@ -581,10 +619,14 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
     );
   }
 
+  const totalPages = Math.max(1, Math.ceil(campaigns.length / Math.max(1, pageSize)));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedCampaigns = campaigns.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   return (
     <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border">
       <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
-        <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-lg font-bold">Outgoing Campaigns</h3>
+        <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-lg font-bold">Outgoing Campaigns ({campaigns.length})</h3>
         <button
           type="button"
           onClick={() => setShowCreate(true)}
@@ -601,7 +643,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           </tr>
         </thead>
         <tbody>
-          {campaigns.map((c) => (
+          {paginatedCampaigns.map((c) => (
             <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }}>
               <td style={{ padding: '1rem', fontWeight: 600 }}>
                 <div>{c.campaign_name}</div>
@@ -616,6 +658,348 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           {campaigns.length === 0 && <tr><td colSpan="5" style={{ padding: '2rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>No campaigns found.</td></tr>}
         </tbody>
       </table></MobileTableView>
+      {campaigns.length > 0 && (
+        <StandardTablePagination
+          currentPage={safePage}
+          totalRecords={campaigns.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(n) => {
+            setPageSize(n);
+            setCurrentPage(1);
+          }}
+          style={{ marginTop: '12px', border: '1px solid var(--spc-view-border)', borderRadius: '10px' }}
+        />
+      )}
+    </div>
+  );
+}
+
+function CampaignImportModal({ campaignId, source, onClose, onImported }) {
+  const isLeads = source === 'leads';
+  const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState('');
+  const [payload, setPayload] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState('100');
+  const [stage, setStage] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
+  const [ourCompany, setOurCompany] = useState('');
+  const [sourceName, setSourceName] = useState('');
+  const [contactScope, setContactScope] = useState('all');
+  const [groupId, setGroupId] = useState('');
+  const [branch, setBranch] = useState('all');
+
+  const loadPreview = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const qs = new URLSearchParams({
+        campaign_id: campaignId,
+        source,
+        limit,
+      });
+      if (search.trim()) qs.set('search', search.trim());
+      if (isLeads) {
+        if (stage) qs.set('stage', stage);
+        if (stateFilter) qs.set('state', stateFilter);
+        if (ourCompany) qs.set('ourCompany', ourCompany);
+        if (sourceName) qs.set('sourceName', sourceName);
+      } else {
+        qs.set('contactScope', contactScope);
+        if (groupId) qs.set('groupId', groupId);
+        if (branch && branch !== 'all') qs.set('branch', branch);
+      }
+      const res = await fetch(`/api/ai/campaign/upload-contacts?${qs.toString()}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error || 'Could not load source records');
+        setPayload(null);
+        return;
+      }
+      setPayload(json);
+      const ready = new Set((json.items || []).filter((i) => !i.alreadyInCampaign).map((i) => i.id));
+      setSelectedIds(ready);
+    } catch (err) {
+      setError(err?.message || 'Failed to load preview');
+    } finally {
+      setLoading(false);
+    }
+  }, [campaignId, source, limit, search, isLeads, stage, stateFilter, ourCompany, sourceName, contactScope, groupId, branch]);
+
+  useEffect(() => {
+    const timer = setTimeout(loadPreview, search ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [loadPreview, search]);
+
+  const items = payload?.items || [];
+  const readyItems = items.filter((i) => !i.alreadyInCampaign);
+  const selectedContacts = readyItems.filter((i) => selectedIds.has(i.id));
+  const allReadySelected = readyItems.length > 0 && selectedContacts.length === readyItems.length;
+
+  const toggleAll = () => {
+    if (allReadySelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(readyItems.map((i) => i.id)));
+    }
+  };
+
+  const toggleOne = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleConfirmImport = async () => {
+    if (selectedContacts.length === 0) return;
+    setImporting(true);
+    setError('');
+    try {
+      const r = await fetch('/api/ai/campaign/upload-contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campaign_id: campaignId,
+          source,
+          contacts: selectedContacts,
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) {
+        setError(d.error || 'Import failed');
+        return;
+      }
+      const skipNote = d.skippedDuplicates > 0 ? ` (${d.skippedDuplicates} duplicates skipped)` : '';
+      alert(`Imported ${d.count} contacts from ${isLeads ? 'CRM Leads' : 'Call Contact List'}${skipNote}!`);
+      await onImported();
+      onClose();
+    } catch (err) {
+      setError(err?.message || 'Import failed');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <div style={{ background: 'rgba(15, 23, 42, 0.55)' }} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+        className="w-full max-w-5xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
+      >
+        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-4 border-b flex items-start justify-between gap-3">
+          <div>
+            <h3 className="m-0 text-base font-bold flex items-center gap-2">
+              {isLeads ? <Users size={18} /> : <Contact size={18} />}
+              <span>{isLeads ? 'Import CRM Leads into Campaign' : 'Import from Call Center Contact List'}</span>
+            </h3>
+            <p style={{ color: 'var(--spc-view-muted)' }} className="m-0 mt-1 text-xs">
+              {isLeads
+                ? 'Source: CRM Leads table (leads) — maps Firm Name, Contact Person, Business/CP Mobile, State/District, Stage & Requirement.'
+                : 'Source: Call Center Contact List (call_contacts & call_contact_groups) — filter Shared/Private contacts by Group & Branch.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{ color: 'var(--spc-view-muted)' }}
+            className="p-1.5 rounded-lg bg-transparent border-none cursor-pointer hover:opacity-80"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-b flex flex-wrap items-center gap-2 text-xs">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search size={14} className="absolute left-2.5 top-2.5 text-muted" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={isLeads ? 'Search firm, name, mobile, city, requirement...' : 'Search name, mobile, branch, group...'}
+              style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }}
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg border text-xs"
+            />
+          </div>
+
+          {isLeads ? (
+            <>
+              <select value={ourCompany} onChange={(e) => setOurCompany(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+                <option value="">All Companies</option>
+                {(payload?.filters?.companies || []).map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <select value={stage} onChange={(e) => setStage(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+                <option value="">All Lead Stages</option>
+                {(payload?.filters?.stages || []).map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+                <option value="">All States</option>
+                {(payload?.filters?.states || []).map((st) => <option key={st} value={st}>{st}</option>)}
+              </select>
+              <select value={sourceName} onChange={(e) => setSourceName(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+                <option value="">All Sources</option>
+                {(payload?.filters?.sources || []).map((src) => <option key={src} value={src}>{src}</option>)}
+              </select>
+            </>
+          ) : (
+            <>
+              <select value={contactScope} onChange={(e) => setContactScope(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+                <option value="all">Shared + My Private</option>
+                <option value="shared">Shared Directory Only</option>
+                <option value="private">My Private Only</option>
+              </select>
+              <select value={groupId} onChange={(e) => setGroupId(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+                <option value="">All Contact Groups</option>
+                {(payload?.filters?.groups || []).map((g) => <option key={g.id} value={g.id}>{g.name} ({g.scope})</option>)}
+              </select>
+              <select value={branch} onChange={(e) => setBranch(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+                <option value="all">All Branches</option>
+                {(payload?.filters?.branches || []).map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </>
+          )}
+
+          <select value={limit} onChange={(e) => setLimit(e.target.value)} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+            <option value="50">Show 50</option>
+            <option value="100">Show 100</option>
+            <option value="250">Show 250</option>
+          </select>
+        </div>
+
+        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Filter size={13} className="text-muted" />
+            <span>
+              Matched: <strong>{payload?.totalMatched ?? 0}</strong> • Showing: <strong>{items.length}</strong> • Ready to Import:{' '}
+              <strong style={{ color: 'var(--spc-view-success)' }}>{readyItems.length}</strong> • Already Added:{' '}
+              <strong style={{ color: 'var(--spc-view-muted)' }}>{payload?.alreadyAddedCount ?? 0}</strong>
+            </span>
+          </div>
+          {readyItems.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleAll}
+              style={{ color: 'var(--spc-view-info)' }}
+              className="bg-transparent border-none text-xs font-semibold cursor-pointer underline"
+            >
+              {allReadySelected ? 'Clear Selection' : `Select All Ready (${readyItems.length})`}
+            </button>
+          )}
+        </div>
+
+        {error && (
+          <div style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }} className="mx-5 mt-3 px-3 py-2 rounded-lg text-xs font-semibold">
+            {error}
+          </div>
+        )}
+
+        <div className="flex-1 overflow-auto px-5 py-3">
+          {loading ? (
+            <div className="py-12 text-center text-muted text-sm"><Loader2 size={18} className="animate-spin inline-block mr-2" /> Loading {isLeads ? 'CRM Leads' : 'Contact List'}...</div>
+          ) : items.length === 0 ? (
+            <div className="py-12 text-center text-muted text-sm">No matching contacts with valid 10-digit phone numbers found for the active filters.</div>
+          ) : (
+            <table className="w-full text-xs border-collapse">
+              <thead style={{ backgroundColor: 'var(--th-bg)' }}>
+                <tr className="text-left border-b border-line" style={{ color: 'var(--text-secondary)' }}>
+                  <th className="py-2 px-2.5 w-9">
+                    <input type="checkbox" checked={allReadySelected} onChange={toggleAll} disabled={readyItems.length === 0} />
+                  </th>
+                  <th className="py-2 px-2.5 font-semibold">Name</th>
+                  <th className="py-2 px-2.5 font-semibold">{isLeads ? 'Firm / Company' : 'Department / Role'}</th>
+                  <th className="py-2 px-2.5 font-semibold">Mobile</th>
+                  <th className="py-2 px-2.5 font-semibold">{isLeads ? 'Location' : 'Branch & Groups'}</th>
+                  <th className="py-2 px-2.5 font-semibold">{isLeads ? 'Requirement & Stage' : 'Scope & Status'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => {
+                  const checked = selectedIds.has(item.id);
+                  return (
+                    <tr
+                      key={item.id}
+                      onClick={() => !item.alreadyInCampaign && toggleOne(item.id)}
+                      style={{ borderBottom: '1px solid var(--spc-view-border)' }}
+                      className={item.alreadyInCampaign ? 'opacity-55' : 'cursor-pointer hover:bg-canvas/70'}
+                    >
+                      <td className="py-2 px-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={item.alreadyInCampaign}
+                          onChange={() => {}}
+                        />
+                      </td>
+                      <td className="py-2 px-2.5 font-semibold">
+                        <div>{item.name || '—'}</div>
+                        {item.lead_ref_id && <div className="text-[10px] text-muted font-normal">Ref: {item.lead_ref_id}</div>}
+                      </td>
+                      <td className="py-2 px-2.5">{item.company_name || '—'}</td>
+                      <td className="py-2 px-2.5 tabular-nums font-medium">{item.mobile}</td>
+                      <td className="py-2 px-2.5 text-muted">
+                        {isLeads ? (
+                          <span>{[item.district, item.state].filter(Boolean).join(', ') || '—'}</span>
+                        ) : (
+                          <div>
+                            <div>{item.branch_code || 'All Branches'}</div>
+                            {item.groups?.length > 0 && <div className="text-[10px] text-indigo-600">{item.groups.join(', ')}</div>}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2 px-2.5">
+                        {item.alreadyInCampaign ? (
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">Already in Campaign</span>
+                        ) : isLeads ? (
+                          <div className="flex flex-wrap gap-1 items-center">
+                            {item.stage && <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">{item.stage}</span>}
+                            {item.our_company && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-semibold">{item.our_company}</span>}
+                            {item.product_interest && <span className="text-[11px] text-muted">{item.product_interest}</span>}
+                          </div>
+                        ) : (
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${item.scope === 'private' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
+                            {item.scope}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3.5 border-t flex items-center justify-between gap-3">
+          <div style={{ color: 'var(--spc-view-muted)' }} className="text-xs">
+            Selected: <strong>{selectedContacts.length}</strong> contact(s) will be added cleanly with full metadata (duplicates automatically skipped).
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
+              className="px-4 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={importing || selectedContacts.length === 0}
+              onClick={handleConfirmImport}
+              style={{ background: 'var(--spc-view-action)' }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-xs font-semibold border-none cursor-pointer disabled:opacity-50"
+            >
+              {importing ? <Loader2 size={14} className="animate-spin" /> : null}
+              <span>{importing ? 'Importing...' : `Import Selected (${selectedContacts.length})`}</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -624,9 +1008,12 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
 function CampaignDetail({ id, onBack }) {
   const [data, setData] = useState(null);
   const [dialing, setDialing] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [importModalSource, setImportModalSource] = useState(null);
+  const [contactSearch, setContactSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useCrmPageSize();
   const defaults = AI_CONTACT_WIDTHS;
-  const [widths, setWidths] = useTableWidths('ai-contacts-column-widths', defaults);
+  const [widths, setWidths] = useTableWidths('ai-contacts-v2-widths', defaults);
   const setWidth = (index, width) => setWidths((current) => current.map((item, i) => (i === index ? width : item)));
 
   const fetchDetail = useCallback(async () => {
@@ -654,33 +1041,14 @@ function CampaignDetail({ id, onBack }) {
         });
         const d = await r.json();
         if (d.success) {
-          alert(`Uploaded ${d.count} valid contacts!`);
+          const skipNote = d.skippedDuplicates > 0 ? ` (${d.skippedDuplicates} duplicates skipped)` : '';
+          alert(`Uploaded ${d.count} valid contacts${skipNote}!`);
           fetchDetail();
         } else {
           alert(d.error);
         }
       },
     });
-  };
-
-  const handleImportSource = async (source) => {
-    setImporting(true);
-    try {
-      const r = await fetch('/api/ai/campaign/upload-contacts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: id, source, contactScope: 'shared', limit: 100 }),
-      });
-      const d = await r.json();
-      if (d.success) {
-        alert(`Imported ${d.count} contacts from ${source === 'contact_list' ? 'Call Contact List' : 'CRM Leads'}!`);
-        await fetchDetail();
-      } else {
-        alert(d.error || 'Import failed');
-      }
-    } finally {
-      setImporting(false);
-    }
   };
 
   const handleStart = async () => {
@@ -728,9 +1096,27 @@ function CampaignDetail({ id, onBack }) {
   if (!data.campaign) return <div className="p-8 text-muted">Campaign not found.</div>;
 
   const { campaign, contacts = [] } = data;
+  const filteredContacts = contacts.filter((c) => {
+    if (!contactSearch.trim()) return true;
+    const term = contactSearch.toLowerCase();
+    return `${c.name || ''} ${c.company_name || ''} ${c.mobile || ''} ${c.state || ''} ${c.district || ''} ${c.product_interest || ''} ${c.custom_1 || ''} ${c.source_type || ''}`
+      .toLowerCase()
+      .includes(term);
+  });
+  const totalContactPages = Math.max(1, Math.ceil(filteredContacts.length / Math.max(1, pageSize)));
+  const safeContactPage = Math.min(currentPage, totalContactPages);
+  const paginatedContacts = filteredContacts.slice((safeContactPage - 1) * pageSize, safeContactPage * pageSize);
 
   return (
     <div className="flex flex-col gap-5">
+      {importModalSource && (
+        <CampaignImportModal
+          campaignId={id}
+          source={importModalSource}
+          onClose={() => setImportModalSource(null)}
+          onImported={fetchDetail}
+        />
+      )}
       <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="min-w-0">
           <button type="button" onClick={onBack} style={{ color: 'var(--spc-view-muted)' }} className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer mb-2 text-sm hover:opacity-80">
@@ -755,8 +1141,7 @@ function CampaignDetail({ id, onBack }) {
 
           <button
             type="button"
-            disabled={importing}
-            onClick={() => handleImportSource('contact_list')}
+            onClick={() => setImportModalSource('contact_list')}
             style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 border rounded-lg cursor-pointer font-semibold text-xs sm:text-sm hover:opacity-90"
           >
@@ -765,8 +1150,7 @@ function CampaignDetail({ id, onBack }) {
 
           <button
             type="button"
-            disabled={importing}
-            onClick={() => handleImportSource('leads')}
+            onClick={() => setImportModalSource('leads')}
             style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 border rounded-lg cursor-pointer font-semibold text-xs sm:text-sm hover:opacity-90"
           >
@@ -793,26 +1177,67 @@ function CampaignDetail({ id, onBack }) {
       )}
 
       <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
-        <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 mb-4 text-base font-bold tabular-nums">Contacts ({contacts.length})</h3>
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+          <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-base font-bold tabular-nums">
+            Contacts ({filteredContacts.length}{contactSearch ? ` of ${contacts.length}` : ''})
+          </h3>
+          <input
+            value={contactSearch}
+            onChange={(e) => { setContactSearch(e.target.value); setCurrentPage(1); }}
+            placeholder="Search name, company, mobile, city..."
+            style={{ borderColor: 'var(--spc-view-border)' }}
+            className="px-3 py-1.5 rounded-lg border bg-canvas text-xs min-w-[220px]"
+          />
+        </div>
         <div className="overflow-x-auto">
-          <MobileTableView id="AiCallCenter/AiCallCenterModule-2"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+          <MobileTableView id="AiCallCenter/AiCallCenterModule-2"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
             <thead style={{ backgroundColor: 'var(--th-bg)' }}>
               <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}>
-                {['Name', 'Mobile', 'Status', 'AI Result'].map((label, index) => <ResizableHeader key={label} label={label} index={index} width={widths[index]} defaultWidth={defaults[index]} onWidth={setWidth} />)}
+                {['Name', 'Company / Firm', 'Mobile', 'Location / Branch', 'Requirement / Stage', 'Source', 'Status', 'AI Result'].map((label, index) => <ResizableHeader key={label} label={label} index={index} width={widths[index]} defaultWidth={defaults[index]} onWidth={setWidth} />)}
               </tr>
             </thead>
             <tbody>
-              {contacts.map((c) => (
-                <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }}>
-                  <td style={{ padding: '0.75rem 1rem' }}>{c.name || '—'}</td>
-                  <td style={{ padding: '0.75rem 1rem' }}>{c.mobile}</td>
-                  <td style={{ padding: '0.75rem 1rem' }}>{c.call_status}</td>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 600, color: c.ai_result === 'Interested' ? 'var(--spc-view-success)' : 'inherit' }}>{c.ai_result || '—'}</td>
-                </tr>
-              ))}
+              {paginatedContacts.map((c) => {
+                const locationText = [c.district, c.state].filter(Boolean).join(', ') || c.custom_1 || '—';
+                const interestParts = [c.product_interest, c.custom_1 && c.state ? c.custom_1 : '', c.custom_2].filter(Boolean);
+                return (
+                  <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }}>
+                    <td style={{ padding: '0.7rem 0.9rem' }} className="font-medium truncate">{c.name || c.company_name || '—'}</td>
+                    <td style={{ padding: '0.7rem 0.9rem' }} className="text-muted truncate">{c.company_name || '—'}</td>
+                    <td style={{ padding: '0.7rem 0.9rem' }} className="tabular-nums">{c.mobile}</td>
+                    <td style={{ padding: '0.7rem 0.9rem' }} className="text-muted truncate">{locationText}</td>
+                    <td style={{ padding: '0.7rem 0.9rem' }} className="text-muted truncate" title={interestParts.join(' • ')}>
+                      {interestParts.length > 0 ? interestParts.join(' • ') : '—'}
+                    </td>
+                    <td style={{ padding: '0.7rem 0.9rem' }}>
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                        {c.source_type === 'leads' ? 'CRM Leads' : c.source_type === 'contact_list' ? 'Contact List' : (c.source_type || 'CSV')}
+                      </span>
+                    </td>
+                    <td style={{ padding: '0.7rem 0.9rem' }}>{c.call_status}</td>
+                    <td style={{ padding: '0.7rem 0.9rem', fontWeight: 600, color: c.ai_result === 'Interested' ? 'var(--spc-view-success)' : 'inherit' }}>{c.ai_result || '—'}</td>
+                  </tr>
+                );
+              })}
+              {filteredContacts.length === 0 && (
+                <tr><td colSpan={8} style={{ padding: '2rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>No contacts found. Use Import CRM Leads, Import Contact List, or Upload CSV above.</td></tr>
+              )}
             </tbody>
           </table></MobileTableView>
         </div>
+        {filteredContacts.length > 0 && (
+          <StandardTablePagination
+            currentPage={safeContactPage}
+            totalRecords={filteredContacts.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              setCurrentPage(1);
+            }}
+            style={{ marginTop: '12px', border: '1px solid var(--spc-view-border)', borderRadius: '10px' }}
+          />
+        )}
       </div>
     </div>
   );

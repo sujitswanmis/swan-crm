@@ -127,6 +127,7 @@ export async function POST(req) {
     return NextResponse.json({
       success: true,
       mode: 'live_call',
+      voiceMode: agent?.voice_mode || 'xml_turn',
       callLogId,
       requestUuid,
       from: tel.fromNumber,

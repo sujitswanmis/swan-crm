@@ -1,16 +1,38 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { upgradeWebSocket } from '@vercel/functions';
+import WebSocket from 'ws';
 import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
+import { retrieveAuthorizedKnowledge, prewarmVoiceKnowledgeCache } from '@/lib/aiKnowledgeEngine';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
 import {
   verifyVoiceSessionToken,
   processVoiceTurn,
   synthesizeVoiceAudio,
+  finalizeVoiceCallOutcome,
+  buildVoiceSystemPrompt,
   resolveKoyalVoiceId,
   resolveKoyalLanguage,
 } from '@/lib/aiVoicePipeline';
+
+const OPENAI_REALTIME_VOICES = new Set([
+  'alloy',
+  'ash',
+  'ballad',
+  'coral',
+  'echo',
+  'sage',
+  'shimmer',
+  'verse',
+  'marin',
+  'cedar',
+]);
+
+function resolveRealtimeVoiceName(rawVoice = '') {
+  const clean = String(rawVoice || '').trim().toLowerCase();
+  return OPENAI_REALTIME_VOICES.has(clean) ? clean : 'marin';
+}
 
 export const runtime = 'nodejs';
 export const preferredRegion = ['bom1'];
@@ -24,29 +46,6 @@ function getAdmin() {
   );
 }
 
-function wrapMulawAsWav(mulawBuffer, sampleRate = 8000) {
-  const dataLen = mulawBuffer.length;
-  const header = Buffer.alloc(58);
-  header.write('RIFF', 0);
-  header.writeUInt32LE(50 + dataLen, 4);
-  header.write('WAVE', 8);
-  header.write('fmt ', 12);
-  header.writeUInt32LE(18, 16); // fmt chunk size (with cbSize=0)
-  header.writeUInt16LE(7, 20);  // audio format 7 = ITU G.711 mu-law
-  header.writeUInt16LE(1, 22);  // mono
-  header.writeUInt32LE(sampleRate, 24);
-  header.writeUInt32LE(sampleRate, 28); // byte rate = sampleRate * 1 * 1
-  header.writeUInt16LE(1, 32);  // block align
-  header.writeUInt16LE(8, 34);  // bits per sample
-  header.writeUInt16LE(0, 36);  // cbSize
-  header.write('fact', 38);
-  header.writeUInt32LE(4, 42);
-  header.writeUInt32LE(dataLen, 46);
-  header.write('data', 50);
-  header.writeUInt32LE(dataLen, 54);
-  return Buffer.concat([header, mulawBuffer]);
-}
-
 function mulawByteToLinear(uVal) {
   const mu = ~uVal & 0xff;
   const sign = mu & 0x80;
@@ -55,6 +54,35 @@ function mulawByteToLinear(uVal) {
   let sample = ((mantissa << 3) + 0x84) << exponent;
   sample -= 0x84;
   return sign ? -sample : sample;
+}
+
+/**
+ * Decodes 8kHz G.711 mu-law frames to standard 16-bit Linear PCM WAV (audioFormat = 1)
+ * for universal compatibility with OpenAI Whisper & Sarvam STT.
+ */
+function wrapMulawAsWav(mulawBuffer, sampleRate = 8000) {
+  const sampleCount = mulawBuffer.length;
+  const pcmDataLen = sampleCount * 2;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcmDataLen, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);        // PCM fmt chunk size
+  header.writeUInt16LE(1, 20);         // AudioFormat 1 = Linear PCM
+  header.writeUInt16LE(1, 22);         // Mono
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28); // ByteRate = sampleRate * 1 * 2
+  header.writeUInt16LE(2, 32);         // BlockAlign
+  header.writeUInt16LE(16, 34);        // BitsPerSample
+  header.write('data', 36);
+  header.writeUInt32LE(pcmDataLen, 40);
+
+  const pcm = Buffer.allocUnsafe(pcmDataLen);
+  for (let i = 0; i < sampleCount; i++) {
+    pcm.writeInt16LE(mulawByteToLinear(mulawBuffer[i]), i * 2);
+  }
+  return Buffer.concat([header, pcm]);
 }
 
 function mulawFrameEnergy(buf) {
@@ -178,12 +206,16 @@ export async function GET(req) {
     }
 
     const voiceCfg = aiConfig?.voice_config || {};
-    const sttProvider = agent.stt_provider || voiceCfg.stt_provider || 'deepgram';
+    const sttProvider = String(agent.stt_provider || voiceCfg.stt_provider || 'openai_realtime').toLowerCase();
     const sttKey = voiceCfg.stt_api_key || process.env.DEEPGRAM_API_KEY || process.env.SARVAM_API_KEY || '';
     const openAiKey = aiConfig?.openai?.api_key || process.env.OPENAI_API_KEY || '';
+    const explicitNonOpenAiStt = Boolean((sttProvider === 'deepgram' || sttProvider === 'sarvam') && sttKey);
+    const useOpenAiRealtime = Boolean(openAiKey) && !explicitNonOpenAiStt;
 
-    const history = session.greeting ? [{ role: 'assistant', content: session.greeting }] : [];
-    const transcriptLines = session.greeting ? [`AI: ${session.greeting}`] : [];
+    const initialGreeting = String(session.greeting || agent.greeting_message || '').trim();
+    const history = initialGreeting ? [{ role: 'assistant', content: initialGreeting }] : [];
+    const transcriptLines = initialGreeting ? [`AI: ${initialGreeting}`] : [];
+    const pendingCallerFrames = [];
     let streamId = '';
     let turnIndex = 0;
     let ringPreBuffer = [];
@@ -194,6 +226,11 @@ export async function GET(req) {
     let silenceTimer = null;
     let processing = false;
     let closed = false;
+    let oaiWs = null;
+    let oaiReady = false;
+    let realtimeCostUsd = 0;
+    let transcriptDirty = false;
+    let callResultOverride = '';
 
     const durationGuard = setInterval(async () => {
       if (closed) return;
@@ -213,6 +250,314 @@ export async function GET(req) {
         ws.close(1000, 'Approaching maxDuration');
       }
     }, 15_000);
+
+    async function persistTranscriptProgress() {
+      if (!session.callLogId || !transcriptDirty) return;
+      transcriptDirty = false;
+      await supabase
+        .from('ai_call_logs')
+        .update({
+          transcript: transcriptLines.join('\n'),
+          ...(realtimeCostUsd > 0 ? { estimated_cost_usd: Number(realtimeCostUsd.toFixed(6)) } : {}),
+          ...(callResultOverride ? { call_result: callResultOverride } : {}),
+        })
+        .eq('id', session.callLogId)
+        .catch(() => {});
+    }
+
+    if (useOpenAiRealtime) {
+      let agentApprovedDocIds = [];
+      if (agent?.id && String(agent?.knowledge_mode || '').toLowerCase() === 'agent_specific') {
+        try {
+          const { data: links } = await supabase
+            .from('ai_agent_knowledge_links')
+            .select('document_id')
+            .eq('agent_id', agent.id);
+          agentApprovedDocIds = (links || []).map((l) => l.document_id);
+        } catch (_) {}
+      }
+      await prewarmVoiceKnowledgeCache({
+        supabase,
+        tenant,
+        channel: session.channel || 'ai_incoming_calls',
+        agentConfig: agent,
+      }).catch(() => {});
+      const rtModel = String(voiceCfg.realtime_model || 'gpt-realtime-mini').trim() || 'gpt-realtime-mini';
+      const rtVoice = resolveRealtimeVoiceName(voiceCfg.realtime_voice || agent.voice_id || 'marin');
+      const rtLang = String(agent.language || 'Hindi').toLowerCase().startsWith('en') ? 'en' : 'hi';
+      const basePrompt = buildVoiceSystemPrompt({
+        agent,
+        campaignScript: '',
+        channel: session.channel || 'ai_incoming_calls',
+        language: agent.language || 'Hindi',
+        customer: session.customer || {},
+        knowledgeContext: '',
+      });
+      const realtimeInstructions = [
+        basePrompt,
+        initialGreeting
+          ? `IMPORTANT CALL OPENING: The telephony platform ALREADY spoke this opening greeting to the caller: "${initialGreeting}". Do NOT repeat the greeting. Wait for caller speech and respond directly.`
+          : '',
+        'TELEPHONY RULES: Keep every reply warm, conversational, concise (1-2 short sentences, max 30 words), and natural for an Indian phone caller. Whenever the caller asks about products, models, pricing, dealership eligibility, policy, locations, or specs, ALWAYS call search_knowledge_base first so facts come directly from company records.',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      oaiWs = new WebSocket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(rtModel)}`, {
+        headers: { Authorization: `Bearer ${openAiKey}` },
+      });
+
+      oaiWs.on('open', () => {
+        if (closed) return;
+        oaiWs.send(
+          JSON.stringify({
+            type: 'session.update',
+            session: {
+              type: 'realtime',
+              model: rtModel,
+              output_modalities: ['audio'],
+              instructions: realtimeInstructions,
+              audio: {
+                input: {
+                  format: { type: 'audio/pcmu' },
+                  transcription: {
+                    model: 'gpt-4o-mini-transcribe',
+                    language: rtLang,
+                  },
+                  turn_detection: {
+                    type: 'server_vad',
+                    threshold: 0.55,
+                    prefix_padding_ms: 250,
+                    silence_duration_ms: 420,
+                    create_response: true,
+                    interrupt_response: true,
+                  },
+                },
+                output: {
+                  format: { type: 'audio/pcmu' },
+                  voice: rtVoice,
+                },
+              },
+              tools: [
+                {
+                  type: 'function',
+                  name: 'search_knowledge_base',
+                  description:
+                    'Search Swan Agro / SuPuja CRM authorized Knowledge Base for product models, dealerships, pricing, specifications, policies, or company information.',
+                  parameters: {
+                    type: 'object',
+                    properties: {
+                      query: { type: 'string', description: 'Caller question search query' },
+                    },
+                    required: ['query'],
+                  },
+                },
+                {
+                  type: 'function',
+                  name: 'complete_or_transfer_call',
+                  description:
+                    'Transfer the call to a human agent when caller requests a human, or close the call once conversation naturally concludes.',
+                  parameters: {
+                    type: 'object',
+                    properties: {
+                      action: { type: 'string', enum: ['transfer', 'hangup'] },
+                      outcome: { type: 'string', enum: ['Interested', 'Callback', 'Not Interested', 'Escalated', 'Completed'] },
+                      summary: { type: 'string' },
+                    },
+                    required: ['action', 'outcome'],
+                  },
+                },
+              ],
+              tool_choice: 'auto',
+            },
+          })
+        );
+
+        if (initialGreeting) {
+          oaiWs.send(
+            JSON.stringify({
+              type: 'conversation.item.create',
+              item: {
+                type: 'message',
+                role: 'assistant',
+                content: [{ type: 'text', text: initialGreeting }],
+              },
+            })
+          );
+        }
+      });
+
+      oaiWs.on('message', async (rawEvt) => {
+        if (closed) return;
+        let evt = null;
+        try {
+          evt = JSON.parse(rawEvt.toString());
+        } catch {
+          return;
+        }
+        if (!evt?.type) return;
+
+        if (evt.type === 'session.updated') {
+          oaiReady = true;
+          while (pendingCallerFrames.length > 0 && oaiWs.readyState === WebSocket.OPEN) {
+            const b64 = pendingCallerFrames.shift();
+            oaiWs.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: b64 }));
+          }
+          return;
+        }
+
+        if (evt.type === 'input_audio_buffer.speech_started') {
+          if (streamId) {
+            try {
+              ws.send(JSON.stringify({ event: 'clearAudio', streamId }));
+            } catch (_) {}
+          }
+          return;
+        }
+
+        if ((evt.type === 'response.output_audio.delta' || evt.type === 'response.audio.delta') && evt.delta) {
+          if (streamId) {
+            try {
+              ws.send(
+                JSON.stringify({
+                  event: 'playAudio',
+                  media: {
+                    contentType: 'audio/x-mulaw',
+                    sampleRate: 8000,
+                    payload: evt.delta,
+                  },
+                })
+              );
+            } catch (_) {}
+          }
+          return;
+        }
+
+        if (evt.type === 'conversation.item.input_audio_transcription.completed' && evt.transcript) {
+          const spoken = String(evt.transcript).trim();
+          if (spoken) {
+            transcriptLines.push(`Caller: ${spoken}`);
+            transcriptDirty = true;
+            persistTranscriptProgress();
+          }
+          return;
+        }
+
+        if ((evt.type === 'response.output_audio_transcript.done' || evt.type === 'response.audio_transcript.done') && evt.transcript) {
+          const aiText = String(evt.transcript).trim();
+          if (aiText) {
+            transcriptLines.push(`AI: ${aiText}`);
+            transcriptDirty = true;
+            persistTranscriptProgress();
+          }
+          return;
+        }
+
+        if (evt.type === 'response.function_call_arguments.done') {
+          const callId = evt.call_id;
+          const fnName = evt.name;
+          let args = {};
+          try {
+            args = JSON.parse(evt.arguments || '{}');
+          } catch {}
+
+          let outputPayload = { ok: true };
+          if (fnName === 'search_knowledge_base') {
+            const qText = String(args.query || '').trim();
+            const rag = await retrieveAuthorizedKnowledge({
+              supabase,
+              query: qText,
+              tenant,
+              channel: session.channel || 'ai_incoming_calls',
+              openAiEmbeddingKey: openAiKey,
+              agentConfig: agent,
+              agentApprovedDocIds,
+              maxChunks: 4,
+              forVoice: true,
+              excludeScriptDocs: true,
+            }).catch(() => ({ contextPrompt: '', citations: [], totalMatched: 0, latencyMs: 0 }));
+            if (session.callLogId) {
+              supabase
+                .from('ai_call_knowledge_audits')
+                .insert({
+                  call_log_id: session.callLogId,
+                  turn_index: ++turnIndex,
+                  user_utterance: qText,
+                  detected_intent: 'kb_tool_lookup',
+                  rag_triggered: Boolean(rag?.contextPrompt),
+                  citations: rag?.citations || [],
+                  latency_ms: rag?.latencyMs || 0,
+                })
+                .catch(() => {});
+            }
+            outputPayload = {
+              found: Boolean(rag?.contextPrompt),
+              knowledge: String(rag?.contextPrompt || 'No matching internal record found. Answer politely without inventing facts.').slice(0, 1800),
+              sources: (rag?.citations || []).map((d) => d.title || d.documentId).filter(Boolean).slice(0, 4),
+            };
+          } else if (fnName === 'complete_or_transfer_call') {
+            callResultOverride = String(args.outcome || 'Completed');
+            transcriptDirty = true;
+            await persistTranscriptProgress();
+            outputPayload = { status: 'scheduled', action: args.action };
+
+            if (args.action === 'transfer' && agent.escalation_number && tel.authId && tel.authToken && session.callUuid) {
+              setTimeout(async () => {
+                try {
+                  const b64 = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
+                  await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/Call/${session.callUuid}/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Basic ${b64}` },
+                    body: JSON.stringify({
+                      legs: 'aleg',
+                      aleg_url: `${url.origin}/api/ai/voice/turn?token=${encodeURIComponent(token)}&forceTransfer=1`,
+                    }),
+                  });
+                } catch (_) {}
+                ws.close(1000, 'Transferred to human');
+              }, 1200);
+            } else if (args.action === 'hangup') {
+              setTimeout(() => ws.close(1000, 'Call completed'), 1800);
+            }
+          }
+
+          if (callId && oaiWs?.readyState === WebSocket.OPEN) {
+            oaiWs.send(
+              JSON.stringify({
+                type: 'conversation.item.create',
+                item: {
+                  type: 'function_call_output',
+                  call_id: callId,
+                  output: JSON.stringify(outputPayload),
+                },
+              })
+            );
+            oaiWs.send(JSON.stringify({ type: 'response.create' }));
+          }
+          return;
+        }
+
+        if (evt.type === 'response.done') {
+          const u = evt.response?.usage || {};
+          const inTok = Number(u.input_tokens) || 0;
+          const outTok = Number(u.output_tokens) || 0;
+          if (inTok > 0 || outTok > 0) {
+            realtimeCostUsd += inTok * 0.00001 + outTok * 0.00002;
+            transcriptDirty = true;
+            persistTranscriptProgress();
+          }
+          return;
+        }
+
+        if (evt.type === 'error') {
+          console.error('OpenAI Realtime API error:', JSON.stringify(evt.error || evt).slice(0, 300));
+        }
+      });
+
+      oaiWs.on('error', (err) => {
+        console.error('OpenAI Realtime WebSocket error:', err?.message || err);
+      });
+    }
 
     async function flushUtterance() {
       if (processing || closed || audioChunks.length === 0) return;
@@ -306,6 +651,16 @@ export async function GET(req) {
         if (msg.event === 'start') {
           streamId = msg.start?.streamId || '';
         } else if (msg.event === 'media' && msg.media?.payload) {
+          if (useOpenAiRealtime) {
+            if (oaiReady && oaiWs?.readyState === WebSocket.OPEN) {
+              oaiWs.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: msg.media.payload }));
+            } else {
+              pendingCallerFrames.push(msg.media.payload);
+              if (pendingCallerFrames.length > 100) pendingCallerFrames.shift();
+            }
+            return;
+          }
+
           const frame = Buffer.from(msg.media.payload, 'base64');
           const energy = mulawFrameEnergy(frame);
           if (energy > 260) {
@@ -344,7 +699,11 @@ export async function GET(req) {
           }
         } else if (msg.event === 'stop') {
           speechActive = false;
-          flushUtterance();
+          if (!useOpenAiRealtime) {
+            flushUtterance();
+          } else if (oaiWs && oaiWs.readyState === WebSocket.OPEN) {
+            oaiWs.close(1000, 'Plivo stream stopped');
+          }
         }
       } catch (_) {}
     });
@@ -353,6 +712,11 @@ export async function GET(req) {
       closed = true;
       clearInterval(durationGuard);
       if (silenceTimer) clearTimeout(silenceTimer);
+      try {
+        if (oaiWs && (oaiWs.readyState === WebSocket.OPEN || oaiWs.readyState === WebSocket.CONNECTING)) {
+          oaiWs.close(1000, 'Caller disconnected');
+        }
+      } catch (_) {}
       if (session.callLogId) {
         const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
         await supabase
@@ -360,10 +724,17 @@ export async function GET(req) {
           .update({
             call_status: 'completed',
             duration_seconds: durationSec,
-            transcript: transcriptLines.join('\n') || undefined,
+            ...(transcriptLines.length ? { transcript: transcriptLines.join('\n') } : {}),
+            ...(realtimeCostUsd > 0 ? { estimated_cost_usd: Number(realtimeCostUsd.toFixed(6)) } : {}),
+            ...(callResultOverride ? { call_result: callResultOverride } : {}),
           })
-          .eq('id', session.callLogId)
-          .neq('call_status', 'completed');
+          .eq('id', session.callLogId);
+        await finalizeVoiceCallOutcome({
+          supabase,
+          callLogId: session.callLogId,
+          durationSeconds: durationSec,
+          customerFallback: session.customer || {},
+        });
       }
     });
   });

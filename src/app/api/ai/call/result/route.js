@@ -1,16 +1,26 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { aiWebhookAuthorized, parseAiWebhook, normalizeAiCallbackData, normalizeAiOutcome, normalizeIstDeadline, syncAiCallOutcomeToCrmLead } from '@/lib/aiCallCenter';
+import { verifyVoiceSessionToken } from '@/lib/aiVoiceHelpers';
 
 export async function POST(req) {
-  if (!aiWebhookAuthorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const tokenParam = new URL(req.url).searchParams.get('token') || '';
+  const signedVoiceSession = tokenParam ? verifyVoiceSessionToken(tokenParam) : null;
+  if (!aiWebhookAuthorized(req) && !signedVoiceSession) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const adminClient = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    const data = normalizeAiCallbackData(await parseAiWebhook(req));
+    const parsed = normalizeAiCallbackData(await parseAiWebhook(req));
+    const data = {
+      ...parsed,
+      call_log_id: parsed.call_log_id || signedVoiceSession?.callLogId || null,
+      call_uuid: parsed.call_uuid || signedVoiceSession?.callUuid || null,
+    };
     if (!data.call_log_id && !data.contact_id && !data.call_uuid) {
       return NextResponse.json({ error: 'Missing call identity' }, { status: 400 });
     }

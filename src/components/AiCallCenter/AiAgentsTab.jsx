@@ -118,9 +118,14 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
   };
 
   const openEdit = (agent) => {
+    const normalizedVoiceId =
+      agent.voice_id === 'koyal-default' || agent.voice_id === 'koyal-hindi-female'
+        ? '6uWzc4xFj31t4jNJUaED'
+        : (agent.voice_id || DEFAULT_AGENT_FORM.voice_id);
     setForm({
       ...DEFAULT_AGENT_FORM,
       ...agent,
+      voice_id: normalizedVoiceId,
       selected_categories: Array.isArray(agent.selected_categories) ? agent.selected_categories : [],
       selected_document_ids: Array.isArray(agent.selected_document_ids) ? agent.selected_document_ids : [],
       selected_product_ids: Array.isArray(agent.selected_product_ids) ? agent.selected_product_ids : [],
@@ -547,6 +552,11 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
               style={{ borderColor: 'var(--spc-view-border)' }}
               className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
             />
+            {(/मीरा|meera/i.test(form.greeting_message || '') && /\bAditi\b/i.test(form.system_prompt || '')) && (
+              <div className="mt-1 text-[11px] text-amber-700">
+                Note: Your Greeting uses &quot;Meera&quot; while System Instructions mention &quot;Aditi&quot; — keep the persona name consistent (the voice prompt automatically prefers your Greeting name).
+              </div>
+            )}
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1.5">Agent System Instructions &amp; Persona</label>

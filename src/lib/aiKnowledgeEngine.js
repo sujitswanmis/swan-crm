@@ -40,8 +40,10 @@ export const SWAN_DOC_IDENTIFIERS = [
 ];
 
 const CACHE_TTL_MS = 60_000;
+const DOCS_CACHE_TTL_MS = 120_000;
 const MAX_CACHE_ENTRIES = 200;
 const retrievalCache = new Map();
+const authorizedDocsCache = new Map();
 
 function norm(value) {
   return String(value ?? '').trim().toLowerCase();
@@ -54,11 +56,15 @@ export function computeContentHash(content = '') {
 export function invalidateKnowledgeCache(tenantId = null) {
   if (!tenantId) {
     retrievalCache.clear();
+    authorizedDocsCache.clear();
     return;
   }
   const needle = norm(tenantId);
   for (const key of retrievalCache.keys()) {
     if (key.includes(needle)) retrievalCache.delete(key);
+  }
+  for (const key of authorizedDocsCache.keys()) {
+    if (key.includes(needle)) authorizedDocsCache.delete(key);
   }
 }
 
@@ -355,7 +361,42 @@ export function buildKnowledgeContextPrompt(matchedDocs = [], { maxCharsPerChunk
   };
 }
 
+const VOICE_NOISE_WORDS = new Set([
+  'haan', 'han', 'hanji', 'ji', 'yes', 'no', 'nahi', 'nai', 'ok', 'okay', 'sir', 'madam',
+  'main', 'mein', 'mujhe', 'mera', 'meri', 'aap', 'aapka', 'hum', 'ham', 'kya', 'hai', 'hain',
+  'ho', 'hun', 'hoon', 'tha', 'the', 'ka', 'ki', 'ke', 'ko', 'se', 'me', 'par', 'pe', 'aur',
+  'chahie', 'chahiye', 'chahata', 'chahte', 'bolo', 'boliye', 'batao', 'bataiye', 'bata',
+  'sun', 'raha', 'rahi', 'please', 'tell', 'about', 'want', 'need', 'the', 'for', 'and',
+  'with', 'this', 'that', 'from', 'line', 'time', 'samay', 'sahi', 'baat', 'karna', 'karne',
+  'करना', 'चाहिए', 'मुझे', 'मेरा', 'मैं', 'हूँ', 'है', 'हैं', 'क्या', 'जी', 'हाँ', 'हां', 'सर', 'बोलिए', 'बताइए', 'बताओ',
+]);
+
+function extractVoiceSearchTerms(cleanQuery = '') {
+  return cleanQuery
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !VOICE_NOISE_WORDS.has(w));
+}
+
 export async function fetchAuthorizedDocumentsMeta(supabase, authOpts = {}) {
+  const { useCache = false, tenant, branch = 'all', channel = 'ai_assistant_chat', agentConfig = null, agentApprovedDocIds = [] } = authOpts || {};
+  const docsCacheKey = JSON.stringify({
+    t: norm(tenant?.dbTenantId || tenant?.tenantCode || ''),
+    b: norm(branch),
+    c: norm(channel),
+    a: agentConfig?.id || '',
+    m: norm(agentConfig?.knowledge_mode || ''),
+    l: Array.isArray(agentApprovedDocIds) ? agentApprovedDocIds.slice().sort().join(',') : '',
+  });
+
+  if (useCache) {
+    const cachedDocs = authorizedDocsCache.get(docsCacheKey);
+    if (cachedDocs && cachedDocs.expiresAt > Date.now()) {
+      return cachedDocs.docs;
+    }
+  }
+
   let rows = [];
   const selectFull = 'id,title,content,created_at,updated_at,tenant_id,branch_code,visibility,doc_type,category,product_ids,allowed_channels,external_voice_approved,external_voice_approved_by,external_voice_approved_at,is_active,indexing_status';
   let res = await supabase.from('company_documents').select(selectFull).order('created_at', { ascending: false }).limit(500);
@@ -367,7 +408,48 @@ export async function fetchAuthorizedDocumentsMeta(supabase, authOpts = {}) {
   rows = res.data || [];
 
   const parsed = rows.map(parseKnowledgeDocumentRow);
-  return parsed.filter((doc) => isDocumentAuthorizedForRequest(doc, authOpts));
+  const authorized = parsed.filter((doc) => isDocumentAuthorizedForRequest(doc, authOpts));
+
+  if (authorizedDocsCache.size >= 40) {
+    const firstKey = authorizedDocsCache.keys().next().value;
+    if (firstKey !== undefined) authorizedDocsCache.delete(firstKey);
+  }
+  authorizedDocsCache.set(docsCacheKey, { docs: authorized, expiresAt: Date.now() + DOCS_CACHE_TTL_MS });
+
+  return authorized;
+}
+
+export async function prewarmVoiceKnowledgeCache({
+  supabase,
+  tenant,
+  branch = 'all',
+  channel = 'ai_outgoing_calls',
+  agentConfig = null,
+} = {}) {
+  if (!supabase || !tenant) return [];
+  if (agentConfig && norm(agentConfig.knowledge_mode) === 'none') return [];
+  let agentApprovedDocIds = [];
+  if (agentConfig?.id && norm(agentConfig.knowledge_mode) === 'agent_specific') {
+    try {
+      const { data: links } = await supabase
+        .from('ai_agent_knowledge_links')
+        .select('document_id')
+        .eq('agent_id', agentConfig.id);
+      agentApprovedDocIds = (links || []).map((l) => l.document_id);
+    } catch (_) {}
+  }
+  return fetchAuthorizedDocumentsMeta(supabase, {
+    tenant,
+    branch,
+    channel,
+    agentConfig,
+    agentApprovedDocIds,
+    useCache: true,
+  }).catch(() => []);
+}
+
+export function isScriptTemplateDoc(doc = {}) {
+  return /(?:call\s*script|telecalling\s*script)/i.test(String(doc?.title || ''));
 }
 
 export async function retrieveAuthorizedKnowledge({
@@ -382,6 +464,7 @@ export async function retrieveAuthorizedKnowledge({
   maxChunks = 3,
   maxCharsPerChunk = 900,
   forVoice = false,
+  excludeScriptDocs = false,
   bypassCache = false,
 }) {
   const startedAt = Date.now();
@@ -399,6 +482,7 @@ export async function retrieveAuthorizedKnowledge({
     c: norm(channel),
     a: agentConfig?.id || '',
     m: agentConfig?.knowledge_mode || '',
+    s: excludeScriptDocs ? 1 : 0,
     q: norm(cleanQuery).slice(0, 180),
   });
 
@@ -411,9 +495,28 @@ export async function retrieveAuthorizedKnowledge({
 
   const authOpts = { tenant, branch, channel, agentConfig, agentApprovedDocIds };
   let matchedDocs = [];
+  const voiceTerms = forVoice ? extractVoiceSearchTerms(cleanQuery) : [];
+
+  // 0. Live-voice fast path: check cached authorized KB docs in-memory (<5ms) to avoid ~1.7s embedding roundtrip
+  if (forVoice) {
+    if (voiceTerms.length === 0) {
+      return { contextPrompt: '', citations: [], totalMatched: 0, latencyMs: Date.now() - startedAt, cacheHit: false };
+    }
+    try {
+      const authorizedDocs = await fetchAuthorizedDocumentsMeta(supabase, { ...authOpts, useCache: !bypassCache });
+      const scored = authorizedDocs
+        .filter((doc) => !(excludeScriptDocs && isScriptTemplateDoc(doc)))
+        .map((doc) => ({ ...doc, score: scoreKeywordMatch(doc, voiceTerms) }))
+        .filter((doc) => doc.score > 0)
+        .sort((a, b) => b.score - a.score);
+      if (scored.length > 0 && (scored[0].score >= 1.5 || voiceTerms.length <= 2)) {
+        matchedDocs = scored.slice(0, maxChunks);
+      }
+    } catch (_) {}
+  }
 
   // 1. Vector RAG search via existing `match_company_documents` RPC + full metadata check
-  if (openAiEmbeddingKey) {
+  if (matchedDocs.length === 0 && openAiEmbeddingKey) {
     try {
       const embRes = await fetch('https://api.openai.com/v1/embeddings', {
         method: 'POST',
@@ -422,7 +525,7 @@ export async function retrieveAuthorizedKnowledge({
           Authorization: `Bearer ${openAiEmbeddingKey}`,
         },
         body: JSON.stringify({ model: 'text-embedding-3-small', input: cleanQuery }),
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(forVoice ? 1500 : 4000),
       });
       if (embRes.ok) {
         const embData = await embRes.json();
@@ -430,8 +533,8 @@ export async function retrieveAuthorizedKnowledge({
         if (queryEmbedding) {
           const { data: rpcMatches } = await supabase.rpc('match_company_documents', {
             query_embedding: queryEmbedding,
-            match_threshold: 0.22,
-            match_count: 25,
+            match_threshold: 0.25,
+            match_count: 20,
           });
 
           if (Array.isArray(rpcMatches) && rpcMatches.length > 0) {
@@ -456,6 +559,7 @@ export async function retrieveAuthorizedKnowledge({
 
             matchedDocs = enriched
               .filter((doc) => isDocumentAuthorizedForRequest(doc, authOpts))
+              .filter((doc) => !(excludeScriptDocs && isScriptTemplateDoc(doc)))
               .sort((a, b) => (b.similarity ?? 0) - (a.similarity ?? 0))
               .slice(0, maxChunks);
           }
@@ -468,15 +572,19 @@ export async function retrieveAuthorizedKnowledge({
 
   // 2. Resilient Keyword Fallback strictly scoped to authorized documents
   if (matchedDocs.length === 0) {
-    const words = cleanQuery
+    const words = (forVoice ? voiceTerms : cleanQuery
       .toLowerCase()
       .replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ')
       .split(/\s+/)
-      .filter((w) => w.length >= 2);
+      .filter((w) => w.length >= 2));
 
     if (words.length > 0) {
-      const authorizedDocs = await fetchAuthorizedDocumentsMeta(supabase, authOpts);
+      const authorizedDocs = await fetchAuthorizedDocumentsMeta(supabase, {
+        ...authOpts,
+        useCache: forVoice && !bypassCache,
+      });
       matchedDocs = authorizedDocs
+        .filter((doc) => !(excludeScriptDocs && isScriptTemplateDoc(doc)))
         .map((doc) => ({ ...doc, score: scoreKeywordMatch(doc, words) }))
         .filter((doc) => doc.score > 0)
         .sort((a, b) => b.score - a.score)

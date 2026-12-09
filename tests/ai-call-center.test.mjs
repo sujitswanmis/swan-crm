@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aiReadiness, aiWebhookAuthorized, normalizeAiCallbackData, normalizeAiOutcome, normalizeAiNumber,
-  normalizeIstDeadline, triggerAiCall, validAiTriggerUrl
+  normalizeIstDeadline, triggerAiCall, validAiTriggerUrl, syncAiCallOutcomeToCrmLead
 } from '../src/lib/aiCallCenter.js';
 
 const env = {
@@ -96,4 +96,70 @@ test('nativeVoiceReady validates workspace Plivo + AI provider readiness cleanly
   });
   assert.equal(missingKey.nativeVoiceReady, false);
   assert.equal(missingKey.nativeMissing.includes('AI_PROVIDER_API_KEY'), true);
+});
+
+test('Plivo Record callback payload normalizes RecordUrl and CallUUID', () => {
+  const rec = normalizeAiCallbackData({
+    CallUUID: 'uuid-999',
+    RecordUrl: 'https://media.plivo.com/rec/999.mp3',
+    RecordingDuration: '48',
+  });
+  assert.equal(rec.call_uuid, 'uuid-999');
+  assert.equal(rec.recording_url, 'https://media.plivo.com/rec/999.mp3');
+  assert.equal(rec.duration_seconds, '48');
+});
+
+test('syncAiCallOutcomeToCrmLead writes only verified leads columns (requirement, follow_up_date, state_name, district_name)', async () => {
+  const insertedPayloads = [];
+  const fakeAdmin = {
+    from(table) {
+      if (table === 'leads') {
+        return {
+          select() {
+            return {
+              or() {
+                return { limit: async () => ({ data: [] }) };
+              },
+            };
+          },
+          insert(payload) {
+            insertedPayloads.push(payload);
+            return {
+              select() {
+                return { maybeSingle: async () => ({ data: { id: 'lead-101' } }) };
+              },
+            };
+          },
+        };
+      }
+      return {
+        update() {
+          return { eq: async () => ({ data: null }) };
+        },
+      };
+    },
+  };
+
+  const leadId = await syncAiCallOutcomeToCrmLead(fakeAdmin, {
+    tenantId: '00000000-0000-0000-0000-000000000001',
+    phone: '9876543210',
+    name: 'Rajesh Sharma',
+    companyName: 'Kisan Agro',
+    stateName: 'Punjab',
+    districtName: 'Ludhiana',
+    requirement: 'Rotavator Dealership',
+    outcome: 'Interested',
+    summary: 'Interested in district distributorship',
+    callbackDatetime: '2026-12-10T11:00:00.000+05:30',
+    callLogId: 'call-1',
+  });
+
+  assert.equal(leadId, 'lead-101');
+  assert.equal(insertedPayloads.length, 1);
+  assert.equal(insertedPayloads[0].state_name, 'Punjab');
+  assert.equal(insertedPayloads[0].district_name, 'Ludhiana');
+  assert.equal(insertedPayloads[0].follow_up_date, '2026-12-10T11:00:00.000+05:30');
+  assert.match(insertedPayloads[0].requirement, /Rotavator Dealership/);
+  assert.equal('notes' in insertedPayloads[0], false);
+  assert.equal('next_follow_up_date' in insertedPayloads[0], false);
 });

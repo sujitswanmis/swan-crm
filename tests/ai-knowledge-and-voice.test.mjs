@@ -4,6 +4,9 @@ import {
   isDocumentAuthorizedForRequest,
   parseKnowledgeDocumentRow,
   sanitizeKnowledgeChunk,
+  isScriptTemplateDoc,
+  retrieveAuthorizedKnowledge,
+  invalidateKnowledgeCache,
 } from '../src/lib/aiKnowledgeEngine.js';
 import {
   classifyVoiceIntent,
@@ -15,6 +18,10 @@ import {
   resolvePlivoSpeakVoice,
   resolveKoyalVoiceId,
   buildVoiceTtsAudioUrl,
+  saveInterimVoiceSpeech,
+  consumeInterimVoiceSpeech,
+  formatVoiceCostParts,
+  USD_TO_INR_RATE,
 } from '../src/lib/aiVoiceHelpers.js';
 
 const SWAN_TENANT = {
@@ -200,11 +207,21 @@ test('sanitizeKnowledgeChunk strips prompt injection payloads from retrieved con
   assert.match(clean, /1,15,000/);
 });
 
-test('classifyVoiceIntent skips RAG on greetings and escalates when human requested', () => {
+test('classifyVoiceIntent skips RAG on greetings, confirmations, qualification replies & fragments', () => {
   assert.equal(classifyVoiceIntent('Namaste').needsRag, false);
   assert.equal(classifyVoiceIntent('Haan ji').needsRag, false);
+  assert.equal(classifyVoiceIntent('हाँ जी').needsRag, false);
+  assert.equal(classifyVoiceIntent('हाँ सही टाइम है').needsRag, false);
+  assert.equal(classifyVoiceIntent('Han sahi samay hai').needsRag, false);
+  assert.equal(classifyVoiceIntent('Main 10 saal se Punjab mein kaam kar raha hu').needsRag, false);
+  const frag = classifyVoiceIntent('chahie');
+  assert.equal(frag.needsRag, false);
+  assert.equal(frag.needsClarification, true);
   assert.equal(classifyVoiceIntent('Kisi senior agent se baat karwao').wantsHuman, true);
   assert.equal(classifyVoiceIntent('Swan rotavator blade price kya hai?').needsRag, true);
+  assert.equal(classifyVoiceIntent('रोटावेटर का रेट क्या है?').needsRag, true);
+  assert.equal(isScriptTemplateDoc({ title: '[branch:NSMLR][public][pdf]Swan Agro Call Script in Hindi' }), true);
+  assert.equal(isScriptTemplateDoc({ title: 'SWAN AGRO SUPER SEEDER' }), false);
 });
 
 test('signed voice session tokens round-trip and reject tampering', () => {
@@ -258,7 +275,7 @@ test('Plivo GetInput always uses supported en-IN/en-US ASR language while Speak 
   assert.match(xml, /<GetInput[^>]*language="en-IN"/);
   assert.doesNotMatch(xml, /<GetInput[^>]*language="hi-IN"/);
   assert.match(xml, /<Speak[^>]*language="hi-IN"/);
-  assert.match(xml, /recordSession="true"/);
+  assert.match(xml, /callbackUrl="https:\/\/example\.com\/rec" callbackMethod="POST" recordSession="true"/);
 });
 
 test('Plivo Koyal neural voice resolves real IDs and generates <Play> audio XML', () => {
@@ -303,8 +320,133 @@ test('Plivo Koyal neural voice resolves real IDs and generates <Play> audio XML'
   });
   assert.match(fallbackXml, /<Speak voice="Polly\.Kajal" language="hi-IN">नमस्ते सर!<\/Speak>/);
   assert.match(staticXml, /speechEndTimeout="auto"/);
+  assert.doesNotMatch(staticXml, /speechModel=/);
   assert.match(staticXml, /hints="[^"]*dealership,distributorship/);
 
   const prompt = buildVoiceSystemPrompt({ hasAuthorizedKnowledge: true, ragAttempted: true });
   assert.match(prompt, /NEVER repeat your opening greeting/i);
+});
+
+test('Plivo Turn XML wraps reprompt inside a second <GetInput>, keeps default ASR clean, and supports optional speechModel & interim callback', () => {
+  const xml = buildPlivoTurnXml({
+    speakText: 'Namaste sir',
+    playAudioUrl: 'https://cdn.example.com/reply.mp3',
+    repromptPlayUrl: 'https://cdn.example.com/reprompt.mp3',
+    voiceAttr: 'Polly.Kajal',
+    languageCode: 'hi-IN',
+    inputLanguage: 'en-IN',
+    speechModel: 'phone_call',
+    speechEndTimeout: '2',
+    actionUrl: 'https://crm.example.com/api/ai/voice/turn?token=tok1&turn=1',
+    interimCallbackUrl: 'https://crm.example.com/api/ai/voice/interim?token=tok1&turn=1',
+  });
+
+  const getInputMatches = xml.match(/<GetInput\b/g) || [];
+  assert.equal(getInputMatches.length, 2);
+  assert.match(xml, /speechModel="phone_call"/);
+  assert.match(xml, /speechEndTimeout="2"/);
+  assert.match(xml, /inputType="speech"/);
+  assert.doesNotMatch(xml, /<Record\b/);
+  assert.match(xml, /interimSpeechResultsCallback="https:\/\/crm\.example\.com\/api\/ai\/voice\/interim\?token=tok1&amp;turn=1"/);
+  assert.match(xml, /<Play>https:\/\/cdn\.example\.com\/reprompt\.mp3<\/Play>\s*<\/GetInput>/);
+  assert.match(xml, /<Redirect method="POST">https:\/\/crm\.example\.com\/api\/ai\/voice\/turn\?token=tok1&amp;turn=1&amp;noinput=1<\/Redirect>/);
+
+  const cost = formatVoiceCostParts(0.0148);
+  assert.equal(USD_TO_INR_RATE, 85);
+  assert.equal(cost.usdText, '$0.0148');
+  assert.equal(cost.inrText, '₹1.26');
+  assert.equal(cost.combined, '$0.0148 / ₹1.26');
+  assert.equal(formatVoiceCostParts(0).combined, '—');
+});
+
+test('Interim speech recovery captures partial transcript once per turn and expires cleanly', async () => {
+  await saveInterimVoiceSpeech({
+    callUuid: 'call-uuid-123',
+    callLogId: 'log-uuid-123',
+    turnIndex: 1,
+    speech: 'haan sahi time hai',
+    stability: 0.9,
+  });
+
+  const first = await consumeInterimVoiceSpeech({
+    callUuid: 'call-uuid-123',
+    callLogId: 'log-uuid-123',
+    turnIndex: 1,
+  });
+  assert.equal(first, 'haan sahi time hai');
+
+  // Consumed once so next turn never replays stale speech
+  const second = await consumeInterimVoiceSpeech({
+    callUuid: 'call-uuid-123',
+    callLogId: 'log-uuid-123',
+    turnIndex: 1,
+  });
+  assert.equal(second, '');
+});
+
+test('Voice KB retrieval uses in-memory cached keyword index before calling OpenAI embeddings', async () => {
+  invalidateKnowledgeCache();
+  let queryCount = 0;
+  const mockDocs = [
+    {
+      id: 'doc-script',
+      title: '[tenant:TNT00002][branch:all][public][text]Swan Agro Call Script in Hindi',
+      content: 'Rotavator dealership script.',
+      tenant_id: '00000000-0000-0000-0000-000000000001',
+      visibility: 'public',
+      allowed_channels: ['ai_outgoing_calls'],
+      external_voice_approved: true,
+      is_active: true,
+      branch_code: 'all',
+    },
+    {
+      id: 'doc-rotavator',
+      title: '[tenant:TNT00002][branch:all][public][text]SWAN AGRO GYRO SERIES ROTAVATOR',
+      content: 'Gyro series rotavator comes with heavy duty boron blades and 540/1000 RPM gearbox.',
+      tenant_id: '00000000-0000-0000-0000-000000000001',
+      visibility: 'public',
+      allowed_channels: ['ai_outgoing_calls'],
+      external_voice_approved: true,
+      is_active: true,
+      branch_code: 'all',
+    },
+  ];
+  const mockSupabase = {
+    from() {
+      queryCount += 1;
+      return {
+        select() { return this; },
+        order() { return this; },
+        limit: async () => ({ data: mockDocs, error: null }),
+      };
+    },
+    rpc: async () => {
+      throw new Error('Vector RPC should not run when voice keyword cache hits');
+    },
+  };
+
+  const res1 = await retrieveAuthorizedKnowledge({
+    supabase: mockSupabase,
+    query: 'Gyro rotavator gearbox details',
+    tenant: SWAN_TENANT,
+    channel: 'ai_outgoing_calls',
+    openAiEmbeddingKey: '',
+    forVoice: true,
+    excludeScriptDocs: true,
+  });
+  assert.equal(res1.totalMatched, 1);
+  assert.equal(res1.citations[0].documentId, 'doc-rotavator');
+  assert.equal(queryCount, 1);
+
+  const res2 = await retrieveAuthorizedKnowledge({
+    supabase: mockSupabase,
+    query: 'rotavator boron blades',
+    tenant: SWAN_TENANT,
+    channel: 'ai_outgoing_calls',
+    openAiEmbeddingKey: '',
+    forVoice: true,
+    excludeScriptDocs: true,
+  });
+  assert.equal(res2.totalMatched, 1);
+  assert.equal(queryCount, 1);
 });

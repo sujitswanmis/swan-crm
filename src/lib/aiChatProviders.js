@@ -444,15 +444,16 @@ export async function runVoiceConversationalReply({
   systemPrompt,
   conversationHistory = [],
   userUtterance = '',
-  maxTokens = 160,
+  maxTokens = 85,
   indiaEndpoint = '',
+  onSentence = null,
 }) {
   const cleanMsgs = [
-    ...conversationHistory.slice(-8).map((m) => ({
+    ...conversationHistory.slice(-12).map((m) => ({
       role: m.role === 'ai' || m.role === 'assistant' ? 'assistant' : 'user',
-      content: String(m.content || '').slice(0, 600),
+      content: String(m.content || '').slice(0, 500),
     })),
-    ...(userUtterance ? [{ role: 'user', content: String(userUtterance).slice(0, 600) }] : []),
+    ...(userUtterance ? [{ role: 'user', content: String(userUtterance).slice(0, 500) }] : []),
   ];
 
   let rawText = '';
@@ -525,6 +526,7 @@ export async function runVoiceConversationalReply({
       ? { 'Content-Type': 'application/json', 'api-key': apiKey }
       : { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` };
 
+    const useStream = typeof onSentence === 'function' || endpoint === 'https://api.openai.com/v1/chat/completions';
     const res = await fetch(endpoint, {
       method: 'POST',
       headers,
@@ -532,17 +534,63 @@ export async function runVoiceConversationalReply({
         model: resolvedModel || 'gpt-4o-mini',
         temperature: 0.3,
         max_tokens: maxTokens,
+        stream: useStream,
         messages: [{ role: 'system', content: systemPrompt }, ...cleanMsgs],
       }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(7000),
     });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       throw new Error(errData.error?.message || `OpenAI Voice HTTP ${res.status}`);
     }
-    const data = await res.json();
-    totalTokensUsed = data.usage?.total_tokens || 120;
-    rawText = data.choices?.[0]?.message?.content || '';
+
+    if (useStream && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let sseBuffer = '';
+      let emittedSentenceCount = 0;
+      let cursor = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        sseBuffer += decoder.decode(value, { stream: true });
+        const lines = sseBuffer.split('\n');
+        sseBuffer = lines.pop() || '';
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const dataStr = trimmed.slice(5).trim();
+          if (dataStr === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(dataStr);
+            const delta = parsed.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              rawText += delta;
+              if (typeof onSentence === 'function' && emittedSentenceCount === 0) {
+                const candidate = rawText.slice(cursor);
+                const endMatch = candidate.match(/^([\s\S]{18,}?[।.?!])(?:\s|$)/);
+                if (endMatch && !candidate.includes('[[')) {
+                  emittedSentenceCount += 1;
+                  cursor += endMatch[0].length;
+                  Promise.resolve(onSentence(endMatch[1].trim())).catch(() => {});
+                }
+              }
+            }
+            if (parsed.usage?.total_tokens) {
+              totalTokensUsed = parsed.usage.total_tokens;
+            }
+          } catch (_) {}
+        }
+      }
+      if (!totalTokensUsed) {
+        totalTokensUsed = Math.max(40, Math.ceil((systemPrompt.length + rawText.length) / 4));
+      }
+    } else {
+      const data = await res.json();
+      totalTokensUsed = data.usage?.total_tokens || 120;
+      rawText = data.choices?.[0]?.message?.content || '';
+    }
   }
 
   return {

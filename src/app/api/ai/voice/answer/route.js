@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { waitUntil } from '@vercel/functions';
 import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
 import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
@@ -9,6 +10,8 @@ import {
   verifyVoiceSessionToken,
   resolvePlivoSpeakVoice,
   synthesizeAndHostVoiceAudio,
+  prewarmVoiceKnowledgeCache,
+  finalizeVoiceCallOutcome,
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
 } from '@/lib/aiVoicePipeline';
@@ -46,15 +49,33 @@ export async function POST(req) {
       if (tokenData?.callLogId || form.CallUUID) {
         const supabase = getAdmin();
         const durationSec = Number.parseInt(form.Duration || form.BillDuration || '0', 10) || 0;
+        let resolvedLogId = tokenData?.callLogId || null;
+        if (!resolvedLogId && form.CallUUID) {
+          const { data: foundLog } = await supabase
+            .from('ai_call_logs')
+            .select('id')
+            .eq('plivo_call_uuid', form.CallUUID)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          resolvedLogId = foundLog?.id || null;
+        }
         const updates = {
           call_status: 'completed',
           ...(durationSec > 0 ? { duration_seconds: durationSec } : {}),
           raw_payload: form,
         };
-        if (tokenData?.callLogId) {
-          await supabase.from('ai_call_logs').update(updates).eq('id', tokenData.callLogId);
-        } else if (form.CallUUID) {
-          await supabase.from('ai_call_logs').update(updates).eq('plivo_call_uuid', form.CallUUID);
+        if (resolvedLogId) {
+          await supabase.from('ai_call_logs').update(updates).eq('id', resolvedLogId);
+          waitUntil(
+            finalizeVoiceCallOutcome({
+              supabase,
+              callLogId: resolvedLogId,
+              durationSeconds: durationSec,
+              hangupCause: form.HangupCauseName || form.HangupCause || '',
+              customerFallback: tokenData?.customer || {},
+            })
+          );
         }
       }
       return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response/>', {
@@ -126,41 +147,6 @@ export async function POST(req) {
       };
     }
 
-    if (!callLogId && callUuid) {
-      const insertPayload = {
-        tenant_id: tenant.dbTenantId,
-        agent_id: agent?.id || null,
-        call_direction: direction,
-        caller_number: fromNumber,
-        receiver_number: toNumber,
-        plivo_call_uuid: callUuid,
-        call_status: 'in-progress',
-        voice_mode: agent?.voice_mode || 'xml_turn',
-        raw_payload: form,
-      };
-      let logRes = await supabase.from('ai_call_logs').insert(insertPayload).select('id').single();
-      if (logRes.error && isMissingSchemaError(logRes.error)) {
-        logRes = await supabase
-          .from('ai_call_logs')
-          .insert({
-            call_direction: direction,
-            caller_number: fromNumber,
-            receiver_number: toNumber,
-            plivo_call_uuid: callUuid,
-            call_status: 'in-progress',
-            raw_payload: form,
-          })
-          .select('id')
-          .single();
-      }
-      callLogId = logRes.data?.id || null;
-    } else if (callLogId && callUuid) {
-      await supabase
-        .from('ai_call_logs')
-        .update({ plivo_call_uuid: callUuid, call_status: 'in-progress' })
-        .eq('id', callLogId);
-    }
-
     const language = agent?.language || settings?.default_language || 'Hindi';
     const effectiveTtsProvider = agent?.tts_provider || aiConfig?.voice_config?.tts_provider || 'plivo_koyal';
     const effectiveVoiceId = agent?.voice_id || aiConfig?.voice_config?.tts_voice_id || '';
@@ -176,26 +162,53 @@ export async function POST(req) {
         ? `नमस्ते ${customer.name} जी, मैं मीरा बोल रही हूँ New Swan से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`
         : 'नमस्ते! मैं मीरा बोल रही हूँ New Swan AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?');
 
-    if (callLogId) {
+    if (!callLogId && callUuid) {
+      const insertPayload = {
+        tenant_id: tenant.dbTenantId,
+        agent_id: agent?.id || null,
+        call_direction: direction,
+        caller_number: fromNumber,
+        receiver_number: toNumber,
+        plivo_call_uuid: callUuid,
+        call_status: 'in-progress',
+        voice_mode: agent?.voice_mode || 'xml_turn',
+        transcript: `AI: ${greeting}`,
+        raw_payload: form,
+      };
+      let logRes = await supabase.from('ai_call_logs').insert(insertPayload).select('id').single();
+      if (logRes.error && isMissingSchemaError(logRes.error)) {
+        logRes = await supabase
+          .from('ai_call_logs')
+          .insert({
+            call_direction: direction,
+            caller_number: fromNumber,
+            receiver_number: toNumber,
+            plivo_call_uuid: callUuid,
+            call_status: 'in-progress',
+            transcript: `AI: ${greeting}`,
+            raw_payload: form,
+          })
+          .select('id')
+          .single();
+      }
+      callLogId = logRes.data?.id || null;
+    } else if (callLogId && callUuid) {
       await supabase
         .from('ai_call_logs')
-        .update({ transcript: `AI: ${greeting}` })
-        .eq('id', callLogId)
-        .is('transcript', null);
+        .update({ plivo_call_uuid: callUuid, call_status: 'in-progress', transcript: `AI: ${greeting}` })
+        .eq('id', callLogId);
     }
 
-    const sessionToken = signVoiceSessionToken({
-      callLogId,
-      campaignId,
-      agentId: agent?.id || null,
-      tenantId: tenant.dbTenantId,
-      company: tenant.companyName,
-      direction,
-      channel: direction === 'incoming' ? 'ai_incoming_calls' : (campaignId ? 'ai_calling_campaigns' : 'ai_outgoing_calls'),
-      callUuid,
-      customer,
-      greeting: greeting.slice(0, 250),
-    });
+    const activeChannel = direction === 'incoming' ? 'ai_incoming_calls' : (campaignId ? 'ai_calling_campaigns' : 'ai_outgoing_calls');
+    waitUntil(
+      prewarmVoiceKnowledgeCache({
+        supabase,
+        tenant,
+        branch: agent?.branch_code || 'all',
+        channel: activeChannel,
+        agentConfig: agent?.id ? agent : null,
+      })
+    );
 
     const hasStreamKey = Boolean(
       aiConfig?.voice_config?.stt_api_key ||
@@ -204,7 +217,22 @@ export async function POST(req) {
       process.env.DEEPGRAM_API_KEY ||
       process.env.SARVAM_API_KEY
     );
-    const useStream = (agent?.voice_mode === 'stream_ws') && hasStreamKey;
+    const wsBaseUrl = String(process.env.VOICE_STREAM_WS_URL || '').trim().replace(/\/+$/, '');
+    const wsRuntimeReady = Boolean(process.env.VERCEL || wsBaseUrl);
+    const useStream = (agent?.voice_mode === 'stream_ws') && hasStreamKey && wsRuntimeReady;
+
+    const sessionToken = signVoiceSessionToken({
+      callLogId,
+      campaignId,
+      agentId: agent?.id || null,
+      tenantId: tenant.dbTenantId,
+      company: tenant.companyName,
+      direction,
+      channel: activeChannel,
+      callUuid,
+      customer,
+      ...(useStream ? { greeting: greeting.slice(0, 180) } : {}),
+    });
 
     const hostOpts = {
       supabase,
@@ -219,19 +247,30 @@ export async function POST(req) {
           synthesizeAndHostVoiceAudio({ ...hostOpts, text: greeting }),
           useStream
             ? Promise.resolve('')
-            : synthesizeAndHostVoiceAudio({ ...hostOpts, text: 'क्या आप लाइन पर हैं? कृपया अपना सवाल बोलें।' }),
+            : synthesizeAndHostVoiceAudio({ ...hostOpts, text: 'क्या आप लाइन पर हैं? कृपया बोलें।' }),
         ])
       : ['', ''];
 
-    const recordUrl = `${baseUrl}/api/ai/call/result?token=${encodeURIComponent(process.env.AI_CALL_CENTER_WEBHOOK_SECRET || '')}`;
+    const recordToken = signVoiceSessionToken({
+      kind: 'record',
+      callLogId,
+      campaignId,
+      tenantId: tenant.dbTenantId,
+      callUuid,
+      exp: Date.now() + 3600_000,
+    });
+    const recordUrl = `${baseUrl}/api/ai/call/result?token=${encodeURIComponent(recordToken)}`;
+    const wsOrigin = wsBaseUrl
+      ? wsBaseUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')
+      : baseUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:');
     const xml = useStream
       ? buildPlivoStreamAnswerXml({
-          streamUrl: `${baseUrl.replace(/^https:/, 'wss:')}/api/ai/voice/stream?token=${encodeURIComponent(sessionToken)}`,
+          streamUrl: `${wsOrigin}/api/ai/voice/stream?token=${encodeURIComponent(sessionToken)}`,
           greetingText: greeting,
           playAudioUrl,
           voiceAttr,
           languageCode,
-          recordCallbackUrl: process.env.AI_CALL_CENTER_WEBHOOK_SECRET ? recordUrl : '',
+          recordCallbackUrl: recordUrl,
         })
       : buildPlivoTurnXml({
           speakText: greeting,
@@ -241,7 +280,9 @@ export async function POST(req) {
           languageCode,
           inputLanguage,
           actionUrl: `${baseUrl}/api/ai/voice/turn?token=${encodeURIComponent(sessionToken)}&turn=1`,
-          recordCallbackUrl: process.env.AI_CALL_CENTER_WEBHOOK_SECRET ? recordUrl : '',
+          // Keep xml_turn <GetInput> clean & compact so Plivo ASR triggers reliably on local tunnels and cloud.
+          interimCallbackUrl: '',
+          recordCallbackUrl: '',
         });
 
     return new NextResponse(xml, {
