@@ -32,6 +32,10 @@ import {
   mulawByteToLinear,
   DEFAULT_VOICE_ASR_HINTS,
   USD_TO_INR_RATE,
+  calculateRealtimeUsageCostUsd,
+  calculateVoiceTurnCostParts,
+  estimatePlivoPstnCostUsd,
+  normalizeVoiceCostBreakdown,
 } from '../src/lib/aiVoiceHelpers.js';
 import { EventEmitter } from 'node:events';
 import { registerHooks } from 'node:module';
@@ -370,10 +374,10 @@ test('Plivo Turn XML wraps reprompt inside a second <GetInput>, keeps default AS
   assert.match(xml, /<Redirect method="POST">https:\/\/crm\.example\.com\/api\/ai\/voice\/turn\?token=tok1&amp;turn=1&amp;noinput=1<\/Redirect>/);
 
   const cost = formatVoiceCostParts(0.0148);
-  assert.equal(USD_TO_INR_RATE, 85);
+  assert.equal(USD_TO_INR_RATE, 92.7);
   assert.equal(cost.usdText, '$0.0148');
-  assert.equal(cost.inrText, '₹1.26');
-  assert.equal(cost.combined, '$0.0148 / ₹1.26');
+  assert.equal(cost.inrText, '₹1.37');
+  assert.equal(cost.combined, '$0.0148 / ₹1.37');
   assert.equal(formatVoiceCostParts(0).combined, '—');
 });
 
@@ -732,4 +736,126 @@ test('Dual stream_ws voice modes support consistent OpenAI one-voice AND exact K
   assert.doesNotMatch(streamSrc, /function\s+triggerRealtimeGreetingIfReady\s*\(/);
   assert.match(streamSrc, /output_modalities:\s*useOpenAiNativeAudio\s*\?\s*\['audio'\]\s*:\s*\['text'\]/);
   assert.match(streamSrc, /resolveKoyalLanguage\(language,\s*koyalVoiceId\)/);
+});
+
+test('Accurate Realtime cached/text/audio token pricing & Plivo cost breakdown helpers prevent 20x inflation', () => {
+  // Real OpenAI gpt-realtime-mini turn with cached system prompt + short caller audio + text reply
+  const miniTurn = calculateRealtimeUsageCostUsd(
+    {
+      input_tokens: 1573,
+      output_tokens: 114,
+      input_token_details: {
+        text_tokens: 1532,
+        audio_tokens: 41,
+        cached_tokens: 1472,
+        cached_tokens_details: { text_tokens: 1472, audio_tokens: 0 },
+      },
+      output_token_details: { text_tokens: 114, audio_tokens: 0 },
+    },
+    'gpt-realtime-mini'
+  );
+  // 1472*0.06/1M + 60*0.60/1M + 41*10/1M + 114*2.40/1M = 0.000808 USD (not 0.01801!)
+  assert.ok(miniTurn.totalUsd > 0.00075 && miniTurn.totalUsd < 0.0009, `Expected ~$0.000808, got ${miniTurn.totalUsd}`);
+  assert.equal(miniTurn.cachedTokens, 1472);
+
+  // Audio output mode (openai_realtime) applies $20/1M for audio_tokens
+  const audioTurn = calculateRealtimeUsageCostUsd(
+    {
+      input_tokens: 1500,
+      output_tokens: 200,
+      input_token_details: {
+        text_tokens: 1450,
+        audio_tokens: 50,
+        cached_tokens: 1400,
+        cached_tokens_details: { text_tokens: 1400, audio_tokens: 0 },
+      },
+      output_token_details: { text_tokens: 0, audio_tokens: 200 },
+    },
+    'gpt-realtime-mini'
+  );
+  // (50*0.60 + 1400*0.06 + 50*10 + 200*20) / 1M = 0.004614 USD
+  assert.ok(audioTurn.totalUsd > 0.0045 && audioTurn.totalUsd < 0.0048, `Expected ~$0.004614, got ${audioTurn.totalUsd}`);
+
+  assert.equal(USD_TO_INR_RATE, 92.7);
+  assert.equal(estimatePlivoPstnCostUsd(0), 0);
+  // Plivo India 60s first pulse + 30s increments verified against live CDR
+  assert.equal(estimatePlivoPstnCostUsd(36), 0.00475);
+  assert.ok(Math.abs(estimatePlivoPstnCostUsd(80) - 0.00713) < 0.00002);
+  assert.equal(estimatePlivoPstnCostUsd(95), 0.0095);
+
+  // No Answer call with 0 tokens attributes 0 to AI and 100% to Plivo
+  const noAnswer = normalizeVoiceCostBreakdown({
+    callRow: {
+      call_result: 'No Answer',
+      call_direction: 'outgoing',
+      duration_seconds: 80,
+      estimated_cost_usd: 0.0144,
+      transcript: 'AI: Namaste...',
+    },
+    usageRows: [],
+  });
+  assert.equal(noAnswer.llmUsd, 0);
+  assert.equal(noAnswer.ttsUsd, 0);
+  assert.equal(noAnswer.noAiUsage, true);
+  assert.equal(noAnswer.totalUsd, noAnswer.plivoUsd);
+
+  // Legacy xml_turn call recomputes totalUsd = llmUsd + ttsUsd + plivoUsd without bloated $0.00018/s mismatch
+  const legacyXml = normalizeVoiceCostBreakdown({
+    callRow: {
+      call_result: 'Interested',
+      call_direction: 'outgoing',
+      duration_seconds: 243,
+      estimated_cost_usd: 0.0675,
+      transcript: 'Caller: Haan ji',
+    },
+    usageRows: [{ llm_tokens: 18239, tts_chars: 1036, llm_model: 'gpt-4.1-mini', tts_provider: 'plivo_koyal' }],
+  });
+  assert.equal(legacyXml.totalUsd, Number((legacyXml.llmUsd + legacyXml.ttsUsd + legacyXml.plivoUsd).toFixed(6)));
+  assert.equal(legacyXml.plivoUsd, 0.02137);
+
+  const audited = normalizeVoiceCostBreakdown({
+    callRow: {
+      estimated_cost_usd: 0.012,
+      duration_seconds: 36,
+      raw_payload: {
+        cost_breakdown: { llm_usd: 0.005, tts_usd: 0.00225, plivo_usd: 0.00475, total_usd: 0.012, source: 'plivo_cdr_audited' },
+      },
+    },
+  });
+  assert.equal(audited.legacyEstimated, false);
+  assert.equal(audited.llmUsd, 0.005);
+  assert.equal(audited.ttsUsd, 0.00225);
+  assert.equal(audited.plivoUsd, 0.00475);
+  assert.equal(audited.totalUsd, 0.012);
+
+  // Official Plivo Koyal TTS is $6.50 / 1M chars (1000 chars = $0.0065)
+  const turnParts = calculateVoiceTurnCostParts({ llmTokens: 1000, ttsChars: 1000, llmModel: 'gpt-4.1-mini', ttsProvider: 'plivo_koyal' });
+  assert.equal(turnParts.llmUsd, 0.00045);
+  assert.equal(turnParts.ttsUsd, 0.0065);
+  assert.equal(turnParts.totalUsd, 0.00695);
+});
+
+test('Voice prompt enforces gender-neutral ji until caller gender is clear & adapts Sir vs Maam', () => {
+  const neutralPrompt = buildVoiceSystemPrompt({
+    agent: { greeting_message: 'नमस्ते! मैं मीरा बोल रही हूँ Swan Agro से।' },
+    customer: { name: 'Test Caller' },
+    company: 'Swan Agro',
+    language: 'Hinglish',
+  });
+  assert.match(neutralPrompt, /NEVER assume "Sir"/);
+  assert.match(neutralPrompt, /bol rahi hoon/i);
+  assert.match(neutralPrompt, /Ma'am/);
+
+  const unclearPrompt = buildVoiceSystemPrompt({
+    agent: { greeting_message: 'नमस्ते! मैं मीरा बोल रही हूँ।' },
+    needsClarification: true,
+  });
+  assert.doesNotMatch(unclearPrompt, /माफ़ कीजिए सर/);
+  assert.match(unclearPrompt, /माफ़ कीजिए जी/);
+
+  const femalePrompt = buildVoiceSystemPrompt({
+    agent: { greeting_message: 'नमस्ते! मैं मीरा बोल रही हूँ।' },
+    customer: { name: 'Priya', gender: 'female' },
+  });
+  assert.match(femalePrompt, /Confirmed Caller Gender:\s*Female/);
 });

@@ -35,7 +35,7 @@ import {
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { supabase } from '@/lib/supabase';
 
-const USD_TO_INR_RATE = 85;
+const USD_TO_INR_RATE = 92.7;
 const ACTIVE_CALL_STATUSES = new Set(['dialing', 'ringing', 'in-progress', 'initiated']);
 
 function resolveDisplayCallUuid(call) {
@@ -115,6 +115,29 @@ function formatDualCost(usdVal, rate = USD_TO_INR_RATE) {
   const usd = `$${num.toFixed(4)}`;
   const inr = `₹${(num * rate).toFixed(2)}`;
   return { hasCost: true, usd, inr, combined: `${usd} / ${inr}` };
+}
+
+function formatCompactInr(usdVal, rate = USD_TO_INR_RATE) {
+  const num = Number(usdVal);
+  if (!Number.isFinite(num) || num <= 0) return '₹0.00';
+  return `₹${(num * rate).toFixed(2)}`;
+}
+
+function CostSplitInline({ breakdown }) {
+  if (!breakdown) return null;
+  const llm = Number(breakdown.llmUsd) || 0;
+  const tts = Number(breakdown.ttsUsd) || 0;
+  const plivo = Number(breakdown.plivoUsd) || 0;
+  if (llm <= 0 && tts <= 0 && plivo <= 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1 mt-0.5 text-[10px] leading-tight text-muted">
+      {breakdown.noAiUsage && plivo > 0 && <span className="px-1 rounded bg-slate-100 text-slate-600">No AI</span>}
+      {llm > 0 && <span className="px-1 rounded bg-indigo-50 text-indigo-700">AI {formatCompactInr(llm)}</span>}
+      {tts > 0 && <span className="px-1 rounded bg-purple-50 text-purple-700">TTS {formatCompactInr(tts)}</span>}
+      {plivo > 0 && <span className="px-1 rounded bg-emerald-50 text-emerald-700">Plivo {formatCompactInr(plivo)}</span>}
+      {breakdown.legacyEstimated && <span title="Pre-fix estimate before exact token/CDR split">(est)</span>}
+    </div>
+  );
 }
 
 function readCrmDefaultPageSize() {
@@ -901,11 +924,16 @@ export function CallHistoryTab() {
         { header: 'Direction', key: 'direction', width: 12 },
         { header: 'Caller Number', key: 'caller_number', width: 18 },
         { header: 'Receiver Number', key: 'receiver_number', width: 18 },
+        { header: 'AI Agent', key: 'agent_name', width: 28 },
         { header: 'Voice Mode', key: 'voice_mode', width: 12 },
         { header: 'Call Status', key: 'call_status', width: 14 },
         { header: 'Outcome', key: 'outcome', width: 16 },
         { header: 'Escalated', key: 'escalated', width: 12 },
         { header: 'Duration (s)', key: 'duration_seconds', width: 14 },
+        { header: 'LLM Tokens', key: 'llm_tokens', width: 13 },
+        { header: 'OpenAI AI (INR)', key: 'llm_cost_inr', width: 14 },
+        { header: 'TTS (INR)', key: 'tts_cost_inr', width: 12 },
+        { header: 'Plivo Call (INR)', key: 'plivo_cost_inr', width: 14 },
         { header: 'Est. Cost (USD)', key: 'estimated_cost_usd', width: 15 },
         { header: 'Est. Cost (INR)', key: 'estimated_cost_inr', width: 15 },
         { header: 'RAG Turns Audited', key: 'rag_turns', width: 16 },
@@ -935,6 +963,8 @@ export function CallHistoryTab() {
       filtered.forEach((c) => {
         const audits = Array.isArray(c.knowledge_audits) ? c.knowledge_audits : [];
         const customerPhone = c.call_direction === 'incoming' ? c.caller_number : c.receiver_number;
+        const bd = c.cost_breakdown || {};
+        const effectiveTotalUsd = Number(bd.totalUsd > 0 ? bd.totalUsd : (c.estimated_cost_usd || 0));
         sheet.addRow({
           id: c.id,
           plivo_call_uuid: resolveDisplayCallUuid(c),
@@ -942,13 +972,18 @@ export function CallHistoryTab() {
           direction: c.call_direction === 'incoming' ? 'Inbound' : 'Outbound',
           caller_number: c.caller_number || '—',
           receiver_number: c.receiver_number || '—',
+          agent_name: c.agent_name || '—',
           voice_mode: c.voice_mode || 'xml_turn',
           call_status: c.call_status || '—',
           outcome: c.call_result || c.ai_outcome || '—',
           escalated: c.transfer_required || c.escalated ? 'Yes' : 'No',
           duration_seconds: Number(c.duration_seconds) || 0,
-          estimated_cost_usd: Number(c.estimated_cost_usd || 0).toFixed(5),
-          estimated_cost_inr: (Number(c.estimated_cost_usd || 0) * USD_TO_INR_RATE).toFixed(2),
+          llm_tokens: Number(c.usage_summary?.llm_tokens || 0),
+          llm_cost_inr: (Number(bd.llmUsd || 0) * USD_TO_INR_RATE).toFixed(2),
+          tts_cost_inr: (Number(bd.ttsUsd || 0) * USD_TO_INR_RATE).toFixed(2),
+          plivo_cost_inr: (Number(bd.plivoUsd || 0) * USD_TO_INR_RATE).toFixed(2),
+          estimated_cost_usd: effectiveTotalUsd.toFixed(5),
+          estimated_cost_inr: (effectiveTotalUsd * USD_TO_INR_RATE).toFixed(2),
           rag_turns: audits.length,
           ai_summary: c.ai_summary || '—',
           recording_url: c.recording_url || '',
@@ -1110,7 +1145,7 @@ export function CallHistoryTab() {
                 const audits = Array.isArray(c.knowledge_audits) ? c.knowledge_audits : [];
                 const outcomeLabel = c.call_result || c.ai_outcome || '';
                 const customerPhone = c.call_direction === 'incoming' ? c.caller_number : c.receiver_number;
-                const cost = formatDualCost(c.estimated_cost_usd);
+                const cost = formatDualCost(c.cost_breakdown?.totalUsd > 0 ? c.cost_breakdown.totalUsd : c.estimated_cost_usd);
                 return (
                   <React.Fragment key={c.id}>
                     <tr className="border-b border-line hover:bg-canvas/60 transition">
@@ -1153,6 +1188,7 @@ export function CallHistoryTab() {
                           <div className="leading-tight">
                             <div className="font-semibold text-ink">{cost.usd}</div>
                             <div className="text-[11px] text-muted">{cost.inr}</div>
+                            <CostSplitInline breakdown={c.cost_breakdown} />
                           </div>
                         ) : '—'}
                       </td>
@@ -1184,9 +1220,28 @@ export function CallHistoryTab() {
                       <tr className="bg-canvas/70 border-b border-line">
                         <td colSpan={12} className="p-4">
                           <div className="flex flex-col gap-3 text-xs">
-                            <div className="flex flex-wrap items-center gap-2 text-muted">
-                              <strong>Call UUID:</strong>
-                              <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
+                            <div className="flex flex-wrap items-center gap-3 text-muted bg-surface border border-line rounded-lg px-3 py-2">
+                              <span className="inline-flex items-center gap-1.5">
+                                <strong>Call UUID:</strong>
+                                <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
+                              </span>
+                              <span>• <strong>Agent:</strong> {c.agent_name || 'Default Agent'}</span>
+                              <span>• <strong>Mode:</strong> <code>{c.voice_mode || 'xml_turn'}</code></span>
+                              {c.usage_summary?.llm_tokens > 0 && (
+                                <span>• <strong>Tokens:</strong> {c.usage_summary.llm_tokens.toLocaleString('en-IN')}</span>
+                              )}
+                              {c.usage_summary?.tts_chars > 0 && (
+                                <span>• <strong>TTS:</strong> {c.usage_summary.tts_chars.toLocaleString('en-IN')} chars</span>
+                              )}
+                              {cost.hasCost && (
+                                <span className="inline-flex items-center gap-1.5">
+                                  • <strong>Split:</strong>
+                                  <span>OpenAI {formatCompactInr(c.cost_breakdown?.llmUsd)}</span>
+                                  <span>+ TTS {formatCompactInr(c.cost_breakdown?.ttsUsd)}</span>
+                                  <span>+ Plivo {formatCompactInr(c.cost_breakdown?.plivoUsd)}</span>
+                                  <span>= <strong className="text-ink">{cost.combined}</strong></span>
+                                </span>
+                              )}
                             </div>
                             {c.ai_summary && (
                               <div><strong>Summary:</strong> {c.ai_summary}</div>
@@ -1239,7 +1294,7 @@ export function CallHistoryTab() {
             const isOpen = expandedId === c.id;
             const audits = Array.isArray(c.knowledge_audits) ? c.knowledge_audits : [];
             const outcomeLabel = c.call_result || c.ai_outcome || '';
-            const cost = formatDualCost(c.estimated_cost_usd);
+            const cost = formatDualCost(c.cost_breakdown?.totalUsd > 0 ? c.cost_breakdown.totalUsd : c.estimated_cost_usd);
             const costLabel = cost.hasCost ? ` • Cost: ${cost.combined}` : '';
             return (
               <div key={c.id} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-4 rounded-xl border">
@@ -1255,7 +1310,10 @@ export function CallHistoryTab() {
                       )}
                     </div>
                     <div className="text-xs text-muted mt-0.5 flex flex-wrap items-center gap-1.5">
-                      <span>{formatIST(c.created_at)} IST • Duration: {c.duration_seconds || 0}s • Status: {c.call_status}{costLabel} • RAG Turns Audited: {audits.length}</span>
+                      <span>
+                        {formatIST(c.created_at)} IST • Duration: {c.duration_seconds || 0}s • {c.agent_name ? `Agent: ${c.agent_name.slice(0, 32)} • ` : ''}{costLabel} • RAG Turns Audited: {audits.length}
+                      </span>
+                      <CostSplitInline breakdown={c.cost_breakdown} />
                       <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
                     </div>
                   </div>
@@ -1342,30 +1400,44 @@ export function CallHistoryTab() {
 // ── Usage & Cost Tab ─────────────────────────────────────────────────────
 export function UsageCostTab({ tenantId, onNavigateTab }) {
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState('calls');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useCrmPageSize();
 
-  useEffect(() => {
+  const loadUsage = useCallback(() => {
+    setLoading(true);
     const q = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
     fetch(`/api/ai/usage${q}`)
       .then((r) => r.json())
       .then(setData)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, [tenantId]);
+
+  useEffect(() => {
+    loadUsage();
+  }, [loadUsage]);
 
   const summary = data?.summary || {
     totalCalls: 0,
+    totalTurns: 0,
     totalTokens: 0,
     totalSttSeconds: 0,
     totalTtsChars: 0,
     totalPlivoSeconds: 0,
+    llmCostUsd: 0,
+    ttsCostUsd: 0,
+    plivoCostUsd: 0,
     estimatedCostUsd: 0,
   };
   const summaryCost = formatDualCost(summary.estimatedCostUsd);
+  const callSummaries = data?.callSummaries || [];
   const logs = data?.logs || [];
-  const totalPages = Math.max(1, Math.ceil(logs.length / Math.max(1, pageSize)));
+  const activeRows = viewMode === 'calls' ? callSummaries : logs;
+  const totalPages = Math.max(1, Math.ceil(activeRows.length / Math.max(1, pageSize)));
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedLogs = logs.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const paginatedRows = activeRows.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <div className="flex flex-col gap-5">
@@ -1375,27 +1447,45 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
             <Coins size={17} /> AI Voice Usage &amp; Cost Tracking
           </h3>
           <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
-            Unified billing metrics across LLM tokens, Streaming STT, Plivo Koyal TTS characters, and telephony duration.
+            Exact OpenAI LLM/Realtime tokens, Plivo Koyal TTS characters, and Plivo telephony cost synced per customer call.
           </p>
         </div>
-        {onNavigateTab && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => onNavigateTab('aiadmin')}
-            style={{ background: 'var(--spc-view-action)' }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer"
+            onClick={loadUsage}
+            style={{ borderColor: 'var(--spc-view-border)' }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
           >
-            <Cpu size={14} /> Open AI Admin &amp; Billing <ExternalLink size={12} />
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
-        )}
+          {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('aiadmin')}
+              style={{ background: 'var(--spc-view-action)' }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              <Cpu size={14} /> Open AI Admin &amp; Billing <ExternalLink size={12} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <Stat label="Voice Sessions" value={summary.totalCalls} />
-        <Stat label="LLM Tokens" value={summary.totalTokens.toLocaleString('en-IN')} />
-        <Stat label="STT Seconds" value={summary.totalSttSeconds} />
-        <Stat label="TTS Characters" value={summary.totalTtsChars.toLocaleString('en-IN')} />
-        <Stat label="Plivo Call Sec" value={summary.totalPlivoSeconds} />
+        <Stat
+          label="Voice Calls"
+          value={
+            <div className="leading-tight">
+              <div>{summary.totalCalls}</div>
+              <div className="text-[11px] font-medium text-muted mt-0.5">{summary.totalTurns || 0} turns</div>
+            </div>
+          }
+        />
+        <Stat label="LLM Tokens" value={(summary.totalTokens || 0).toLocaleString('en-IN')} />
+        <Stat label="STT / Audio Sec" value={`${summary.totalSttSeconds || 0}s`} />
+        <Stat label="TTS Characters" value={(summary.totalTtsChars || 0).toLocaleString('en-IN')} />
+        <Stat label="Plivo Call Sec" value={`${summary.totalPlivoSeconds || 0}s`} />
         <Stat
           label="Est. Voice Cost ($ / ₹)"
           value={
@@ -1403,6 +1493,9 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
               <div className="leading-tight">
                 <div>{summaryCost.usd}</div>
                 <div className="text-xs font-semibold text-emerald-700 mt-0.5">{summaryCost.inr}</div>
+                <div className="text-[10px] font-normal text-muted mt-0.5">
+                  AI {formatCompactInr(summary.llmCostUsd)} · TTS {formatCompactInr(summary.ttsCostUsd)} · Plivo {formatCompactInr(summary.plivoCostUsd)}
+                </div>
               </div>
             ) : '$0'
           }
@@ -1410,8 +1503,31 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
       </div>
 
       <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
-        <h4 className="text-sm font-bold m-0 mb-3">Recent Voice Usage Logs ({logs.length})</h4>
-        {logs.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h4 className="text-sm font-bold m-0">
+            {viewMode === 'calls'
+              ? `Per-Call Cost Breakdown (${callSummaries.length} calls)`
+              : `Detailed Turn Usage Logs (${logs.length} entries)`}
+          </h4>
+          <div className="inline-flex rounded-lg border border-line overflow-hidden text-xs">
+            <button
+              type="button"
+              onClick={() => { setViewMode('calls'); setCurrentPage(1); }}
+              className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'calls' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
+            >
+              By Call ({callSummaries.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => { setViewMode('turns'); setCurrentPage(1); }}
+              className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'turns' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
+            >
+              All Turns ({logs.length})
+            </button>
+          </div>
+        </div>
+
+        {activeRows.length === 0 ? (
           <div className="text-xs text-muted">No voice usage records logged yet.</div>
         ) : (
           <>
@@ -1420,30 +1536,70 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                 <thead>
                   <tr className="text-left border-b border-line text-muted">
                     <th className="py-2 pr-3">Time (IST)</th>
-                    <th className="py-2 pr-3">Call UUID</th>
-                    <th className="py-2 pr-3">Provider / Model</th>
-                    <th className="py-2 pr-3">STT / TTS</th>
-                    <th className="py-2 pr-3">Tokens</th>
-                    <th className="py-2 pr-3">TTS Chars</th>
-                    <th className="py-2">Est. Cost ($ / ₹)</th>
+                    <th className="py-2 pr-3">Customer &amp; Call</th>
+                    <th className="py-2 pr-3">AI Agent / Mode</th>
+                    <th className="py-2 pr-3">Provider / STT / TTS</th>
+                    <th className="py-2 pr-3">Usage &amp; Plivo Sec</th>
+                    <th className="py-2 pr-3">Cost Split (AI / TTS / Call)</th>
+                    <th className="py-2">Total Cost ($ / ₹)</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedLogs.map((r) => {
-                    const rowCost = formatDualCost(r.estimated_cost_usd);
+                  {paginatedRows.map((r) => {
+                    const split = r.cost_breakdown || r.turn_cost_breakdown || null;
+                    const rowCost = formatDualCost(split?.totalUsd > 0 ? split.totalUsd : r.estimated_cost_usd);
+                    const secVal = viewMode === 'calls' ? (r.plivo_seconds || 0) : (r.duration_seconds || r.plivo_seconds || 0);
                     return (
-                      <tr key={r.id} className="border-b border-line">
-                        <td className="py-2 pr-3 whitespace-nowrap">{formatIST(r.created_at)}</td>
-                        <td className="py-2 pr-3 whitespace-nowrap">
-                          <CopyCallUuidChip uuid={r.plivo_call_uuid || r.call_log_id || r.id} />
+                      <tr key={r.id} className="border-b border-line hover:bg-canvas/50">
+                        <td className="py-2.5 pr-3 whitespace-nowrap text-muted tabular-nums">{formatIST(r.created_at)}</td>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-ink tabular-nums">{r.customer_number || 'Test / Unknown'}</span>
+                              {r.call_direction && (
+                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${r.call_direction === 'incoming' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'}`}>
+                                  {r.call_direction === 'incoming' ? 'Inbound' : 'Outbound'}
+                                </span>
+                              )}
+                              {r.call_result && (
+                                <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700">
+                                  {r.call_result}
+                                </span>
+                              )}
+                            </div>
+                            <CopyCallUuidChip uuid={r.plivo_call_uuid || r.call_log_id || r.id} />
+                          </div>
                         </td>
-                        <td className="py-2 pr-3">{r.llm_provider} / {r.llm_model}</td>
-                        <td className="py-2 pr-3">{r.stt_provider} / {r.tts_provider}</td>
-                        <td className="py-2 pr-3 tabular-nums">{r.llm_tokens}</td>
-                        <td className="py-2 pr-3 tabular-nums">{r.tts_chars}</td>
-                        <td className="py-2 tabular-nums">
+                        <td className="py-2.5 pr-3 max-w-[190px]">
+                          <div className="font-medium text-ink truncate" title={r.agent_name || 'Default Agent'}>
+                            {r.agent_name || 'Default Agent'}
+                          </div>
+                          <div className="text-[10px] text-muted mt-0.5">
+                            <code>{r.voice_mode || 'xml_turn'}</code>
+                            {viewMode === 'calls' && r.turn_count > 0 ? ` · ${r.turn_count} turns` : ''}
+                          </div>
+                        </td>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          <div>{r.llm_provider} / {r.llm_model}</div>
+                          <div className="text-[10px] text-muted">{r.stt_provider} / {r.tts_provider}</div>
+                        </td>
+                        <td className="py-2.5 pr-3 tabular-nums whitespace-nowrap">
+                          <div>{(Number(r.llm_tokens) || 0).toLocaleString('en-IN')} tok · {(Number(r.tts_chars) || 0).toLocaleString('en-IN')} ch</div>
+                          <div className="text-[10px] text-muted">{secVal}s Plivo duration</div>
+                        </td>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          {split ? (
+                            <CostSplitInline breakdown={split} />
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 tabular-nums whitespace-nowrap">
                           {rowCost.hasCost ? (
-                            <span>{rowCost.usd} <span className="text-muted">/ {rowCost.inr}</span></span>
+                            <div className="leading-tight">
+                              <div className="font-semibold text-ink">{rowCost.usd}</div>
+                              <div className="text-[11px] text-muted">{rowCost.inr}</div>
+                            </div>
                           ) : '$0.0000 / ₹0.00'}
                         </td>
                       </tr>
@@ -1454,7 +1610,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
             </div>
             <StandardTablePagination
               currentPage={safePage}
-              totalRecords={logs.length}
+              totalRecords={activeRows.length}
               pageSize={pageSize}
               onPageChange={setCurrentPage}
               onPageSizeChange={(n) => {

@@ -23,6 +23,8 @@ import {
   consumeInterimVoiceSpeech,
   boostPcm16ToLoudWav,
   boostMulawBase64,
+  calculateVoiceTurnCostParts,
+  estimatePlivoPstnCostUsd,
 } from './aiVoiceHelpers.js';
 
 const hostedAudioUrlCache = new Map();
@@ -138,7 +140,13 @@ export async function recordVoiceAuditAndUsage({
   sttProvider = 'plivo_speech',
   ttsProvider = 'plivo_koyal',
 }) {
-  const estimatedCost = Number(((llmTokens / 1_000_000) * 0.45 + (spokenReply.length / 1_000_000) * 15).toFixed(6));
+  const turnCostParts = calculateVoiceTurnCostParts({
+    llmTokens,
+    ttsChars: spokenReply.length,
+    llmModel,
+    ttsProvider,
+  });
+  const estimatedCost = turnCostParts.totalUsd;
   const docIds = citations.map((c) => c.documentId).filter(Boolean);
 
   try {
@@ -791,6 +799,44 @@ export async function backfillPlivoRecordingUrl({ supabase, callLog, plivoConfig
   }
 }
 
+async function fetchPlivoCallBilling({ supabase, callLog, plivoConfig = null } = {}) {
+  try {
+    const callUuid = String(callLog?.plivo_call_uuid || '').trim();
+    if (!callUuid) return { totalAmount: 0, billDuration: 0 };
+
+    let companyName = '';
+    if (supabase && callLog?.tenant_id) {
+      const { data: tenantRow } = await supabase
+        .from('tenants')
+        .select('company_name')
+        .eq('id', callLog.tenant_id)
+        .maybeSingle()
+        .catch(() => ({ data: null }));
+      companyName = tenantRow?.company_name || '';
+    }
+
+    const tel = plivoConfig || (await getWorkspaceTelephonyConfig(companyName, callLog?.tenant_id || '00000000-0000-0000-0000-000000000001'));
+    if (!tel?.authId || !tel?.authToken) return { totalAmount: 0, billDuration: 0 };
+
+    const basic = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
+    const res = await fetch(
+      `https://api.plivo.com/v1/Account/${tel.authId}/Call/${encodeURIComponent(callUuid)}/`,
+      {
+        headers: { Authorization: `Basic ${basic}` },
+        signal: AbortSignal.timeout(2500),
+      }
+    );
+    if (!res.ok) return { totalAmount: 0, billDuration: 0 };
+    const json = await res.json().catch(() => null);
+    return {
+      totalAmount: Math.max(0, Number(json?.total_amount) || 0),
+      billDuration: Math.max(0, Number(json?.bill_duration) || 0),
+    };
+  } catch {
+    return { totalAmount: 0, billDuration: 0 };
+  }
+}
+
 /**
  * Finalizes AI Voice Call outcome, summary, telephony cost, campaign state, and CRM Leads sync on hangup.
  */
@@ -807,18 +853,121 @@ export async function finalizeVoiceCallOutcome({
   try {
     const { data: callLog } = await supabase
       .from('ai_call_logs')
-      .select('id, tenant_id, campaign_id, contact_id, call_direction, caller_number, receiver_number, plivo_call_uuid, recording_url, call_result, transcript, ai_summary, estimated_cost_usd, customer_intent, lead_id')
+      .select('id, tenant_id, agent_id, campaign_id, contact_id, call_direction, caller_number, receiver_number, plivo_call_uuid, recording_url, call_result, transcript, ai_summary, estimated_cost_usd, customer_intent, lead_id, voice_mode, stt_provider, tts_provider, raw_payload')
       .eq('id', callLogId)
       .maybeSingle();
 
     if (!callLog) return null;
 
     const cleanDuration = Math.max(0, Number(durationSeconds) || 0);
-    const telephonyCost = Number((cleanDuration * 0.00018).toFixed(6));
+    const [plivoBilling, usageRowsRes] = await Promise.all([
+      cleanDuration > 0 && callLog.plivo_call_uuid
+        ? fetchPlivoCallBilling({ supabase, callLog })
+        : Promise.resolve({ totalAmount: 0, billDuration: 0 }),
+      supabase
+        .from('ai_voice_usage_logs')
+        .select('id, llm_tokens, tts_chars, llm_model, tts_provider, plivo_seconds, estimated_cost_usd')
+        .eq('call_log_id', callLogId)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    const usageRows = Array.isArray(usageRowsRes?.data) ? usageRowsRes.data : [];
+    const effectiveBillSec = plivoBilling.billDuration || cleanDuration;
+    const measuredPlivoUsd =
+      plivoBilling.totalAmount > 0
+        ? Number(plivoBilling.totalAmount.toFixed(6))
+        : estimatePlivoPstnCostUsd(cleanDuration);
+
+    const prevRaw = callLog.raw_payload && typeof callLog.raw_payload === 'object' ? callLog.raw_payload : {};
+    const prevBd = prevRaw.cost_breakdown && typeof prevRaw.cost_breakdown === 'object' ? prevRaw.cost_breakdown : null;
+
+    let llmUsd = 0;
+    let ttsUsd = 0;
+    let totalTokens = 0;
+    let totalTtsChars = 0;
+
+    if (prevBd && (Number.isFinite(Number(prevBd.llm_usd)) || Number.isFinite(Number(prevBd.tts_usd)))) {
+      llmUsd = Math.max(0, Number(prevBd.llm_usd) || 0);
+      ttsUsd = Math.max(0, Number(prevBd.tts_usd) || 0);
+      totalTokens = Number(prevBd.input_tokens || 0) + Number(prevBd.output_tokens || 0);
+      totalTtsChars = Number(prevBd.tts_chars || 0);
+    } else if (usageRows.length > 0) {
+      for (const ur of usageRows) {
+        const parts = calculateVoiceTurnCostParts({
+          llmTokens: ur.llm_tokens,
+          ttsChars: ur.tts_chars,
+          llmModel: ur.llm_model,
+          ttsProvider: ur.tts_provider,
+        });
+        llmUsd += parts.llmUsd;
+        ttsUsd += parts.ttsUsd;
+        totalTokens += Number(ur.llm_tokens) || 0;
+        totalTtsChars += Number(ur.tts_chars) || 0;
+      }
+      llmUsd = Number(llmUsd.toFixed(6));
+      ttsUsd = Number(ttsUsd.toFixed(6));
+    }
+
+    const finalPlivoUsd = Number(Math.max(measuredPlivoUsd, Number(prevBd?.plivo_usd) || 0).toFixed(6));
+    const transcriptHasCaller = /\bCaller:/i.test(String(callLog.transcript || ''));
+    const noAiCall = !transcriptHasCaller && totalTokens === 0 && totalTtsChars === 0 && (String(callLog.call_result || '').toLowerCase() === 'no answer' || (llmUsd === 0 && ttsUsd === 0));
+    if (noAiCall) {
+      llmUsd = 0;
+      ttsUsd = 0;
+    }
     const currentCost = Number(callLog.estimated_cost_usd) || 0;
-    const totalCost = currentCost > 0
-      ? Number((currentCost + telephonyCost).toFixed(6))
-      : telephonyCost;
+    const totalCost =
+      llmUsd > 0 || ttsUsd > 0 || finalPlivoUsd > 0
+        ? Number((llmUsd + ttsUsd + finalPlivoUsd).toFixed(6))
+        : currentCost;
+
+    const mergedRawPayload = {
+      ...prevRaw,
+      cost_breakdown: {
+        ...(prevBd || {}),
+        llm_usd: llmUsd,
+        tts_usd: ttsUsd,
+        plivo_usd: finalPlivoUsd,
+        total_usd: totalCost,
+        ...(totalTokens > 0 ? { total_tokens: totalTokens } : {}),
+        ...(totalTtsChars > 0 ? { tts_chars: totalTtsChars } : {}),
+        bill_duration_sec: effectiveBillSec,
+        source: plivoBilling.totalAmount > 0 ? 'plivo_cdr_audited' : (prevBd?.source || 'estimated'),
+      },
+    };
+
+    if (effectiveBillSec > 0) {
+      if (usageRows.length > 0) {
+        // Attach Plivo seconds to the primary usage row only so SUM(plivo_seconds) is exact
+        const primaryRow = usageRows[0];
+        if ((Number(primaryRow.plivo_seconds) || 0) !== effectiveBillSec) {
+          await supabase
+            .from('ai_voice_usage_logs')
+            .update({ plivo_seconds: effectiveBillSec })
+            .eq('id', primaryRow.id)
+            .catch(() => {});
+        }
+      } else {
+        await supabase
+          .from('ai_voice_usage_logs')
+          .insert({
+            tenant_id: callLog.tenant_id || null,
+            agent_id: callLog.agent_id || null,
+            campaign_id: callLog.campaign_id || null,
+            call_log_id: callLogId,
+            llm_provider: 'openai',
+            llm_model: callLog.voice_mode === 'stream_ws' ? 'gpt-realtime-mini' : 'gpt-4o-mini',
+            llm_tokens: 0,
+            stt_provider: callLog.stt_provider || 'plivo_speech',
+            stt_seconds: 0,
+            tts_provider: callLog.tts_provider || 'plivo_koyal',
+            tts_chars: 0,
+            plivo_seconds: effectiveBillSec,
+            estimated_cost_usd: finalPlivoUsd,
+          })
+          .catch(() => {});
+      }
+    }
 
     const transcript = String(callLog.transcript || '').trim();
     const callerLines = transcript
@@ -907,6 +1056,7 @@ export async function finalizeVoiceCallOutcome({
       call_status: 'completed',
       duration_seconds: cleanDuration,
       estimated_cost_usd: totalCost,
+      raw_payload: mergedRawPayload,
       call_result: extracted.outcome,
       ai_summary: extracted.summary,
       ...(backfilledRecordingUrl ? { recording_url: backfilledRecordingUrl } : {}),

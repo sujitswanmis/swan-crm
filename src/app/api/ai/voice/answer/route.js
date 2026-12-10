@@ -175,8 +175,10 @@ export async function POST(req) {
     const companyLabel = tenant?.companyName || 'our team';
     const greeting =
       agent?.greeting_message ||
-      (direction === 'outgoing' && customer?.name && customer.name !== 'Test Caller'
-        ? `नमस्ते ${customer.name} जी, मैं मीरा बोल रही हूँ ${companyLabel} से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`
+      (direction === 'outgoing'
+        ? (customer?.name && customer.name !== 'Test Caller'
+            ? `नमस्ते ${customer.name} जी, मैं मीरा बोल रही हूँ ${companyLabel} से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`
+            : `नमस्ते! मैं मीरा बोल रही हूँ ${companyLabel} से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`)
         : `नमस्ते! मैं मीरा बोल रही हूँ ${companyLabel} AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?`);
 
     if (!callLogId && callUuid) {

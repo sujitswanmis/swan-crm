@@ -16,6 +16,8 @@ import {
   resolveOpenAiRealtimeLanguage,
   mulawByteToLinear,
   boostMulawBase64,
+  calculateRealtimeUsageCostUsd,
+  calculateVoiceTurnCostParts,
 } from './aiVoiceHelpers.js';
 
 export { resolveRealtimeVoiceName, boostMulawBase64 };
@@ -300,6 +302,18 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
   let oaiReady = false;
   let triggerRealtimeGreetingIfReady = () => {};
   let realtimeCostUsd = 0;
+  let realtimeLlmCostUsd = 0;
+  let realtimeTtsChars = initialGreeting && !speakGreetingOnStream && effectiveTtsProvider !== 'openai_realtime'
+    ? initialGreeting.length
+    : 0;
+  let realtimeTtsCostUsd = realtimeTtsChars > 0
+    ? calculateVoiceTurnCostParts({ ttsChars: realtimeTtsChars, ttsProvider: effectiveTtsProvider }).ttsUsd
+    : 0;
+  let realtimeInputTokens = 0;
+  let realtimeOutputTokens = 0;
+  let realtimeCachedTokens = 0;
+  let activeRtModel = String(voiceCfg.realtime_model || 'gpt-realtime-mini').trim() || 'gpt-realtime-mini';
+  realtimeCostUsd = Number((realtimeLlmCostUsd + realtimeTtsCostUsd).toFixed(6));
   let transcriptDirty = false;
   let callResultOverride = '';
   let pendingCallerUtterance = '';
@@ -404,7 +418,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
       initialGreeting && !speakGreetingOnStream
         ? `IMPORTANT CALL OPENING: The telephony platform ALREADY spoke this opening greeting to the caller: "${initialGreeting}". Do NOT repeat the greeting. Wait for caller speech and respond directly.`
         : '',
-      `REALTIME TELEPHONY RULES: Respond warmly and naturally in ${rtLang === '' ? 'the exact language the caller uses (Hindi/Hinglish/English/regional Indian)' : effectiveLanguage} (1-2 crisp short sentences, under 30 words). NEVER re-ask details the caller already gave earlier in the call. Whenever the caller asks about products, models, pricing, dealership eligibility, policy, or company specs, call search_knowledge_base first. NEVER say bracket control tags like [[END_CALL]], [[END CALL]], [[OUTCOME:...]], or [[ESCALATE:...]] out loud — ALWAYS silently invoke complete_or_transfer_call instead when transferring or ending the call.`,
+      `REALTIME TELEPHONY RULES: Respond warmly and naturally in ${rtLang === '' ? 'the exact language the caller uses (Hindi/Hinglish/English/regional Indian)' : effectiveLanguage} (1-2 crisp short sentences, under 30 words). Listen carefully to the caller's live incoming voice tone/pitch, Hindi verb endings ("raha hoon" vs "rahi hoon"), and spoken name to tell Male ("Sir" / "सर") from Female ("Ma'am" / "मैडम") — NEVER assume "Sir" blindly if a female speaks or before gender is clear; use polite neutral "जी" until confirmed, then stick to "Sir" or "Ma'am". NEVER re-ask details the caller already gave earlier in the call. Whenever the caller asks about products, models, pricing, dealership eligibility, policy, or company specs, call search_knowledge_base first. NEVER say bracket control tags like [[END_CALL]], [[END CALL]], [[OUTCOME:...]], or [[ESCALATE:...]] out loud — ALWAYS silently invoke complete_or_transfer_call instead when transferring or ending the call.`,
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -427,6 +441,11 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     function enqueueKoyalSentence(rawSentence, genId) {
       const text = stripVoiceControlTags(rawSentence);
       if (!text || genId !== speechGenerationId || closed) return;
+      realtimeTtsChars += text.length;
+      realtimeTtsCostUsd = Number(
+        (realtimeTtsCostUsd + calculateVoiceTurnCostParts({ ttsChars: text.length, ttsProvider: effectiveTtsProvider }).ttsUsd).toFixed(6)
+      );
+      realtimeCostUsd = Number((realtimeLlmCostUsd + realtimeTtsCostUsd).toFixed(6));
       ttsChain = ttsChain
         .then(async () => {
           if (genId !== speechGenerationId || closed || !streamId) return;
@@ -786,10 +805,13 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
 
       if (evt.type === 'response.done') {
         const u = evt.response?.usage || {};
-        const inTok = Number(u.input_tokens) || 0;
-        const outTok = Number(u.output_tokens) || 0;
-        if (inTok > 0 || outTok > 0) {
-          realtimeCostUsd += inTok * 0.00001 + outTok * 0.00002;
+        const calc = calculateRealtimeUsageCostUsd(u, rtModel);
+        if (calc.inputTokens > 0 || calc.outputTokens > 0) {
+          realtimeInputTokens += calc.inputTokens;
+          realtimeOutputTokens += calc.outputTokens;
+          realtimeCachedTokens += calc.cachedTokens;
+          realtimeLlmCostUsd = Number((realtimeLlmCostUsd + calc.totalUsd).toFixed(6));
+          realtimeCostUsd = Number((realtimeLlmCostUsd + realtimeTtsCostUsd).toFixed(6));
           transcriptDirty = true;
           persistTranscriptProgress();
         }
@@ -985,6 +1007,31 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     } catch (_) {}
     if (!fallbackTriggered && session.callLogId && supabase) {
       const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      let mergedPayload = undefined;
+      if (useOpenAiRealtime) {
+        const { data: existingCall } = await supabase
+          .from('ai_call_logs')
+          .select('raw_payload')
+          .eq('id', session.callLogId)
+          .maybeSingle()
+          .catch(() => ({ data: null }));
+        const prevRaw = existingCall?.raw_payload && typeof existingCall.raw_payload === 'object' ? existingCall.raw_payload : {};
+        mergedPayload = {
+          ...prevRaw,
+          cost_breakdown: {
+            llm_usd: Number(realtimeLlmCostUsd.toFixed(6)),
+            tts_usd: Number(realtimeTtsCostUsd.toFixed(6)),
+            plivo_usd: Number(prevRaw?.cost_breakdown?.plivo_usd || 0),
+            total_usd: Number((realtimeLlmCostUsd + realtimeTtsCostUsd).toFixed(6)),
+            model: activeRtModel,
+            input_tokens: realtimeInputTokens,
+            cached_tokens: realtimeCachedTokens,
+            output_tokens: realtimeOutputTokens,
+            tts_chars: realtimeTtsChars,
+            source: 'stream_ws_realtime',
+          },
+        };
+      }
       await safeDbWrite(
         supabase
           .from('ai_call_logs')
@@ -993,10 +1040,30 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
             duration_seconds: durationSec,
             ...(transcriptLines.length ? { transcript: transcriptLines.join('\n') } : {}),
             ...(realtimeCostUsd > 0 ? { estimated_cost_usd: Number(realtimeCostUsd.toFixed(6)) } : {}),
+            ...(mergedPayload ? { raw_payload: mergedPayload } : {}),
             ...(callResultOverride ? { call_result: callResultOverride } : {}),
           })
           .eq('id', session.callLogId)
       );
+      if (useOpenAiRealtime) {
+        await safeDbWrite(
+          supabase.from('ai_voice_usage_logs').insert({
+            tenant_id: tenant?.dbTenantId || session.tenantId || null,
+            agent_id: agent?.id || session.agentId || null,
+            campaign_id: session.campaignId || null,
+            call_log_id: session.callLogId,
+            llm_provider: 'openai',
+            llm_model: activeRtModel,
+            llm_tokens: realtimeInputTokens + realtimeOutputTokens,
+            stt_provider: 'openai_realtime',
+            stt_seconds: durationSec,
+            tts_provider: effectiveTtsProvider,
+            tts_chars: realtimeTtsChars,
+            plivo_seconds: durationSec,
+            estimated_cost_usd: Number((realtimeLlmCostUsd + realtimeTtsCostUsd).toFixed(6)),
+          })
+        );
+      }
       await finalizeVoiceCallOutcome({
         supabase,
         callLogId: session.callLogId,

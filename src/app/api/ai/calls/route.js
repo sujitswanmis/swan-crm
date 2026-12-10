@@ -6,6 +6,7 @@ import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
 import { logAuditAction } from '@/app/actions/audit';
 import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
+import { normalizeVoiceCostBreakdown } from '@/lib/aiVoiceHelpers';
 
 const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
 
@@ -46,30 +47,78 @@ export async function GET(req) {
       return actor.isMaster && searchParams.get('all') === '1' ? true : c.tenant_id === tenant.dbTenantId;
     });
 
-    // Attach source audits when available
+    // Attach source audits, AI agent names & aggregated usage breakdown when available
     const callIds = calls.map((c) => String(c.id)).filter(Boolean);
+    const agentIds = [...new Set(calls.map((c) => c.agent_id).filter(Boolean).map(String))];
     const auditMap = new Map();
-    if (callIds.length > 0) {
-      const auditRes = await supabase
-        .from('ai_call_knowledge_audits')
-        .select('*')
-        .in('call_log_id', callIds)
-        .order('turn_index', { ascending: true });
-      if (!auditRes.error && Array.isArray(auditRes.data)) {
-        for (const row of auditRes.data) {
-          const k = String(row.call_log_id);
-          if (!auditMap.has(k)) auditMap.set(k, []);
-          auditMap.get(k).push(row);
-        }
-      } else if (auditRes.error && !isMissingSchemaError(auditRes.error)) {
-        console.warn('Call audit fetch warning:', auditRes.error.message);
+    const usageMap = new Map();
+    const agentMap = new Map();
+
+    const [auditRes, usageRes, agentRes] = await Promise.all([
+      callIds.length > 0
+        ? supabase
+            .from('ai_call_knowledge_audits')
+            .select('*')
+            .in('call_log_id', callIds)
+            .order('turn_index', { ascending: true })
+        : Promise.resolve({ data: [] }),
+      callIds.length > 0
+        ? supabase
+            .from('ai_voice_usage_logs')
+            .select('call_log_id, llm_provider, llm_model, llm_tokens, stt_provider, tts_provider, tts_chars, plivo_seconds, estimated_cost_usd')
+            .in('call_log_id', callIds)
+        : Promise.resolve({ data: [] }),
+      agentIds.length > 0
+        ? supabase.from('ai_agents').select('id, name').in('id', agentIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    if (!auditRes.error && Array.isArray(auditRes.data)) {
+      for (const row of auditRes.data) {
+        const k = String(row.call_log_id);
+        if (!auditMap.has(k)) auditMap.set(k, []);
+        auditMap.get(k).push(row);
+      }
+    } else if (auditRes.error && !isMissingSchemaError(auditRes.error)) {
+      console.warn('Call audit fetch warning:', auditRes.error.message);
+    }
+
+    if (!usageRes.error && Array.isArray(usageRes.data)) {
+      for (const row of usageRes.data) {
+        const k = String(row.call_log_id);
+        if (!usageMap.has(k)) usageMap.set(k, []);
+        usageMap.get(k).push(row);
       }
     }
 
-    const enriched = calls.map((c) => ({
-      ...c,
-      knowledge_audits: auditMap.get(String(c.id)) || [],
-    }));
+    if (!agentRes.error && Array.isArray(agentRes.data)) {
+      for (const a of agentRes.data) {
+        agentMap.set(String(a.id), a.name || '');
+      }
+    }
+
+    const enriched = calls.map((c) => {
+      const k = String(c.id);
+      const callUsageRows = usageMap.get(k) || [];
+      const bd = normalizeVoiceCostBreakdown({ callRow: c, usageRows: callUsageRows });
+      const rawBd = c?.raw_payload?.cost_breakdown;
+      const sumTokens = callUsageRows.reduce((s, r) => s + (Number(r.llm_tokens) || 0), 0);
+      const sumChars = callUsageRows.reduce((s, r) => s + (Number(r.tts_chars) || 0), 0);
+      const llmTokens = sumTokens || Number(rawBd?.total_tokens || (Number(rawBd?.input_tokens || 0) + Number(rawBd?.output_tokens || 0))) || 0;
+      const ttsChars = sumChars || Number(rawBd?.tts_chars || 0) || 0;
+      return {
+        ...c,
+        agent_name: c.agent_id ? agentMap.get(String(c.agent_id)) || null : null,
+        cost_breakdown: bd,
+        usage_summary: {
+          llm_tokens: llmTokens,
+          tts_chars: ttsChars,
+          turn_count: callUsageRows.length || (auditMap.get(k) || []).length,
+          llm_model: callUsageRows[0]?.llm_model || rawBd?.model || null,
+        },
+        knowledge_audits: auditMap.get(k) || [],
+      };
+    });
 
     return NextResponse.json({ calls: enriched });
   } catch (error) {
