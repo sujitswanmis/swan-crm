@@ -291,6 +291,7 @@ export async function POST(req) {
           voiceAttr,
           languageCode,
           inputLanguage,
+          speechModel: 'phone_call',
           speechEndTimeout: '2',
           executionTimeout: 32,
           repromptTimeout: 20,

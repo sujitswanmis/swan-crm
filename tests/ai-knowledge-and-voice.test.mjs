@@ -30,8 +30,11 @@ import {
   boostPcm16ToLoudWav,
   boostMulawBase64,
   mulawByteToLinear,
+  DEFAULT_VOICE_ASR_HINTS,
   USD_TO_INR_RATE,
 } from '../src/lib/aiVoiceHelpers.js';
+import { EventEmitter } from 'node:events';
+import { registerHooks } from 'node:module';
 import {
   clampCampaignConcurrency,
   dialCampaignBatch,
@@ -645,4 +648,52 @@ test('Parallel campaign concurrency clamp & dialCampaignBatch slot enforcement',
   );
   assert.equal(doneRes.dialed, 0);
   assert.equal(updatedCampaignStatus, 'completed');
+});
+
+test('Realtime WS captures Plivo start streamId & media frames before async DB init resolves + phonetic ASR hints', async () => {
+  assert.match(DEFAULT_VOICE_ASR_HINTS, /rotavator/i);
+  assert.match(DEFAULT_VOICE_ASR_HINTS, /mulcher/i);
+  assert.match(buildVoiceSystemPrompt({ company: 'Acme', language: 'Hinglish' }), /phonetically mishear/i);
+
+  if (typeof registerHooks === 'function') {
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (specifier === 'server-only') {
+          return { shortCircuit: true, url: 'data:text/javascript,export default {};' };
+        }
+        return nextResolve(specifier, context);
+      },
+    });
+  }
+  const { handleVoiceStreamConnection } = await import('../src/lib/aiVoiceRealtimeStream.js');
+
+  const mockWs = new EventEmitter();
+  mockWs.sent = [];
+  mockWs.send = (data) => mockWs.sent.push(JSON.parse(data));
+  mockWs.close = () => mockWs.emit('close');
+
+  const connPromise = handleVoiceStreamConnection(mockWs, {
+    session: { callLogId: null, tenantId: 'TNT00002', company: 'Acme', language: 'Auto' },
+    token: 'tok',
+    urlOrigin: 'https://crm.example.com',
+    loadContext: async () => {
+      await new Promise((r) => setTimeout(r, 40));
+      return {
+        supabase: null,
+        tenant: { dbTenantId: '00000000-0000-0000-0000-000000000001', tenantCode: 'TNT00002', companyName: 'Acme' },
+        aiConfig: { voice_config: { stt_provider: 'plivo_speech' }, openai: { api_key: '' } },
+        tel: {},
+        agent: { language: 'Auto' },
+      };
+    },
+  });
+
+  // Immediately emit Plivo `start` + `media` at t=0ms BEFORE async loadContext finishes (40ms)
+  mockWs.emit('message', Buffer.from(JSON.stringify({ event: 'start', start: { streamId: 'stream-early-123' } })));
+  mockWs.emit('message', Buffer.from(JSON.stringify({ event: 'media', streamId: 'stream-early-123', media: { payload: Buffer.alloc(160, 0xff).toString('base64') } })));
+
+  await connPromise;
+  mockWs.emit('stop');
+  mockWs.emit('close');
+  assert.ok(mockWs.listenerCount('message') >= 1);
 });

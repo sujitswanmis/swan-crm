@@ -196,22 +196,79 @@ async function transcribeMulawChunk(mulawBuffer, sttProvider, sttKey, openAiKey,
   return '';
 }
 
+async function safeDbWrite(queryPromise) {
+  try {
+    await queryPromise;
+  } catch {}
+}
+
+function stripVoiceControlTags(text = '') {
+  return String(text || '')
+    .replace(/\[\[\s*(?:END[\s_]*CALL|OUTCOME:[^\]]*|ESCALATE:[^\]]*)\s*\]\]/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const STREAM_TRANSCRIPTION_PROMPT =
+  'Swan Agro, SuPuja, dealer, dealership, distributor, distributorship, rotavator, mulcher, super seeder, cultivator, digger, tractor, farmer, kisan, haan ji, nahi, Punjab, Haryana, Ludhiana, investment, budget.';
+
 /**
  * Handles bidirectional Plivo `<Stream>` WebSocket connections identically across
  * Vercel Production (`upgradeWebSocket`) and local Node WebSocket dev runners.
  */
-export async function handleVoiceStreamConnection(ws, { session, token, urlOrigin }) {
-  const supabase = getAdmin();
+export async function handleVoiceStreamConnection(ws, { session, token, urlOrigin, loadContext = null }) {
   const startedAt = Date.now();
-  const tenant = await resolveStreamTenantContext(supabase, session.tenantId, session.company);
-  const aiConfig = await getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId);
-  const tel = await getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId);
+  let streamId = '';
+  let initialized = false;
+  let closed = false;
+  let gracefulClose = false;
+  let fallbackTriggered = false;
+  const preInitEvents = [];
+  let dispatchPlivoMessage = null;
+  let finalizeOnClose = null;
 
-  let agent = {};
-  if (session.agentId) {
-    const { data } = await supabase.from('ai_agents').select('*').eq('id', session.agentId).maybeSingle();
-    if (data) agent = data;
-  }
+  // Register WebSocket listeners SYNCHRONOUSLY before any async DB/API awaits
+  // so Plivo's immediate `start` (streamId) and initial `media` packets are never dropped.
+  ws.on('message', (raw) => {
+    try {
+      const msg = JSON.parse(raw.toString());
+      const incomingStreamId = msg?.start?.streamId || msg?.streamId || '';
+      if (incomingStreamId && !streamId) {
+        streamId = incomingStreamId;
+      }
+      if (!initialized || typeof dispatchPlivoMessage !== 'function') {
+        preInitEvents.push(msg);
+        if (preInitEvents.length > 250) preInitEvents.shift();
+        return;
+      }
+      dispatchPlivoMessage(msg);
+    } catch {}
+  });
+
+  ws.on('close', async () => {
+    closed = true;
+    gracefulClose = true;
+    if (typeof finalizeOnClose === 'function') {
+      await finalizeOnClose();
+    }
+  });
+
+  const ctx = typeof loadContext === 'function'
+    ? await loadContext()
+    : await (async () => {
+        const sb = getAdmin();
+        const tnt = await resolveStreamTenantContext(sb, session.tenantId, session.company);
+        const [cfg, telephony, agentRes] = await Promise.all([
+          getRawTenantAiConfig(tnt.tenantCode || tnt.dbTenantId),
+          getWorkspaceTelephonyConfig(tnt.companyName, tnt.dbTenantId),
+          session.agentId
+            ? sb.from('ai_agents').select('*').eq('id', session.agentId).maybeSingle()
+            : Promise.resolve({ data: null }),
+        ]);
+        return { supabase: sb, tenant: tnt, aiConfig: cfg, tel: telephony, agent: agentRes?.data || {} };
+      })();
+
+  const { supabase, tenant, aiConfig, tel, agent } = ctx;
 
   const voiceCfg = aiConfig?.voice_config || {};
   const sttProvider = String(agent.stt_provider || voiceCfg.stt_provider || 'openai_realtime').toLowerCase();
@@ -224,7 +281,6 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
   const history = initialGreeting ? [{ role: 'assistant', content: initialGreeting }] : [];
   const transcriptLines = initialGreeting ? [`AI: ${initialGreeting}`] : [];
   const pendingCallerFrames = [];
-  let streamId = '';
   let turnIndex = 0;
   let lastSpeechAt = Date.now();
   let ringPreBuffer = [];
@@ -233,14 +289,38 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
   let silenceFrames = 0;
   let speechStartedAt = 0;
   let silenceTimer = null;
+  let oaiWatchdogTimer = null;
   let processing = false;
-  let closed = false;
   let oaiWs = null;
   let oaiReady = false;
   let realtimeCostUsd = 0;
   let transcriptDirty = false;
   let callResultOverride = '';
   let pendingCallerUtterance = '';
+
+  async function triggerXmlFallback(reason = 'stream_unavailable') {
+    if (fallbackTriggered || closed || gracefulClose) return;
+    fallbackTriggered = true;
+    gracefulClose = true;
+    console.warn('AI Voice stream fallback to xml_turn:', { callLogId: session.callLogId, reason });
+    try {
+      if (tel?.authId && tel?.authToken && session.callUuid && urlOrigin) {
+        const b64 = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
+        await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/Call/${session.callUuid}/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Basic ${b64}` },
+          body: JSON.stringify({
+            legs: 'aleg',
+            aleg_url: `${urlOrigin}/api/ai/voice/turn?token=${encodeURIComponent(token)}&retry=0`,
+          }),
+          signal: AbortSignal.timeout(4000),
+        });
+      }
+    } catch {}
+    try {
+      ws.close(1011, reason);
+    } catch {}
+  }
 
   const durationGuard = setInterval(async () => {
     if (closed) return;
@@ -262,18 +342,19 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
   }, 15_000);
 
   async function persistTranscriptProgress() {
-    if (!session.callLogId || !transcriptDirty) return;
+    if (!session.callLogId || !transcriptDirty || !supabase) return;
     transcriptDirty = false;
-    await supabase
-      .from('ai_call_logs')
-      .update({
-        transcript: transcriptLines.join('\n'),
-        duration_seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
-        ...(realtimeCostUsd > 0 ? { estimated_cost_usd: Number(realtimeCostUsd.toFixed(6)) } : {}),
-        ...(callResultOverride ? { call_result: callResultOverride } : {}),
-      })
-      .eq('id', session.callLogId)
-      .catch(() => {});
+    await safeDbWrite(
+      supabase
+        .from('ai_call_logs')
+        .update({
+          transcript: transcriptLines.join('\n'),
+          duration_seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
+          ...(realtimeCostUsd > 0 ? { estimated_cost_usd: Number(realtimeCostUsd.toFixed(6)) } : {}),
+          ...(callResultOverride ? { call_result: callResultOverride } : {}),
+        })
+        .eq('id', session.callLogId)
+    );
   }
 
   if (useOpenAiRealtime) {
@@ -311,7 +392,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
       initialGreeting
         ? `IMPORTANT CALL OPENING: The telephony platform ALREADY spoke this opening greeting to the caller: "${initialGreeting}". Do NOT repeat the greeting. Wait for caller speech and respond directly.`
         : '',
-      `REALTIME TELEPHONY RULES: Respond naturally in ${rtLang === '' ? 'the exact language the caller uses (Hindi/Hinglish/English/regional Indian)' : effectiveLanguage} (1-2 crisp short sentences, under 30 words). NEVER re-ask details the caller already gave earlier in the call. Whenever the caller asks about products, models, pricing, dealership eligibility, policy, or company specs, call search_knowledge_base first. Once you say final goodbye/thank-you, ALWAYS invoke complete_or_transfer_call with action="hangup".`,
+      `REALTIME TELEPHONY RULES: Respond warmly and naturally in ${rtLang === '' ? 'the exact language the caller uses (Hindi/Hinglish/English/regional Indian)' : effectiveLanguage} (1-2 crisp short sentences, under 30 words). NEVER re-ask details the caller already gave earlier in the call. Whenever the caller asks about products, models, pricing, dealership eligibility, policy, or company specs, call search_knowledge_base first. NEVER say bracket control tags like [[END_CALL]], [[END CALL]], [[OUTCOME:...]], or [[ESCALATE:...]] out loud — ALWAYS silently invoke complete_or_transfer_call instead when transferring or ending the call.`,
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -319,6 +400,12 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     oaiWs = new WebSocket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(rtModel)}`, {
       headers: { Authorization: `Bearer ${openAiKey}` },
     });
+
+    oaiWatchdogTimer = setTimeout(() => {
+      if (!oaiReady && !closed) {
+        triggerXmlFallback('openai_realtime_timeout');
+      }
+    }, 5500);
 
     oaiWs.on('open', () => {
       if (closed) return;
@@ -333,15 +420,17 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
             audio: {
               input: {
                 format: { type: 'audio/pcmu' },
+                noise_reduction: { type: 'near_field' },
                 transcription: {
                   model: 'gpt-4o-mini-transcribe',
                   ...(rtLang ? { language: rtLang } : {}),
+                  prompt: STREAM_TRANSCRIPTION_PROMPT,
                 },
                 turn_detection: {
                   type: 'server_vad',
-                  threshold: 0.55,
-                  prefix_padding_ms: 200,
-                  silence_duration_ms: 350,
+                  threshold: 0.78,
+                  prefix_padding_ms: 250,
+                  silence_duration_ms: 520,
                   create_response: true,
                   interrupt_response: true,
                 },
@@ -412,6 +501,10 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
 
       if (evt.type === 'session.updated') {
         oaiReady = true;
+        if (oaiWatchdogTimer) {
+          clearTimeout(oaiWatchdogTimer);
+          oaiWatchdogTimer = null;
+        }
         while (pendingCallerFrames.length > 0 && oaiWs.readyState === WebSocket.OPEN) {
           const b64 = pendingCallerFrames.shift();
           oaiWs.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: b64 }));
@@ -438,7 +531,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
                 media: {
                   contentType: 'audio/x-mulaw',
                   sampleRate: 8000,
-                  payload: boostMulawBase64(evt.delta),
+                  payload: evt.delta,
                 },
               })
             );
@@ -459,29 +552,30 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
       }
 
       if ((evt.type === 'response.output_audio_transcript.done' || evt.type === 'response.audio_transcript.done') && evt.transcript) {
-        const aiText = String(evt.transcript).trim();
+        const aiText = stripVoiceControlTags(evt.transcript);
         if (aiText) {
           transcriptLines.push(`AI: ${aiText}`);
           transcriptDirty = true;
           persistTranscriptProgress();
-          if (session.callLogId) {
+          if (session.callLogId && supabase) {
             const turnLatencyMs = Math.min(5000, Math.max(120, Date.now() - lastSpeechAt));
-            supabase
-              .from('ai_call_knowledge_audits')
-              .insert({
-                tenant_id: tenant.dbTenantId,
-                call_log_id: session.callLogId,
-                agent_id: agent?.id || null,
-                channel: session.channel || 'ai_incoming_calls',
-                turn_index: ++turnIndex,
-                user_utterance: pendingCallerUtterance || '(voice turn)',
-                detected_intent: 'realtime_voice',
-                rag_triggered: false,
-                citations: [],
-                response_preview: aiText.slice(0, 600),
-                latency_ms: turnLatencyMs,
-              })
-              .catch(() => {});
+            safeDbWrite(
+              supabase
+                .from('ai_call_knowledge_audits')
+                .insert({
+                  tenant_id: tenant.dbTenantId,
+                  call_log_id: session.callLogId,
+                  agent_id: agent?.id || null,
+                  channel: session.channel || 'ai_incoming_calls',
+                  turn_index: ++turnIndex,
+                  user_utterance: pendingCallerUtterance || '(voice turn)',
+                  detected_intent: 'realtime_voice',
+                  rag_triggered: false,
+                  citations: [],
+                  response_preview: aiText.slice(0, 600),
+                  latency_ms: turnLatencyMs,
+                })
+            );
             pendingCallerUtterance = '';
           }
         }
@@ -525,22 +619,23 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
               excludeScriptDocs: false,
             }).catch(() => ({ contextPrompt: '', citations: [], totalMatched: 0, latencyMs: 0 }));
           }
-          if (session.callLogId) {
-            supabase
-              .from('ai_call_knowledge_audits')
-              .insert({
-                tenant_id: tenant.dbTenantId,
-                call_log_id: session.callLogId,
-                agent_id: agent?.id || null,
-                channel: session.channel || 'ai_incoming_calls',
-                turn_index: ++turnIndex,
-                user_utterance: qText,
-                detected_intent: 'kb_tool_lookup',
-                rag_triggered: Boolean(rag?.contextPrompt),
-                citations: rag?.citations || [],
-                latency_ms: rag?.latencyMs || 0,
-              })
-              .catch(() => {});
+          if (session.callLogId && supabase) {
+            safeDbWrite(
+              supabase
+                .from('ai_call_knowledge_audits')
+                .insert({
+                  tenant_id: tenant.dbTenantId,
+                  call_log_id: session.callLogId,
+                  agent_id: agent?.id || null,
+                  channel: session.channel || 'ai_incoming_calls',
+                  turn_index: ++turnIndex,
+                  user_utterance: qText,
+                  detected_intent: 'kb_tool_lookup',
+                  rag_triggered: Boolean(rag?.contextPrompt),
+                  citations: rag?.citations || [],
+                  latency_ms: rag?.latencyMs || 0,
+                })
+            );
           }
           outputPayload = {
             found: Boolean(rag?.contextPrompt),
@@ -554,6 +649,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
           outputPayload = { status: 'scheduled', action: args.action };
 
           if (args.action === 'transfer' && agent.escalation_number && tel.authId && tel.authToken && session.callUuid) {
+            gracefulClose = true;
             setTimeout(async () => {
               try {
                 const b64 = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
@@ -569,6 +665,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
               ws.close(1000, 'Transferred to human');
             }, 1200);
           } else if (args.action === 'hangup') {
+            gracefulClose = true;
             setTimeout(() => ws.close(1000, 'Call completed'), 1800);
           }
         }
@@ -603,11 +700,21 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
 
       if (evt.type === 'error') {
         console.error('OpenAI Realtime API error:', JSON.stringify(evt.error || evt).slice(0, 300));
+        if (!oaiReady) {
+          triggerXmlFallback('openai_realtime_session_error');
+        }
       }
     });
 
     oaiWs.on('error', (err) => {
       console.error('OpenAI Realtime WebSocket error:', err?.message || err);
+      triggerXmlFallback('openai_realtime_ws_error');
+    });
+
+    oaiWs.on('close', () => {
+      if (!closed && !gracefulClose) {
+        triggerXmlFallback('openai_realtime_ws_closed');
+      }
     });
   }
 
@@ -699,18 +806,21 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     }
   }
 
-  ws.on('message', (raw) => {
+  dispatchPlivoMessage = (msg) => {
     try {
-      const msg = JSON.parse(raw.toString());
+      const incomingStreamId = msg?.start?.streamId || msg?.streamId || '';
+      if (incomingStreamId && !streamId) {
+        streamId = incomingStreamId;
+      }
       if (msg.event === 'start') {
-        streamId = msg.start?.streamId || '';
+        streamId = msg.start?.streamId || msg.streamId || streamId;
       } else if (msg.event === 'media' && msg.media?.payload) {
         if (useOpenAiRealtime) {
           if (oaiReady && oaiWs?.readyState === WebSocket.OPEN) {
             oaiWs.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: msg.media.payload }));
           } else {
             pendingCallerFrames.push(msg.media.payload);
-            if (pendingCallerFrames.length > 100) pendingCallerFrames.shift();
+            if (pendingCallerFrames.length > 250) pendingCallerFrames.shift();
           }
           return;
         }
@@ -752,6 +862,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         }
       } else if (msg.event === 'stop') {
         speechActive = false;
+        gracefulClose = true;
         if (!useOpenAiRealtime) {
           flushUtterance();
         } else if (oaiWs && oaiWs.readyState === WebSocket.OPEN) {
@@ -759,29 +870,31 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         }
       }
     } catch (_) {}
-  });
+  };
 
-  ws.on('close', async () => {
-    closed = true;
+  finalizeOnClose = async () => {
     clearInterval(durationGuard);
+    if (oaiWatchdogTimer) clearTimeout(oaiWatchdogTimer);
     if (silenceTimer) clearTimeout(silenceTimer);
     try {
       if (oaiWs && (oaiWs.readyState === WebSocket.OPEN || oaiWs.readyState === WebSocket.CONNECTING)) {
         oaiWs.close(1000, 'Caller disconnected');
       }
     } catch (_) {}
-    if (session.callLogId) {
+    if (!fallbackTriggered && session.callLogId && supabase) {
       const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-      await supabase
-        .from('ai_call_logs')
-        .update({
-          call_status: 'completed',
-          duration_seconds: durationSec,
-          ...(transcriptLines.length ? { transcript: transcriptLines.join('\n') } : {}),
-          ...(realtimeCostUsd > 0 ? { estimated_cost_usd: Number(realtimeCostUsd.toFixed(6)) } : {}),
-          ...(callResultOverride ? { call_result: callResultOverride } : {}),
-        })
-        .eq('id', session.callLogId);
+      await safeDbWrite(
+        supabase
+          .from('ai_call_logs')
+          .update({
+            call_status: 'completed',
+            duration_seconds: durationSec,
+            ...(transcriptLines.length ? { transcript: transcriptLines.join('\n') } : {}),
+            ...(realtimeCostUsd > 0 ? { estimated_cost_usd: Number(realtimeCostUsd.toFixed(6)) } : {}),
+            ...(callResultOverride ? { call_result: callResultOverride } : {}),
+          })
+          .eq('id', session.callLogId)
+      );
       await finalizeVoiceCallOutcome({
         supabase,
         callLogId: session.callLogId,
@@ -789,7 +902,15 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         customerFallback: session.customer || {},
         campaignConcurrency: session.campaignConcurrency || null,
         baseUrl: urlOrigin || '',
-      });
+      }).catch(() => {});
     }
-  });
+  };
+
+  initialized = true;
+  while (preInitEvents.length > 0 && !closed) {
+    dispatchPlivoMessage(preInitEvents.shift());
+  }
+  if (closed) {
+    await finalizeOnClose();
+  }
 }
