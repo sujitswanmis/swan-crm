@@ -165,6 +165,7 @@ export async function POST(req) {
     const language = tokenData?.language || agent?.language || settings?.default_language || 'Hindi';
     const effectiveTtsProvider = agent?.tts_provider || aiConfig?.voice_config?.tts_provider || 'plivo_koyal';
     const effectiveVoiceId = agent?.voice_id || aiConfig?.voice_config?.tts_voice_id || '';
+    const isOpenAiRealtimeVoice = Boolean(useStream && effectiveTtsProvider === 'openai_realtime');
     const { voiceAttr, languageCode, inputLanguage, useNeuralAudio } = resolvePlivoSpeakVoice({
       ttsProvider: effectiveTtsProvider,
       voiceId: effectiveVoiceId,
@@ -243,7 +244,14 @@ export async function POST(req) {
       customer,
       language,
       ...(tokenData?.campaignConcurrency ? { campaignConcurrency: tokenData.campaignConcurrency } : {}),
-      ...(useStream ? { greeting: greeting.slice(0, 180) } : {}),
+      ...(useStream
+        ? {
+            greeting: greeting.slice(0, 180),
+            ttsProvider: effectiveTtsProvider,
+            voiceId: effectiveVoiceId,
+            ...(isOpenAiRealtimeVoice ? { speakGreetingOnStream: true } : {}),
+          }
+        : {}),
     });
 
     const hostOpts = {
@@ -254,7 +262,7 @@ export async function POST(req) {
       voiceId: effectiveVoiceId,
       language,
     };
-    const [playAudioUrl, repromptPlayUrl] = useNeuralAudio
+    const [playAudioUrl, repromptPlayUrl] = useNeuralAudio && !isOpenAiRealtimeVoice
       ? await Promise.all([
           synthesizeAndHostVoiceAudio({ ...hostOpts, text: greeting }),
           useStream
@@ -278,8 +286,8 @@ export async function POST(req) {
     const xml = useStream
       ? buildPlivoStreamAnswerXml({
           streamUrl: `${wsOrigin}/api/ai/voice/stream?token=${encodeURIComponent(sessionToken)}`,
-          greetingText: greeting,
-          playAudioUrl,
+          greetingText: isOpenAiRealtimeVoice ? '' : greeting,
+          playAudioUrl: isOpenAiRealtimeVoice ? '' : playAudioUrl,
           voiceAttr,
           languageCode,
           recordCallbackUrl: recordUrl,

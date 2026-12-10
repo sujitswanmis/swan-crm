@@ -20,6 +20,26 @@ import {
 } from 'lucide-react';
 import { getTenantProducts } from '@/app/actions/tenantProducts';
 
+const OPENAI_REALTIME_TTS_OPTION = {
+  id: 'openai_realtime',
+  label: 'OpenAI Realtime Audio (~0.4s Ultra-Fast One-Voice)',
+  streaming: true,
+  indiaRegion: false,
+  voices: ['marin', 'coral', 'shimmer', 'alloy', 'ash', 'ballad', 'echo', 'sage', 'verse', 'cedar'],
+  voiceLabels: {
+    marin: 'Marin — Warm Conversational (OpenAI Realtime)',
+    coral: 'Coral — Expressive Female (OpenAI Realtime)',
+    shimmer: 'Shimmer — Clear Gentle Female (OpenAI Realtime)',
+    alloy: 'Alloy — Balanced Neutral (OpenAI Realtime)',
+    ash: 'Ash — Crisp Friendly (OpenAI Realtime)',
+    ballad: 'Ballad — Calm Soft (OpenAI Realtime)',
+    echo: 'Echo — Warm Male (OpenAI Realtime)',
+    sage: 'Sage — Calm Professional (OpenAI Realtime)',
+    verse: 'Verse — Dynamic Natural (OpenAI Realtime)',
+    cedar: 'Cedar — Steady Natural (OpenAI Realtime)',
+  },
+};
+
 export const VOICE_LANGUAGE_OPTIONS = [
   { id: 'Hindi', label: 'Hindi (hi-IN)' },
   { id: 'Hinglish', label: 'Hinglish (Hindi + English)' },
@@ -267,7 +287,23 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
     }
   };
 
-  const selectedTtsProviderObj = voiceMeta.ttsProviders.find((p) => p.id === form.tts_provider);
+  const baseTtsList = voiceMeta.ttsProviders.length > 0
+    ? voiceMeta.ttsProviders
+    : [
+        { id: 'plivo_koyal', label: 'Plivo Koyal TTS (koyal-v1 — Exact Meera)' },
+        { id: 'plivo_polly', label: 'Plivo Polly Voices (Fallback)' },
+        { id: 'sarvam', label: 'Sarvam AI Bulbul TTS (India)' },
+      ];
+  const agentTtsProviders = [
+    ...baseTtsList.slice(0, 1).map((t) =>
+      t.id === 'plivo_koyal'
+        ? { ...t, label: 'Plivo Koyal TTS (koyal-v1 — Exact Meera ~1.2s in stream_ws)' }
+        : t
+    ),
+    ...(baseTtsList.some((t) => t.id === 'openai_realtime') ? [] : [OPENAI_REALTIME_TTS_OPTION]),
+    ...baseTtsList.slice(1),
+  ];
+  const selectedTtsProviderObj = agentTtsProviders.find((p) => p.id === form.tts_provider);
   const rolePresets = buildTenantAgentPresets(userCompany || 'our company');
 
   if (loading) {
@@ -447,16 +483,13 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                 value={form.tts_provider}
                 onChange={(e) => {
                   const prov = e.target.value;
-                  const meta = voiceMeta.ttsProviders.find((p) => p.id === prov);
+                  const meta = agentTtsProviders.find((p) => p.id === prov);
                   setForm({ ...form, tts_provider: prov, voice_id: meta?.voices?.[0] || form.voice_id });
                 }}
                 style={{ borderColor: 'var(--spc-view-border)' }}
                 className="w-full p-2 rounded-lg border bg-surface text-xs"
               >
-                {(voiceMeta.ttsProviders.length > 0
-                  ? voiceMeta.ttsProviders
-                  : [{ id: 'plivo_koyal', label: 'Plivo Koyal TTS (koyal-v1)' }, { id: 'plivo_polly', label: 'Plivo Polly' }, { id: 'sarvam', label: 'Sarvam Bulbul' }]
-                ).map((t) => (
+                {agentTtsProviders.map((t) => (
                   <option key={t.id} value={t.id}>{t.label}</option>
                 ))}
               </select>
@@ -487,6 +520,11 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                   return <option key={v} value={v}>{label}</option>;
                 })}
               </select>
+              <div className="text-[10px] text-muted mt-1 leading-tight">
+                {form.tts_provider === 'openai_realtime'
+                  ? 'Speaks greeting & full call in this OpenAI voice (~0.4s).'
+                  : 'Uses exact Meera/Koyal Indian voice even inside WebSocket Stream.'}
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Escalation Target</label>

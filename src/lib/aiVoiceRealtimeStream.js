@@ -120,14 +120,15 @@ function mulawFrameEnergy(buf) {
 async function synthesizeKoyalMulaw8k({ authId, authToken, text, voiceId, language = 'Hindi', pace = 1.0 }) {
   if (!authId || !authToken || !text) return null;
   try {
+    const koyalVoiceId = resolveKoyalVoiceId(voiceId, language);
     const basic = Buffer.from(`${authId}:${authToken}`).toString('base64');
     const res = await fetch(`https://api.plivo.com/v1/Account/${authId}/TTS/`, {
       method: 'POST',
       headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        voice_id: resolveKoyalVoiceId(voiceId, language),
+        voice_id: koyalVoiceId,
         model_id: 'koyal-v1',
-        language: resolveKoyalLanguage(language),
+        language: resolveKoyalLanguage(language, koyalVoiceId),
         text,
         pace: Math.min(1.2, Math.max(0.7, Number(pace) || 1.0)),
         volume: 2.0,
@@ -276,6 +277,10 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
   const openAiKey = aiConfig?.openai?.api_key || process.env.OPENAI_API_KEY || '';
   const explicitNonOpenAiStt = Boolean((sttProvider === 'deepgram' || sttProvider === 'sarvam') && sttKey);
   const useOpenAiRealtime = Boolean(openAiKey) && !explicitNonOpenAiStt;
+  const effectiveTtsProvider = String(session?.ttsProvider || agent?.tts_provider || voiceCfg?.tts_provider || 'plivo_koyal').trim().toLowerCase();
+  const effectiveVoiceId = String(session?.voiceId || agent?.voice_id || voiceCfg?.tts_voice_id || '').trim();
+  const useOpenAiNativeAudio = effectiveTtsProvider === 'openai_realtime';
+  const speakGreetingOnStream = Boolean(useOpenAiNativeAudio && session?.speakGreetingOnStream);
 
   const initialGreeting = String(session.greeting || agent.greeting_message || '').trim();
   const history = initialGreeting ? [{ role: 'assistant', content: initialGreeting }] : [];
@@ -293,10 +298,17 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
   let processing = false;
   let oaiWs = null;
   let oaiReady = false;
+  let triggerRealtimeGreetingIfReady = () => {};
   let realtimeCostUsd = 0;
   let transcriptDirty = false;
   let callResultOverride = '';
   let pendingCallerUtterance = '';
+  let greetingTriggerPending = Boolean(speakGreetingOnStream && initialGreeting);
+  let skipGreetingTranscriptOnce = Boolean(speakGreetingOnStream && initialGreeting);
+  let speechGenerationId = 0;
+  let sentenceBuffer = '';
+  let koyalEnqueuedForResponse = false;
+  let ttsChain = Promise.resolve();
 
   async function triggerXmlFallback(reason = 'stream_unavailable') {
     if (fallbackTriggered || closed || gracefulClose) return;
@@ -375,7 +387,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
       agentConfig: agent,
     }).catch(() => {});
     const rtModel = String(voiceCfg.realtime_model || 'gpt-realtime-mini').trim() || 'gpt-realtime-mini';
-    const rtVoice = resolveRealtimeVoiceName(voiceCfg.realtime_voice || agent.voice_id || 'marin');
+    const rtVoice = resolveRealtimeVoiceName(effectiveVoiceId || voiceCfg.realtime_voice || 'marin');
     const effectiveLanguage = session?.language || agent?.language || 'Hindi';
     const rtLang = resolveOpenAiRealtimeLanguage(effectiveLanguage);
     const basePrompt = buildVoiceSystemPrompt({
@@ -389,13 +401,59 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     });
     const realtimeInstructions = [
       basePrompt,
-      initialGreeting
+      initialGreeting && !speakGreetingOnStream
         ? `IMPORTANT CALL OPENING: The telephony platform ALREADY spoke this opening greeting to the caller: "${initialGreeting}". Do NOT repeat the greeting. Wait for caller speech and respond directly.`
         : '',
       `REALTIME TELEPHONY RULES: Respond warmly and naturally in ${rtLang === '' ? 'the exact language the caller uses (Hindi/Hinglish/English/regional Indian)' : effectiveLanguage} (1-2 crisp short sentences, under 30 words). NEVER re-ask details the caller already gave earlier in the call. Whenever the caller asks about products, models, pricing, dealership eligibility, policy, or company specs, call search_knowledge_base first. NEVER say bracket control tags like [[END_CALL]], [[END CALL]], [[OUTCOME:...]], or [[ESCALATE:...]] out loud — ALWAYS silently invoke complete_or_transfer_call instead when transferring or ending the call.`,
     ]
       .filter(Boolean)
       .join('\n\n');
+
+    triggerRealtimeGreetingIfReady = () => {
+      if (!greetingTriggerPending || !oaiReady || !streamId || closed || oaiWs?.readyState !== WebSocket.OPEN) {
+        return;
+      }
+      greetingTriggerPending = false;
+      oaiWs.send(
+        JSON.stringify({
+          type: 'response.create',
+          response: {
+            instructions: `Speak this exact warm opening greeting to start the call (nothing else): "${initialGreeting}"`,
+          },
+        })
+      );
+    };
+
+    function enqueueKoyalSentence(rawSentence, genId) {
+      const text = stripVoiceControlTags(rawSentence);
+      if (!text || genId !== speechGenerationId || closed) return;
+      ttsChain = ttsChain
+        .then(async () => {
+          if (genId !== speechGenerationId || closed || !streamId) return;
+          const audio = await synthesizeKoyalMulaw8k({
+            authId: tel?.authId,
+            authToken: tel?.authToken,
+            text,
+            voiceId: effectiveVoiceId,
+            language: effectiveLanguage,
+            pace: voiceCfg?.tts_pace || 1.0,
+          });
+          if (!audio?.base64 || genId !== speechGenerationId || closed || !streamId) return;
+          try {
+            ws.send(
+              JSON.stringify({
+                event: 'playAudio',
+                media: {
+                  contentType: audio.contentType,
+                  sampleRate: audio.sampleRate || 8000,
+                  payload: audio.base64,
+                },
+              })
+            );
+          } catch {}
+        })
+        .catch(() => {});
+    }
 
     oaiWs = new WebSocket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(rtModel)}`, {
       headers: { Authorization: `Bearer ${openAiKey}` },
@@ -415,7 +473,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
           session: {
             type: 'realtime',
             model: rtModel,
-            output_modalities: ['audio'],
+            output_modalities: useOpenAiNativeAudio ? ['audio'] : ['text'],
             instructions: realtimeInstructions,
             audio: {
               input: {
@@ -435,10 +493,14 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
                   interrupt_response: true,
                 },
               },
-              output: {
-                format: { type: 'audio/pcmu' },
-                voice: rtVoice,
-              },
+              ...(useOpenAiNativeAudio
+                ? {
+                    output: {
+                      format: { type: 'audio/pcmu' },
+                      voice: rtVoice,
+                    },
+                  }
+                : {}),
             },
             tools: [
               {
@@ -492,7 +554,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
           clearTimeout(oaiWatchdogTimer);
           oaiWatchdogTimer = null;
         }
-        if (initialGreeting && oaiWs.readyState === WebSocket.OPEN) {
+        if (initialGreeting && !speakGreetingOnStream && oaiWs.readyState === WebSocket.OPEN) {
           oaiWs.send(
             JSON.stringify({
               type: 'conversation.item.create',
@@ -508,11 +570,15 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
           const b64 = pendingCallerFrames.shift();
           oaiWs.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: b64 }));
         }
+        triggerRealtimeGreetingIfReady();
         return;
       }
 
       if (evt.type === 'input_audio_buffer.speech_started') {
         lastSpeechAt = Date.now();
+        speechGenerationId += 1;
+        sentenceBuffer = '';
+        koyalEnqueuedForResponse = false;
         if (streamId) {
           try {
             ws.send(JSON.stringify({ event: 'clearAudio', streamId }));
@@ -521,7 +587,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         return;
       }
 
-      if ((evt.type === 'response.output_audio.delta' || evt.type === 'response.audio.delta') && evt.delta) {
+      if (useOpenAiNativeAudio && (evt.type === 'response.output_audio.delta' || evt.type === 'response.audio.delta') && evt.delta) {
         if (streamId) {
           try {
             ws.send(
@@ -539,6 +605,18 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         return;
       }
 
+      if (!useOpenAiNativeAudio && (evt.type === 'response.output_text.delta' || evt.type === 'response.text.delta') && evt.delta) {
+        sentenceBuffer += evt.delta;
+        const match = sentenceBuffer.match(/^([\s\S]*?[।.!?](?:\s+|$))([\s\S]*)$/);
+        if (match && match[1].trim().length >= 8) {
+          const completeSentence = match[1];
+          sentenceBuffer = match[2] || '';
+          koyalEnqueuedForResponse = true;
+          enqueueKoyalSentence(completeSentence, speechGenerationId);
+        }
+        return;
+      }
+
       if (evt.type === 'conversation.item.input_audio_transcription.completed' && evt.transcript) {
         const spoken = String(evt.transcript).trim();
         if (spoken) {
@@ -550,12 +628,31 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         return;
       }
 
-      if ((evt.type === 'response.output_audio_transcript.done' || evt.type === 'response.audio_transcript.done') && evt.transcript) {
-        const aiText = stripVoiceControlTags(evt.transcript);
+      const isOutputTranscriptDone =
+        evt.type === 'response.output_audio_transcript.done' ||
+        evt.type === 'response.audio_transcript.done' ||
+        (!useOpenAiNativeAudio && (evt.type === 'response.output_text.done' || evt.type === 'response.text.done'));
+
+      if (isOutputTranscriptDone && (evt.transcript || evt.text)) {
+        if (!useOpenAiNativeAudio) {
+          if (sentenceBuffer.trim()) {
+            koyalEnqueuedForResponse = true;
+            enqueueKoyalSentence(sentenceBuffer, speechGenerationId);
+            sentenceBuffer = '';
+          } else if (!koyalEnqueuedForResponse && evt.text) {
+            enqueueKoyalSentence(evt.text, speechGenerationId);
+          }
+          koyalEnqueuedForResponse = false;
+        }
+        const aiText = stripVoiceControlTags(evt.transcript || evt.text);
         if (aiText) {
-          transcriptLines.push(`AI: ${aiText}`);
-          transcriptDirty = true;
-          persistTranscriptProgress();
+          if (skipGreetingTranscriptOnce) {
+            skipGreetingTranscriptOnce = false;
+          } else {
+            transcriptLines.push(`AI: ${aiText}`);
+            transcriptDirty = true;
+            persistTranscriptProgress();
+          }
           if (session.callLogId && supabase) {
             const turnLatencyMs = Math.min(5000, Math.max(120, Date.now() - lastSpeechAt));
             safeDbWrite(
@@ -568,7 +665,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
                   channel: session.channel || 'ai_incoming_calls',
                   turn_index: ++turnIndex,
                   user_utterance: pendingCallerUtterance || '(voice turn)',
-                  detected_intent: 'realtime_voice',
+                  detected_intent: useOpenAiNativeAudio ? 'realtime_voice' : 'realtime_koyal_voice',
                   rag_triggered: false,
                   citations: [],
                   response_preview: aiText.slice(0, 600),
@@ -665,7 +762,9 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
             }, 1200);
           } else if (args.action === 'hangup') {
             gracefulClose = true;
-            setTimeout(() => ws.close(1000, 'Call completed'), 1800);
+            ttsChain.finally(() => {
+              setTimeout(() => ws.close(1000, 'Call completed'), 1800);
+            });
           }
         }
 
@@ -813,8 +912,10 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
       }
       if (msg.event === 'start') {
         streamId = msg.start?.streamId || msg.streamId || streamId;
+        if (useOpenAiRealtime) triggerRealtimeGreetingIfReady();
       } else if (msg.event === 'media' && msg.media?.payload) {
         if (useOpenAiRealtime) {
+          triggerRealtimeGreetingIfReady();
           if (oaiReady && oaiWs?.readyState === WebSocket.OPEN) {
             oaiWs.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: msg.media.payload }));
           } else {
@@ -868,7 +969,9 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
           oaiWs.close(1000, 'Plivo stream stopped');
         }
       }
-    } catch (_) {}
+    } catch (err) {
+      console.error('Plivo stream dispatch error:', err?.message || err);
+    }
   };
 
   finalizeOnClose = async () => {

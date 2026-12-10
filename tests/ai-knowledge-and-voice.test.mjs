@@ -703,3 +703,33 @@ test('Realtime WS captures Plivo start streamId & media frames before async DB i
   assert.match(streamSrc, /type:\s*'output_text'/);
   assert.doesNotMatch(streamSrc, /content:\s*\[\{\s*type:\s*'text'/);
 });
+
+test('Dual stream_ws voice modes support consistent OpenAI one-voice AND exact Koyal Meera streaming', async () => {
+  // Option 1: openai_realtime omits blocking pre-stream <Play>/<Speak> greeting so stream opens at 0ms in 1 consistent voice
+  const oneVoiceXml = buildPlivoStreamAnswerXml({
+    streamUrl: 'wss://crm.example.com/api/ai/voice/stream?token=tok1',
+    greetingText: '',
+    playAudioUrl: '',
+    recordCallbackUrl: 'https://crm.example.com/api/ai/call/result?token=r1',
+  });
+  assert.doesNotMatch(oneVoiceXml, /<Play>/);
+  assert.doesNotMatch(oneVoiceXml, /<Speak\b/);
+  assert.match(oneVoiceXml, /<Stream bidirectional="true"/);
+
+  // Option 2: plivo_koyal keeps Koyal greeting <Play> before <Stream> so Meera voice remains consistent throughout
+  const koyalStreamXml = buildPlivoStreamAnswerXml({
+    streamUrl: 'wss://crm.example.com/api/ai/voice/stream?token=tok2',
+    playAudioUrl: 'https://cdn.example.com/meera.wav',
+    recordCallbackUrl: 'https://crm.example.com/api/ai/call/result?token=r2',
+  });
+  assert.match(koyalStreamXml, /<Play>https:\/\/cdn\.example\.com\/meera\.wav<\/Play>/);
+  assert.match(koyalStreamXml, /<Stream bidirectional="true"/);
+
+  const fs = await import('node:fs');
+  const streamSrc = fs.readFileSync(new URL('../src/lib/aiVoiceRealtimeStream.js', import.meta.url), 'utf8');
+  // Prevent strict-mode ESM ReferenceError when dispatchPlivoMessage invokes triggerRealtimeGreetingIfReady
+  assert.match(streamSrc, /let\s+triggerRealtimeGreetingIfReady\s*=/);
+  assert.doesNotMatch(streamSrc, /function\s+triggerRealtimeGreetingIfReady\s*\(/);
+  assert.match(streamSrc, /output_modalities:\s*useOpenAiNativeAudio\s*\?\s*\['audio'\]\s*:\s*\['text'\]/);
+  assert.match(streamSrc, /resolveKoyalLanguage\(language,\s*koyalVoiceId\)/);
+});
