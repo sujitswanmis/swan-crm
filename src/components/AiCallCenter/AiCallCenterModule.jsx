@@ -40,6 +40,8 @@ import {
   Mail,
   MapPin,
   FileSpreadsheet,
+  WrapText,
+  Pin,
 } from 'lucide-react';
 import Papa from 'papaparse';
 import { INDIAN_DISTRICTS_MAP } from '@/constants/indianLocations';
@@ -366,7 +368,7 @@ function useTableWidths(key, defaults) {
   return [widths, setWidths];
 }
 
-function ResizableHeader({ label, index, width, defaultWidth, onWidth, resizable = true }) {
+function ResizableHeader({ label, index, width, defaultWidth, onWidth, resizable = true, stickyLeft = false }) {
   const drag = useRef(null);
   return (
     <th
@@ -381,6 +383,7 @@ function ResizableHeader({ label, index, width, defaultWidth, onWidth, resizable
         letterSpacing: '0.03em',
         textTransform: 'uppercase',
         borderRight: '1px solid var(--spc-view-border)',
+        ...(stickyLeft ? { left: 0, zIndex: 40, boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.1)' } : {}),
       }}
     >
       <span className="block truncate pr-1.5">{label}</span>
@@ -705,6 +708,8 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
   const defaults = AI_CAMPAIGN_WIDTHS;
   const [widths, setWidths] = useTableWidths('ai-campaigns-column-widths', defaults);
   const setWidth = (index, width) => setWidths((current) => current.map((item, i) => (i === index ? width : item)));
+  const [wrapText, setWrapText] = useState(true);
+  const [freezeFirstCol, setFreezeFirstCol] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -888,29 +893,63 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
     <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-6 rounded-xl border">
       <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
         <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-lg font-bold">Outgoing Campaigns ({campaigns.length})</h3>
-        <button
-          type="button"
-          onClick={() => setShowCreate(true)}
-          style={{ background: 'var(--spc-view-action)' }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg cursor-pointer text-sm font-semibold hover:opacity-95 transition"
-        >
-          <Plus size={16} /> <span>New Campaign</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setWrapText((v) => !v)}
+            style={wrapText ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+          >
+            <WrapText size={13} /> <span>{wrapText ? 'Wrap: On' : 'Wrap: Off'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFreezeFirstCol((v) => !v)}
+            style={freezeFirstCol ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+          >
+            <Pin size={13} /> <span>{freezeFirstCol ? 'Freeze: On' : 'Freeze Col'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setWidths(defaults)}
+            style={{ borderColor: 'var(--spc-view-border)' }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+          >
+            <RotateCcw size={12} /> <span>Reset Cols</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCreate(true)}
+            style={{ background: 'var(--spc-view-action)' }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg cursor-pointer text-sm font-semibold hover:opacity-95 transition"
+          >
+            <Plus size={16} /> <span>New Campaign</span>
+          </button>
+        </div>
       </div>
-      <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--spc-view-border)' }}>
+      <div className="max-h-[65vh] overflow-auto rounded-xl border" style={{ borderColor: 'var(--spc-view-border)' }}>
         <MobileTableView id="AiCallCenter/AiCallCenterModule-1"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead style={{ backgroundColor: 'var(--th-bg)' }}>
             <tr style={{ textAlign: 'left', color: 'var(--text-secondary)', borderBottom: '1px solid var(--spc-view-border)' }}>
               {['Name', 'Status', 'Contacts', 'Interested', 'Action'].map((label, index) => (
-                <ResizableHeader key={label} label={label} index={index} width={widths[index]} defaultWidth={defaults[index]} onWidth={setWidth} />
+                <ResizableHeader key={label} label={label} index={index} width={widths[index]} defaultWidth={defaults[index]} onWidth={setWidth} stickyLeft={freezeFirstCol && index === 0} />
               ))}
             </tr>
           </thead>
           <tbody>
             {paginatedCampaigns.map((c) => (
               <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }} className="hover:bg-canvas/50 transition">
-                <td style={{ padding: '0.85rem 0.9rem', fontWeight: 600 }}>
-                  <div className="truncate">{c.campaign_name}</div>
+                <td
+                  style={{
+                    padding: '0.85rem 0.9rem',
+                    fontWeight: 600,
+                    whiteSpace: wrapText ? 'normal' : 'nowrap',
+                    overflowWrap: wrapText ? 'anywhere' : 'normal',
+                    ...(freezeFirstCol ? { position: 'sticky', left: 0, zIndex: 20, backgroundColor: 'var(--spc-view-surface)', boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.08)' } : {}),
+                  }}
+                >
+                  <div className={wrapText ? '' : 'truncate'}>{c.campaign_name}</div>
                   <div className="flex flex-wrap gap-1.5 mt-1 font-normal text-[11px] text-muted">
                     {c.agent?.name && <span>Agent: {c.agent.name}</span>}
                     <span>• {c.voice_mode || 'xml_turn'}</span>
@@ -1731,6 +1770,8 @@ function CampaignDetail({ id, onBack }) {
   const defaults = AI_CONTACT_WIDTHS;
   const [widths, setWidths] = useTableWidths('ai-contacts-v3-widths', defaults);
   const setWidth = (index, width) => setWidths((current) => current.map((item, i) => (i === index ? width : item)));
+  const [contactWrapText, setContactWrapText] = useState(true);
+  const [contactFreezeCol, setContactFreezeCol] = useState(true);
 
   const fetchDetail = useCallback(async () => {
     const res = await fetch(`/api/ai/campaign/${id}`);
@@ -2189,6 +2230,30 @@ function CampaignDetail({ id, onBack }) {
               <option value="completed">Completed</option>
               <option value="failed">Failed</option>
             </select>
+            <button
+              type="button"
+              onClick={() => setContactWrapText((v) => !v)}
+              style={contactWrapText ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            >
+              <WrapText size={13} /> <span>{contactWrapText ? 'Wrap: On' : 'Wrap: Off'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setContactFreezeCol((v) => !v)}
+              style={contactFreezeCol ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            >
+              <Pin size={13} /> <span>{contactFreezeCol ? 'Freeze: On' : 'Freeze Col'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setWidths(defaults)}
+              style={{ borderColor: 'var(--spc-view-border)' }}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            >
+              <RotateCcw size={12} /> <span>Reset Cols</span>
+            </button>
           </div>
         </div>
 
@@ -2264,11 +2329,18 @@ function CampaignDetail({ id, onBack }) {
           </div>
         )}
 
-        <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--spc-view-border)' }}>
+        <div className="max-h-[65vh] overflow-auto rounded-xl border" style={{ borderColor: 'var(--spc-view-border)' }}>
           <MobileTableView id="AiCallCenter/AiCallCenterModule-2"><table style={{ width: '100%', minWidth: widths.reduce((a, b) => a + b, 0), tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
             <thead style={{ backgroundColor: 'var(--th-bg)' }}>
               <tr style={{ textAlign: 'left', color: 'var(--text-secondary)', borderBottom: '1px solid var(--spc-view-border)' }}>
-                <th style={{ padding: '0.7rem 0.65rem', width: widths[0], borderRight: '1px solid var(--spc-view-border)' }}>
+                <th
+                  style={{
+                    padding: '0.7rem 0.65rem',
+                    width: widths[0],
+                    borderRight: '1px solid var(--spc-view-border)',
+                    ...(contactFreezeCol ? { left: 0, zIndex: 40, boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.08)' } : {}),
+                  }}
+                >
                   <input type="checkbox" checked={allPageSelected} onChange={toggleContactPage} disabled={pageIds.length === 0} aria-label="Select page contacts" />
                 </th>
                 {[
@@ -2289,6 +2361,7 @@ function CampaignDetail({ id, onBack }) {
                     defaultWidth={defaults[index]}
                     onWidth={setWidth}
                     resizable={index !== 8}
+                    stickyLeft={false}
                   />
                 ))}
               </tr>
@@ -2307,14 +2380,25 @@ function CampaignDetail({ id, onBack }) {
                 const primaryPhoneLabel = ld.mobile_label || '';
                 const extraPhones = allPhones.slice(1);
                 const primaryEmail = (ld.business_emails?.[0] || ld.cp_emails?.[0] || cd.business_emails?.[0] || '');
+                const wrapCellStyle = {
+                  whiteSpace: contactWrapText ? 'normal' : 'nowrap',
+                  overflowWrap: contactWrapText ? 'anywhere' : 'normal',
+                  ...(contactWrapText ? {} : { overflow: 'hidden', textOverflow: 'ellipsis' }),
+                };
 
                 return (
                   <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }} className="hover:bg-canvas/55 transition">
-                    <td style={{ padding: '0.7rem 0.65rem' }} className="align-top">
+                    <td
+                      style={{
+                        padding: '0.7rem 0.65rem',
+                        ...(contactFreezeCol ? { position: 'sticky', left: 0, zIndex: 20, backgroundColor: 'var(--spc-view-surface)', boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.08)' } : {}),
+                      }}
+                      className="align-top"
+                    >
                       <input type="checkbox" checked={isChecked} onChange={() => toggleContactOne(c.id)} />
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
-                      <div className="font-semibold text-ink truncate" title={c.company_name || ''}>
+                    <td style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top">
+                      <div className={`font-semibold text-ink ${contactWrapText ? '' : 'truncate'}`} title={c.company_name || ''}>
                         {c.company_name || <span className="text-muted italic font-normal">—</span>}
                       </div>
                       {(ld.lead_ref_id || ld.business_type) && (
@@ -2324,15 +2408,15 @@ function CampaignDetail({ id, onBack }) {
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                    <td style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top">
                       {cpNames ? (
-                        <div className="font-medium text-ink truncate" title={cpNames}>{cpNames}</div>
+                        <div className={`font-medium text-ink ${contactWrapText ? '' : 'truncate'}`} title={cpNames}>{cpNames}</div>
                       ) : (
                         <span className="text-muted italic text-xs">—</span>
                       )}
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
-                      <div className="tabular-nums font-semibold flex items-center gap-1.5">
+                    <td style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top">
+                      <div className="tabular-nums font-semibold flex flex-wrap items-center gap-1.5">
                         <span>{c.mobile}</span>
                         {primaryPhoneLabel && (
                           <span className={`px-1 py-0.2 rounded text-[9px] font-semibold ${primaryPhoneLabel.startsWith('Business') ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
@@ -2341,18 +2425,18 @@ function CampaignDetail({ id, onBack }) {
                         )}
                       </div>
                       {extraPhones.length > 0 && (
-                        <div className="text-[10px] text-muted mt-0.5 tabular-nums truncate" title={extraPhones.map((p) => `${p.label}: ${p.number}`).join(' | ')}>
+                        <div className={`text-[10px] text-muted mt-0.5 tabular-nums ${contactWrapText ? '' : 'truncate'}`} title={extraPhones.map((p) => `${p.label}: ${p.number}`).join(' | ')}>
                           +{extraPhones.length}: {extraPhones.slice(0, 2).map((p) => p.number).join(', ')}
                         </div>
                       )}
                       {primaryEmail && (
-                        <div className="text-[10px] text-muted truncate" title={primaryEmail}>{primaryEmail}</div>
+                        <div className={`text-[10px] text-muted ${contactWrapText ? '' : 'truncate'}`} title={primaryEmail}>{primaryEmail}</div>
                       )}
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top text-muted">
-                      <div className="line-clamp-2" title={locationText}>{locationText}</div>
+                    <td style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top text-muted">
+                      <div className={contactWrapText ? '' : 'truncate'} title={locationText}>{locationText}</div>
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                    <td style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top">
                       <div className="flex flex-wrap gap-1 items-center">
                         {cleanStage && (
                           <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">
@@ -2371,7 +2455,7 @@ function CampaignDetail({ id, onBack }) {
                         )}
                       </div>
                       {c.product_interest && (
-                        <div className="text-[11px] text-muted mt-0.5 truncate" title={c.product_interest}>
+                        <div className={`text-[11px] text-muted mt-0.5 ${contactWrapText ? '' : 'truncate'}`} title={c.product_interest}>
                           {c.product_interest}
                         </div>
                       )}

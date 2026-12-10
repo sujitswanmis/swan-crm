@@ -31,9 +31,12 @@ import {
   ChevronUp,
   Copy,
   Check,
+  WrapText,
+  Pin,
 } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { supabase } from '@/lib/supabase';
+import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 
 const USD_TO_INR_RATE = 92.7;
 const ACTIVE_CALL_STATUSES = new Set(['dialing', 'ringing', 'in-progress', 'initiated']);
@@ -136,6 +139,134 @@ function CostSplitInline({ breakdown }) {
       {tts > 0 && <span className="px-1 rounded bg-purple-50 text-purple-700">TTS {formatCompactInr(tts)}</span>}
       {plivo > 0 && <span className="px-1 rounded bg-emerald-50 text-emerald-700">Plivo {formatCompactInr(plivo)}</span>}
       {breakdown.legacyEstimated && <span title="Pre-fix estimate before exact token/CDR split">(est)</span>}
+    </div>
+  );
+}
+
+const CALL_HISTORY_DEFAULT_WIDTHS = {
+  time: 155,
+  uuid: 165,
+  direction: 95,
+  customer: 145,
+  outcome: 135,
+  duration: 85,
+  status: 95,
+  cost: 165,
+  rag: 65,
+  summary: 250,
+  recording: 245,
+  actions: 90,
+};
+
+const CALL_HISTORY_MIN_WIDTHS = {
+  time: 115,
+  uuid: 115,
+  direction: 75,
+  customer: 110,
+  outcome: 95,
+  duration: 70,
+  status: 75,
+  cost: 120,
+  rag: 55,
+  summary: 130,
+  recording: 180,
+  actions: 75,
+};
+
+const USAGE_COST_DEFAULT_WIDTHS = {
+  time: 155,
+  customer: 235,
+  agent: 225,
+  stack: 190,
+  usage: 185,
+  split: 175,
+  total: 120,
+};
+
+const USAGE_COST_MIN_WIDTHS = {
+  time: 115,
+  customer: 155,
+  agent: 135,
+  stack: 130,
+  usage: 130,
+  split: 120,
+  total: 95,
+};
+
+function getColCellStyle(width, { stickyLeft = false, wrapText = true, align = 'left' } = {}) {
+  const w = Number(width) || 120;
+  return {
+    width: `${w}px`,
+    minWidth: `${w}px`,
+    maxWidth: `${w}px`,
+    whiteSpace: wrapText ? 'normal' : 'nowrap',
+    overflowWrap: wrapText ? 'anywhere' : 'normal',
+    wordBreak: wrapText ? 'break-word' : 'normal',
+    ...(wrapText ? {} : { overflow: 'hidden', textOverflow: 'ellipsis' }),
+    ...(stickyLeft
+      ? {
+          position: 'sticky',
+          left: 0,
+          zIndex: 20,
+          backgroundColor: 'var(--spc-view-surface)',
+          boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.08)',
+        }
+      : {}),
+    ...(align !== 'left' ? { textAlign: align } : {}),
+  };
+}
+
+function AiResizableTh({ colKey, label, width, isResizing, onResizeStart, onReset, stickyLeft = false, alignRight = false }) {
+  const w = Number(width) || 120;
+  return (
+    <th
+      style={{
+        width: `${w}px`,
+        minWidth: `${w}px`,
+        maxWidth: `${w}px`,
+        ...(stickyLeft ? { left: 0, zIndex: 40, boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.1)' } : {}),
+      }}
+      className={`py-2.5 px-3 font-semibold select-none ${alignRight ? 'text-right' : 'text-left'}`}
+    >
+      <div className="pr-2 leading-tight">{label}</div>
+      <ColumnResizer colKey={colKey} isResizing={isResizing} onResizeStart={onResizeStart} onReset={onReset} />
+    </th>
+  );
+}
+
+function AiTableToolbarControls({ wrapText, onToggleWrap, freezeFirstCol, onToggleFreeze, onResetWidths }) {
+  return (
+    <div className="inline-flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onToggleWrap}
+        style={wrapText ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+        title="Toggle multi-line text wrapping inside columns"
+      >
+        <WrapText size={13} />
+        <span>{wrapText ? 'Wrap: On' : 'Wrap: Off'}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onToggleFreeze}
+        style={freezeFirstCol ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+        title="Freeze top column names & first column while scrolling"
+      >
+        <Pin size={13} />
+        <span>{freezeFirstCol ? 'Freeze: On' : 'Freeze Col'}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onResetWidths}
+        style={{ borderColor: 'var(--spc-view-border)' }}
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+        title="Reset column widths to default (or double-click column divider)"
+      >
+        <RotateCcw size={12} />
+        <span>Reset Cols</span>
+      </button>
     </div>
   );
 }
@@ -827,9 +958,19 @@ export function CallHistoryTab() {
   const [directionFilter, setDirectionFilter] = useState('all');
   const [outcomeFilter, setOutcomeFilter] = useState('all');
   const [viewMode, setViewMode] = useState('table');
+  const [wrapText, setWrapText] = useState(true);
+  const [freezeFirstCol, setFreezeFirstCol] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useCrmPageSize();
+  const {
+    colWidths: historyColWidths,
+    isResizing: isHistoryResizing,
+    handleResizeStart: handleHistoryResizeStart,
+    resetColWidth: resetHistoryColWidth,
+    resetAllColWidths: resetAllHistoryColWidths,
+    getTotalTableWidth: getHistoryTotalWidth,
+  } = useTableColumnResize('ai_call_history_col_widths_v1', CALL_HISTORY_DEFAULT_WIDTHS, CALL_HISTORY_MIN_WIDTHS);
 
   const handleRecordingResolved = useCallback((callId, recUrl) => {
     setCalls((prev) => prev.map((row) => (row.id === callId ? { ...row, recording_url: recUrl } : row)));
@@ -1113,6 +1254,15 @@ export function CallHistoryTab() {
           >
             <RefreshCw size={13} /> Refresh
           </button>
+          {viewMode === 'table' && (
+            <AiTableToolbarControls
+              wrapText={wrapText}
+              onToggleWrap={() => setWrapText((v) => !v)}
+              freezeFirstCol={freezeFirstCol}
+              onToggleFreeze={() => setFreezeFirstCol((v) => !v)}
+              onResetWidths={resetAllHistoryColWidths}
+            />
+          )}
         </div>
       </div>
 
@@ -1121,22 +1271,29 @@ export function CallHistoryTab() {
       ) : filtered.length === 0 ? (
         <div className="p-8 text-center text-muted text-sm border rounded-xl bg-canvas">No call logs found.</div>
       ) : viewMode === 'table' ? (
-        <div className="overflow-x-auto border rounded-xl" style={{ borderColor: 'var(--spc-view-border)' }}>
-          <table className="w-full text-xs border-collapse min-w-[1240px]">
+        <div className="max-h-[66vh] overflow-auto border rounded-xl" style={{ borderColor: 'var(--spc-view-border)' }}>
+          <table
+            className="text-xs border-collapse"
+            style={{
+              width: `${getHistoryTotalWidth()}px`,
+              minWidth: '100%',
+              tableLayout: 'fixed',
+            }}
+          >
             <thead style={{ backgroundColor: 'var(--th-bg)' }}>
               <tr className="text-left border-b border-line" style={{ color: 'var(--text-secondary)' }}>
-                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Time (IST)</th>
-                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Call UUID</th>
-                <th className="py-2.5 px-3 font-semibold">Direction</th>
-                <th className="py-2.5 px-3 font-semibold">Customer Number</th>
-                <th className="py-2.5 px-3 font-semibold">Outcome</th>
-                <th className="py-2.5 px-3 font-semibold">Duration</th>
-                <th className="py-2.5 px-3 font-semibold">Status</th>
-                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Cost ($ / ₹)</th>
-                <th className="py-2.5 px-3 font-semibold">RAG</th>
-                <th className="py-2.5 px-3 font-semibold">AI Summary</th>
-                <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Recording File</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
+                <AiResizableTh colKey="time" label="Time (IST)" width={historyColWidths.time} isResizing={isHistoryResizing('time')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} stickyLeft={freezeFirstCol} />
+                <AiResizableTh colKey="uuid" label="Call UUID" width={historyColWidths.uuid} isResizing={isHistoryResizing('uuid')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="direction" label="Direction" width={historyColWidths.direction} isResizing={isHistoryResizing('direction')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="customer" label="Customer Number" width={historyColWidths.customer} isResizing={isHistoryResizing('customer')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="outcome" label="Outcome" width={historyColWidths.outcome} isResizing={isHistoryResizing('outcome')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="duration" label="Duration" width={historyColWidths.duration} isResizing={isHistoryResizing('duration')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="status" label="Status" width={historyColWidths.status} isResizing={isHistoryResizing('status')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="cost" label="Cost ($ / ₹)" width={historyColWidths.cost} isResizing={isHistoryResizing('cost')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="rag" label="RAG" width={historyColWidths.rag} isResizing={isHistoryResizing('rag')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="summary" label="AI Summary" width={historyColWidths.summary} isResizing={isHistoryResizing('summary')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="recording" label="Recording File" width={historyColWidths.recording} isResizing={isHistoryResizing('recording')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
+                <AiResizableTh colKey="actions" label="Actions" width={historyColWidths.actions} isResizing={isHistoryResizing('actions')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} alignRight />
               </tr>
             </thead>
             <tbody>
@@ -1149,17 +1306,21 @@ export function CallHistoryTab() {
                 return (
                   <React.Fragment key={c.id}>
                     <tr className="border-b border-line hover:bg-canvas/60 transition">
-                      <td className="py-2.5 px-3 whitespace-nowrap text-muted tabular-nums">{formatIST(c.created_at)}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td style={getColCellStyle(historyColWidths.time, { stickyLeft: freezeFirstCol, wrapText })} className="py-2.5 px-3 align-top text-muted tabular-nums">
+                        {formatIST(c.created_at)}
+                      </td>
+                      <td style={getColCellStyle(historyColWidths.uuid, { wrapText })} className="py-2.5 px-3 align-top">
                         <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td style={getColCellStyle(historyColWidths.direction, { wrapText })} className="py-2.5 px-3 align-top">
                         <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${c.call_direction === 'incoming' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'}`}>
                           {c.call_direction === 'incoming' ? 'Inbound' : 'Outbound'}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap font-semibold tabular-nums">{customerPhone || '—'}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td style={getColCellStyle(historyColWidths.customer, { wrapText })} className="py-2.5 px-3 align-top font-semibold tabular-nums">
+                        {customerPhone || '—'}
+                      </td>
+                      <td style={getColCellStyle(historyColWidths.outcome, { wrapText })} className="py-2.5 px-3 align-top">
                         <div className="flex items-center gap-1 flex-wrap">
                           {outcomeLabel ? (
                             <span
@@ -1181,9 +1342,9 @@ export function CallHistoryTab() {
                           )}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">{c.duration_seconds || 0}s</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-muted">{c.call_status || '—'}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">
+                      <td style={getColCellStyle(historyColWidths.duration, { wrapText })} className="py-2.5 px-3 align-top tabular-nums">{c.duration_seconds || 0}s</td>
+                      <td style={getColCellStyle(historyColWidths.status, { wrapText })} className="py-2.5 px-3 align-top text-muted">{c.call_status || '—'}</td>
+                      <td style={getColCellStyle(historyColWidths.cost, { wrapText })} className="py-2.5 px-3 align-top tabular-nums">
                         {cost.hasCost ? (
                           <div className="leading-tight">
                             <div className="font-semibold text-ink">{cost.usd}</div>
@@ -1192,11 +1353,11 @@ export function CallHistoryTab() {
                           </div>
                         ) : '—'}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap tabular-nums text-center">{audits.length}</td>
-                      <td className="py-2.5 px-3 max-w-[200px] truncate text-muted" title={c.ai_summary || ''}>
+                      <td style={getColCellStyle(historyColWidths.rag, { wrapText, align: 'center' })} className="py-2.5 px-3 align-top tabular-nums">{audits.length}</td>
+                      <td style={getColCellStyle(historyColWidths.summary, { wrapText })} className="py-2.5 px-3 align-top text-muted" title={c.ai_summary || ''}>
                         {c.ai_summary || '—'}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td style={getColCellStyle(historyColWidths.recording, { wrapText })} className="py-2.5 px-3 align-top">
                         <CallRecordingPlayer
                           call={c}
                           activePlayingId={activePlayingId}
@@ -1204,7 +1365,7 @@ export function CallHistoryTab() {
                           onRecordingResolved={handleRecordingResolved}
                         />
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-right">
+                      <td style={getColCellStyle(historyColWidths.actions, { wrapText, align: 'right' })} className="py-2.5 px-3 align-top">
                         <button
                           type="button"
                           onClick={() => setExpandedId(isOpen ? null : c.id)}
@@ -1402,8 +1563,18 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState('calls');
+  const [wrapText, setWrapText] = useState(true);
+  const [freezeFirstCol, setFreezeFirstCol] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useCrmPageSize();
+  const {
+    colWidths: usageColWidths,
+    isResizing: isUsageResizing,
+    handleResizeStart: handleUsageResizeStart,
+    resetColWidth: resetUsageColWidth,
+    resetAllColWidths: resetAllUsageColWidths,
+    getTotalTableWidth: getUsageTotalWidth,
+  } = useTableColumnResize('ai_usage_cost_col_widths_v1', USAGE_COST_DEFAULT_WIDTHS, USAGE_COST_MIN_WIDTHS);
 
   const loadUsage = useCallback(() => {
     setLoading(true);
@@ -1509,21 +1680,30 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
               ? `Per-Call Cost Breakdown (${callSummaries.length} calls)`
               : `Detailed Turn Usage Logs (${logs.length} entries)`}
           </h4>
-          <div className="inline-flex rounded-lg border border-line overflow-hidden text-xs">
-            <button
-              type="button"
-              onClick={() => { setViewMode('calls'); setCurrentPage(1); }}
-              className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'calls' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
-            >
-              By Call ({callSummaries.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => { setViewMode('turns'); setCurrentPage(1); }}
-              className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'turns' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
-            >
-              All Turns ({logs.length})
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <AiTableToolbarControls
+              wrapText={wrapText}
+              onToggleWrap={() => setWrapText((v) => !v)}
+              freezeFirstCol={freezeFirstCol}
+              onToggleFreeze={() => setFreezeFirstCol((v) => !v)}
+              onResetWidths={resetAllUsageColWidths}
+            />
+            <div className="inline-flex rounded-lg border border-line overflow-hidden text-xs">
+              <button
+                type="button"
+                onClick={() => { setViewMode('calls'); setCurrentPage(1); }}
+                className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'calls' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
+              >
+                By Call ({callSummaries.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => { setViewMode('turns'); setCurrentPage(1); }}
+                className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'turns' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
+              >
+                All Turns ({logs.length})
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1531,17 +1711,24 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
           <div className="text-xs text-muted">No voice usage records logged yet.</div>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs border-collapse">
+            <div className="max-h-[66vh] overflow-auto border rounded-xl" style={{ borderColor: 'var(--spc-view-border)' }}>
+              <table
+                className="text-xs border-collapse"
+                style={{
+                  width: `${getUsageTotalWidth()}px`,
+                  minWidth: '100%',
+                  tableLayout: 'fixed',
+                }}
+              >
                 <thead>
                   <tr className="text-left border-b border-line text-muted">
-                    <th className="py-2 pr-3">Time (IST)</th>
-                    <th className="py-2 pr-3">Customer &amp; Call</th>
-                    <th className="py-2 pr-3">AI Agent / Mode</th>
-                    <th className="py-2 pr-3">Provider / STT / TTS</th>
-                    <th className="py-2 pr-3">Usage &amp; Plivo Sec</th>
-                    <th className="py-2 pr-3">Cost Split (AI / TTS / Call)</th>
-                    <th className="py-2">Total Cost ($ / ₹)</th>
+                    <AiResizableTh colKey="time" label="Time (IST)" width={usageColWidths.time} isResizing={isUsageResizing('time')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} stickyLeft={freezeFirstCol} />
+                    <AiResizableTh colKey="customer" label="Customer & Call" width={usageColWidths.customer} isResizing={isUsageResizing('customer')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
+                    <AiResizableTh colKey="agent" label="AI Agent / Mode" width={usageColWidths.agent} isResizing={isUsageResizing('agent')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
+                    <AiResizableTh colKey="stack" label="Provider / STT / TTS" width={usageColWidths.stack} isResizing={isUsageResizing('stack')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
+                    <AiResizableTh colKey="usage" label="Usage & Plivo Sec" width={usageColWidths.usage} isResizing={isUsageResizing('usage')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
+                    <AiResizableTh colKey="split" label="Cost Split (AI / TTS / Call)" width={usageColWidths.split} isResizing={isUsageResizing('split')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
+                    <AiResizableTh colKey="total" label="Total Cost ($ / ₹)" width={usageColWidths.total} isResizing={isUsageResizing('total')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
                   </tr>
                 </thead>
                 <tbody>
@@ -1551,10 +1738,12 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                     const secVal = viewMode === 'calls' ? (r.plivo_seconds || 0) : (r.duration_seconds || r.plivo_seconds || 0);
                     return (
                       <tr key={r.id} className="border-b border-line hover:bg-canvas/50">
-                        <td className="py-2.5 pr-3 whitespace-nowrap text-muted tabular-nums">{formatIST(r.created_at)}</td>
-                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <td style={getColCellStyle(usageColWidths.time, { stickyLeft: freezeFirstCol, wrapText })} className="py-2.5 px-3 align-top text-muted tabular-nums">
+                          {formatIST(r.created_at)}
+                        </td>
+                        <td style={getColCellStyle(usageColWidths.customer, { wrapText })} className="py-2.5 px-3 align-top">
                           <div className="flex flex-col gap-1">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-semibold text-ink tabular-nums">{r.customer_number || 'Test / Unknown'}</span>
                               {r.call_direction && (
                                 <span className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${r.call_direction === 'incoming' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'}`}>
@@ -1570,8 +1759,8 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                             <CopyCallUuidChip uuid={r.plivo_call_uuid || r.call_log_id || r.id} />
                           </div>
                         </td>
-                        <td className="py-2.5 pr-3 max-w-[190px]">
-                          <div className="font-medium text-ink truncate" title={r.agent_name || 'Default Agent'}>
+                        <td style={getColCellStyle(usageColWidths.agent, { wrapText })} className="py-2.5 px-3 align-top">
+                          <div className={`font-medium text-ink ${wrapText ? '' : 'truncate'}`} title={r.agent_name || 'Default Agent'}>
                             {r.agent_name || 'Default Agent'}
                           </div>
                           <div className="text-[10px] text-muted mt-0.5">
@@ -1579,22 +1768,22 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                             {viewMode === 'calls' && r.turn_count > 0 ? ` · ${r.turn_count} turns` : ''}
                           </div>
                         </td>
-                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <td style={getColCellStyle(usageColWidths.stack, { wrapText })} className="py-2.5 px-3 align-top">
                           <div>{r.llm_provider} / {r.llm_model}</div>
                           <div className="text-[10px] text-muted">{r.stt_provider} / {r.tts_provider}</div>
                         </td>
-                        <td className="py-2.5 pr-3 tabular-nums whitespace-nowrap">
+                        <td style={getColCellStyle(usageColWidths.usage, { wrapText })} className="py-2.5 px-3 align-top tabular-nums">
                           <div>{(Number(r.llm_tokens) || 0).toLocaleString('en-IN')} tok · {(Number(r.tts_chars) || 0).toLocaleString('en-IN')} ch</div>
                           <div className="text-[10px] text-muted">{secVal}s Plivo duration</div>
                         </td>
-                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <td style={getColCellStyle(usageColWidths.split, { wrapText })} className="py-2.5 px-3 align-top">
                           {split ? (
                             <CostSplitInline breakdown={split} />
                           ) : (
                             <span className="text-muted">—</span>
                           )}
                         </td>
-                        <td className="py-2.5 tabular-nums whitespace-nowrap">
+                        <td style={getColCellStyle(usageColWidths.total, { wrapText })} className="py-2.5 px-3 align-top tabular-nums">
                           {rowCost.hasCost ? (
                             <div className="leading-tight">
                               <div className="font-semibold text-ink">{rowCost.usd}</div>

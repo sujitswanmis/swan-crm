@@ -924,17 +924,15 @@ export default function CRMContainer({
     return null;
   });
   const stagePreviewStateRef = useRef(null);
-  const [initialLeadSnapshot] = useState(() => getFastLeadsSnapshot(userId, {
-    userCompany, userRole, stageKey: initialLeadStage, displayFields: true
-  }));
-  const [leads, setLeads] = useState(initialLeadSnapshot);
+  const safeInitialLeads = Array.isArray(initialLeads) ? initialLeads : [];
+  const [leads, setLeads] = useState(safeInitialLeads);
   const leadsRef = useRef(leads);
   leadsRef.current = leads;
   const deepLinkContextRef = useRef({});
   deepLinkContextRef.current = { moduleAccess, userRole, isAdmin };
-  const [rawLeads, setRawLeads] = useState(initialLeadSnapshot);
-  const rawLeadsRef = useRef([]);
-  const [loadingLeads, setLoadingLeads] = useState(initialLeadSnapshot.length === 0);
+  const [rawLeads, setRawLeads] = useState(safeInitialLeads);
+  const rawLeadsRef = useRef(safeInitialLeads);
+  const [loadingLeads, setLoadingLeads] = useState(safeInitialLeads.length === 0);
 
   // Ensure browser address bar displays /home when landing on root or home tab
   useEffect(() => {
@@ -9332,7 +9330,9 @@ export default function CRMContainer({
             {/* Notifications Button (Square Button Box) */}
             <div style={{ position: 'relative', flexShrink: 0 }} ref={notificationMenuRef}>
               {(() => {
-                const totalAlertCount = (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0);
+                const totalAlertCount = isMounted
+                  ? ((dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0))
+                  : 0;
                 return (
                   <button
                     ref={bellButtonRef}
