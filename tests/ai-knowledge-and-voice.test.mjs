@@ -696,4 +696,10 @@ test('Realtime WS captures Plivo start streamId & media frames before async DB i
   mockWs.emit('stop');
   mockWs.emit('close');
   assert.ok(mockWs.listenerCount('message') >= 1);
+
+  // Guard against OpenAI Realtime GA regression (`text` rejected on assistant message; must be `output_text`)
+  const fs = await import('node:fs');
+  const streamSrc = fs.readFileSync(new URL('../src/lib/aiVoiceRealtimeStream.js', import.meta.url), 'utf8');
+  assert.match(streamSrc, /type:\s*'output_text'/);
+  assert.doesNotMatch(streamSrc, /content:\s*\[\{\s*type:\s*'text'/);
 });

@@ -428,9 +428,9 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
                 },
                 turn_detection: {
                   type: 'server_vad',
-                  threshold: 0.78,
+                  threshold: 0.62,
                   prefix_padding_ms: 250,
-                  silence_duration_ms: 520,
+                  silence_duration_ms: 420,
                   create_response: true,
                   interrupt_response: true,
                 },
@@ -474,19 +474,6 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
           },
         })
       );
-
-      if (initialGreeting) {
-        oaiWs.send(
-          JSON.stringify({
-            type: 'conversation.item.create',
-            item: {
-              type: 'message',
-              role: 'assistant',
-              content: [{ type: 'text', text: initialGreeting }],
-            },
-          })
-        );
-      }
     });
 
     oaiWs.on('message', async (rawEvt) => {
@@ -504,6 +491,18 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         if (oaiWatchdogTimer) {
           clearTimeout(oaiWatchdogTimer);
           oaiWatchdogTimer = null;
+        }
+        if (initialGreeting && oaiWs.readyState === WebSocket.OPEN) {
+          oaiWs.send(
+            JSON.stringify({
+              type: 'conversation.item.create',
+              item: {
+                type: 'message',
+                role: 'assistant',
+                content: [{ type: 'output_text', text: initialGreeting }],
+              },
+            })
+          );
         }
         while (pendingCallerFrames.length > 0 && oaiWs.readyState === WebSocket.OPEN) {
           const b64 = pendingCallerFrames.shift();
