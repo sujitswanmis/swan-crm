@@ -2,9 +2,15 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { waitUntil } from '@vercel/functions';
 import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
+import {
+  AiVoiceScopeError,
+  readInboundVoiceContext,
+  readVoiceAgent,
+  resolveVoiceTenant,
+  validateVoiceBranch,
+} from '@/lib/aiVoiceTenantScope';
 import {
   signVoiceSessionToken,
   verifyVoiceSessionToken,
@@ -15,10 +21,19 @@ import {
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
 } from '@/lib/aiVoicePipeline';
-import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
 
 export const preferredRegion = ['bom1'];
 export const maxDuration = 60;
+
+const HANGUP_XML = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>';
+const EMPTY_XML = '<?xml version="1.0" encoding="UTF-8"?><Response/>';
+
+function xmlResponse(xml, status = 200) {
+  return new NextResponse(xml, {
+    status,
+    headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'no-store' },
+  });
+}
 
 function getAdmin() {
   return createClient(
@@ -36,111 +51,111 @@ export async function POST(req) {
     const tokenParam = url.searchParams.get('token') || '';
     const tokenData = tokenParam ? verifyVoiceSessionToken(tokenParam) : null;
 
-    if (tokenParam && !tokenData) {
-      return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', {
-        status: 403,
-        headers: { 'Content-Type': 'application/xml' },
-      });
+    if (tokenParam && (!tokenData?.tenantId || tokenData.kind)) {
+      return xmlResponse(HANGUP_XML, 403);
     }
 
     const eventName = String(form.Event || form.event || '').toLowerCase();
     const callStatusParam = String(form.CallStatus || form.call_status || '').toLowerCase();
-    if (eventName === 'hangup' || callStatusParam === 'completed') {
-      if (tokenData?.callLogId || form.CallUUID) {
-        const supabase = getAdmin();
-        const durationSec = Number.parseInt(form.Duration || form.BillDuration || '0', 10) || 0;
-        let resolvedLogId = tokenData?.callLogId || null;
-        if (!resolvedLogId && form.CallUUID) {
-          const { data: foundLog } = await supabase
-            .from('ai_call_logs')
-            .select('id')
-            .eq('plivo_call_uuid', form.CallUUID)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          resolvedLogId = foundLog?.id || null;
-        }
-        const updates = {
-          call_status: 'completed',
-          ...(durationSec > 0 ? { duration_seconds: durationSec } : {}),
-          raw_payload: form,
-        };
-        if (resolvedLogId) {
-          await supabase.from('ai_call_logs').update(updates).eq('id', resolvedLogId);
-          waitUntil(
-            finalizeVoiceCallOutcome({
-              supabase,
-              callLogId: resolvedLogId,
-              durationSeconds: durationSec,
-              hangupCause: form.HangupCauseName || form.HangupCause || '',
-              customerFallback: tokenData?.customer || {},
-              campaignConcurrency: tokenData?.campaignConcurrency || null,
-              baseUrl: getPlivoWebhookBaseUrl(req).replace(/\/$/, ''),
-            })
-          );
-        }
-      }
-      return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response/>', {
-        status: 200,
-        headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'no-store' },
-      });
-    }
-
+    const isHangup = eventName === 'hangup' || callStatusParam === 'completed';
     const supabase = getAdmin();
     const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
     const callUuid = form.CallUUID || form.call_uuid || '';
     const fromNumber = form.From || form.from || '';
     const toNumber = form.To || form.to || '';
+    const direction = tokenData?.direction === 'outgoing' ? 'outgoing' : 'incoming';
+    const campaignId = tokenData?.campaignId || null;
+    const customer = tokenData?.customer || {};
 
-    let callLogId = tokenData?.callLogId || null;
-    let campaignId = tokenData?.campaignId || null;
-    let agentId = tokenData?.agentId || null;
-    let direction = tokenData?.direction || 'incoming';
-    let tenantRaw = tokenData?.tenantId || 'TNT00002';
-    let customer = tokenData?.customer || {};
-
-    let settings = null;
-    if (direction === 'incoming') {
-      let settingsRes = await supabase.from('ai_settings').select('*').eq('inbound_did', toNumber).limit(1).maybeSingle();
-      if (settingsRes.error && isMissingSchemaError(settingsRes.error)) {
-        settingsRes = await supabase.from('ai_settings').select('*').limit(1).maybeSingle();
-      }
-      if (!settingsRes.data) {
-        const fallbackRes = await supabase.from('ai_settings').select('*').limit(1).maybeSingle();
-        settings = fallbackRes.data;
-      } else {
-        settings = settingsRes.data;
-      }
-
-      if (!settings || !settings.is_incoming_ai_enabled) {
-        const transferNum = settings?.human_transfer_number || '';
-        const xml = buildPlivoTurnXml({
-          speakText: 'Namaste. Hum aapko abhi humare executive se connect kar rahe hain.',
-          transferNumber: transferNum,
-          hangup: !transferNum,
-        });
-        return new NextResponse(xml, { headers: { 'Content-Type': 'application/xml' } });
-      }
-
-      tenantRaw = settings.tenant_id || settings.company_id || tenantRaw;
-      agentId = agentId || settings.default_agent_id || null;
+    const signedTenant = tokenData
+      ? await resolveVoiceTenant(supabase, tokenData.tenantId).catch((error) => {
+          if (error instanceof AiVoiceScopeError && error.status < 500) return null;
+          throw error;
+        })
+      : null;
+    if (tokenData && !signedTenant) return xmlResponse(HANGUP_XML, 403);
+    const trackedHangup = isHangup && Boolean(tokenData?.callLogId);
+    const inbound = direction === 'incoming' && !trackedHangup
+      ? await readInboundVoiceContext(supabase, toNumber, { tenantId: signedTenant?.dbTenantId })
+      : null;
+    const tenant = direction === 'outgoing' || trackedHangup ? signedTenant : inbound?.tenant;
+    if (!tenant) return xmlResponse(isHangup ? EMPTY_XML : HANGUP_XML);
+    if (tokenData?.callUuid && callUuid && tokenData.callUuid !== callUuid) {
+      return xmlResponse(HANGUP_XML, 403);
     }
 
-    const tenant = await resolveAiTenantContext(supabase, tenantRaw);
-    const [aiConfig, tel] = await Promise.all([
+    const branchCode = inbound?.branchCode || (trackedHangup ? tokenData.branchCode : null);
+    const settings = inbound?.settings || null;
+    if (!isHangup && direction === 'incoming' && !settings?.is_incoming_ai_enabled) {
+      const transferNumber = settings?.human_transfer_number || '';
+      return xmlResponse(transferNumber ? buildPlivoTurnXml({
+        speakText: 'Namaste. Hum aapko abhi humare executive se connect kar rahe hain.',
+        transferNumber,
+      }) : HANGUP_XML);
+    }
+
+    let callLog = null;
+    if (tokenData?.callLogId || callUuid) {
+      const query = supabase.from('ai_call_logs').select('id, plivo_call_uuid, call_status, branch_code')
+        .eq('tenant_id', tenant.dbTenantId).eq('call_direction', direction);
+      const result = await (tokenData?.callLogId
+        ? query.eq('id', tokenData.callLogId)
+        : query.eq('plivo_call_uuid', callUuid)).limit(2);
+      if (result.error) throw result.error;
+      if (result.data?.length > 1) return xmlResponse(isHangup ? EMPTY_XML : HANGUP_XML);
+      callLog = result.data?.[0] || null;
+    }
+    if (tokenData?.callLogId && !callLog) return xmlResponse(HANGUP_XML, 403);
+    if (callLog?.plivo_call_uuid && callUuid && callLog.plivo_call_uuid !== callUuid) {
+      return xmlResponse(HANGUP_XML, 403);
+    }
+    if (direction === 'incoming' && branchCode && callLog && (callLog.branch_code || 'all') !== branchCode) {
+      const logBranch = await validateVoiceBranch(supabase, tenant, callLog.branch_code);
+      if (logBranch !== branchCode) return xmlResponse(HANGUP_XML, 403);
+    }
+
+    if (isHangup) {
+      if (callLog) {
+        const durationSec = Number.parseInt(form.Duration || form.BillDuration || '0', 10) || 0;
+        let update = supabase.from('ai_call_logs').update({
+          call_status: 'completed',
+          ...(durationSec > 0 ? { duration_seconds: durationSec } : {}),
+          raw_payload: form,
+        }).eq('id', callLog.id).eq('tenant_id', tenant.dbTenantId).eq('call_direction', direction);
+        update = callLog.plivo_call_uuid
+          ? update.eq('plivo_call_uuid', callLog.plivo_call_uuid)
+          : update.is('plivo_call_uuid', null);
+        const { data: updated, error } = await update.select('id').maybeSingle();
+        if (error) throw error;
+        if (updated) {
+          waitUntil(finalizeVoiceCallOutcome({
+            supabase,
+            callLogId: updated.id,
+            durationSeconds: durationSec,
+            hangupCause: form.HangupCauseName || form.HangupCause || '',
+            customerFallback: customer,
+            campaignConcurrency: tokenData?.campaignConcurrency || null,
+            baseUrl,
+          }));
+        }
+      }
+      return xmlResponse(EMPTY_XML);
+    }
+
+    if (!callUuid || callLog?.call_status === 'completed') return xmlResponse(HANGUP_XML);
+    const agentId = direction === 'incoming' ? settings.default_agent_id : tokenData?.agentId;
+    const [aiConfig, tel, selectedAgent] = await Promise.all([
       getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId),
       getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId),
+      agentId ? readVoiceAgent(supabase, tenant.dbTenantId, agentId, inbound?.branchCode) : null,
     ]);
-
-    let agent = null;
-    if (agentId) {
-      const { data } = await supabase.from('ai_agents').select('*').eq('id', agentId).maybeSingle();
-      agent = data || null;
-    }
+    if (agentId && !selectedAgent) return xmlResponse(HANGUP_XML);
+    let agent = selectedAgent;
     if (!agent && direction === 'incoming') {
       agent = {
         id: null,
         name: 'Inbound AI Assistant',
+        branch_code: branchCode,
         language: settings?.default_language || 'Hindi',
         system_prompt: settings?.incoming_agent_prompt || '',
         voice_mode: settings?.voice_mode || aiConfig?.voice_config?.default_voice_mode || 'xml_turn',
@@ -181,9 +196,11 @@ export async function POST(req) {
             : `नमस्ते! मैं मीरा बोल रही हूँ ${companyLabel} से। क्या अभी 1 से 2 मिनट बात करने का सही समय है?`)
         : `नमस्ते! मैं मीरा बोल रही हूँ ${companyLabel} AI Desk से। बताइए, मैं आपकी क्या मदद कर सकती हूँ?`);
 
-    if (!callLogId && callUuid) {
-      const insertPayload = {
+    let callLogId = callLog?.id;
+    if (!callLogId) {
+      const { data: inserted, error } = await supabase.from('ai_call_logs').insert({
         tenant_id: tenant.dbTenantId,
+        branch_code: inbound?.branchCode || agent?.branch_code || 'all',
         agent_id: agent?.id || null,
         call_direction: direction,
         caller_number: fromNumber,
@@ -193,42 +210,34 @@ export async function POST(req) {
         voice_mode: activeVoiceMode,
         transcript: `AI: ${greeting}`,
         raw_payload: form,
-      };
-      let logRes = await supabase.from('ai_call_logs').insert(insertPayload).select('id').single();
-      if (logRes.error && isMissingSchemaError(logRes.error)) {
-        logRes = await supabase
-          .from('ai_call_logs')
-          .insert({
-            call_direction: direction,
-            caller_number: fromNumber,
-            receiver_number: toNumber,
-            plivo_call_uuid: callUuid,
-            call_status: 'in-progress',
-            transcript: `AI: ${greeting}`,
-            raw_payload: form,
-          })
-          .select('id')
-          .single();
-      }
-      callLogId = logRes.data?.id || null;
-    } else if (callLogId && callUuid) {
-      await supabase
-        .from('ai_call_logs')
-        .update({
-          plivo_call_uuid: callUuid,
-          call_status: 'in-progress',
-          voice_mode: activeVoiceMode,
-          transcript: `AI: ${greeting}`,
-        })
-        .eq('id', callLogId);
+      }).select('id').single();
+      if (error) throw error;
+      callLogId = inserted?.id;
+    } else if (callLog.call_status !== 'in-progress' || !callLog.plivo_call_uuid) {
+      let update = supabase.from('ai_call_logs').update({
+        plivo_call_uuid: callUuid,
+        call_status: 'in-progress',
+        voice_mode: activeVoiceMode,
+        transcript: `AI: ${greeting}`,
+      })
+        .eq('id', callLogId).eq('tenant_id', tenant.dbTenantId).eq('call_direction', direction)
+        .neq('call_status', 'completed');
+      update = callLog.plivo_call_uuid
+        ? update.eq('plivo_call_uuid', callUuid)
+        : update.is('plivo_call_uuid', null);
+      const { data: updated, error } = await update.select('id').maybeSingle();
+      if (error) throw error;
+      if (!updated) return xmlResponse(HANGUP_XML);
     }
+    if (!callLogId) return xmlResponse(HANGUP_XML);
 
     const activeChannel = direction === 'incoming' ? 'ai_incoming_calls' : (campaignId ? 'ai_calling_campaigns' : 'ai_outgoing_calls');
+    const activeBranch = inbound?.branchCode || callLog?.branch_code || agent?.branch_code || 'all';
     waitUntil(
       prewarmVoiceKnowledgeCache({
         supabase,
         tenant,
-        branch: agent?.branch_code || 'all',
+        branch: activeBranch,
         channel: activeChannel,
         agentConfig: agent?.id ? agent : null,
       })
@@ -239,6 +248,7 @@ export async function POST(req) {
       campaignId,
       agentId: agent?.id || null,
       tenantId: tenant.dbTenantId,
+      branchCode: activeBranch,
       company: tenant.companyName,
       direction,
       channel: activeChannel,
@@ -309,16 +319,11 @@ export async function POST(req) {
           recordCallbackUrl: recordUrl,
         });
 
-    return new NextResponse(xml, {
-      status: 200,
-      headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'no-store' },
-    });
+    return xmlResponse(xml);
   } catch (error) {
+    if (error instanceof AiVoiceScopeError && error.status < 500) return xmlResponse(HANGUP_XML);
     console.error('AI Voice Answer Error:', error);
-    return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', {
-      status: 500,
-      headers: { 'Content-Type': 'application/xml' },
-    });
+    return xmlResponse(HANGUP_XML, 500);
   }
 }
 

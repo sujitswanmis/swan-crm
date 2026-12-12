@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readVoiceAgent, readVoiceSettings } from './aiVoiceTenantScope.js';
 import { getRawTenantAiConfig, DEFAULT_VOICE_CONFIG } from './aiConfigInternal.js';
 import { retrieveAuthorizedKnowledge, prewarmVoiceKnowledgeCache, isMissingSchemaError } from './aiKnowledgeEngine.js';
 import { runVoiceConversationalReply } from './aiChatProviders.js';
@@ -57,32 +58,30 @@ export async function getCachedVoiceRuntimeContext({
   tenant,
   agentId = null,
 }) {
-  const tenantKey = tenant?.tenantCode || tenant?.dbTenantId || 'TNT00002';
-  const cacheKey = `${tenantKey}|${agentId || 'none'}`;
+  const tenantId = tenant?.dbTenantId;
+  if (!tenantId) throw new Error('Voice runtime requires a verified tenant');
+
+  const cacheKey = JSON.stringify([tenantId, agentId]);
   const cached = voiceRuntimeCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
   }
 
-  const [aiConfig, tel, agentResult, settingsResult] = await Promise.all([
-    getRawTenantAiConfig(tenantKey),
-    getWorkspaceTelephonyConfig(tenant?.companyName || '', tenant?.dbTenantId || null),
-    agentId
-      ? supabase.from('ai_agents').select('*').eq('id', agentId).maybeSingle()
-      : Promise.resolve({ data: null }),
-    supabase.from('ai_settings').select('*').eq('tenant_id', tenant?.dbTenantId).limit(1).maybeSingle(),
+  const agentLookup = agentId ? readVoiceAgent(supabase, tenantId, agentId) : Promise.resolve(null);
+  const [aiConfig, tel, agent, settings] = await Promise.all([
+    getRawTenantAiConfig(tenant.tenantCode || tenantId),
+    getWorkspaceTelephonyConfig(tenant.companyName || '', tenantId),
+    agentLookup,
+    agentLookup.then((scopedAgent) => {
+      if (agentId && !scopedAgent) throw new Error('Voice agent is unavailable in this scope');
+      return readVoiceSettings(supabase, tenantId, scopedAgent?.branch_code || 'all');
+    }),
   ]);
-
-  let settings = settingsResult?.data || null;
-  if (!settings) {
-    const fb = await supabase.from('ai_settings').select('*').limit(1).maybeSingle();
-    settings = fb?.data || null;
-  }
 
   const value = {
     aiConfig,
     tel,
-    agent: agentResult?.data || {},
+    agent: agent || {},
     settings,
   };
   if (voiceRuntimeCache.size >= 100) {

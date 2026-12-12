@@ -1,9 +1,25 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { aiWebhookAuthorized, parseAiWebhook } from '@/lib/aiCallCenter';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
-import { retrieveAuthorizedKnowledge, isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
+import { retrieveAuthorizedKnowledge } from '@/lib/aiKnowledgeEngine';
+import {
+  AiVoiceScopeError,
+  normalizeVoiceDid,
+  readInboundVoiceContext,
+  readVoiceAgent,
+  validateVoiceBranch,
+} from '@/lib/aiVoiceTenantScope';
+
+function disabledResponse(transferNumber = null) {
+  return NextResponse.json({
+    enabled: false,
+    context: transferNumber
+      ? 'AI is unavailable. Offer a callback or transfer to the configured human number.'
+      : 'AI is unavailable. Offer a callback.',
+    transfer_number: transferNumber,
+  });
+}
 
 export async function POST(req) {
   if (!aiWebhookAuthorized(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -18,45 +34,38 @@ export async function POST(req) {
     const callerNumber = event.From || event.from || '';
     const callUuid = event.CallUUID || event.call_uuid || '';
 
-    let settingsRes = receiverNumber
-      ? await adminClient.from('ai_settings').select('*').eq('inbound_did', receiverNumber).limit(1).maybeSingle()
-      : { data: null };
-    if (settingsRes.error && isMissingSchemaError(settingsRes.error)) {
-      settingsRes = { data: null };
-    }
-    if (!settingsRes.data) {
-      settingsRes = await adminClient.from('ai_settings').select('*').limit(1).maybeSingle();
-    }
-    const settings = settingsRes.data;
-
-    if (!settings || !settings.is_incoming_ai_enabled) {
-      return NextResponse.json({
-        enabled: false,
-        context: 'AI is unavailable. Offer a callback or transfer to the configured human number.',
-        transfer_number: settings?.human_transfer_number || null,
-      });
-    }
+    const route = await readInboundVoiceContext(adminClient, receiverNumber);
+    if (!route) return disabledResponse();
+    const { tenant, branchCode, settings } = route;
+    const transferNumber = normalizeVoiceDid(settings?.human_transfer_number) || null;
+    if (!settings?.is_incoming_ai_enabled) return disabledResponse(transferNumber);
 
     if (!callUuid) return NextResponse.json({ error: 'Missing call UUID' }, { status: 400 });
 
-    const tenant = await resolveAiTenantContext(
-      adminClient,
-      settings.tenant_id || settings.company_id || 'TNT00002'
-    );
+    const agent = await readVoiceAgent(adminClient, tenant.dbTenantId, settings.default_agent_id, branchCode);
+    if (settings.default_agent_id && !agent) return disabledResponse(transferNumber);
 
-    const { data: existingLog } = await adminClient
+    const { data: existingLogs, error: lookupError } = await adminClient
       .from('ai_call_logs')
-      .select('id')
+      .select('id, branch_code')
+      .eq('tenant_id', tenant.dbTenantId)
       .eq('plivo_call_uuid', callUuid)
       .eq('call_direction', 'incoming')
-      .limit(1)
-      .maybeSingle();
+      .limit(2);
+    if (lookupError) throw lookupError;
+    if (existingLogs?.length > 1) return disabledResponse();
+    const existingLog = existingLogs?.[0];
+    if (existingLog && (existingLog.branch_code || 'all') !== branchCode) {
+      const logBranch = await validateVoiceBranch(adminClient, tenant, existingLog.branch_code);
+      if (logBranch !== branchCode) return disabledResponse();
+    }
 
     let callLogId = existingLog?.id || null;
     if (!callLogId) {
-      let insRes = await adminClient.from('ai_call_logs').insert({
+      const insRes = await adminClient.from('ai_call_logs').insert({
         tenant_id: tenant.dbTenantId,
-        agent_id: settings.default_agent_id || null,
+        branch_code: branchCode,
+        agent_id: agent?.id || null,
         call_direction: 'incoming',
         caller_number: callerNumber,
         receiver_number: receiverNumber,
@@ -64,30 +73,14 @@ export async function POST(req) {
         call_status: 'in-progress',
         raw_payload: event,
       }).select('id').single();
-
-      if (insRes.error && isMissingSchemaError(insRes.error)) {
-        insRes = await adminClient.from('ai_call_logs').insert({
-          call_direction: 'incoming',
-          caller_number: callerNumber,
-          receiver_number: receiverNumber,
-          plivo_call_uuid: callUuid,
-          call_status: 'in-progress',
-          raw_payload: event,
-        }).select('id').single();
-      }
       if (insRes.error) throw insRes.error;
       callLogId = insRes.data?.id || null;
     }
 
-    let agent = null;
     let agentApprovedDocIds = [];
-    if (settings.default_agent_id) {
-      const { data: ag } = await adminClient.from('ai_agents').select('*').eq('id', settings.default_agent_id).maybeSingle();
-      agent = ag || null;
-      if (agent?.knowledge_mode === 'agent_specific') {
-        const { data: links } = await adminClient.from('ai_agent_knowledge_links').select('document_id').eq('agent_id', agent.id);
-        agentApprovedDocIds = (links || []).map((l) => l.document_id);
-      }
+    if (agent?.knowledge_mode === 'agent_specific') {
+      const { data: links } = await adminClient.from('ai_agent_knowledge_links').select('document_id').eq('agent_id', agent.id);
+      agentApprovedDocIds = (links || []).map((l) => l.document_id);
     }
 
     // Strict channel-authorized & external-voice-approved RAG only (never dumps internal or cross-tenant docs)
@@ -100,7 +93,7 @@ export async function POST(req) {
         supabase: adminClient,
         query: queryHint,
         tenant,
-        branch: agent?.branch_code || settings.branch_code || 'all',
+        branch: branchCode,
         channel: 'ai_incoming_calls',
         openAiEmbeddingKey: openAiKey,
         agentConfig: agent || { knowledge_mode: 'all_approved_public' },
@@ -121,9 +114,10 @@ export async function POST(req) {
       context: fullContext,
       call_log_id: callLogId,
       language: agent?.language || settings.default_language || 'Hindi',
-      transfer_number: agent?.escalation_number || settings.human_transfer_number || null,
+      transfer_number: normalizeVoiceDid(agent?.escalation_number) || transferNumber,
     }, { status: 200 });
   } catch (error) {
+    if (error instanceof AiVoiceScopeError && error.status < 500) return disabledResponse();
     console.error('Incoming AI Start Error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
