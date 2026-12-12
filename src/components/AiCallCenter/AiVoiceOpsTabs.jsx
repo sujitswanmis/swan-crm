@@ -24,8 +24,6 @@ import {
   Loader2,
   CheckCircle2,
   FileSpreadsheet,
-  Table2,
-  LayoutList,
   Download,
   ChevronDown,
   ChevronUp,
@@ -35,8 +33,9 @@ import {
   Pin,
 } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { fitCRMColumnWidths } from '@/components/common/CRMDesignSystem';
 import { supabase } from '@/lib/supabase';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 
 const USD_TO_INR_RATE = 92.7;
 const ACTIVE_CALL_STATUSES = new Set(['dialing', 'ringing', 'in-progress', 'initiated']);
@@ -73,6 +72,11 @@ function CopyCallUuidChip({ uuid, fallback = '—' }) {
 
 function isCallActiveStatus(status) {
   return ACTIVE_CALL_STATUSES.has(String(status || '').toLowerCase());
+}
+
+function callStatusLabel(status) {
+  const value = String(status || '').trim().replace(/[-_]/g, ' ');
+  return value ? value[0].toUpperCase() + value.slice(1) : 'Pending';
 }
 
 function renderLiveTranscript(transcript, emptyText = 'Waiting for conversation turns...') {
@@ -193,12 +197,100 @@ const USAGE_COST_MIN_WIDTHS = {
   total: 95,
 };
 
-function getColCellStyle(width, { stickyLeft = false, wrapText = true, align = 'left' } = {}) {
-  const w = Number(width) || 120;
+const HISTORY_FIXED_COLUMNS = ['time', 'direction', 'duration', 'status', 'rag', 'actions'];
+const USAGE_FIXED_COLUMNS = ['time', 'total'];
+const TABLE_VIEWPORT_CLASS = 'min-w-0 max-w-full max-h-[66vh] overflow-auto rounded-xl border bg-canvas';
+const tableViewportStyle = { borderColor: 'var(--spc-view-border)', scrollbarGutter: 'stable' };
+const stickyHeaderStyle = {
+  position: 'sticky',
+  top: 0,
+  zIndex: 10,
+  backgroundColor: 'var(--spc-view-surface, var(--bg-surface))',
+  boxShadow: 'inset 0 -1px 0 var(--spc-view-border, var(--border-light))',
+};
+
+function readSavedColumnWidths(storageKey, defaults, minimums) {
+  try {
+    if (typeof window === 'undefined') return {};
+    const stored = JSON.parse(window.localStorage.getItem(storageKey) || '{}') || {};
+    const saved = stored.overrides || stored;
+    return Object.fromEntries(Object.keys(defaults).flatMap((key) => {
+      const width = Number(saved[key]);
+      return Number.isFinite(width) && width > 0 && (stored.overrides || width !== defaults[key])
+        ? [[key, Math.max(minimums[key], width)]]
+        : [];
+    }));
+  } catch {
+    return {};
+  }
+}
+
+function useAiTableViewport() {
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const attachViewport = useCallback((viewport) => {
+    if (!viewport) return;
+    const measure = () => {
+      const width = viewport.clientWidth;
+      if (width > 0) setViewportWidth(width);
+    };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(viewport);
+    const frame = window.requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+  return [viewportWidth, attachViewport];
+}
+
+function useAiTableWidths(storageKey, defaults, minimums, fixedColumns, viewportWidth) {
+  const [saved, setSaved] = useState(() => readSavedColumnWidths(storageKey, defaults, minimums));
+  const [dragLayout, setDragLayout] = useState(null);
+
+  const widths = dragLayout?.viewportWidth === viewportWidth
+    ? dragLayout.widths
+    : fitCRMColumnWidths({ ...defaults, ...saved }, minimums, viewportWidth, [...fixedColumns, ...Object.keys(saved)]);
+  const dataWidth = Object.values(widths).reduce((sum, width) => sum + width, 0);
+  const spacerWidth = Math.max(0, viewportWidth - dataWidth);
+
+  const persist = (next) => {
+    setSaved(next);
+    try { window.localStorage.setItem(storageKey, JSON.stringify({ overrides: next })); } catch {}
+  };
+  const resize = (key, width, save = false) => {
+    const nextWidth = Math.max(minimums[key], Math.round(width));
+    setDragLayout({ viewportWidth, widths: { ...widths, [key]: nextWidth } });
+    if (save) persist({ ...saved, [key]: nextWidth });
+  };
+  const reset = (key) => {
+    const next = { ...saved };
+    delete next[key];
+    const responsiveDefaults = fitCRMColumnWidths(defaults, minimums, viewportWidth, fixedColumns);
+    setDragLayout({ viewportWidth, widths: { ...widths, [key]: responsiveDefaults[key] } });
+    persist(next);
+  };
+  const resetAll = () => {
+    setDragLayout(null);
+    persist({});
+  };
+
+  return { widths, minimums, resize, reset, resetAll, spacerWidth, tableWidth: dataWidth + spacerWidth };
+}
+
+function AiTableColumns({ layout }) {
+  return (
+    <colgroup>
+      {Object.entries(layout.widths).map(([key, width]) => <col key={key} style={{ width }} />)}
+      {layout.spacerWidth > 0 && <col style={{ width: layout.spacerWidth }} />}
+    </colgroup>
+  );
+}
+
+function getColCellStyle({ stickyLeft = false, wrapText = true, align = 'left' } = {}) {
   return {
-    width: `${w}px`,
-    minWidth: `${w}px`,
-    maxWidth: `${w}px`,
     whiteSpace: wrapText ? 'normal' : 'nowrap',
     overflowWrap: wrapText ? 'anywhere' : 'normal',
     wordBreak: wrapText ? 'break-word' : 'normal',
@@ -216,20 +308,71 @@ function getColCellStyle(width, { stickyLeft = false, wrapText = true, align = '
   };
 }
 
-function AiResizableTh({ colKey, label, width, isResizing, onResizeStart, onReset, stickyLeft = false, alignRight = false }) {
-  const w = Number(width) || 120;
+function AiResizableTh({ colKey, label, layout, stickyLeft = false, alignRight = false }) {
+  const drag = useRef(null);
+  const [resizing, setResizing] = useState(false);
+  const width = layout.widths[colKey];
+  const finish = (event) => {
+    const active = drag.current;
+    if (!active || active.id !== event.pointerId) return;
+    drag.current = null;
+    setResizing(false);
+    if (active.latest !== active.width) layout.resize(colKey, active.latest, true);
+  };
+
   return (
     <th
+      scope="col"
+      data-column-key={colKey}
       style={{
-        width: `${w}px`,
-        minWidth: `${w}px`,
-        maxWidth: `${w}px`,
-        ...(stickyLeft ? { left: 0, zIndex: 40, boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.1)' } : {}),
+        ...stickyHeaderStyle,
+        ...(stickyLeft ? { left: 0, zIndex: 30, boxShadow: 'inset 0 -1px 0 var(--spc-view-border), 2px 0 5px -2px rgba(0, 0, 0, 0.1)' } : {}),
       }}
       className={`py-2.5 px-3 font-semibold select-none ${alignRight ? 'text-right' : 'text-left'}`}
     >
       <div className="pr-2 leading-tight">{label}</div>
-      <ColumnResizer colKey={colKey} isResizing={isResizing} onResizeStart={onResizeStart} onReset={onReset} />
+      <span
+        role="separator"
+        tabIndex={0}
+        aria-label={'Resize ' + label + ' column'}
+        aria-orientation="vertical"
+        aria-valuemin={layout.minimums[colKey]}
+        aria-valuenow={Math.round(width)}
+        title="Drag to resize · Double-click to reset"
+        className="absolute inset-y-0 right-0 z-[1] flex w-3 touch-none cursor-col-resize select-none items-center justify-end pr-0.5 focus-visible:outline focus-visible:outline-2"
+        onPointerDown={(event) => {
+          if (event.button !== 0 || !event.isPrimary) return;
+          event.preventDefault();
+          event.currentTarget.focus({ preventScroll: true });
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { id: event.pointerId, x: event.clientX, width, latest: width };
+          setResizing(true);
+        }}
+        onPointerMove={(event) => {
+          const active = drag.current;
+          if (!active || active.id !== event.pointerId) return;
+          active.latest = Math.max(layout.minimums[colKey], active.width + event.clientX - active.x);
+          layout.resize(colKey, active.latest);
+        }}
+        onPointerUp={finish}
+        onPointerCancel={finish}
+        onLostPointerCapture={finish}
+        onDoubleClick={() => layout.reset(colKey)}
+        onKeyDown={(event) => {
+          if (event.key === 'Home') {
+            event.preventDefault();
+            layout.reset(colKey);
+          } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            layout.resize(colKey, width + (event.key === 'ArrowRight' ? 10 : -10), true);
+          }
+        }}
+      >
+        <span
+          className="h-2/3 w-0.5 rounded-full"
+          style={{ backgroundColor: resizing ? 'var(--spc-view-action)' : 'var(--spc-view-border, #cbd5e1)' }}
+        />
+      </span>
     </th>
   );
 }
@@ -285,10 +428,13 @@ function readCrmDefaultPageSize() {
   }
 }
 
-function useCrmPageSize() {
+function useCrmPageSize(onPageReset) {
   const [pageSize, setPageSize] = useState(25);
   useEffect(() => {
-    const sync = () => setPageSize(readCrmDefaultPageSize());
+    const sync = () => {
+      setPageSize(readCrmDefaultPageSize());
+      onPageReset(1);
+    };
     const t = setTimeout(sync, 0);
     window.addEventListener('crm_page_nav_updated', sync);
     window.addEventListener('crm_config_updated', sync);
@@ -299,8 +445,34 @@ function useCrmPageSize() {
       window.removeEventListener('crm_config_updated', sync);
       window.removeEventListener('storage', sync);
     };
-  }, []);
+  }, [onPageReset]);
   return [pageSize, setPageSize];
+}
+
+function useVoiceReport(endpoint, tenantId, failureMessage) {
+  const query = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
+  const url = endpoint + query;
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || failureMessage);
+        if (!controller.signal.aborted) setResult({ url, revision, data, error: '' });
+      } catch (error) {
+        if (!controller.signal.aborted) setResult({ url, revision, data: null, error: error.message || failureMessage });
+      }
+    };
+    load();
+    return () => controller.abort();
+  }, [url, revision, failureMessage]);
+
+  const current = result?.url === url && result.revision === revision ? result : null;
+  return { loading: !current, data: current?.data, error: current?.error, refresh: () => setRevision((value) => value + 1) };
 }
 
 function formatAudioSeconds(sec) {
@@ -504,6 +676,7 @@ export function TestCallTab({ tenantId }) {
   const [utterance, setUtterance] = useState('');
   const [history, setHistory] = useState([]);
   const [simResult, setSimResult] = useState(null);
+  const [simError, setSimError] = useState('');
   const [simulating, setSimulating] = useState(false);
 
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -585,9 +758,11 @@ export function TestCallTab({ tenantId }) {
   }, [liveCallLogId]);
 
   const runSimulation = async () => {
-    if (!utterance.trim()) return;
+    const question = utterance.trim();
+    if (!question || simulating) return;
     setSimulating(true);
     setSimResult(null);
+    setSimError('');
     try {
       const res = await fetch('/api/ai/voice/test-call', {
         method: 'POST',
@@ -595,30 +770,43 @@ export function TestCallTab({ tenantId }) {
         body: JSON.stringify({
           mode: 'simulate',
           agentId: agentId || null,
-          utterance,
+          utterance: question,
           history,
         }),
       });
       const json = await res.json();
-      setSimResult(json);
-      if (json.replyText) {
+      if (!res.ok) throw new Error(json.error || 'Simulation failed. Please try again.');
+      const reply = json.spokenReply || json.replyText;
+      setSimResult({
+        intent: json.detectedIntent || json.intent,
+        ragUsed: json.ragTriggered ?? json.ragUsed,
+        ragLatencyMs: json.ragLatencyMs,
+        totalLatencyMs: json.latencyMs ?? json.totalLatencyMs,
+        sources: json.citations ?? json.sources,
+      });
+      if (reply) {
         setHistory((prev) => [
           ...prev,
-          { role: 'user', content: utterance },
-          { role: 'assistant', content: json.replyText },
+          { role: 'user', content: question },
+          { role: 'assistant', content: reply },
         ]);
         setUtterance('');
+      } else {
+        setSimError('The simulator returned an empty reply. Try another question.');
       }
+    } catch (error) {
+      setSimError(error.message || 'Simulation failed. Please try again.');
     } finally {
       setSimulating(false);
     }
   };
 
   const triggerLiveCall = async () => {
-    if (!phoneNumber.trim()) return;
+    if (!phoneNumber.trim() || dialing) return;
     setDialing(true);
     setCallStatusMsg(null);
     setLiveCallRow(null);
+    setLiveCallLogId(null);
     try {
       const res = await fetch('/api/ai/voice/test-call', {
         method: 'POST',
@@ -642,8 +830,8 @@ export function TestCallTab({ tenantId }) {
         });
       }
       setCallStatusMsg({
-        type: 'success',
-        text: `Live test call placed (${json.voiceMode || 'xml_turn'}). Call Log ID: ${json.callLogId || 'N/A'}`,
+        type: 'info',
+        text: json.callLogId ? 'Dial request accepted.' : 'Dial request accepted. Call tracking is unavailable.',
       });
     } catch (err) {
       setCallStatusMsg({ type: 'error', text: err.message });
@@ -653,29 +841,32 @@ export function TestCallTab({ tenantId }) {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div className="grid min-w-0 grid-cols-1 lg:grid-cols-2 gap-4">
       {/* Simulator */}
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 sm:p-5 rounded-xl border">
         <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 mb-1 flex items-center gap-2">
-          <Play size={17} /> Real-Time RAG Voice Pipeline Simulator
+          <Play size={17} /> Conversation Simulator
         </h3>
         <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mb-4">
-          Tests Intent Detection ➔ Authorized Knowledge Retrieval ➔ Voice-Concise LLM Response.
+          Type a caller question to review the agent’s reply, knowledge sources, and processing time.
         </p>
 
         <div className="mb-3">
-          <label className="block text-xs font-semibold mb-1">Select AI Agent</label>
+          <label htmlFor="ai-voice-test-agent" className="block text-xs font-semibold mb-1">AI agent for both tests</label>
           <select
+            id="ai-voice-test-agent"
+            disabled={simulating || dialing}
             value={agentId}
             onChange={(e) => {
               setAgentId(e.target.value);
               setHistory([]);
               setSimResult(null);
+              setSimError('');
             }}
             style={{ borderColor: 'var(--spc-view-border)' }}
             className="w-full p-2.5 rounded-lg border bg-canvas text-sm"
           >
-            <option value="">Default Workspace Inbound Prompt + Public Voice RAG</option>
+            <option value="">Workspace default</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name} ({a.language} • {a.knowledge_mode})
@@ -685,7 +876,7 @@ export function TestCallTab({ tenantId }) {
         </div>
 
         {history.length > 0 && (
-          <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="max-h-56 overflow-y-auto p-3 rounded-lg border mb-3 flex flex-col gap-2 text-xs">
+          <div role="log" aria-label="Simulator transcript" style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="max-h-56 overflow-y-auto break-words p-3 rounded-lg border mb-3 flex flex-col gap-2 text-xs">
             {history.map((h, i) => (
               <div key={i} className={h.role === 'user' ? 'text-right' : 'text-left'}>
                 <span
@@ -693,26 +884,28 @@ export function TestCallTab({ tenantId }) {
                     h.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-surface border text-ink'
                   }`}
                 >
-                  {h.content}
+                  <span className="sr-only">{h.role === 'user' ? 'Caller: ' : 'AI agent: '}</span>{h.content}
                 </span>
               </div>
             ))}
           </div>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input
+            aria-label="Caller question"
             value={utterance}
+            disabled={simulating}
             onChange={(e) => setUtterance(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && runSimulation()}
-            placeholder="Speak/type a caller question (e.g., Rotavator blade price kya hai?)"
+            placeholder="Type a caller question"
             style={{ borderColor: 'var(--spc-view-border)' }}
-            className="flex-1 p-2.5 rounded-lg border bg-canvas text-sm"
+            className="min-w-0 flex-[1_1_12rem] p-2.5 rounded-lg border bg-canvas text-sm"
           />
           <button
             type="button"
             onClick={runSimulation}
-            disabled={simulating}
+            disabled={simulating || !utterance.trim()}
             style={{ background: 'var(--spc-view-action)' }}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
@@ -720,19 +913,20 @@ export function TestCallTab({ tenantId }) {
           </button>
         </div>
 
+        {simError && <p role="alert" className="mt-3 text-xs font-medium text-red-600">{simError}</p>}
         {simResult && (
           <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="mt-4 p-3 rounded-lg border text-xs">
             <div className="flex flex-wrap gap-3 font-semibold mb-1.5">
-              <span>Intent: <code className="text-indigo-600">{simResult.intent}</code></span>
-              <span>RAG Queried: {simResult.ragUsed ? 'Yes' : 'Skipped (small-talk/escalation)'}</span>
-              <span>RAG Latency: {simResult.ragLatencyMs || 0} ms</span>
-              <span>Total Latency: {simResult.totalLatencyMs || 0} ms</span>
+              <span>Intent: <code>{simResult.intent || '—'}</code></span>
+              <span>Knowledge lookup: {simResult.ragUsed ? 'Queried' : 'Skipped'}</span>
+              {simResult.ragLatencyMs != null && <span>Lookup: {simResult.ragLatencyMs} ms</span>}
+              {simResult.totalLatencyMs != null && <span>Processing: {simResult.totalLatencyMs} ms</span>}
             </div>
             {Array.isArray(simResult.sources) && simResult.sources.length > 0 && (
               <div className="mt-2">
                 <div className="font-semibold text-emerald-700 mb-1">Authorized Sources Cited:</div>
                 {simResult.sources.map((s, idx) => (
-                  <div key={idx} className="text-[11px] text-ink">• {s.title} ({s.category})</div>
+                  <div key={idx} className="text-[11px] text-ink">• {s.title || 'Knowledge document'}{s.category ? ` (${s.category})` : ''}</div>
                 ))}
               </div>
             )}
@@ -741,17 +935,19 @@ export function TestCallTab({ tenantId }) {
       </div>
 
       {/* Live Plivo Call */}
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border h-fit">
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 sm:p-5 rounded-xl border">
         <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 mb-1 flex items-center gap-2">
-          <PhoneCall size={17} /> Place Live Plivo Test Call
+          <PhoneCall size={17} /> Live Test Call
         </h3>
         <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mb-4">
-          Dials your phone via configured workspace Plivo telephony and connects your selected AI Agent + Plivo Koyal voice.
+          Call a test number through Plivo to check the selected agent on the phone.
         </p>
 
         <div className="mb-3">
-          <label className="block text-xs font-semibold mb-1">Target Mobile Number</label>
+          <label htmlFor="ai-voice-test-number" className="block text-xs font-semibold mb-1">Target mobile number</label>
           <input
+            id="ai-voice-test-number"
+            type="tel"
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}
             placeholder="10-digit Indian mobile or +91..."
@@ -761,8 +957,9 @@ export function TestCallTab({ tenantId }) {
         </div>
 
         <div className="mb-4">
-          <label className="block text-xs font-semibold mb-1">Voice Transport Mode (Test Override)</label>
+          <label htmlFor="ai-voice-test-mode" className="block text-xs font-semibold mb-1">Voice mode for this test</label>
           <select
+            id="ai-voice-test-mode"
             value={voiceModeOverride}
             onChange={(e) => setVoiceModeOverride(e.target.value)}
             style={{ borderColor: 'var(--spc-view-border)' }}
@@ -777,7 +974,7 @@ export function TestCallTab({ tenantId }) {
         <button
           type="button"
           onClick={triggerLiveCall}
-          disabled={dialing}
+          disabled={dialing || !phoneNumber.trim()}
           style={{ background: 'var(--spc-view-success-fill)' }}
           className="inline-flex items-center gap-2 px-5 py-2.5 text-white rounded-lg text-sm font-semibold cursor-pointer disabled:opacity-60"
         >
@@ -786,8 +983,9 @@ export function TestCallTab({ tenantId }) {
 
         {callStatusMsg && (
           <div
+            role={callStatusMsg.type === 'error' ? 'alert' : 'status'}
             style={{
-              background: callStatusMsg.type === 'error' ? 'var(--spc-view-danger-bg)' : 'var(--spc-view-success-bg)',
+              background: callStatusMsg.type === 'error' ? 'var(--spc-view-danger-bg)' : 'var(--spc-view-info-bg)',
             }}
             className="mt-4 p-3 rounded-lg text-xs font-medium"
           >
@@ -799,21 +997,21 @@ export function TestCallTab({ tenantId }) {
           <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="mt-4 p-3.5 rounded-xl border">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div className="text-xs font-bold flex items-center gap-1.5">
-                {isCallActiveStatus(liveCallRow?.call_status) && (
+                {liveCallRow?.call_status === 'in-progress' && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold animate-pulse">
                     LIVE
                   </span>
                 )}
-                <span>Live Call Script Monitor</span>
+                <span>Call transcript</span>
               </div>
-              <div className="text-[11px] text-muted">
-                Status: <strong className="text-ink">{liveCallRow?.call_status || 'dialing'}</strong>
+              <div role="status" className="text-[11px] text-muted">
+                Status: <strong className="text-ink">{callStatusLabel(liveCallRow?.call_status)}</strong>
                 {liveCallRow?.voice_mode ? ` • ${liveCallRow.voice_mode}` : ''}
                 {liveCallRow?.duration_seconds ? ` • ${liveCallRow.duration_seconds}s` : ''}
               </div>
             </div>
             <div className="max-h-72 overflow-y-auto pr-1">
-              {renderLiveTranscript(liveCallRow?.transcript, 'Waiting for caller pickup and first greeting...')}
+              {renderLiveTranscript(liveCallRow?.transcript, isCallActiveStatus(liveCallRow?.call_status) ? 'Waiting for the first spoken turn…' : 'No transcript was captured.')}
             </div>
           </div>
         )}
@@ -827,19 +1025,25 @@ export function LiveCallsTab() {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [controlError, setControlError] = useState('');
 
   const loadLive = useCallback(async (silent = false) => {
     try {
       const res = await fetch('/api/ai/calls?mode=live');
       const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Could not load live calls.');
       setCalls(json.calls || []);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error.message || 'Could not load live calls.');
     } finally {
       if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadLive(false);
+    const initial = setTimeout(() => loadLive(false), 0);
     const timer = setInterval(() => loadLive(true), 1500);
 
     let channel = null;
@@ -857,6 +1061,7 @@ export function LiveCallsTab() {
     }
 
     return () => {
+      clearTimeout(initial);
       clearInterval(timer);
       if (channel && supabase?.removeChannel) {
         try {
@@ -868,30 +1073,38 @@ export function LiveCallsTab() {
 
   const sendControl = async (callLogId, action) => {
     setActingId(callLogId);
+    setControlError('');
     try {
-      await fetch('/api/ai/calls', {
+      const response = await fetch('/api/ai/calls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ callLogId, action }),
       });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || 'Could not update the call.');
+      }
       await loadLive();
+    } catch (error) {
+      setControlError(error.message || 'Could not update the call.');
     } finally {
       setActingId(null);
     }
   };
 
   return (
-    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
-      <div className="flex justify-between items-center mb-4">
+    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 sm:p-5 rounded-xl border">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
         <div>
           <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
-            <Activity size={17} className="text-emerald-600" /> Active Live AI Voice Calls
+            <Activity size={17} className="text-emerald-600" /> Live Calls
           </h3>
-          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">Live real-time script stream (1.5s + Realtime sync). Hangup or escalate to a human Telecalling agent anytime.</p>
+          <p className="text-xs text-muted m-0 mt-0.5">Follow active transcripts, transfer a call to a person, or end it.</p>
         </div>
         <button
           type="button"
-          onClick={() => loadLive(false)}
+          disabled={loading}
+          onClick={() => { setLoading(true); loadLive(false); }}
           style={{ borderColor: 'var(--spc-view-border)' }}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
         >
@@ -899,10 +1112,12 @@ export function LiveCallsTab() {
         </button>
       </div>
 
-      {loading ? (
+      {loadError && <p role="alert" className="mb-3 text-xs font-medium text-red-600">{loadError}</p>}
+      {controlError && <p role="alert" className="mb-3 text-xs font-medium text-red-600">{controlError}</p>}
+      {loading && calls.length === 0 ? (
         <div className="p-6 text-center text-muted text-sm"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Checking active calls...</div>
       ) : calls.length === 0 ? (
-        <div className="p-8 text-center text-muted text-sm border rounded-xl bg-canvas">No live AI calls right now.</div>
+        !loadError && <div className="p-8 text-center text-muted text-sm border rounded-xl bg-canvas">No live AI calls right now.</div>
       ) : (
         <div className="flex flex-col gap-3">
           {calls.map((c) => (
@@ -914,18 +1129,21 @@ export function LiveCallsTab() {
                     <span>{c.call_direction === 'incoming' ? c.caller_number : c.receiver_number}</span>
                     <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
                   </div>
-                  <div className="text-xs text-muted">
-                    Status: <span className="font-semibold text-emerald-700">{c.call_status}</span> • Mode: {c.voice_mode || 'xml_turn'} • Started: {formatIST(c.created_at)} IST
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                    <span className="font-semibold text-emerald-700">{callStatusLabel(c.call_status)}</span>
+                    <span>{c.voice_mode || 'xml_turn'}</span>
+                    <span>Started {formatIST(c.created_at)} IST</span>
+                    {Number(c.duration_seconds) > 0 && <span>{c.duration_seconds}s elapsed</span>}
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={actingId === c.id}
                     onClick={() => sendControl(c.id, 'transfer')}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold cursor-pointer"
                   >
-                    <PhoneForwarded size={13} /> Escalate Human
+                    <PhoneForwarded size={13} /> Transfer to human
                   </button>
                   <button
                     type="button"
@@ -933,7 +1151,7 @@ export function LiveCallsTab() {
                     onClick={() => sendControl(c.id, 'hangup')}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold cursor-pointer"
                   >
-                    <PhoneOff size={13} /> Hangup
+                    <PhoneOff size={13} /> End call
                   </button>
                 </div>
               </div>
@@ -952,46 +1170,42 @@ export function LiveCallsTab() {
 export function CallHistoryTab() {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [expandedId, setExpandedId] = useState(null);
   const [activePlayingId, setActivePlayingId] = useState(null);
   const [search, setSearch] = useState('');
   const [directionFilter, setDirectionFilter] = useState('all');
   const [outcomeFilter, setOutcomeFilter] = useState('all');
-  const [viewMode, setViewMode] = useState('table');
+  const [viewMode, setViewMode] = useTableViewPreference('ai-call-history');
   const [wrapText, setWrapText] = useState(true);
   const [freezeFirstCol, setFreezeFirstCol] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useCrmPageSize();
-  const {
-    colWidths: historyColWidths,
-    isResizing: isHistoryResizing,
-    handleResizeStart: handleHistoryResizeStart,
-    resetColWidth: resetHistoryColWidth,
-    resetAllColWidths: resetAllHistoryColWidths,
-    getTotalTableWidth: getHistoryTotalWidth,
-  } = useTableColumnResize('ai_call_history_col_widths_v1', CALL_HISTORY_DEFAULT_WIDTHS, CALL_HISTORY_MIN_WIDTHS);
+  const [pageSize, setPageSize] = useCrmPageSize(setCurrentPage);
+  const [viewportWidth, attachViewport] = useAiTableViewport();
+  const historyLayout = useAiTableWidths('ai_call_history_col_widths_v1', CALL_HISTORY_DEFAULT_WIDTHS, CALL_HISTORY_MIN_WIDTHS, HISTORY_FIXED_COLUMNS, viewportWidth);
 
   const handleRecordingResolved = useCallback((callId, recUrl) => {
     setCalls((prev) => prev.map((row) => (row.id === callId ? { ...row, recording_url: recUrl } : row)));
   }, []);
 
   const loadHistory = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
     try {
       const res = await fetch('/api/ai/calls?mode=history');
-      if (!res.ok) return;
       const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Could not load call history.');
       setCalls(json.calls || []);
-    } catch {
-      // Ignore transient refresh failure during live call sync
+      setLoadError('');
+    } catch (error) {
+      if (!silent) setLoadError(error.message || 'Could not load call history.');
     } finally {
       if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadHistory(false);
+    const initial = setTimeout(() => loadHistory(false), 0);
+    return () => clearTimeout(initial);
   }, [loadHistory]);
 
   const hasActiveCalls = calls.some((c) => isCallActiveStatus(c.call_status));
@@ -1168,11 +1382,11 @@ export function CallHistoryTab() {
   const paginatedCalls = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
-      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 max-w-full p-4 sm:p-5 rounded-xl border">
+      <div className="space-y-3 mb-4">
         <div>
           <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
-            <History size={17} /> Call History &amp; Knowledge Audit Logs
+            <History size={17} /> Call History
             <span style={{ background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)' }} className="text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
               {filtered.length}
             </span>
@@ -1183,18 +1397,20 @@ export function CallHistoryTab() {
             )}
           </h3>
           <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
-            Inspect full transcripts, CRM lead sync links, recordings, and exact RAG Knowledge Documents cited per voice turn.
+            Review recordings, transcripts, and knowledge citations.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <input
+            aria-label="Search call history"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
             placeholder="Search number / outcome / text..."
             style={{ borderColor: 'var(--spc-view-border)' }}
-            className="px-3 py-1.5 rounded-lg border bg-canvas text-xs"
+            className="min-w-0 max-w-full px-3 py-1.5 rounded-lg border bg-canvas text-xs"
           />
           <select
+            aria-label="Call direction"
             value={directionFilter}
             onChange={(e) => { setDirectionFilter(e.target.value); setCurrentPage(1); }}
             style={{ borderColor: 'var(--spc-view-border)' }}
@@ -1205,6 +1421,7 @@ export function CallHistoryTab() {
             <option value="incoming">Inbound</option>
           </select>
           <select
+            aria-label="Call outcome"
             value={outcomeFilter}
             onChange={(e) => { setOutcomeFilter(e.target.value); setCurrentPage(1); }}
             style={{ borderColor: 'var(--spc-view-border)' }}
@@ -1218,24 +1435,6 @@ export function CallHistoryTab() {
             <option value="No Answer">No Answer</option>
             <option value="escalated">Escalated</option>
           </select>
-          <div style={{ borderColor: 'var(--spc-view-border)' }} className="inline-flex rounded-lg border overflow-hidden bg-canvas">
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              style={viewMode === 'table' ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' } : undefined}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border-none cursor-pointer bg-transparent"
-            >
-              <Table2 size={13} /> Table
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              style={viewMode === 'cards' ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' } : undefined}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border-none cursor-pointer bg-transparent"
-            >
-              <LayoutList size={13} /> Cards
-            </button>
-          </div>
           <button
             type="button"
             disabled={exporting || filtered.length === 0}
@@ -1248,7 +1447,8 @@ export function CallHistoryTab() {
           </button>
           <button
             type="button"
-            onClick={() => loadHistory(false)}
+            disabled={loading}
+            onClick={() => { setLoading(true); loadHistory(false); }}
             style={{ borderColor: 'var(--spc-view-border)' }}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
           >
@@ -1260,40 +1460,43 @@ export function CallHistoryTab() {
               onToggleWrap={() => setWrapText((v) => !v)}
               freezeFirstCol={freezeFirstCol}
               onToggleFreeze={() => setFreezeFirstCol((v) => !v)}
-              onResetWidths={resetAllHistoryColWidths}
+              onResetWidths={historyLayout.resetAll}
             />
           )}
+          <div className="ml-auto">
+            <TableViewToggle view={viewMode} onChange={(view) => { setViewMode(view); setCurrentPage(1); }} />
+          </div>
         </div>
       </div>
 
-      {loading ? (
+      {loadError && <p role="alert" className="mb-3 text-xs font-medium text-red-600">{loadError}</p>}
+      {loading && calls.length === 0 ? (
         <div className="p-6 text-center text-muted text-sm"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Loading call logs...</div>
       ) : filtered.length === 0 ? (
-        <div className="p-8 text-center text-muted text-sm border rounded-xl bg-canvas">No call logs found.</div>
+        !loadError && <div className="p-8 text-center text-muted text-sm border rounded-xl bg-canvas">{calls.length ? 'No calls match these filters.' : 'No calls have been logged yet.'}</div>
       ) : viewMode === 'table' ? (
-        <div className="max-h-[66vh] overflow-auto border rounded-xl" style={{ borderColor: 'var(--spc-view-border)' }}>
+        <div ref={attachViewport} role="region" aria-label="Call history table" tabIndex={0} className={TABLE_VIEWPORT_CLASS} style={tableViewportStyle}>
           <table
+            data-column-resize-managed="true"
             className="text-xs border-collapse"
-            style={{
-              width: `${getHistoryTotalWidth()}px`,
-              minWidth: '100%',
-              tableLayout: 'fixed',
-            }}
+            style={{ width: historyLayout.tableWidth, tableLayout: 'fixed' }}
           >
+            <AiTableColumns layout={historyLayout} />
             <thead style={{ backgroundColor: 'var(--th-bg)' }}>
               <tr className="text-left border-b border-line" style={{ color: 'var(--text-secondary)' }}>
-                <AiResizableTh colKey="time" label="Time (IST)" width={historyColWidths.time} isResizing={isHistoryResizing('time')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} stickyLeft={freezeFirstCol} />
-                <AiResizableTh colKey="uuid" label="Call UUID" width={historyColWidths.uuid} isResizing={isHistoryResizing('uuid')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="direction" label="Direction" width={historyColWidths.direction} isResizing={isHistoryResizing('direction')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="customer" label="Customer Number" width={historyColWidths.customer} isResizing={isHistoryResizing('customer')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="outcome" label="Outcome" width={historyColWidths.outcome} isResizing={isHistoryResizing('outcome')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="duration" label="Duration" width={historyColWidths.duration} isResizing={isHistoryResizing('duration')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="status" label="Status" width={historyColWidths.status} isResizing={isHistoryResizing('status')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="cost" label="Cost ($ / ₹)" width={historyColWidths.cost} isResizing={isHistoryResizing('cost')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="rag" label="RAG" width={historyColWidths.rag} isResizing={isHistoryResizing('rag')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="summary" label="AI Summary" width={historyColWidths.summary} isResizing={isHistoryResizing('summary')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="recording" label="Recording File" width={historyColWidths.recording} isResizing={isHistoryResizing('recording')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} />
-                <AiResizableTh colKey="actions" label="Actions" width={historyColWidths.actions} isResizing={isHistoryResizing('actions')} onResizeStart={handleHistoryResizeStart} onReset={resetHistoryColWidth} alignRight />
+                <AiResizableTh colKey="time" label="Time (IST)" layout={historyLayout} stickyLeft={freezeFirstCol} />
+                <AiResizableTh colKey="uuid" label="Call UUID" layout={historyLayout} />
+                <AiResizableTh colKey="direction" label="Direction" layout={historyLayout} />
+                <AiResizableTh colKey="customer" label="Customer Number" layout={historyLayout} />
+                <AiResizableTh colKey="outcome" label="Outcome" layout={historyLayout} />
+                <AiResizableTh colKey="duration" label="Duration" layout={historyLayout} />
+                <AiResizableTh colKey="status" label="Status" layout={historyLayout} />
+                <AiResizableTh colKey="cost" label="Cost ($ / ₹)" layout={historyLayout} />
+                <AiResizableTh colKey="rag" label="RAG" layout={historyLayout} />
+                <AiResizableTh colKey="summary" label="AI Summary" layout={historyLayout} />
+                <AiResizableTh colKey="recording" label="Recording File" layout={historyLayout} />
+                <AiResizableTh colKey="actions" label="Actions" layout={historyLayout} alignRight />
+                {historyLayout.spacerWidth > 0 && <th aria-hidden="true" style={stickyHeaderStyle} />}
               </tr>
             </thead>
             <tbody>
@@ -1306,21 +1509,21 @@ export function CallHistoryTab() {
                 return (
                   <React.Fragment key={c.id}>
                     <tr className="border-b border-line hover:bg-canvas/60 transition">
-                      <td style={getColCellStyle(historyColWidths.time, { stickyLeft: freezeFirstCol, wrapText })} className="py-2.5 px-3 align-top text-muted tabular-nums">
+                      <td style={getColCellStyle({ stickyLeft: freezeFirstCol, wrapText })} className="py-2.5 px-3 align-top text-muted tabular-nums">
                         {formatIST(c.created_at)}
                       </td>
-                      <td style={getColCellStyle(historyColWidths.uuid, { wrapText })} className="py-2.5 px-3 align-top">
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                         <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
                       </td>
-                      <td style={getColCellStyle(historyColWidths.direction, { wrapText })} className="py-2.5 px-3 align-top">
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                         <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${c.call_direction === 'incoming' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'}`}>
                           {c.call_direction === 'incoming' ? 'Inbound' : 'Outbound'}
                         </span>
                       </td>
-                      <td style={getColCellStyle(historyColWidths.customer, { wrapText })} className="py-2.5 px-3 align-top font-semibold tabular-nums">
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top font-semibold tabular-nums">
                         {customerPhone || '—'}
                       </td>
-                      <td style={getColCellStyle(historyColWidths.outcome, { wrapText })} className="py-2.5 px-3 align-top">
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                         <div className="flex items-center gap-1 flex-wrap">
                           {outcomeLabel ? (
                             <span
@@ -1342,9 +1545,9 @@ export function CallHistoryTab() {
                           )}
                         </div>
                       </td>
-                      <td style={getColCellStyle(historyColWidths.duration, { wrapText })} className="py-2.5 px-3 align-top tabular-nums">{c.duration_seconds || 0}s</td>
-                      <td style={getColCellStyle(historyColWidths.status, { wrapText })} className="py-2.5 px-3 align-top text-muted">{c.call_status || '—'}</td>
-                      <td style={getColCellStyle(historyColWidths.cost, { wrapText })} className="py-2.5 px-3 align-top tabular-nums">
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top tabular-nums">{c.duration_seconds || 0}s</td>
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top text-muted">{c.call_status || '—'}</td>
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top tabular-nums">
                         {cost.hasCost ? (
                           <div className="leading-tight">
                             <div className="font-semibold text-ink">{cost.usd}</div>
@@ -1353,11 +1556,11 @@ export function CallHistoryTab() {
                           </div>
                         ) : '—'}
                       </td>
-                      <td style={getColCellStyle(historyColWidths.rag, { wrapText, align: 'center' })} className="py-2.5 px-3 align-top tabular-nums">{audits.length}</td>
-                      <td style={getColCellStyle(historyColWidths.summary, { wrapText })} className="py-2.5 px-3 align-top text-muted" title={c.ai_summary || ''}>
+                      <td style={getColCellStyle({ wrapText, align: 'center' })} className="py-2.5 px-3 align-top tabular-nums">{audits.length}</td>
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top text-muted" title={c.ai_summary || ''}>
                         {c.ai_summary || '—'}
                       </td>
-                      <td style={getColCellStyle(historyColWidths.recording, { wrapText })} className="py-2.5 px-3 align-top">
+                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                         <CallRecordingPlayer
                           call={c}
                           activePlayingId={activePlayingId}
@@ -1365,7 +1568,7 @@ export function CallHistoryTab() {
                           onRecordingResolved={handleRecordingResolved}
                         />
                       </td>
-                      <td style={getColCellStyle(historyColWidths.actions, { wrapText, align: 'right' })} className="py-2.5 px-3 align-top">
+                      <td style={getColCellStyle({ wrapText, align: 'right' })} className="py-2.5 px-3 align-top">
                         <button
                           type="button"
                           onClick={() => setExpandedId(isOpen ? null : c.id)}
@@ -1376,10 +1579,11 @@ export function CallHistoryTab() {
                           {isOpen ? 'Hide' : 'Audit'}
                         </button>
                       </td>
+                      {historyLayout.spacerWidth > 0 && <td aria-hidden="true" />}
                     </tr>
                     {isOpen && (
                       <tr className="bg-canvas/70 border-b border-line">
-                        <td colSpan={12} className="p-4">
+                        <td colSpan={12 + Number(historyLayout.spacerWidth > 0)} className="p-4">
                           <div className="flex flex-col gap-3 text-xs">
                             <div className="flex flex-wrap items-center gap-3 text-muted bg-surface border border-line rounded-lg px-3 py-2">
                               <span className="inline-flex items-center gap-1.5">
@@ -1560,35 +1764,14 @@ export function CallHistoryTab() {
 
 // ── Usage & Cost Tab ─────────────────────────────────────────────────────
 export function UsageCostTab({ tenantId, onNavigateTab }) {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error, refresh } = useVoiceReport('/api/ai/usage', tenantId, 'Could not load voice usage.');
   const [viewMode, setViewMode] = useState('calls');
   const [wrapText, setWrapText] = useState(true);
   const [freezeFirstCol, setFreezeFirstCol] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useCrmPageSize();
-  const {
-    colWidths: usageColWidths,
-    isResizing: isUsageResizing,
-    handleResizeStart: handleUsageResizeStart,
-    resetColWidth: resetUsageColWidth,
-    resetAllColWidths: resetAllUsageColWidths,
-    getTotalTableWidth: getUsageTotalWidth,
-  } = useTableColumnResize('ai_usage_cost_col_widths_v1', USAGE_COST_DEFAULT_WIDTHS, USAGE_COST_MIN_WIDTHS);
-
-  const loadUsage = useCallback(() => {
-    setLoading(true);
-    const q = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
-    fetch(`/api/ai/usage${q}`)
-      .then((r) => r.json())
-      .then(setData)
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [tenantId]);
-
-  useEffect(() => {
-    loadUsage();
-  }, [loadUsage]);
+  const [pageSize, setPageSize] = useCrmPageSize(setCurrentPage);
+  const [viewportWidth, attachViewport] = useAiTableViewport();
+  const usageLayout = useAiTableWidths('ai_usage_cost_col_widths_v1', USAGE_COST_DEFAULT_WIDTHS, USAGE_COST_MIN_WIDTHS, USAGE_FIXED_COLUMNS, viewportWidth);
 
   const summary = data?.summary || {
     totalCalls: 0,
@@ -1611,20 +1794,21 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
   const paginatedRows = activeRows.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div className="flex flex-col gap-5">
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-wrap justify-between items-center gap-3">
+    <div className="flex min-w-0 max-w-full flex-col gap-4">
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 sm:p-5 rounded-xl border flex flex-wrap justify-between items-center gap-3">
         <div>
           <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
-            <Coins size={17} /> AI Voice Usage &amp; Cost Tracking
+            <Coins size={17} /> Usage &amp; Cost
           </h3>
           <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
-            Exact OpenAI LLM/Realtime tokens, Plivo Koyal TTS characters, and Plivo telephony cost synced per customer call.
+            Estimated AI, speech, and Plivo charges for recorded voice activity.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={loadUsage}
+            disabled={loading}
+            onClick={() => { setCurrentPage(1); refresh(); }}
             style={{ borderColor: 'var(--spc-view-border)' }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
           >
@@ -1643,7 +1827,19 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+      {data && <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
+        <Stat
+          label="Estimated total"
+          value={
+            <div className="leading-tight">
+              <div>{summaryCost.hasCost ? summaryCost.usd : '$0.0000'}</div>
+              <div className="text-xs font-semibold text-emerald-700 mt-0.5">{summaryCost.hasCost ? summaryCost.inr : '₹0.00'}</div>
+              <div className="text-[11px] font-normal text-muted mt-0.5">
+                AI {formatCompactInr(summary.llmCostUsd)} · TTS {formatCompactInr(summary.ttsCostUsd)} · Plivo {formatCompactInr(summary.plivoCostUsd)}
+              </div>
+            </div>
+          }
+        />
         <Stat
           label="Voice Calls"
           value={
@@ -1657,78 +1853,67 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         <Stat label="STT / Audio Sec" value={`${summary.totalSttSeconds || 0}s`} />
         <Stat label="TTS Characters" value={(summary.totalTtsChars || 0).toLocaleString('en-IN')} />
         <Stat label="Plivo Call Sec" value={`${summary.totalPlivoSeconds || 0}s`} />
-        <Stat
-          label="Est. Voice Cost ($ / ₹)"
-          value={
-            summaryCost.hasCost ? (
-              <div className="leading-tight">
-                <div>{summaryCost.usd}</div>
-                <div className="text-xs font-semibold text-emerald-700 mt-0.5">{summaryCost.inr}</div>
-                <div className="text-[10px] font-normal text-muted mt-0.5">
-                  AI {formatCompactInr(summary.llmCostUsd)} · TTS {formatCompactInr(summary.ttsCostUsd)} · Plivo {formatCompactInr(summary.plivoCostUsd)}
-                </div>
-              </div>
-            ) : '$0'
-          }
-        />
-      </div>
+      </div>}
 
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
+      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 max-w-full p-4 sm:p-5 rounded-xl border">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-sm font-bold m-0">
-            {viewMode === 'calls'
-              ? `Per-Call Cost Breakdown (${callSummaries.length} calls)`
-              : `Detailed Turn Usage Logs (${logs.length} entries)`}
+            {viewMode === 'calls' ? 'Per-call breakdown' : 'Turn-by-turn usage'}
           </h4>
           <div className="flex flex-wrap items-center gap-2">
-            <AiTableToolbarControls
+            {activeRows.length > 0 && <AiTableToolbarControls
               wrapText={wrapText}
               onToggleWrap={() => setWrapText((v) => !v)}
               freezeFirstCol={freezeFirstCol}
               onToggleFreeze={() => setFreezeFirstCol((v) => !v)}
-              onResetWidths={resetAllUsageColWidths}
-            />
+              onResetWidths={usageLayout.resetAll}
+            />}
             <div className="inline-flex rounded-lg border border-line overflow-hidden text-xs">
               <button
                 type="button"
+                aria-pressed={viewMode === 'calls'}
                 onClick={() => { setViewMode('calls'); setCurrentPage(1); }}
                 className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'calls' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
               >
-                By Call ({callSummaries.length})
+                By Call{data ? ` (${callSummaries.length})` : ''}
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'turns'}
                 onClick={() => { setViewMode('turns'); setCurrentPage(1); }}
                 className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'turns' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
               >
-                All Turns ({logs.length})
+                All Turns{data ? ` (${logs.length})` : ''}
               </button>
             </div>
           </div>
         </div>
 
-        {activeRows.length === 0 ? (
-          <div className="text-xs text-muted">No voice usage records logged yet.</div>
+        {loading ? (
+          <div role="status" className="p-6 text-center text-sm text-muted"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Loading voice usage…</div>
+        ) : error ? (
+          <div role="alert" className="p-4 rounded-lg text-sm" style={{ background: 'var(--spc-view-danger-bg)' }}>{error}</div>
+        ) : activeRows.length === 0 ? (
+          <div className="p-6 text-center text-sm text-muted rounded-lg border border-line bg-canvas">{viewMode === 'calls' ? 'No per-call usage is available yet.' : 'No voice turns have been logged yet.'}</div>
         ) : (
           <>
-            <div className="max-h-[66vh] overflow-auto border rounded-xl" style={{ borderColor: 'var(--spc-view-border)' }}>
+            <div ref={attachViewport} role="region" aria-label="Voice usage table" tabIndex={0} className={TABLE_VIEWPORT_CLASS} style={tableViewportStyle}>
               <table
+                data-column-resize-managed="true"
                 className="text-xs border-collapse"
-                style={{
-                  width: `${getUsageTotalWidth()}px`,
-                  minWidth: '100%',
-                  tableLayout: 'fixed',
-                }}
+                style={{ width: usageLayout.tableWidth, tableLayout: 'fixed' }}
               >
+                <AiTableColumns layout={usageLayout} />
                 <thead>
                   <tr className="text-left border-b border-line text-muted">
-                    <AiResizableTh colKey="time" label="Time (IST)" width={usageColWidths.time} isResizing={isUsageResizing('time')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} stickyLeft={freezeFirstCol} />
-                    <AiResizableTh colKey="customer" label="Customer & Call" width={usageColWidths.customer} isResizing={isUsageResizing('customer')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
-                    <AiResizableTh colKey="agent" label="AI Agent / Mode" width={usageColWidths.agent} isResizing={isUsageResizing('agent')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
-                    <AiResizableTh colKey="stack" label="Provider / STT / TTS" width={usageColWidths.stack} isResizing={isUsageResizing('stack')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
-                    <AiResizableTh colKey="usage" label="Usage & Plivo Sec" width={usageColWidths.usage} isResizing={isUsageResizing('usage')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
-                    <AiResizableTh colKey="split" label="Cost Split (AI / TTS / Call)" width={usageColWidths.split} isResizing={isUsageResizing('split')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
-                    <AiResizableTh colKey="total" label="Total Cost ($ / ₹)" width={usageColWidths.total} isResizing={isUsageResizing('total')} onResizeStart={handleUsageResizeStart} onReset={resetUsageColWidth} />
+                    <AiResizableTh colKey="time" label="Time (IST)" layout={usageLayout} stickyLeft={freezeFirstCol} />
+                    <AiResizableTh colKey="customer" label="Customer & Call" layout={usageLayout} />
+                    <AiResizableTh colKey="agent" label="AI Agent / Mode" layout={usageLayout} />
+                    <AiResizableTh colKey="stack" label="Provider / STT / TTS" layout={usageLayout} />
+                    <AiResizableTh colKey="usage" label="Usage & Plivo Sec" layout={usageLayout} />
+                    <AiResizableTh colKey="split" label="Cost Split (AI / TTS / Call)" layout={usageLayout} />
+                    <AiResizableTh colKey="total" label="Total Cost ($ / ₹)" layout={usageLayout} />
+                    {usageLayout.spacerWidth > 0 && <th aria-hidden="true" style={stickyHeaderStyle} />}
                   </tr>
                 </thead>
                 <tbody>
@@ -1738,10 +1923,10 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                     const secVal = viewMode === 'calls' ? (r.plivo_seconds || 0) : (r.duration_seconds || r.plivo_seconds || 0);
                     return (
                       <tr key={r.id} className="border-b border-line hover:bg-canvas/50">
-                        <td style={getColCellStyle(usageColWidths.time, { stickyLeft: freezeFirstCol, wrapText })} className="py-2.5 px-3 align-top text-muted tabular-nums">
+                        <td style={getColCellStyle({ stickyLeft: freezeFirstCol, wrapText })} className="py-2.5 px-3 align-top text-muted tabular-nums">
                           {formatIST(r.created_at)}
                         </td>
-                        <td style={getColCellStyle(usageColWidths.customer, { wrapText })} className="py-2.5 px-3 align-top">
+                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                           <div className="flex flex-col gap-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-semibold text-ink tabular-nums">{r.customer_number || 'Test / Unknown'}</span>
@@ -1759,7 +1944,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                             <CopyCallUuidChip uuid={r.plivo_call_uuid || r.call_log_id || r.id} />
                           </div>
                         </td>
-                        <td style={getColCellStyle(usageColWidths.agent, { wrapText })} className="py-2.5 px-3 align-top">
+                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                           <div className={`font-medium text-ink ${wrapText ? '' : 'truncate'}`} title={r.agent_name || 'Default Agent'}>
                             {r.agent_name || 'Default Agent'}
                           </div>
@@ -1768,22 +1953,22 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                             {viewMode === 'calls' && r.turn_count > 0 ? ` · ${r.turn_count} turns` : ''}
                           </div>
                         </td>
-                        <td style={getColCellStyle(usageColWidths.stack, { wrapText })} className="py-2.5 px-3 align-top">
+                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                           <div>{r.llm_provider} / {r.llm_model}</div>
                           <div className="text-[10px] text-muted">{r.stt_provider} / {r.tts_provider}</div>
                         </td>
-                        <td style={getColCellStyle(usageColWidths.usage, { wrapText })} className="py-2.5 px-3 align-top tabular-nums">
+                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top tabular-nums">
                           <div>{(Number(r.llm_tokens) || 0).toLocaleString('en-IN')} tok · {(Number(r.tts_chars) || 0).toLocaleString('en-IN')} ch</div>
                           <div className="text-[10px] text-muted">{secVal}s Plivo duration</div>
                         </td>
-                        <td style={getColCellStyle(usageColWidths.split, { wrapText })} className="py-2.5 px-3 align-top">
+                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                           {split ? (
                             <CostSplitInline breakdown={split} />
                           ) : (
                             <span className="text-muted">—</span>
                           )}
                         </td>
-                        <td style={getColCellStyle(usageColWidths.total, { wrapText })} className="py-2.5 px-3 align-top tabular-nums">
+                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top tabular-nums">
                           {rowCost.hasCost ? (
                             <div className="leading-tight">
                               <div className="font-semibold text-ink">{rowCost.usd}</div>
@@ -1791,6 +1976,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                             </div>
                           ) : '$0.0000 / ₹0.00'}
                         </td>
+                        {usageLayout.spacerWidth > 0 && <td aria-hidden="true" />}
                       </tr>
                     );
                   })}
@@ -1816,7 +2002,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
 }
 
 const Stat = ({ label, value }) => (
-  <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border">
+  <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 break-words p-3 sm:p-4 rounded-xl border">
     <div style={{ color: 'var(--spc-view-muted)' }} className="text-[11px] font-semibold uppercase">{label}</div>
     <div style={{ color: 'var(--spc-view-text)' }} className="text-xl font-bold mt-1 tabular-nums">{value}</div>
   </div>
@@ -1824,41 +2010,29 @@ const Stat = ({ label, value }) => (
 
 // ── Settings & Diagnostics Tab ───────────────────────────────────────────
 export function DiagnosticsTab({ tenantId, onNavigateTab }) {
-  const [diag, setDiag] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  const loadDiag = useCallback(async () => {
-    setLoading(true);
-    try {
-      const q = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
-      const res = await fetch(`/api/ai/diagnostics${q}`);
-      const json = await res.json();
-      setDiag(json);
-    } finally {
-      setLoading(false);
-    }
-  }, [tenantId]);
-
-  useEffect(() => {
-    loadDiag();
-  }, [loadDiag]);
-
-  if (loading) {
-    return <div className="p-8 text-center text-muted text-sm"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Running diagnostics...</div>;
-  }
+  const { data: diag, loading, error, refresh } = useVoiceReport('/api/ai/diagnostics', tenantId, 'Could not load voice diagnostics.');
+  const setupItems = [
+    !diag?.readiness?.nativeVoiceReady && ((diag?.readiness?.nativeMissing || []).join(', ') || 'Configure the voice pipeline'),
+    !diag?.migration69Applied && 'Apply the AI Voice database migration',
+    diag?.indiaRegion?.strict && !diag.indiaRegion.compliant && 'Review India-region processing settings',
+  ].filter(Boolean);
+  const ready = setupItems.length === 0;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-4">
       <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-wrap justify-between items-center gap-3">
         <div>
           <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
-            <Wrench size={17} /> AI Voice Infrastructure &amp; Region Diagnostics
+            <Wrench size={17} /> Voice Diagnostics
           </h3>
           <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
-            Verifies Call Admin Plivo credentials, Shared Knowledge Base voice readiness, Vercel Fluid Compute/WebSocket stream health, and India-region compliance.
+            Check voice setup, approved knowledge, and processing-region settings.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={loading} onClick={refresh} className="px-3 py-1.5 rounded-lg border border-line bg-canvas text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60">
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Run checks
+          </button>
           {onNavigateTab && (
             <>
               <button type="button" onClick={() => onNavigateTab('aiknowledgebase')} style={{ borderColor: 'var(--spc-view-border)' }} className="px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer inline-flex items-center gap-1">
@@ -1875,55 +2049,72 @@ export function DiagnosticsTab({ tenantId, onNavigateTab }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-        <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border">
-          <div className="font-bold text-sm mb-2 flex items-center gap-1.5">
-            <ShieldCheck size={16} className="text-emerald-600" /> Telephony &amp; Runtime Readiness
+      {loading && <div role="status" className="p-6 text-center text-sm text-muted">Running voice diagnostics…</div>}
+      {error && <div role="alert" className="p-4 rounded-lg text-sm" style={{ background: 'var(--spc-view-danger-bg)' }}>{error}</div>}
+      {diag && (
+        <>
+          <div className="rounded-xl border border-line p-4" style={{ background: ready ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)' }}>
+            <div className="flex items-center gap-2 font-semibold text-sm">
+              {ready ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
+              {ready ? 'Configuration ready' : 'Needs setup'}
+            </div>
+            {ready ? (
+              <p className="mt-1 mb-0 text-xs">The configuration checks passed. Use Test Call to check live call delivery.</p>
+            ) : (
+              <ul className="mt-2 mb-0 pl-5 text-xs">{setupItems.map((item) => <li key={item}>{item}</li>)}</ul>
+            )}
           </div>
-          <ul className="m-0 pl-4 flex flex-col gap-1.5">
-            <li>Plivo Workspace Mode: <strong>{diag?.telephony?.mode || 'managed'}</strong> ({diag?.telephony?.fromNumber || 'Not set'})</li>
-            <li>Native Voice Pipeline Ready: <strong>{diag?.readiness?.nativeVoiceReady ? 'YES (Active for xml_turn & stream_ws)' : `NO (${(diag?.readiness?.nativeMissing || []).join(', ')})`}</strong></li>
-            <li>Call Recording Webhook: <strong>Enabled via Signed Session Token</strong> (no extra secret required)</li>
-            <li>Legacy External Plivo Agent Flow: <strong>{diag?.readiness?.outgoingReady ? 'Configured' : 'Optional / Not used by Native Voice'}</strong></li>
-            <li>Vercel WebSocket Stream Endpoint: <strong>/api/ai/voice/stream</strong> (Preferred Region: <code>bom1</code>, Max Duration: {diag?.runtime?.maxStreamSeconds || 800}s)</li>
-            <li>Active Request Vercel Pop: <code>{diag?.runtime?.vercelId || 'local'}</code></li>
-          </ul>
-        </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border">
+              <div className="font-bold text-sm mb-2 flex items-center gap-1.5">
+                <ShieldCheck size={16} className="text-emerald-600" /> Telephony &amp; Runtime Readiness
+              </div>
+              <ul className="m-0 pl-4 flex flex-col gap-1.5">
+                <li>Plivo Workspace Mode: <strong>{diag?.telephony?.mode || 'managed'}</strong> ({diag?.telephony?.fromNumber || 'Not set'})</li>
+                <li>Native Voice Pipeline Ready: <strong>{diag?.readiness?.nativeVoiceReady ? 'YES (Active for xml_turn & stream_ws)' : `NO (${(diag?.readiness?.nativeMissing || []).join(', ')})`}</strong></li>
+                <li>Call Recording Webhook: <strong>Enabled via Signed Session Token</strong> (no extra secret required)</li>
+                <li>Legacy External Plivo Agent Flow: <strong>{diag?.readiness?.outgoingReady ? 'Configured' : 'Optional / Not used by Native Voice'}</strong></li>
+                <li>Vercel WebSocket Stream Endpoint: <strong>/api/ai/voice/stream</strong> (Preferred Region: <code>bom1</code>, Max Duration: {diag?.runtime?.maxStreamSeconds || 800}s)</li>
+                <li>Active Request Vercel Pop: <code>{diag?.runtime?.vercelId || 'local'}</code></li>
+              </ul>
+            </div>
 
-        <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border">
-          <div className="font-bold text-sm mb-2 flex items-center gap-1.5">
-            <BookOpen size={16} className="text-indigo-600" /> Shared Knowledge &amp; Database State
+            <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border">
+              <div className="font-bold text-sm mb-2 flex items-center gap-1.5">
+                <BookOpen size={16} className="text-indigo-600" /> Shared Knowledge &amp; Database State
+              </div>
+              <ul className="m-0 pl-4 flex flex-col gap-1.5">
+                <li>Total Organization Docs in KB: <strong>{diag?.knowledge?.totalTenantDocsCount ?? 0}</strong></li>
+                <li>External Voice Approved Docs: <strong>{diag?.knowledge?.voiceApprovedDocsCount ?? 0}</strong></li>
+                <li>Migration 69 Schema Applied: <strong>{diag?.migration69Applied ? 'YES' : 'PENDING (Run migrations/69_shared_rag_permissions_and_ai_voice_center.sql)'}</strong></li>
+              </ul>
+            </div>
           </div>
-          <ul className="m-0 pl-4 flex flex-col gap-1.5">
-            <li>Total Organization Docs in KB: <strong>{diag?.knowledge?.totalTenantDocsCount ?? 0}</strong></li>
-            <li>External Voice Approved Docs: <strong>{diag?.knowledge?.voiceApprovedDocsCount ?? 0}</strong></li>
-            <li>Migration 69 Schema Applied: <strong>{diag?.migration69Applied ? 'YES' : 'PENDING (Run migrations/69_shared_rag_permissions_and_ai_voice_center.sql)'}</strong></li>
-          </ul>
-        </div>
-      </div>
 
-      {diag?.indiaRegion && (
-        <div
-          style={{
-            background: diag.indiaRegion.compliant ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)',
-            borderColor: 'var(--spc-view-border)',
-          }}
-          className="p-4 rounded-xl border text-xs"
-        >
-          <div className="font-bold text-sm mb-1 flex items-center gap-1.5">
-            {diag.indiaRegion.compliant ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
-            India-Region Processing Status ({diag.indiaRegion.strict ? 'Strict Mode ON' : 'Advisory'})
-          </div>
-          {(diag.indiaRegion.warnings || []).length === 0 ? (
-            <div>All active voice STT, TTS, and LLM endpoints match India-region configuration.</div>
-          ) : (
-            <ul className="m-0 pl-4 mt-1 flex flex-col gap-1">
-              {diag.indiaRegion.warnings.map((w, idx) => (
-                <li key={idx}>{w}</li>
-              ))}
-            </ul>
+          {diag?.indiaRegion && (
+            <div
+              style={{
+                background: diag.indiaRegion.compliant ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)',
+                borderColor: 'var(--spc-view-border)',
+              }}
+              className="p-4 rounded-xl border text-xs"
+            >
+              <div className="font-bold text-sm mb-1 flex items-center gap-1.5">
+                {diag.indiaRegion.compliant ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+                India-Region Processing Status ({diag.indiaRegion.strict ? 'Strict Mode ON' : 'Advisory'})
+              </div>
+              {(diag.indiaRegion.warnings || []).length === 0 ? (
+                <div>All active voice STT, TTS, and LLM endpoints match India-region configuration.</div>
+              ) : (
+                <ul className="m-0 pl-4 mt-1 flex flex-col gap-1">
+                  {diag.indiaRegion.warnings.map((w, idx) => (
+                    <li key={idx}>{w}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );
