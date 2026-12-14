@@ -1380,7 +1380,7 @@ export default function CRMContainer({
     return 'smtp';
   });
   const [waOfficialSubTab, setWaOfficialSubTab] = useState(() => {
-    const validTabs = ['templates', 'campaigns', 'automations', 'sent_logs', 'catalog', 'allocations', 'settings'];
+    const validTabs = ['templates', 'campaigns', 'automations', 'live_chat', 'template_sync', 'campaign_costs', 'sent_logs', 'catalog', 'allocations', 'settings'];
     let queryTab = (searchParams?.get('wa_tab') || initialSearchParams?.wa_tab || '').toLowerCase();
     if (!queryTab && typeof window !== 'undefined') {
       try {
@@ -4050,7 +4050,7 @@ export default function CRMContainer({
         setWorkflowMenuExpanded(true);
       } else if (tab === 'whatsapp_official' || tab === 'whatsapp-official') {
         const waSub = (params.get('wa_tab') || '').toLowerCase();
-        if (waSub && ['templates', 'campaigns', 'automations', 'sent_logs', 'catalog', 'allocations', 'settings'].includes(waSub)) {
+        if (waSub && ['templates', 'campaigns', 'automations', 'live_chat', 'template_sync', 'campaign_costs', 'sent_logs', 'catalog', 'allocations', 'settings'].includes(waSub)) {
           setWaOfficialSubTab(waSub);
           try { localStorage.setItem('crm_wa_official_subtab', waSub); } catch (_e) {}
         }
@@ -8643,6 +8643,15 @@ export default function CRMContainer({
                               </button>
                             )}
 
+                            {[['live_chat','Live Chat'], ['template_sync','Template Sync'], ['campaign_costs','Campaign Costs']].map(([id,label]) =>
+                              getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', id, ssrSafePlatformKey).view === true && (
+                                <button key={id} onClick={() => handleWaOfficialSubTabChange(id)} className="submenu-item"
+                                  data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === id}
+                                  style={{ display:'flex', alignItems:'center', gap:'0.6rem' }}>
+                                  {renderMiniSubBadge(id === 'template_sync' ? <Repeat /> : <Send />, '#0284c7')}
+                                  <span>{label}</span>
+                                </button>
+                              ))}
                             {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'sent_logs', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('sent_logs')}

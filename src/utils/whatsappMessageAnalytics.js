@@ -16,12 +16,14 @@ export function normalizeWhatsappRecipient(value) {
 
 // A real activity sparkline, using IST hour buckets from the selected records.
 // This does not invent a comparison against an unloaded previous period.
+const isSent = row => ['sent', 'delivered', 'read'].includes(row.status);
+
 export function getWhatsappMessageTrend(input) {
   const unique = new Map();
   (Array.isArray(input) ? input : []).forEach(row => { if (row?.id) unique.set(row.id, row); });
   const hours = new Map();
   for (const row of unique.values()) {
-    if (row.status !== 'sent') continue;
+    if (!isSent(row)) continue;
     const at = Date.parse(row.sentAt || row.createdAt);
     if (!Number.isFinite(at)) continue;
     const hour = Math.floor((at + 19800000) / 3600000) * 3600000 - 19800000;
@@ -32,18 +34,19 @@ export function getWhatsappMessageTrend(input) {
 }
 
 export function filterWhatsappMessageLogs(rows, {
-  fromDate = '', toDate = '', branchCode = '', status = 'all', search = '', frequencyFor
+  fromDate = '', toDate = '', branchCode = '', status = 'all', search = '', gateway = '', template = '', frequencyFor
 } = {}) {
   const needle = String(search || '').trim().toLowerCase();
   return (Array.isArray(rows) ? rows : []).filter(row => {
     if (!row?.id || (branchCode && row.branchCode !== branchCode) || (status !== 'all' && row.status !== status)) return false;
+    if ((gateway && row.gateway !== gateway) || (template && row.templateName !== template)) return false;
     if (fromDate || toDate) {
       const day = getWhatsappMessageDay(row);
       if (!day || (fromDate && day < fromDate) || (toDate && day > toDate)) return false;
     }
     if (!needle) return true;
     return [row.recipient, row.leadName, row.customerCompany, row.templateName, row.campaignName,
-      row.tenantCode, row.branchCode, row.branchName, row.error, row.detail, frequencyFor?.(row)]
+      row.tenantCode, row.branchCode, row.branchName, row.gateway, row.requestRef, row.failureCode, row.error, row.detail, frequencyFor?.(row)]
       .some(value => String(value || '').toLowerCase().includes(needle));
   });
 }
@@ -54,7 +57,7 @@ function counter() {
 
 function count(group, row, customerKey, templateKey, number) {
   group.attempts++;
-  if (row.status === 'sent') {
+  if (isSent(row)) {
     group.sent++;
     const sentAt = row.sentAt || row.createdAt;
     if (sentAt && Number.isFinite(Date.parse(sentAt)) && (!group.lastSentAt || Date.parse(sentAt) > Date.parse(group.lastSentAt))) group.lastSentAt = sentAt;
@@ -96,8 +99,8 @@ function aggregate(input, filters, detailed) {
     const number = normalizeWhatsappRecipient(row.recipient);
     const templateName = row.templateName || 'Unavailable template';
     count(total, row, customerKey, templateKey, number);
-    if (row.status === 'sent' && customerKey) customerSendCounts.set(customerKey, (customerSendCounts.get(customerKey) || 0) + 1);
-    if (row.status === 'sent' && !customerKey) unattributedSent++;
+    if (isSent(row) && customerKey) customerSendCounts.set(customerKey, (customerSendCounts.get(customerKey) || 0) + 1);
+    if (isSent(row) && !customerKey) unattributedSent++;
     if (!validTime) undatedAttempts++;
     if (!detailed) continue;
     const customer = addGroup(customers, customerKey || 'unlinked', {
@@ -106,7 +109,7 @@ function aggregate(input, filters, detailed) {
     });
     count(customer, row, customerKey, templateKey, number);
     if (number) customer.recipientNumbers.add(number);
-    if (row.status === 'sent') customer.sentTemplateNames.add(templateName);
+    if (isSent(row)) customer.sentTemplateNames.add(templateName);
     const template = addGroup(templates, templateKey || 'unavailable', { templateName, campaignName: row.campaignName || '' });
     count(template, row, customerKey, templateKey, number);
     if (day) {

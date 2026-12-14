@@ -10,7 +10,7 @@ import {
   normalizeWhatsappRecipient, summarizeWhatsappMessageLogs, getWhatsappMessageTrend
 } from '../src/utils/whatsappMessageAnalytics.js';
 import * as cache from '../src/utils/whatsappMessageLogsCache.js';
-import { getSubItemPermissions, PLATFORM_ACCESS_OPTIONS } from '../src/utils/permissionUtils.js';
+import { getSubItemPermissions, officialAction, withOfficialAdminDefaults, PLATFORM_ACCESS_OPTIONS } from '../src/utils/permissionUtils.js';
 import * as logConfig from '../src/config/whatsappMessageLogsConfig.js';
 import * as integrationConfig from '../src/config/integrationsConfig.js';
 import { ROLE_PRESETS } from '../src/components/UserManagement/utils/rolePresets.js';
@@ -230,12 +230,12 @@ const commonDependencies = {
   '@/utils/tableColumnResize': { useTableColumnResize: mockResize, ColumnResizer: () => React.createElement('span', { className: 'column-resizer' }) },
   '@/utils/whatsappMessageAnalytics': { buildWhatsappMessageAnalytics, filterWhatsappMessageLogs, getWhatsappMessageTrend },
   '@/config/whatsappMessageLogsConfig': logConfig,
-  '@/utils/permissionUtils': { getSubItemPermissions, PLATFORM_ACCESS_OPTIONS }
+  '@/utils/permissionUtils': { getSubItemPermissions, officialAction, withOfficialAdminDefaults, PLATFORM_ACCESS_OPTIONS }
 };
 const filterModule = compile('src/components/WhatsappMessageLogsFilter.jsx', commonDependencies);
 commonDependencies['@/components/WhatsappMessageLogsFilter'] = filterModule;
 const tableModule = compile('src/components/WhatsappMessageLogsTable.jsx', commonDependencies);
-const dashboardDependencies = { ...commonDependencies, '@/components/WhatsappMessageLogsTable': tableModule };
+const dashboardDependencies = { ...commonDependencies, '@/lib/whatsappBspEngine': { canRetryDelivery: () => false }, '@/components/WhatsappMessageLogsTable': tableModule };
 const dashboardProps = { rows, complete: true, filterKey: 'all', fromDate: '2026-11-06', toDate: '2026-11-07', allowedViews: logConfig.WHATSAPP_LOG_VIEW_IDS };
 const nodes = node => Array.isArray(node) ? node.flatMap(nodes) : node?.props ? [node, ...nodes(node.props.children)] : [];
 const content = node => Array.isArray(node) ? node.map(content).join('') : node?.props ? content(node.props.children) : String(node ?? '');
@@ -703,11 +703,32 @@ test('new views default deny, managers cannot inherit them, and explicit legacy 
 const catalog = compile('src/config/modulesConfig.jsx', { react: React, 'lucide-react': new Proxy({}, { get: () => icon }), './integrationsConfig': integrationConfig, './whatsappMessageLogsConfig.js': logConfig }).MODULES_CONFIG;
 const whatsappModule = catalog.find(module => module.id === 'whatsapp_official');
 
+test('official operations are registered with explicit access and no legacy manager inheritance', () => {
+  const sidebar = fs.readFileSync(new URL('../src/components/CRMContainer.jsx',import.meta.url),'utf8');
+  const ui = fs.readFileSync(new URL('../src/components/WhatsappOfficial.jsx',import.meta.url),'utf8');
+  for (const id of ['live_chat','template_sync','campaign_costs']) {
+    const item=whatsappModule.subItems.find(tab=>tab.id===id);
+    assert.ok(item && ui.includes(item.label) && sidebar.includes(item.label) && sidebar.includes("'" + id + "'"));
+    for(const role of ['manager','telecaller','hr_recruiter','hod','sales_executive','read_only_viewer']) {
+      const access = { whatsapp_official:{view:true,write:true,is_manager:true} };
+      assert.equal(getSubItemPermissions(access,role,'whatsapp_official',id).view,false);
+    }
+    const admin = getSubItemPermissions({whatsapp_official:{view:true}},'admin','whatsapp_official',id);
+    assert.equal(admin.view,true);
+    assert.equal(admin.add,id==='live_chat');
+    assert.equal(admin.edit,id==='template_sync');
+    assert.equal(admin.delete,false);
+    for(const preset of ROLE_PRESETS) {
+      assert.equal(preset.presetData.whatsapp_official.sub_items[id].view,['admin','master_admin'].includes(preset.key));
+    }
+  }
+});
+
 test('all three views appear in the source registry and both permission editors with matching defaults', () => {
   assert.deepEqual(Array.from(whatsappModule.subItems.filter(item => item.pageId === 'sent_logs'), item => item.id), logConfig.WHATSAPP_LOG_VIEW_IDS);
   assert.equal(whatsappModule.subItemGroups[0].subItems.length, 3);
   const access = { whatsapp_official: { view: true, is_manager: true, sub_items: { sent_logs: { view: true } } } };
-  const dependencies = { ...commonDependencies, '@/config/modulesConfig': { MODULES_CONFIG: [whatsappModule] }, '../utils/rolePresets': { ROLE_PRESETS }, '@/config/integrationsConfig': integrationConfig,
+  const dependencies = { ...commonDependencies, '@/utils/saasEntitlements': { TAB_TO_ALLOWED_PROCESSES:{} }, '@/config/modulesConfig': { MODULES_CONFIG: [whatsappModule] }, '../utils/rolePresets': { ROLE_PRESETS }, '@/config/integrationsConfig': integrationConfig,
     '../components/PlatformAccessPills': compile('src/components/UserManagement/components/PlatformAccessPills.jsx', commonDependencies) };
   const harness = hookHarness('src/components/UserManagement/modals/PermissionMatrixModal.jsx', dependencies,
     { isOpen: true, user: { user_id: 'actor', role: 'manager', module_access: access }, onClose() {}, onSave() {} }, 'default', {}, true);
@@ -720,6 +741,28 @@ test('all three views appear in the source registry and both permission editors 
     const view = nodes(tableRow).find(node => node.type === 'input' && node.props.type === 'checkbox');
     assert.equal(view.props.checked, index === 0);
   }
+  function checkOperations(editor,field) {
+    for(const id of ['live_chat','template_sync','campaign_costs']) {
+      const label = whatsappModule.subItems.find(tab=>tab.id===id).label;
+      field.props.onChange({target:{value:label}});
+      const rendered=editor.render();
+      const line=nodes(rendered).find(n=>n.type==='tr' && content(n).includes(label));
+      assert.ok(line,label);
+      const controls = row => nodes(row).filter(n=>n.type==='input' && n.props.type==='checkbox');
+      const buttons=controls(line);
+      assert.equal(buttons.length,id==='campaign_costs'?1:2);
+      assert.ok(buttons.every(b=>b.props.checked===false),label+' starts denied');
+      buttons[0].props.onChange();
+      const rerender=()=>controls(nodes(editor.render()).find(n=>n.type==='tr' && content(n).includes(label)));
+      assert.equal(rerender()[0].props.checked,true);
+      if (buttons.length===2) {
+        assert.equal(rerender()[1].props.checked,false,label+' view alone does not grant writes');
+        rerender()[1].props.onChange();
+        assert.equal(rerender()[1].props.checked,true);
+      }
+    }
+  }
+  checkOperations(harness,search);
   harness.dispose();
   const roleHarness = hookHarness('src/components/UserManagement/modals/RoleTemplateModal.jsx', dependencies,
     { initialRole: { name: 'Legacy manager', permissions: access }, onClose() {}, onSave() {} });
@@ -731,18 +774,20 @@ test('all three views appear in the source registry and both permission editors 
     assert.ok(tableRow, tab.label);
     assert.equal(nodes(tableRow).find(node => node.type === 'input' && node.props.type === 'checkbox').props.checked, index === 0);
   }
+  checkOperations(roleHarness,roleSearch);
 });
 
 test('server access remains tenant scoped and strips raw errors/contact fields from restricted views', async () => {
   const tenantId = '00000000-0000-0000-0000-000000000001';
   const role = { user_id: 'actor', role: 'admin', tenant_id: tenantId, is_approved: true, module_access: {} };
+  let delivery;
   const queries = [];
   const db = { from(table) { const filters = []; const query = {
     select(value) { filters.push(['select', value]); return query; }, eq(key, value) { filters.push(['eq', key, value]); return query; },
-    gte() { return query; }, lt() { return query; }, lte() { return query; }, order() { return query; }, limit() { return query; }, or() { return query; },
+    not() { return query; }, gte() { return query; }, lt() { return query; }, lte() { return query; }, order() { return query; }, limit() { return query; }, or() { return query; },
     maybeSingle() { return Promise.resolve({ data: role }); }, then(resolve, reject) { queries.push({ table, filters });
       const data = table === 'tenants' ? [{ id: tenantId, name: 'New Swan Group', tenant_code: 'TNT00002', status: 'ACTIVE' }]
-        : table === 'whatsapp_message_logs' ? [{ id: 'log', lead_id: leadA, template_id: firstTemplate, created_at: '2026-11-06T10:00:00Z', status: 'failed for 919876543210: Provider rejected', lead: { name: 'Customer A', tenant_id: tenantId, our_company: 'NSMLR' } }] : [];
+        : table === 'whatsapp_message_logs' ? [{ id: 'log', wa_delivery:delivery, lead_id: leadA, template_id: firstTemplate, created_at: '2026-11-06T10:00:00Z', status: 'failed for 919876543210: Provider rejected', lead: { name: 'Customer A', tenant_id: tenantId, our_company: 'NSMLR' } }] : [];
       return Promise.resolve({ data }).then(resolve, reject); }
   }; return query; } };
   const actions = compile('src/app/actions/whatsappMessageLogs.js', {
@@ -754,6 +799,15 @@ test('server access remains tenant scoped and strips raw errors/contact fields f
   let result = await actions.getWhatsappMessageLogs(input);
   assert.equal(result.success, true); assert.equal(result.data[0].leadId, leadA); assert.equal(result.allowedViews.length, 3);
   assert.ok(queries.find(query => query.table === 'whatsapp_message_logs').filters.some(filter => filter[0] === 'eq' && filter[1] === 'lead.tenant_id' && filter[2] === tenantId));
+  delivery = {workspace:'TNT00001',provider:'other'};
+  assert.equal((await actions.getWhatsappMessageLogs(input)).data.length,0);
+  delivery = {workspace:'TNT00002',provider:'meta',requestId:'ref',readAt:'2026-11-06T10:01:00Z',
+    deliveredAt:'2026-11-06T10:00:50Z',sentAt:'2026-11-06T10:00:20Z'};
+  result = await actions.getWhatsappMessageLogs({...input,after:'2026-11-06T10:00:45Z'});
+  assert.equal(result.data[0].status,'read');
+  assert.equal(result.data[0].gateway,'meta');
+  assert.equal(result.data[0].requestRef,'ref');
+  delivery = undefined;
   role.role = 'manager'; role.module_access = { whatsapp_official: { view: true, is_manager: true } }; queries.length = 0;
   assert.equal((await actions.getWhatsappMessageLogs(input)).denied, true); assert.equal(queries.length, 0);
   role.module_access.whatsapp_official.sub_items = { sent_logs_customers: { view: true } };
@@ -763,6 +817,16 @@ test('server access remains tenant scoped and strips raw errors/contact fields f
   result = await actions.getWhatsappMessageLogs(input);
   assert.equal(result.data[0].recipient, ''); assert.equal(result.data[0].leadName, 'Customer'); assert.equal(result.data[0].error, '');
   assert.equal((await actions.getWhatsappMessageLogs({ ...input, tenantId: '00000000-0000-0000-0000-000000000009' })).denied, true);
+});
+
+test('delivery receipts count once, pending receipts stay separate, filters isolate gateways', () => {
+  const items = ['accepted','sent','delivered','read','failed','unconfirmed'].map((status,i) =>
+    row(String(i), {status, gateway:i%2 ? 'custom' : 'meta', templateName:'order'}));
+  const result = buildWhatsappMessageAnalytics([...items,items[3]]);
+  assert.equal(result.summary.sent,3);
+  assert.equal(result.summary.failed,1);
+  assert.equal(filterWhatsappMessageLogs(items,{gateway:'custom',status:'read',template:'order'}).length,1);
+  assert.equal(filterWhatsappMessageLogs(items,{gateway:'meta',status:'read'}).length,0);
 });
 
 test('trend indicators use real selected IST-hour activity and never count failures or duplicates', () => {

@@ -946,6 +946,9 @@ for (const preset of ROLE_PRESETS) {
         edit: whatsapp?.edit === true,
         delete: false
       }]))),
+      live_chat: { view:canViewApiLogs, read:canViewApiLogs, add:canViewApiLogs, write:canViewApiLogs, download:canViewApiLogs, edit:false, delete:false },
+      template_sync: { view:canViewApiLogs, read:canViewApiLogs, edit:canViewApiLogs, add:false, delete:false },
+      campaign_costs: { view:canViewApiLogs, read:canViewApiLogs, edit:false, add:false, delete:false },
       sent_logs: { view: canViewApiLogs, add: false, edit: false, delete: false },
       ...Object.fromEntries(WHATSAPP_LOG_VIEW_IDS.map(id => [id, { view: canViewApiLogs, add: false, edit: false, delete: false }]))
     }

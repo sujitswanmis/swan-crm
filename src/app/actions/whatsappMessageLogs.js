@@ -35,7 +35,7 @@ function safeText(value) {
     .replace(/https?:\/\/\S+/gi, '[provider URL]')
     .replace(/\b(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/gi, '[internal reference]')
     .replace(/\b(?:Bearer\s+\S+|eyJ[A-Za-z0-9._-]+)\b/gi, '[redacted]')
-    .replace(/((?:api[_ -]?key|access[_ -]?token|auth[_ -]?token|authorization)["']?\s*[=:]\s*["']?)[^\s"',;}\]]+/gi, '$1[redacted]')
+    .replace(/((?:authkey|secret|api[_ -]?key|access[_ -]?token|auth[_ -]?token|authorization)["']?\s*[=:]\s*["']?)[^\s"',;}\]]+/gi, '$1[redacted]')
     .slice(0, 800);
 }
 
@@ -54,12 +54,12 @@ async function logLookups(db, tenant) {
   const warnings = [];
   try {
     const { data, error } = await db.from('tenant_branches')
-      .select('branch_code,branch_name,legacy_code,custom_code,location_type,is_active')
+      .select('id,branch_code,branch_name,legacy_code,custom_code,location_type,is_active')
       .eq('tenant_id', tenant.id).order('branch_code').limit(1000);
     if (error) throw error;
     branches = (data || []).filter(branch => BRANCH_CODE.test(branch.branch_code || '')
       && branch.branch_code.startsWith(`${tenant.tenant_code}-B`) && branch.is_active !== false)
-      .map(branch => ({ code: branch.branch_code, name: safeText(branch.branch_name), aliases: branchAliases(branch, tenant) }));
+      .map(branch => ({ internalId: branch.id, code: branch.branch_code, name: safeText(branch.branch_name), aliases: branchAliases(branch, tenant) }));
   } catch {
     warnings.push('Branch list could not be loaded. Refresh to retry.');
   }
@@ -116,27 +116,35 @@ function logView(row, tenantCode, branches) {
   const sent = !failed && /\bsent\s+to\b/i.test(cleanedRaw);
   const phone = cleanedRaw.match(/(?:sent\s+to|failed\s+(?:send\s+to|for))\s+(\+?[\d ()-]+)/i)?.[1]?.replace(/[^\d+]/g, '') || '';
   const error = failed ? cleanedRaw.replace(/^.*?failed\s+(?:send\s+to|for)\s+[^:]+:\s*/i, '') : '';
-  const operatingCompany = normalized(row.lead?.our_company || nonLeadMeta?.company);
+  const d = row.wa_delivery;
+  const state = d?.readAt ? 'read' : d?.deliveredAt ? 'delivered' : d?.failedAt ? 'failed' :
+    d?.sentAt ? 'sent' : d ? (d.requestId ? 'accepted' : 'unconfirmed') : failed ? 'failed' : sent ? 'sent' : 'other';
+  const operatingCompany = normalized(d?.workspace || row.lead?.our_company || nonLeadMeta?.company);
   const matchingBranches = branches.filter(branch => branch.aliases.includes(operatingCompany));
   const branch = matchingBranches.length === 1 ? matchingBranches[0] : null;
   return {
     id: row.id,
     leadId: row.lead_id,
     createdAt: row.created_at,
-    sentAt: row.sent_at,
+    sentAt: d ? d.sentAt || null : row.sent_at,
+    submittedAt: row.sent_at,
+    deliveredAt:d?.deliveredAt, readAt:d?.readAt, failedAt:d?.failedAt,
+    failureCode:safeText(d?.failureCode), gateway:safeText(d?.provider),
+    requestRef:safeText(d?.requestId), workspaceCode:d?.workspace || '',
+    kind:safeText(d?.kind), source:safeText(d?.source),
     tenantCode,
     branchCode: branch?.code || '',
     branchName: branch?.name || '',
     templateId: row.template_id,
     frequencyScopes: [...new Set([operatingCompany, ...(branch?.aliases || [])].filter(Boolean))],
-    recipient: phone,
+    recipient: d?.phone || phone,
     leadName: safeText(row.lead?.name || row.lead?.company || nonLeadMeta?.name || 'Unknown customer'),
     customerCompany: safeText(row.lead?.company || (nonLeadMeta ? `${nonLeadMeta.moduleLabel}${nonLeadMeta.company ? ` (${nonLeadMeta.company})` : ''}` : '')),
-    templateName: safeText(row.template?.template_name || 'Unavailable template'),
+    templateName: safeText(row.template?.template_name || (d?.kind && d.kind !== 'template' ? 'Test · ' + d.kind : 'Unavailable template')),
     campaignName: safeText(row.template?.campaign_name),
-    status: failed ? 'failed' : sent ? 'sent' : 'other',
-    error: safeText(error),
-    detail: failed || sent ? '' : safeText(raw)
+    status: state,
+    error: state === 'failed' ? safeText([d?.failureCode, d?.reason || error].filter(Boolean).join(' · ')) : '',
+    detail: state === 'unconfirmed' ? safeText(d?.reason || 'Check the provider report before retrying.') : failed || sent ? '' : safeText(raw)
   };
 }
 
@@ -185,20 +193,42 @@ export async function getWhatsappMessageLogs(input = {}) {
     if (start > lastDay) throw new Error('From date must be before or equal to To date.');
     const end = new Date(lastDay.getTime() + 86400000);
     const until = input.until ? timestamp(input.until) : new Date().toISOString();
-    let query = db.from('whatsapp_message_logs')
-      .select('id,lead_id,template_id,created_at,sent_at,status,lead:leads(name,company,tenant_id,our_company),template:whatsapp_templates(template_name,campaign_name)')
-      .not('status', 'ilike', '[CAMPAIGN_SUMMARY]%')
-      .gte('created_at', start.toISOString()).lt('created_at', end.toISOString())
-      .lte('created_at', until)
-      .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(PAGE_SIZE + 1);
-    if (input.after) query = query.gt('created_at', timestamp(input.after));
-    if (input.cursor) {
-      const cursorTime = timestamp(input.cursor.createdAt);
-      if (!UUID.test(input.cursor.id || '')) throw new Error('Invalid sync cursor.');
-      query = query.or(`created_at.gt.${cursorTime},and(created_at.eq.${cursorTime},id.gt.${input.cursor.id})`);
+    const fetchPage = tracked => {
+      let query = db.from('whatsapp_message_logs')
+        .select((tracked ? 'wa_delivery,wa_updated_at,' : '') + 'id,lead_id,template_id,created_at,sent_at,status,lead:leads(name,company,tenant_id,our_company),template:whatsapp_templates(template_name,campaign_name)')
+        .eq('lead.tenant_id', tenant.id)
+        .not('status', 'ilike', '[CAMPAIGN_SUMMARY]%')
+        .gte('created_at', start.toISOString()).lt('created_at', end.toISOString())
+        .lte('created_at', until)
+        .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(PAGE_SIZE + 1);
+      if (input.after) {
+        const since = timestamp(input.after);
+        query = tracked ? query.or('created_at.gt.' + since + ',wa_updated_at.gt.' + since) : query.gt('created_at', since);
+      }
+      if (input.cursor) {
+        const cursorTime = timestamp(input.cursor.createdAt);
+        if (!UUID.test(input.cursor.id || '')) throw new Error('Invalid sync cursor.');
+        query = query.or(`created_at.gt.${cursorTime},and(created_at.eq.${cursorTime},id.gt.${input.cursor.id})`);
+      }
+      return query;
+    };
+    let [result, lookups] = await Promise.all([fetchPage(true), logLookups(db, tenant)]);
+    if (['42703','PGRST204'].includes(result.error?.code)) {
+      result = await fetchPage(false);
+      lookups.lookupWarning += ' Delivery tracking requires the WhatsApp Official migration.';
     }
-    const [{ data, error }, lookups] = await Promise.all([query, logLookups(db, tenant)]);
+    const { data, error } = result;
     if (error) throw error;
+    const access = role.module_access || {};
+    const assigned = [access.assigned_branches, access.assigned_branch_codes, access.assigned_branch_names]
+      .filter(Array.isArray).flat().map(normalized).filter(Boolean);
+    const restricted = !master && normalized(access.assigned_branch_scope) !== 'all' &&
+      !assigned.some(v => ['all','all branches'].includes(v)) && (assigned.length || !!access.assigned_branch_scope);
+    if (restricted) {
+      lookups.branches = lookups.branches.filter(b => [normalized(b.internalId), ...b.aliases].some(v => assigned.includes(v)));
+      lookups.frequencyRules = lookups.frequencyRules.filter(rule => lookups.branches.some(b => b.aliases.includes(normalized(rule.company))));
+    }
+    lookups.branches = lookups.branches.map(({ code,name,aliases }) => ({ code,name,aliases }));
     const hasMore = data.length > PAGE_SIZE;
     const rawPage = data.slice(0, PAGE_SIZE);
     const last = rawPage[rawPage.length - 1];
@@ -210,11 +240,18 @@ export async function getWhatsappMessageLogs(input = {}) {
     ].filter(Boolean));
 
     const page = rawPage.filter(row => {
-      if (row.lead_id && row.lead) return row.lead.tenant_id === tenant.id;
+      const workspace = row.wa_delivery?.workspace;
+      if (row.lead_id && row.lead?.tenant_id !== tenant.id) return false;
+      if (workspace && workspace !== tenant.tenant_code && !lookups.branches.some(b => b.code === workspace)) return false;
+      if (restricted) {
+        const company = normalized(workspace || row.lead?.our_company || parseNonLeadLogMeta(row.status)?.company);
+        if (company === normalized(tenant.tenant_code) || !lookups.branches.some(b => b.aliases.includes(company))) return false;
+      }
+      if (row.lead_id || workspace) return true;
       const nonLead = parseNonLeadLogMeta(row.status);
       if (!nonLead) return false;
       const compNorm = normalized(nonLead.company);
-      if (!compNorm || compNorm === 'all') return tenant.tenant_code === 'TNT00002' || tenant.id === '00000000-0000-0000-0000-000000000001';
+      if (!compNorm || compNorm === 'all') return false;
       return tenantAliases.has(compNorm) || lookups.branches.some(b => b.aliases.includes(compNorm));
     });
 
@@ -222,7 +259,8 @@ export async function getWhatsappMessageLogs(input = {}) {
       success: true,
       data: page.map(row => {
         const view = logView(row, tenant.tenant_code, lookups.branches);
-        return { ...view, error: canReadRaw ? view.error : '', detail: canReadRaw ? view.detail : '',
+        return { ...view, requestRef: canReadRaw ? view.requestRef : '', failureCode: canReadRaw ? view.failureCode : '',
+          error: canReadRaw ? view.error : '', detail: canReadRaw ? view.detail : '',
           recipient: canReadCustomers ? view.recipient : '', leadName: canReadCustomers ? view.leadName : 'Customer', customerCompany: canReadCustomers ? view.customerCompany : '' };
       }),
       allowedViews,

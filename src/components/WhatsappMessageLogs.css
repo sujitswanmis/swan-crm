@@ -6,6 +6,27 @@
 @source './WhatsappMessageLogsTable.jsx';
 @source './WhatsappMessageLogsFilter.jsx';
 
+#wa-message-analytics .wa-delivery-counts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  text-transform: capitalize;
+  font-size: 12px;
+}
+#wa-message-analytics .wa-delivery-counts span,
+#wa-message-analytics .wa-delivery-action {
+  padding: 8px 12px;
+  background: var(--spc-view-surface);
+  color: var(--spc-view-text);
+  border: 1px solid var(--spc-view-border);
+  border-radius: 8px;
+}
+#wa-message-analytics .wa-delivery-counts strong { margin-inline-start: 6px; }
+#wa-message-analytics .wa-delivery-action { font-size: 12px; font-weight: 600; cursor: pointer; }
+#wa-message-analytics .wa-delivery-action:disabled { opacity: .55; cursor: default; }
+#wa-message-analytics .wa-delivery-reference { white-space: normal; overflow-wrap: anywhere; }
+
+
 /* No Preflight: these overrides belong exclusively to this analytics screen. */
 #wa-message-analytics {
   color-scheme: var(--spc-view-color-scheme, light);

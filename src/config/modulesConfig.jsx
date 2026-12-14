@@ -509,6 +509,9 @@ export const MODULES_CONFIG = [
       { id: 'templates', label: 'Templates Library' },
       { id: 'automations', label: 'Stage Automations' },
       { id: 'campaigns', label: 'Broadcast Campaigns' },
+      { id: 'live_chat', label: 'Live Chat' },
+      { id: 'template_sync', label: 'Template Sync' },
+      { id: 'campaign_costs', label: 'Campaign Costs' },
       ...WHATSAPP_LOG_PERMISSION_ITEMS,
       { id: 'settings', label: 'API Credentials & Setup' }
     ]

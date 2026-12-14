@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, BarChart3, Check, LayoutList, Repeat2, Send, Sparkles, TrendingUp, Users, XCircle } from 'lucide-react';
 import WhatsappMessageLogsTable, { CopyNumber, StatusBadge, TemplateTags } from '@/components/WhatsappMessageLogsTable';
 import { buildWhatsappMessageAnalytics, getWhatsappMessageTrend } from '@/utils/whatsappMessageAnalytics';
+import { canRetryDelivery } from '@/lib/whatsappBspEngine';
 import { WHATSAPP_LOG_TABS } from '@/config/whatsappMessageLogsConfig';
 
 const NUMBER = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
@@ -36,7 +37,7 @@ const DAILY_COLUMNS = [
   { id: 'sent', label: 'Sent', width: 75 }, { id: 'failed', label: 'Failed', width: 75 }, { id: 'uniqueCustomers', label: 'Reached', width: 90 }
 ];
 const CARD_CONFIG = [
-  { key: 'sent', label: 'Total Sent', icon: Send, accent: 'wa:border-t-emerald-400 wa:hover:border-[var(--spc-view-success-border)]', pill: 'wa:bg-[var(--spc-view-success-bg)] wa:text-[color:var(--spc-view-success)]', sub: 'Messages accepted by the API' },
+  { key: 'sent', label: 'Total Sent', icon: Send, accent: 'wa:border-t-emerald-400 wa:hover:border-[var(--spc-view-success-border)]', pill: 'wa:bg-[var(--spc-view-success-bg)] wa:text-[color:var(--spc-view-success)]', sub: 'Sent, delivered or read, including legacy sends' },
   { key: 'failed', label: 'Failed', icon: XCircle, accent: 'wa:border-t-rose-400 wa:hover:border-[var(--spc-view-danger-border)]', pill: 'wa:bg-[var(--spc-view-danger-bg)] wa:text-[color:var(--spc-view-danger)]', sub: 'Unsuccessful sending attempts' },
   { key: 'uniqueCustomers', label: 'Unique Customers Reached', icon: Users, accent: 'wa:border-t-indigo-400 wa:hover:border-[var(--spc-view-violet-border)]', pill: 'wa:bg-[var(--spc-view-violet-bg)] wa:text-[color:var(--spc-view-violet)]', sub: 'Distinct CRM customer identities' },
   { key: 'repeatCustomers', label: 'Repeat Customers', icon: Repeat2, accent: 'wa:border-t-amber-400 wa:hover:border-[var(--spc-view-warning-border)]', pill: 'wa:bg-[var(--spc-view-warning-bg)] wa:text-[color:var(--spc-view-warning)]', sub: 'Monitor repeated messaging' },
@@ -59,7 +60,7 @@ function FrequencyDistribution({ summary, loading }) {
   </div>;
 }
 
-export default function WhatsappMessageLogsDashboard({ rows = [], complete, snapshotSummary, snapshotAsOf, filterKey, fromDate, toDate, refreshing, frequencyFor = () => 'Not recorded', allowedViews = [] }) {
+export default function WhatsappMessageLogsDashboard({ rows = [], complete, snapshotSummary, snapshotAsOf, filterKey, fromDate, toDate, refreshing, frequencyFor = () => 'Not recorded', allowedViews = [], onRetry }) {
   const permitted = WHATSAPP_LOG_TABS.filter(tab => allowedViews.includes(tab.id));
   const [selected, setSelected] = useState('sent_logs_raw');
   const active = permitted.some(tab => tab.id === selected) ? selected : permitted[0]?.id;
@@ -70,15 +71,26 @@ export default function WhatsappMessageLogsDashboard({ rows = [], complete, snap
     catch { return { analytics: null, error: true, trend: null }; }
   }, [rows, complete]);
   const data = result.analytics, summary = data?.summary || snapshotSummary;
+  const counts = useMemo(() => {
+    const totals = { accepted:0, sent:0, delivered:0, read:0, failed:0, unconfirmed:0 };
+    for (const row of rows) if (Object.hasOwn(totals,row.status)) totals[row.status]++;
+    return totals;
+  }, [rows]);
   const rawColumns = useMemo(() => [
     { id: 'createdAt', label: 'Log Time (IST)', width: 165, render: row => timestamp(row.createdAt) },
     { id: 'recipient', label: 'Recipient Number', width: 175, render: row => <CopyNumber number={row.recipient} /> },
     { id: 'leadName', label: 'Customer Name', width: 240, render: row => <Customer name={row.leadName} company={row.customerCompany} /> },
     { id: 'templateName', label: 'Template / Campaign', width: 265, render: row => <span className="wa:block"><TemplateTags values={[row.templateName]} label="Template" />{row.campaignName && <span title={row.campaignName} className="wa:mt-0.5 wa:block wa:truncate wa:text-[9px] wa:text-[color:var(--spc-view-muted)]">{row.campaignName}</span>}</span> },
     { id: 'frequency', label: 'Frequency', width: 130, render: row => <span title="Current matching automation settings; send-time frequency is not recorded." className="wa:inline-block wa:max-w-full wa:truncate wa:rounded-md wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-canvas)] wa:px-1.5 wa:py-0.5 wa:text-[10px] wa:font-medium wa:text-[color:var(--spc-view-muted)]">{frequencyFor(row)}</span> },
-    { id: 'status', label: 'Status', width: 110, render: row => <StatusBadge status={row.status} /> },
+    { id: 'gateway', label: 'Gateway / Office', width: 180, render: row => <span className="wa-delivery-reference">{row.gateway || 'Legacy'}<br />{row.workspaceCode || row.branchCode || row.tenantCode}</span> },
+    { id: 'status', label: 'Status', width: 142, render: row => <StatusBadge status={row.status} /> },
+    { id: 'timeline', label: 'Delivery history (IST)', width: 206, render: row =>
+      ['sent','delivered','read','failed'].map(state => row[state + 'At'] && <div key={state}>{state} {timestamp(row[state + 'At'])}</div>) },
+    { id:'requestRef', label:'Provider reference', width:195, render: row => <span className="wa-delivery-reference">{row.requestRef || '—'}</span> },
+    ...(onRetry ? [{ id:'retry', label:'Review', width:124, render: row => canRetryDelivery(row) ?
+      <button className="wa-delivery-action" type="button" onClick={() => onRetry(row)}>Review retry</button> : '—' }] : []),
     { id: 'error', label: 'Error / Details', width: 250, render: row => <span title={row.error || row.detail || ''} className={row.error ? 'wa:text-[11px] wa:text-[color:var(--spc-view-danger)]' : 'wa:text-[11px] wa:text-[color:var(--spc-view-muted)]'}>{row.error || row.detail || '—'}</span> }
-  ], [frequencyFor]);
+  ], [frequencyFor, onRetry]);
   const changeTab = (id, focus = false) => { setSelected(id); if (focus) tabRefs.current[id]?.focus(); };
   const keyTab = (event, index) => {
     let next;
@@ -90,6 +102,9 @@ export default function WhatsappMessageLogsDashboard({ rows = [], complete, snap
   };
   if (!permitted.length) return <div role="status" className="wa:rounded-xl wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-surface)] wa:p-6 wa:text-sm wa:text-[color:var(--spc-view-muted)]">You do not have permission to view message analytics.</div>;
   return <section aria-label="WhatsApp Message Dashboard" className="wa:space-y-5">
+    {complete && <div className="wa-delivery-counts" aria-label="Latest delivery status">
+      {Object.entries(counts).map(([label,count]) => <span key={label}>{label} <strong>{NUMBER.format(count)}</strong></span>)}
+    </div>}
     <div className="wa:grid wa:grid-cols-1 wa:gap-3 wa:sm:grid-cols-2 wa:xl:grid-cols-5">
       {CARD_CONFIG.map(card => { const Icon = card.icon, value = summary?.[card.key]; return <div key={card.key} aria-label={card.label} className={`wa:group wa:rounded-xl wa:border wa:border-t-[3px] wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-surface)] wa:p-4 wa:shadow-[0_1px_3px_rgba(0,0,0,0.05)] wa:transition-all wa:duration-200 wa:hover:-translate-y-0.5 wa:hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] ${card.accent}`}>
         <div className="wa:flex wa:items-start wa:justify-between wa:gap-2"><span className="wa:min-h-8 wa:text-[11px] wa:leading-4 wa:font-medium wa:text-[color:var(--spc-view-muted)]">{card.label}</span><span className={`wa:flex wa:h-8 wa:w-8 wa:shrink-0 wa:items-center wa:justify-center wa:rounded-lg ${card.pill}`}><Icon size={16} strokeWidth={1.7} /></span></div>

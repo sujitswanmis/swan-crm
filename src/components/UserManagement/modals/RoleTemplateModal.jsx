@@ -18,7 +18,7 @@ import {
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import { ROLE_PRESETS } from '../utils/rolePresets';
 import { INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
-import { getSubItemPermissions } from '@/utils/permissionUtils';
+import { officialAction, withOfficialAdminDefaults, getSubItemPermissions } from '@/utils/permissionUtils';
 import { WHATSAPP_LOG_VIEW_IDS } from '@/config/whatsappMessageLogsConfig';
 import {
   AllowedPlatformsBar,
@@ -97,8 +97,8 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
   const [description, setDescription] = useState(initialRole?.description || '');
   const [selectedPresetKey, setSelectedPresetKey] = useState('');
   const [permissions, setPermissions] = useState(() => {
-    if (initialRole?.presetData) return withoutThemeConfigPermission(structuredClone(initialRole.presetData));
-    if (initialRole?.permissions) return withoutThemeConfigPermission(structuredClone(initialRole.permissions));
+    if (initialRole?.presetData) return withOfficialAdminDefaults(withoutThemeConfigPermission(structuredClone(initialRole.presetData)), initialRole.key || initialRole.name);
+    if (initialRole?.permissions) return withOfficialAdminDefaults(withoutThemeConfigPermission(structuredClone(initialRole.permissions)), initialRole.key || initialRole.name);
     return {};
   });
   const [selectedUserIds, setSelectedUserIds] = useState(() => {
@@ -293,7 +293,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     if (isThemeConfig(moduleId, subId)) return { view: false, add: false, edit: false, delete: false };
     const parentPerms = getModulePermsFrom(permState, moduleId);
     if (!parentPerms.view) return { view: false, add: false, edit: false, delete: false };
-    if (moduleId === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId)) {
+    if (officialAction(moduleId, subId) || (moduleId === 'whatsapp_official' && WHATSAPP_LOG_VIEW_IDS.includes(subId))) {
       return getSubItemPermissions(permState, '', moduleId, subId);
     }
     if (moduleId === 'settings' && INTEGRATION_PAGE_IDS.includes(subId)) {
@@ -387,6 +387,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
             getAssignableSubItems(module).forEach(s => {
               const prevPlat = current.sub_items?.[s.id]?.platforms;
               const subViewOnly = isSubViewOnlyItem(module, s.id);
+              if (officialAction(module.id, s.id)) return;
               defaultSubs[s.id] = {
                 view: true,
                 add: !subViewOnly,
@@ -406,7 +407,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
           const baseSubs = materializeSubItems(prev, module);
           nextSubs = { ...baseSubs };
           getAssignableSubItems(module).forEach(s => {
-            if (isSubViewOnlyItem(module, s.id)) return;
+            if (isSubViewOnlyItem(module, s.id) || (nextVal && officialAction(module.id, s.id))) return;
             if (!wasParentActive && nextVal) {
               nextSubs[s.id] = { ...baseSubs[s.id], view: true, [perm]: true };
             } else if (wasParentActive && baseSubs[s.id]?.view) {
@@ -439,7 +440,8 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       const nextVal = !curSub[perm];
       const subViewOnly = isSubViewOnlyItem(module, subId);
 
-      if (perm !== 'view' && subViewOnly) return prev;
+      const action = officialAction(module.id, subId);
+      if (perm !== 'view' && (subViewOnly || (action && action !== perm))) return prev;
 
       let updatedSub;
       if (perm === 'view') {
@@ -455,8 +457,8 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
           updatedSub = {
             ...(curSub.platforms ? { platforms: curSub.platforms } : {}),
             view: true,
-            add: subViewOnly ? false : (wasParentActive ? parentPerms.add : true),
-            edit: subViewOnly ? false : (wasParentActive ? parentPerms.edit : true),
+            add: subViewOnly || action ? false : (wasParentActive ? parentPerms.add : true),
+            edit: subViewOnly || action ? false : (wasParentActive ? parentPerms.edit : true),
             delete: false
           };
         }
@@ -530,6 +532,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       const newSubs = { ...baseSubs };
 
       getAssignableSubItems(module).forEach(sub => {
+        if (value && officialAction(module.id, sub.id)) return;
         const cur = baseSubs[sub.id] || {};
         const subViewOnly = isSubViewOnlyItem(module, sub.id);
         if (perm === 'view') {
@@ -579,6 +582,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       const newSubs = { ...baseSubs };
 
       groupIds.forEach(id => {
+        if (!allGroupOn && officialAction(module.id, id)) return;
         const cur = newSubs[id] || {};
         const subViewOnly = isSubViewOnlyItem(module, id);
         if (allGroupOn) {
@@ -767,7 +771,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       if (presetData[mod.id]?.view && mod.subItems?.length && !presetData[mod.id].sub_items) {
         const subs = {};
         getAssignableSubItems(mod).forEach(s => {
-          subs[s.id] = { view: true, add: false, edit: false, delete: false };
+          if (!officialAction(mod.id, s.id)) subs[s.id] = { view: true, add: false, edit: false, delete: false };
         });
         presetData[mod.id].sub_items = subs;
       }
@@ -788,6 +792,10 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         const subItems = {};
         getAssignableSubItems(m).forEach(s => {
           const prevPlat = cur.sub_items?.[s.id]?.platforms;
+          if (officialAction(m.id, s.id)) {
+            if (cur.sub_items?.[s.id]) subItems[s.id] = cur.sub_items[s.id];
+            return;
+          }
           subItems[s.id] = { view: true, add: false, edit: false, delete: false, ...(prevPlat ? { platforms: prevPlat } : {}) };
         });
         updated[m.id] = {
@@ -814,6 +822,10 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         const subItems = {};
         getAssignableSubItems(m).forEach(s => {
           const prevPlat = cur.sub_items?.[s.id]?.platforms;
+          if (officialAction(m.id, s.id)) {
+            if (cur.sub_items?.[s.id]) subItems[s.id] = cur.sub_items[s.id];
+            return;
+          }
           subItems[s.id] = { view: true, add: true, edit: true, delete: false, ...(prevPlat ? { platforms: prevPlat } : {}) };
         });
         updated[m.id] = {
@@ -952,7 +964,11 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         getAssignableSubItems(def).forEach(s => {
           const sRaw = raw.sub_items?.[s.id];
           const subViewOnly = isSubViewOnlyItem(def, s.id);
-          if (sRaw?.view) {
+          if (officialAction(def.id, s.id)) {
+            const { view, add, edit } = getSubItemPermsFrom(permissions, def.id, s.id);
+            const platforms = cleanPlatformsForSave(sRaw?.platforms);
+            subItems[s.id] = { view, add, edit, delete:false, ...(platforms ? { platforms } : {}) };
+          } else if (sRaw?.view) {
             const cleanSubPlatforms = cleanPlatformsForSave(sRaw.platforms);
             subItems[s.id] = {
               view: true,
@@ -1804,6 +1820,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                     const subPerms = getSubItemPerms(module.id, sub.id);
                                     const subRawPlatforms = mAccess?.sub_items?.[sub.id]?.platforms || null;
                                     const isSubViewOnly = isSubViewOnlyItem(module, sub.id);
+                                    const action = officialAction(module.id, sub.id);
                                     const group = groups.find(item => item.id === sub.pageId);
                                     const firstInGroup = group?.subItems[0]?.id === sub.id;
                                     const groupActiveCount = firstInGroup
@@ -1889,7 +1906,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                           />
                                         </td>
                                         <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
-                                          {isSubViewOnly ? (
+                                          {isSubViewOnly || (action && action !== 'add') ? (
                                             <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
                                           ) : (
                                             <input
@@ -1902,7 +1919,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                           )}
                                         </td>
                                         <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
-                                          {isSubViewOnly ? (
+                                          {isSubViewOnly || (action && action !== 'edit') ? (
                                             <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
                                           ) : (
                                             <input
@@ -1915,7 +1932,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                           )}
                                         </td>
                                         <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
-                                          {isSubViewOnly ? (
+                                          {isSubViewOnly || (action && action !== 'delete') ? (
                                             <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
                                           ) : (
                                             <input

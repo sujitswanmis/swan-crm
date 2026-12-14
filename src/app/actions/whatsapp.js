@@ -3,13 +3,88 @@
 import { createClient } from '@/utils/supabase/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
+import { getSubItemPermissions } from '@/utils/permissionUtils';
 import globalCatalogData from '@/config/whatsappBspCatalog.json';
+import {
+  ApiTxtError, apiTxtPayload, canCheckWallet, checkApiTxt, credentialId, getApiTxtWallet, isApiTxt,
+  publicGateway, resolveApiTxtScope, sealApiTxt, sendApiTxt, whatsappDirectory,
+} from '@/lib/whatsappApiTxt';
 import {
   requireAuthenticatedOrTrustedJob,
   requireAdminOrTrustedJob,
 } from '@/lib/serverAuthGuard';
 
 const WA_ADMIN_MODULES = ['whatsapp_official', 'whatsapp_unofficial'];
+const apiTxtAdmin = () => requireAdminOrTrustedJob({ allowModuleKeys: ['whatsapp_official'], requireWrite: true });
+
+async function readWorkspaceDirectory(actor) {
+  const [tenants, branches] = await Promise.all([
+    actor.adminClient.from('tenants').select('id,tenant_code,name,status'),
+    actor.adminClient.from('tenant_branches').select('*')
+  ]);
+  if (tenants.error || branches.error || !tenants.data || !branches.data) {
+    throw new ApiTxtError('Could not load the workspace directory. Refresh and try again.');
+  }
+  return whatsappDirectory(tenants.data, branches.data, actor);
+}
+
+// Select one authorized office. Legacy allocation keys can be company names or short plant codes.
+function credentialWorkspace(directory, value, allocations, expectedTenant) {
+  const label = String(value || '').trim();
+  const resolve = key => directory.byCode(key) || directory.owner({ company: key }) ||
+    (key.includes('_') ? directory.owner({ company: key.replaceAll('_', ' ') }) : null);
+  const office = resolve(label);
+  if (!office || (!office.branch && !directory.unrestricted) ||
+      (expectedTenant !== undefined && (office.tenant !== expectedTenant || office.code !== label))) {
+    throw new ApiTxtError('Select a valid headquarters and office for this workspace.');
+  }
+  const matches = Object.hasOwn(allocations, office.code) ? [office.code] :
+    Object.keys(allocations).filter(k => resolve(k)?.code === office.code);
+  if (matches.length > 1) throw new ApiTxtError('Multiple allocations match this office. Check the assignment first.');
+  const key = matches[0] || office.code;
+  const global = !office.branch && key.toUpperCase() === 'NEW_SWAN_GROUP';
+  return { office, key, global };
+}
+
+async function workspaceWriter(tab, editing) {
+  const actor = await requireAuthenticatedOrTrustedJob();
+  if (actor.isMaster) return actor;
+  const permissions = getSubItemPermissions(actor.roleRow?.module_access || {}, actor.role, 'whatsapp_official', tab);
+  if (!permissions.view || !permissions[editing ? 'edit' : 'add']) {
+    throw new ApiTxtError('Your WhatsApp Official permissions do not allow this change.');
+  }
+  return actor;
+}
+
+function workspaceFailure(error) {
+  return { success: false, error: error instanceof ApiTxtError ? error.message : 'Unable to verify access or save the workspace data.' };
+}
+
+function apiTxtFailure(error) {
+  return { success: false, error: error instanceof ApiTxtError ? error.message : 'Unable to verify API TXT settings or permissions.' };
+}
+
+function apiTxtAllocation(config, target, scope) {
+  const allocations = config.client_allocations || {};
+  const match = Object.keys(allocations).find(k => k.toUpperCase() === String(target).trim().toUpperCase());
+  return allocations[scope.code] || allocations[match];
+}
+
+function checkApiTxtGateway(config, target, scope, provider) {
+  const gateway = config.custom_bsps?.find(b => b.id === provider);
+  const allowed = apiTxtAllocation(config, target, scope)?.allowed_bsps;
+  const available = allowed?.length ? allowed : config.enabled_providers;
+  if (!isApiTxt(gateway) || !available?.includes(provider)) {
+    throw new ApiTxtError('Assign API TXT to the selected workspace and save the configuration first.');
+  }
+}
+
+// Settings and allocation views must never serialize the private credential store.
+function publicSettings(config) {
+  const { apitxt_v1: _private, ...safe } = config;
+  if (Array.isArray(config.custom_bsps)) safe.custom_bsps = config.custom_bsps.map(publicGateway);
+  return safe;
+}
 
 const getAdminSupabase = () => {
   return createAdminClient(
@@ -84,7 +159,7 @@ export async function saveClientBspAllocations(allocations) {
 // TIER 3: CLIENT / GLOBAL SETTINGS
 // ==========================================
 export async function getWhatsappSettings(clientCompany = '') {
-  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
+  const actor = await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('whatsapp_settings')
@@ -106,8 +181,28 @@ export async function getWhatsappSettings(clientCompany = '') {
     } catch (_e) {}
   }
 
-  const customBsps = Array.isArray(parsedConfig?.custom_bsps) ? parsedConfig.custom_bsps : [];
+  const customBsps = Array.isArray(parsedConfig?.custom_bsps) ? parsedConfig.custom_bsps.map(publicGateway) : [];
   const clientAllocations = parsedConfig?.client_allocations || {};
+  let workspace;
+  try {
+    const directory = await readWorkspaceDirectory(actor);
+    const home = clientCompany || directory.owner({ tenant_id: actor.tenantId })?.code;
+    workspace = credentialWorkspace(directory, home, clientAllocations);
+  } catch (error) { return workspaceFailure(error); }
+  const apiTxtProjects = {};
+  let apiTxtScope = null;
+  if (customBsps.some(isApiTxt)) {
+    try {
+      apiTxtScope = await resolveApiTxtScope(actor, workspace.office.code);
+      if (apiTxtScope.code !== workspace.office.code || apiTxtScope.tenantId !== workspace.office.tenantId) {
+        throw new ApiTxtError('Workspace changed. Select the office again.');
+      }
+      for (const bsp of customBsps.filter(isApiTxt)) {
+        const stored = parsedConfig.apitxt_v1?.[credentialId(apiTxtScope, bsp.id)];
+        if (stored?.sealed) apiTxtProjects[bsp.id] = stored.project;
+      }
+    } catch (error) { return workspaceFailure(error); }
+  }
   const bspCredentials = parsedConfig?.bsp_credentials || {};
 
   // Normalize multi-provider structure while guaranteeing 100% backward compatibility
@@ -121,32 +216,25 @@ export async function getWhatsappSettings(clientCompany = '') {
   let assignedBsps = [];
   let clientSpecificCreds = {};
 
-  const compStr = String(clientCompany || '').trim().toUpperCase();
-  const isNewSwan = !clientCompany || 
-    compStr === 'DEFAULT' || 
-    compStr === 'NEW_SWAN_GROUP' || 
-    compStr.includes('NSMLR') || 
-    compStr.includes('NSTLP') || 
-    compStr.includes('NEW SWAN');
-
-  // Check if a specific company/tenant has assigned BSPs or credentials
-  if (clientCompany) {
-    const compKey = String(clientCompany).trim();
-    const alloc = clientAllocations[compKey] || 
-                  clientAllocations[compKey.toLowerCase()] ||
-                  clientAllocations[compKey.toUpperCase()];
-    if (alloc) {
-      if (Array.isArray(alloc.allowed_bsps) && alloc.allowed_bsps.length > 0) {
-        isClientScoped = true;
-        assignedBsps = alloc.allowed_bsps;
-        defaultEnabled = alloc.allowed_bsps;
-      }
-      clientSpecificCreds = alloc.credentials || {};
+  const isNewSwan = workspace.global;
+  const alloc = clientAllocations[workspace.key];
+  if (alloc) {
+    if (Array.isArray(alloc.allowed_bsps) && alloc.allowed_bsps.length > 0) {
+      isClientScoped = true;
+      assignedBsps = alloc.allowed_bsps;
+      defaultEnabled = assignedBsps;
     }
+    clientSpecificCreds = alloc.credentials || {};
   }
 
   const normalized = {
     ...data,
+    ...(parsedConfig && (parsedConfig.apitxt_v1 || customBsps.some(isApiTxt)) ? { api_key: '' } : {}),
+    workspace_code: workspace.office.code,
+    workspace_tenant: workspace.office.tenant,
+    global_routing: workspace.global,
+    apitxt_projects: apiTxtProjects,
+    apitxt_scope: apiTxtScope?.code || '',
     is_client_scoped: !isNewSwan || isClientScoped,
     assigned_bsps: assignedBsps.length > 0 ? assignedBsps : (isNewSwan ? defaultEnabled : ['aisensy', 'meta']),
     client_allocations: clientAllocations,
@@ -181,22 +269,33 @@ export async function getWhatsappSettings(clientCompany = '') {
     }
   };
 
+  if (normalized.assigned_bsps.includes(alloc?.default_bsp)) {
+    normalized.default_provider = normalized.provider = alloc.default_bsp;
+  }
+  // A different tenant must never populate its form from the legacy root columns.
+  if (!isNewSwan) {
+    normalized.api_key = normalized.api_key_nsmlr = normalized.api_key_nstlp = '';
+  }
   return { success: true, data: normalized };
 }
 
 export async function saveWhatsappSettings(payload, fallbackNstlp) {
-  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
+  let writer;
+  try {
+    writer = await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES, requireWrite: true });
+  } catch (error) { return workspaceFailure(error); }
   const supabase = await createClient();
   
   // Check if setting exists first
-  const { data: existing } = await supabase.from('whatsapp_settings').select('*').limit(1).single();
-
+  const { data: existing, error: readError } = await supabase.from('whatsapp_settings').select('*').limit(1).single();
+  if (readError && readError.code !== 'PGRST116') return workspaceFailure(readError);
   let existingParsed = null;
   if (existing?.api_key && typeof existing.api_key === 'string' && existing.api_key.trim().startsWith('{')) {
-    try { existingParsed = JSON.parse(existing.api_key); } catch (_) {}
+    try { existingParsed = JSON.parse(existing.api_key); } catch (error) { return workspaceFailure(error); }
   }
 
   let configToSave = null;
+  let credentialTarget;
   let nsmlrKey = '';
   let nstlpKey = '';
 
@@ -207,34 +306,29 @@ export async function saveWhatsappSettings(payload, fallbackNstlp) {
 
     const primaryDefault = payload.default_provider || payload.provider || enabledList[0] || 'aisensy';
 
-    const clientAllocs = payload.client_allocations || (existingParsed?.client_allocations || {});
+    const clientAllocs = { ...existingParsed?.client_allocations };
     const targetClient = payload.target_client || payload.client_code;
-    const targetStr = String(targetClient || '').trim().toUpperCase();
-    const isNewSwanTarget = !targetClient || 
-      targetStr === 'DEFAULT' || 
-      targetStr === 'NEW_SWAN_GROUP' || 
-      targetStr.includes('NSMLR') || 
-      targetStr.includes('NSTLP') || 
-      targetStr.includes('NEW SWAN');
+    try {
+      credentialTarget = credentialWorkspace(await readWorkspaceDirectory(writer), targetClient, clientAllocs, payload.workspace_tenant);
+    } catch (error) { return workspaceFailure(error); }
+    const tKey = credentialTarget.key;
+    const existingAlloc = clientAllocs[tKey] || {};
+    clientAllocs[tKey] = {
+      ...existingAlloc,
+      default_bsp: payload.default_provider || existingAlloc.default_bsp || 'aisensy',
+      credentials: {
+        ...existingAlloc.credentials,
+        meta: payload.meta || {},
+        aisensy: payload.aisensy || {},
+        interakt: payload.interakt || {},
+        wati: payload.wati || {},
+        nextel: payload.nextel || {},
+        ...(payload.bsp_credentials || {}),
+        bsp_credentials: payload.bsp_credentials || {}
+      }
+    };
 
-    if (targetClient) {
-      const tKey = String(targetClient).trim();
-      const existingAlloc = clientAllocs[tKey] || {};
-      clientAllocs[tKey] = {
-        ...existingAlloc,
-        default_bsp: payload.default_provider || existingAlloc.default_bsp || 'aisensy',
-        credentials: {
-          meta: payload.meta || {},
-          aisensy: payload.aisensy || {},
-          interakt: payload.interakt || {},
-          wati: payload.wati || {},
-          nextel: payload.nextel || {},
-          ...(payload.bsp_credentials || {})
-        }
-      };
-    }
-
-    if (isNewSwanTarget) {
+    if (credentialTarget.global) {
       configToSave = {
         enabled_providers: enabledList,
         default_provider: primaryDefault,
@@ -287,6 +381,30 @@ export async function saveWhatsappSettings(payload, fallbackNstlp) {
     };
   }
 
+  if (existingParsed?.apitxt_v1) configToSave.apitxt_v1 = existingParsed.apitxt_v1;
+  if (configToSave.custom_bsps?.some(isApiTxt)) {
+    configToSave.custom_bsps = configToSave.custom_bsps.map(publicGateway);
+    if (Object.keys(payload.apitxt_inputs || {}).length) {
+      try {
+        const actor = await apiTxtAdmin();
+        if (!credentialTarget) throw new ApiTxtError('Select a workspace for API TXT.');
+        const scope = await resolveApiTxtScope(actor, credentialTarget.office.code);
+        if (scope.tenantId !== credentialTarget.office.tenantId || scope.code !== credentialTarget.office.code) {
+          throw new ApiTxtError('Workspace changed. Select the office again.');
+        }
+        configToSave.apitxt_v1 = { ...existingParsed?.apitxt_v1 };
+        for (const [provider, input] of Object.entries(payload.apitxt_inputs)) {
+          checkApiTxtGateway(configToSave, credentialTarget.key, scope, provider);
+          const id = credentialId(scope, provider);
+          configToSave.apitxt_v1[id] = { ...sealApiTxt(id, input), workspace: scope.code, name: scope.name };
+          const allocation = configToSave.client_allocations?.[scope.code];
+          if (allocation?.allowed_bsps?.includes(provider) && payload.default_provider === provider) {
+            allocation.default_bsp = provider;
+          }
+        }
+      } catch (error) { return apiTxtFailure(error); }
+    }
+  }
   const jsonString = JSON.stringify(configToSave);
   
   let result;
@@ -308,156 +426,315 @@ export async function saveWhatsappSettings(payload, fallbackNstlp) {
 
   if (result.error) return { success: false, error: result.error.message };
   revalidatePath('/');
-  return { success: true, data: configToSave };
+  return { success: true, data: publicSettings(configToSave) };
 }
 
 // ==========================================
 // TEST CONNECTION DISPATCHER
 // ==========================================
-export async function testWhatsappProviderConnection({ provider, config, testPhone }) {
-  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
+async function testingContext(workspace, provider) {
+  const actor = await apiTxtAdmin();
+  const engine = await import('@/lib/whatsappBspEngine');
+  const hooks = await import('@/lib/whatsappWebhookEngine');
+  if (!workspace?.code || !provider) throw new ApiTxtError('Select a workspace and gateway.');
+  const [directory, result] = await Promise.all([
+    readWorkspaceDirectory(actor), (await createClient()).from('whatsapp_settings').select('api_key').limit(1).single()
+  ]);
+  if (result.error || !result.data) throw new ApiTxtError('Save the gateway settings first.');
+  const stored = JSON.parse(result.data.api_key || '{}');
+  const { office, key } = credentialWorkspace(directory, workspace.code, stored.client_allocations || {}, workspace.tenant);
+  const definition = publicGateway(stored.custom_bsps?.find(b => b.id === provider) || globalCatalogData.find(b => b.id === provider));
+  const features = engine.gatewayFeatures(provider, definition);
+  let scope, config, account;
+  if (features.apiTxt) {
+    scope = await resolveApiTxtScope(actor, office.code);
+    if (scope.tenantId !== office.tenantId || scope.code !== office.code) throw new ApiTxtError('Workspace changed.');
+    checkApiTxtGateway(stored, key, scope, provider);
+    account = checkApiTxt(stored, provider, scope);
+  } else {
+    const saved = await getWhatsappSettings(office.code);
+    config = saved.data;
+    if (!saved.success || config.workspace_code !== office.code || config.workspace_tenant !== office.tenant ||
+        !config.assigned_bsps.includes(provider)) throw new ApiTxtError('Assign the gateway to this office first.');
+    account = features.meta ? config.meta.phone_number_id : '';
+  }
+  const binding = { tenant_id: office.tenantId, workspace: office.code, provider, adapter: features.webhook };
+  return { db: actor.adminClient, engine, hooks, stored, config, features, directory, office, scope, definition, binding, account };
+}
+
+async function savedHook(db, binding) {
+  const result = await db.from('wa_official_hooks').select('id,account,enabled,adapter')
+    .match({ tenant_id: binding.tenant_id, workspace: binding.workspace, provider: binding.provider }).maybeSingle();
+  if (result.error) throw new ApiTxtError('Webhook storage unavailable. Check the WhatsApp Official migration.');
+  return result.data;
+}
+
+export async function configureWhatsappWebhook({ workspace, provider, action, secret, verifyToken, account }) {
   try {
-    if (!testPhone) {
-      return { success: false, error: 'Please enter a recipient mobile number (e.g. 9876543210).' };
+    const ctx = await testingContext(workspace, provider);
+    const { db, hooks, binding, features } = ctx;
+    const current = await savedHook(db, binding);
+    if (action === 'inspect') {
+      const matches = current && current.adapter === binding.adapter && (!ctx.account || current.account === ctx.account);
+      return { success: true, enabled: !!(matches && current.enabled), id: matches ? current.id : '',
+        account: ctx.account || (matches ? current.account : '') };
     }
-    let phoneStr = String(testPhone).replace(/\D/g, '');
-    if (phoneStr.length === 10) phoneStr = '91' + phoneStr;
+    if (action === 'disable') {
+      if (!current || (await db.from('wa_official_hooks').update({ enabled: false }).eq('id', current.id)).error) {
+        throw new ApiTxtError('Could not disable the webhook.');
+      }
+      return { success: true, enabled: false };
+    }
+    if (action !== 'save') throw new ApiTxtError('Unknown webhook action.');
+    binding.account = binding.adapter === 'signed-json' ? String(account || '').trim() : ctx.account;
+    if (!/^[\w.-]{1,128}$/.test(binding.account || '') || (features.meta && !/^\d+$/.test(binding.account))) {
+      throw new ApiTxtError('Check the saved sender account or project.');
+    }
+    let sealed;
+    try { sealed = hooks.protectHook(binding, secret?.trim(), verifyToken?.trim()); }
+    catch { throw new ApiTxtError('Check server encryption and enter at least 16 characters per required secret.'); }
+    const result = await db.from('wa_official_hooks').upsert({ ...binding, sealed, enabled:true },
+      { onConflict:'tenant_id,workspace,provider' }).select('id').single();
+    if (result.error) throw new ApiTxtError(result.error.code === '23505' ?
+      'This sender is already linked to another workspace.' : 'Could not save webhook settings.');
+    return { success: true, enabled: true, id: result.data.id, account: binding.account };
+  } catch (err) { return workspaceFailure(err); }
+}
 
-    if (provider === 'meta') {
-      const meta = config?.meta || {};
-      if (!meta.phone_number_id || !meta.access_token) {
-        return { success: false, error: 'Meta Phone Number ID and System User Access Token are required.' };
+function validateGateway(ctx, provider) {
+  if (ctx.features.apiTxt) return;
+  const { config, definition, engine } = ctx;
+  const c = config[provider] || config.bsp_credentials?.[provider] || {};
+  if (ctx.features.meta) {
+    if (!/^\d+$/.test(c.phone_number_id || '') || !c.access_token || !/^v\d+\.\d+$/.test(c.api_version)) {
+      throw new ApiTxtError('Check Meta phone ID, Graph version and access token.');
+    }
+  } else if (['interakt','aisensy'].includes(provider)) {
+    if (!c.api_key) throw new ApiTxtError('Save a provider API key first.');
+  } else if (provider === 'twilio') {
+    if (!/^AC[\da-f]{32}$/i.test(c.account_sid || '') || !c.api_key || !/^\+?[1-9]\d{9,14}$/.test(c.from_number || '')) {
+      throw new ApiTxtError('Save the Twilio SID, token and sender first.');
+    }
+  } else if (provider === 'gupshup') {
+    if (!c.api_key || !c.app_name || !c.source_number) throw new ApiTxtError('Set Gupshup app, sender and key first.');
+  } else if (['wati','nextel'].includes(provider)) {
+    if (!c.endpoint_url || (provider === 'wati' && !c.access_token)) throw new ApiTxtError('Check endpoint and credentials.');
+  } else {
+    const url = c.endpoint_url || definition?.default_endpoint || definition?.endpoint_url;
+    if (!definition || !/^https:\/\//i.test(url || '') || (definition.method && definition.method !== 'POST')) {
+      throw new ApiTxtError('A compatible HTTPS POST gateway is required.');
+    }
+    if (definition.auth_type !== 'None' && !(c.api_key || c.access_token || c.auth_token)) {
+      throw new ApiTxtError('Save dedicated credentials for this gateway.');
+    }
+    if (url.includes('{{')) throw new ApiTxtError('Replace the placeholders in the saved gateway endpoint first.');
+    try { engine.gatewayRequest(definition, c, { PHONE:'', NAME:'', TEMPLATE_NAME:'', MESSAGE:'', IMAGE_URL:'',
+      ...Object.fromEntries(Array.from({ length:100 }, (_,i) => ['PARAM_' + (i+1),''])) }); }
+    catch (err) { throw new ApiTxtError(err.message.startsWith('Missing gateway field ') ? err.message : 'Check the saved JSON and authentication mapping.'); }
+  }
+}
+
+async function checkGateway(ctx) {
+  if (ctx.features.apiTxt) {
+    if (!ctx.directory.assignedOffice(ctx.office)) throw new ApiTxtError('Choose an assigned office for the account check.');
+    // The account endpoint verifies the key only. Never return its balance from setup.
+    await getApiTxtWallet(ctx.stored, ctx.binding.provider, ctx.scope);
+    return { success:true, message:'API TXT verified the saved account key. WhatsApp sender and delivery remain unverified. No message sent.' };
+  }
+  if (!ctx.features.meta) return { success:true, message:'Saved configuration checked locally. Provider access and delivery remain unverified. No message sent.' };
+  const meta = ctx.config.meta;
+  const response = await fetch('https://graph.facebook.com/' + meta.api_version + '/' + meta.phone_number_id + '?fields=id', {
+    headers: { Authorization: 'Bearer ' + meta.access_token }, redirect:'error', cache:'no-store', signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok || (await response.json()).id !== meta.phone_number_id) throw new ApiTxtError('Meta could not verify this sender.');
+  return { success:true, message:'Meta verified the saved sender. No message sent.' };
+}
+
+export async function testWhatsappProviderConnection({ provider, config, testPhone, apiTxt, workspace, mode, confirmed, input }) {
+  try {
+    if (!workspace && !apiTxt && provider === 'aisensy' && !mode) {
+      await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
+      return config?.aisensy?.api_key ? { success: true, message: 'AiSensy key present. No message sent.' } :
+        { success: false, error: 'AiSensy API Key is required.' };
+    }
+    const ctx = await testingContext(workspace || { code: apiTxt?.target }, provider);
+    const { engine, hooks, db, directory, office, features, binding, scope, stored } = ctx;
+    const kind = mode || (apiTxt ? 'template' : 'check');
+    if (!features.modes.includes(kind)) throw new ApiTxtError('This test is unavailable on the selected gateway.');
+    validateGateway(ctx, provider);
+    if (kind === 'check') return await checkGateway(ctx);
+    if ((confirmed ?? apiTxt?.confirmed) !== true) throw new ApiTxtError('Confirm a real test message first.');
+    let phone, message, template, hook;
+    try { phone = engine.recipientNumber(testPhone); } catch (err) { throw new ApiTxtError(err.message); }
+    if (kind === 'template') {
+      if (!apiTxt?.templateId || apiTxt.target !== office.code || !Array.isArray(apiTxt.values)) throw new ApiTxtError('Choose a saved template.');
+      const saved = await db.from('whatsapp_templates').select('*').eq('id', apiTxt.templateId).single();
+      template = saved.data;
+      if (!directory.accepts(template, office, provider) || (template.campaign_name || template.template_name) !== apiTxt.name) {
+        throw new ApiTxtError('Select a saved template for this gateway and workspace.');
       }
-      const version = meta.api_version || 'v21.0';
-      const verifyRes = await fetch(`https://graph.facebook.com/${version}/${meta.phone_number_id}?fields=verified_name,code_verification_status,quality_rating`, {
-        headers: { 'Authorization': `Bearer ${meta.access_token}` }
-      });
-      const verifyData = await verifyRes.json();
-      if (!verifyRes.ok || verifyData.error) {
-        return { success: false, error: verifyData.error?.message || 'Meta Cloud API validation failed. Check Phone ID & Access Token.' };
+      if (features.apiTxt) apiTxtPayload(template, phone, apiTxt.values, apiTxt.language);
+      else if (apiTxt.values.length !== new Set(Array.from(String(template.message_body || '').matchAll(/\{\{\s*(\d+)\s*\}\}/g), m => m[1])).size || apiTxt.values.some(v => !String(v || '').trim())) {
+        throw new ApiTxtError('Enter each template variable.');
       }
-      return { 
-        success: true, 
-        message: `Meta Cloud API Verified! Connected Account: ${verifyData.verified_name || meta.phone_number_id} (Quality: ${verifyData.quality_rating || 'GREEN'})` 
-      };
-    } else if (provider === 'aisensy') {
-      const apiKey = config?.aisensy?.api_key;
-      if (!apiKey) return { success: false, error: 'AiSensy API Key is required.' };
-      return { success: true, message: `AiSensy gateway verified ready! Sender: ${config?.aisensy?.user_name || 'Business Account'}` };
-    } else if (provider === 'interakt') {
-      const apiKey = config?.interakt?.api_key;
-      if (!apiKey) return { success: false, error: 'Interakt API Key is required.' };
-      return { success: true, message: 'Interakt API authentication credentials verified ready.' };
-    } else if (provider === 'wati') {
-      const { endpoint_url, access_token } = config?.wati || {};
-      if (!endpoint_url || !access_token) return { success: false, error: 'Wati Endpoint URL and Access Token are required.' };
-      return { success: true, message: 'Wati API server credentials verified ready.' };
-    } else if (provider === 'nextel') {
-      const endpoint = config?.nextel?.endpoint_url;
-      if (!endpoint) return { success: false, error: 'Nextel Endpoint URL is required.' };
-      return { success: true, message: 'Nextel Endpoint session URL verified ready.' };
     } else {
-      // Check if it's a dynamic custom BSP or catalog BSP
-      const customBsp = (config?.custom_bsps || []).find(b => b.id === provider || b.name?.toLowerCase() === provider?.toLowerCase());
-      const catalogBsp = globalCatalogData.find(b => b.id === provider || b.name?.toLowerCase() === provider?.toLowerCase());
-      const bspDefinition = customBsp || catalogBsp;
-      const bspCreds = config?.bsp_credentials?.[provider] || config?.[provider] || {};
-
-      if (bspDefinition) {
-        const endpointUrl = bspCreds.endpoint_url || bspDefinition.default_endpoint || bspDefinition.endpoint_url;
-        const authToken = bspCreds.api_key || bspCreds.access_token || bspCreds.auth_token || bspDefinition.auth_token || '';
-
-        if (!endpointUrl) {
-          return { success: false, error: `${bspDefinition.name} endpoint URL is required.` };
-        }
-
-        const headers = { 'Content-Type': 'application/json' };
-        const authType = bspDefinition.auth_type || 'Bearer';
-        const headerName = bspDefinition.auth_header_name || 'Authorization';
-
-        if (authToken) {
-          if (authType === 'Bearer') {
-            headers[headerName] = `Bearer ${authToken.trim()}`;
-          } else if (authType === 'HeaderKey') {
-            headers[headerName] = authToken.trim();
-          } else if (authType === 'Basic') {
-            headers[headerName] = authToken.trim().startsWith('Basic ') ? authToken.trim() : `Basic ${authToken.trim()}`;
-          }
-        }
-
-        const renderedPayload = (bspDefinition.payload_format || '{\n  "to": "{{PHONE}}",\n  "message": "{{MESSAGE}}"\n}')
-          .replace(/\{\{PHONE\}\}/g, phoneStr)
-          .replace(/\{\{NAME\}\}/g, 'Test Customer')
-          .replace(/\{\{TEMPLATE_NAME\}\}/g, 'test_template')
-          .replace(/\{\{MESSAGE\}\}/g, 'CRM Connection Test')
-          .replace(/\{\{IMAGE_URL\}\}/g, '')
-          .replace(/\{\{AUTH_TOKEN\}\}/g, authToken)
-          .replace(/\{\{API_KEY\}\}/g, authToken);
-
-        try {
-          JSON.parse(renderedPayload);
-        } catch (err) {
-          return { success: false, error: `Invalid JSON payload template format: ${err.message}` };
-        }
-
-        const testRes = await fetch(endpointUrl, {
-          method: bspDefinition.method || 'POST',
-          headers,
-          body: renderedPayload
-        });
-
-        const resText = await testRes.text();
-        let resData = null;
-        try { resData = JSON.parse(resText); } catch (_) {}
-
-        if (!testRes.ok) {
-          return { 
-            success: false, 
-            error: `${bspDefinition.name} returned HTTP ${testRes.status}: ${resData?.message || resData?.error || resText.substring(0, 150) || 'Request failed'}` 
-          };
-        }
-
-        return { 
-          success: true, 
-          message: `${bspDefinition.name} connection test call succeeded (HTTP ${testRes.status})! Response: ${resData?.message || resData?.status || 'OK'}` 
-        };
+      try { message = engine.freeMessage({ ...input, type: kind }); } catch (err) { throw new ApiTxtError(err.message); }
+      hook = await savedHook(db,binding);
+      if (!hook?.enabled || hook.account !== ctx.account || hook.adapter !== binding.adapter ||
+          !engine.serviceWindow(await hooks.recentInbound(db,hook,phone))) {
+        throw new ApiTxtError('Ask the recipient to message this sender first. A signed inbound event within 24 hours is required.');
       }
     }
-    return { success: false, error: 'Unknown provider selected.' };
+    if (!ctx.account) hook = await savedHook(db,binding);
+    try { await hooks.claimTest(db, office.code, provider, phone, kind); }
+    catch (err) { throw new ApiTxtError(err.message?.startsWith('A test was') ? err.message : 'Test protection unavailable. Check the WhatsApp Official migration.'); }
+    let receipt;
+    try {
+      if (features.apiTxt) {
+        receipt = await sendApiTxt({ config: stored, provider, scope, template, message, phone,
+          language: apiTxt?.language || template?.wa_language, values: apiTxt?.values });
+      } else if (message && features.meta) {
+        const meta = ctx.config.meta;
+        const response = await fetch('https://graph.facebook.com/' + meta.api_version + '/' + meta.phone_number_id + '/messages', {
+          method:'POST', headers:{ Authorization:'Bearer ' + meta.access_token, 'Content-Type':'application/json' },
+          body:JSON.stringify(engine.metaBody(phone,message)), redirect:'error', cache:'no-store', signal:AbortSignal.timeout(12000)
+        });
+        if (!response.ok) throw new ApiTxtError('Meta rejected the message. Check the sender report.');
+        receipt = engine.gatewayReceipt(await response.json(),provider,phone);
+      } else {
+        const { meta, aisensy, interakt, wati, nextel, bsp_credentials, custom_bsps } = ctx.config;
+        const scoped = { meta, aisensy, interakt, wati, nextel, bsp_credentials, custom_bsps };
+        receipt = await dispatchWhatsappTemplateDirect({ phone, template: { ...template, provider, language: apiTxt.language },
+          settings: { api_key: JSON.stringify(scoped) }, targetCompany:office.code, templateParams:apiTxt.values });
+      }
+    } catch (err) {
+      const reason = err instanceof ApiTxtError ? err.message : 'Request unconfirmed. Check the provider report before retrying.';
+      const code = reason.match(/^(?:WhatsApp|API TXT) (\d+)\b/)?.[1] || '';
+      const failed = !!code && code !== '200' && !reason.includes('Check WhatsApp') || reason.startsWith('Meta rejected');
+      const tracking = { provider, workspace:office.code, phone, kind, source:'test', reason, failureCode:code,
+        ...(failed && { failedAt:new Date().toISOString() }) };
+      await engine.writeDeliveryLog(db, { lead_id:null, template_id:template?.id || null, sent_at:new Date().toISOString(),
+        status:'[MOD:general|REC:test|CO:' + office.code + '|NAME:Gateway test] ' + (failed ? 'failed for ' : 'unconfirmed for ') + phone }, { tracking });
+      return { success:false, error:reason };
+    }
+    const tracking = { ...receipt.tracking, provider, workspace:office.code, phone, account:ctx.account || hook?.account || '',
+      kind, source:'test', requestId:receipt.requestId || '' };
+    const logged = await engine.writeDeliveryLog(db, { lead_id:null, template_id:template?.id || null,
+      sent_at:new Date().toISOString(), status:'[MOD:general|REC:|CO:' + office.code + '|NAME:Gateway test] sent to ' + phone },
+      { tracking }).catch(() => ({ error:true }));
+    return { success:!!receipt.requestId, requestId:receipt.requestId,
+      message:receipt.message + (logged?.error ? ' CRM logging failed. Check the provider report.' : '') };
   } catch (err) {
-    return { success: false, error: err.message || 'Failed to verify connection.' };
+    return { success:false, error:err instanceof ApiTxtError ? err.message : 'Request unconfirmed. Check the provider report before retrying.' };
   }
 }
 
 // ==========================================
 // TEMPLATES
 // ==========================================
-export async function getWhatsappTemplates() {
-  await requireAuthenticatedOrTrustedJob();
+export async function getWhatsappTemplates({ workspaceView = false } = {}) {
+  const actor = await requireAuthenticatedOrTrustedJob();
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('whatsapp_templates')
-    .select('*')
-    .order('created_at', { ascending: false });
-
+  const { data, error } = await supabase.from('whatsapp_templates').select('*').order('created_at', { ascending: false });
   if (error) return { success: false, error: error.message };
-  return { success: true, data };
+  // Preserve the existing lead sender's call and record shape.
+  if (!workspaceView) return { success: true, data };
+  try {
+    const [directory, settings] = await Promise.all([
+      readWorkspaceDirectory(actor), actor.adminClient.from('whatsapp_settings').select('api_key').limit(1).single()
+    ]);
+    const raw = settings.data?.api_key;
+    const config = raw?.trim().startsWith('{') ? JSON.parse(raw) : {};
+    const rows = data.flatMap(row => {
+      const office = directory.owner(row);
+      if (!office && !actor.isMaster) return [];
+      return [{ ...row, workspaceCode: office?.code || '' }];
+    });
+    const custom = Array.isArray(config.custom_bsps) ? config.custom_bsps : [];
+    const walletGateways = new Set(['twilio', ...custom.filter(isApiTxt).map(b => b.id)]);
+    const showWallet = canCheckWallet(actor) && (actor.isMaster ||
+      getSubItemPermissions(actor.roleRow?.module_access || {}, actor.role, 'whatsapp_official', 'campaign_costs').view === true);
+    const workspaces = directory.options.map(option => {
+      const office = directory.byCode(option.code);
+      const { providers, preferred } = workspaceGateways(config, office);
+      const walletProviders = showWallet && directory.assignedOffice(office) ? providers.filter(id => walletGateways.has(id)) : [];
+      return { ...option, providers, preferred, walletProviders };
+    });
+    return { success: true, data: rows, workspaces };
+  } catch (error) { return workspaceFailure(error); }
 }
 
-export async function saveWhatsappTemplate(templateData) {
-  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
-  const supabase = await createClient();
-  
-  let result;
-  if (templateData.id) {
-    result = await supabase.from('whatsapp_templates').update(templateData).eq('id', templateData.id);
-  } else {
-    result = await supabase.from('whatsapp_templates').insert([templateData]);
-  }
+function workspaceGateways(config, target) {
+  const allocations = config.client_allocations || {};
+  const assigned = allocations[target.code] || allocations[target.token] || allocations[target.name] || allocations[target.tenant];
+  const list = assigned?.allowed_bsps?.length ? assigned.allowed_bsps : config.enabled_providers;
+  const providers = Array.isArray(list) ? list : [];
+  const preferred = assigned?.default_bsp || config.default_provider;
+  return { providers, preferred: providers.includes(preferred) ? preferred : providers[0] || '' };
+}
 
-  if (result.error) return { success: false, error: result.error.message };
-  revalidatePath('/');
-  return { success: true };
+export async function saveWhatsappTemplate(input) {
+  try {
+    const actor = await workspaceWriter('templates', !!input.id);
+    const directory = await readWorkspaceDirectory(actor);
+    const target = directory.byCode(input.workspaceCode);
+    if (!target || (!target.branch && !directory.unrestricted)) {
+      throw new ApiTxtError('Select an authorized tenant and branch.');
+    }
+    const provider = String(input.gateway || '').trim();
+    const category = String(input.category || '').trim();
+    const recipient = String(input.recipient || '').trim();
+    if (![provider, category, recipient].every(v => /^[\w.-]+$/.test(v))) {
+      throw new ApiTxtError('Select the gateway, purpose and recipient.');
+    }
+    const db = actor.adminClient;
+    const settings = await db.from('whatsapp_settings').select('api_key').limit(1).single();
+    const config = JSON.parse(settings.data?.api_key || '{}');
+    if (!workspaceGateways(config, target).providers.includes(provider)) throw new ApiTxtError('Choose a gateway assigned to this workspace.');
+    const payload = {
+      template_name: String(input.template_name || '').trim(),
+      campaign_name: String(input.campaign_name || '').trim(),
+      message_body: String(input.message_body || '').trim(),
+      image_url: String(input.image_url || '').trim(),
+      company: target.code + ' [' + provider + '] {category:' + category + ',recipient:' + recipient + '}'
+    };
+    if (input.language && /^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(input.language)) payload.wa_language = input.language;
+    if (!payload.template_name || !payload.campaign_name || !payload.message_body) {
+      throw new ApiTxtError('Enter the template name, approved campaign name and message body.');
+    }
+    let previous;
+    if (input.id) {
+      const result = await db.from('whatsapp_templates').select('*').eq('id', input.id).single();
+      previous = result.data;
+      const original = directory.owner(previous);
+      if (result.error || !original || original.tenantId !== target.tenantId || (!original.branch && !directory.unrestricted)) {
+        throw new ApiTxtError('The original template must belong to the selected tenant.');
+      }
+    }
+    // Older installations only have company. Probe the schema without reading a record.
+    const table = () => db.from('whatsapp_templates');
+    if (previous) {
+      if ('tenant_id' in previous) payload.tenant_id = target.tenantId;
+      if ('branch_code' in previous) payload.branch_code = target.branch ? target.code : null;
+      if ('provider' in previous) payload.provider = provider;
+    } else {
+      const probe = await table().select('tenant_id').limit(0);
+      if (!probe.error) payload.tenant_id = target.tenantId;
+      else if (!['42703', 'PGRST204'].includes(probe.error.code)) throw new Error('Template schema unavailable');
+    }
+    let query;
+    if (previous) {
+      query = table().update(payload).eq('id', previous.id);
+      query = previous.company == null ? query.is('company', null) : query.eq('company', previous.company);
+      if (previous.tenant_id) query = query.eq('tenant_id', previous.tenant_id);
+    } else {
+      query = table().insert([payload]);
+    }
+    const result = await query.select('id').single();
+    if (result.error || !result.data?.id) throw new ApiTxtError('Template was not saved. Check the assignment and reload before retrying.');
+    revalidatePath('/whatsapp_official');
+    return { success: true };
+  } catch (error) { return workspaceFailure(error); }
 }
 
 export async function deleteWhatsappTemplate(id) {
@@ -473,52 +750,57 @@ export async function deleteWhatsappTemplate(id) {
 // AUTOMATIONS
 // ==========================================
 export async function getWhatsappAutomations() {
-  await requireAuthenticatedOrTrustedJob();
-  const supabase = await createClient();
-  
-  // Fetch automations
-  const { data: automations, error: autoError } = await supabase
-    .from('whatsapp_automations')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (autoError) return { success: false, error: autoError.message };
-
-  // Fetch templates for manual join to avoid schema cache issues
-  const { data: templates } = await supabase.from('whatsapp_templates').select('id, template_name, campaign_name, company, message_body');
-
-  const mappedData = automations.map(auto => {
-    const tpl = (templates || []).find(t => t.id === auto.template_id);
-    return {
-      ...auto,
-      whatsapp_templates: tpl ? { template_name: tpl.template_name, campaign_name: tpl.campaign_name, company: tpl.company, message_body: tpl.message_body } : null
-    };
-  });
-
-  return { success: true, data: mappedData };
+  try {
+    const actor = await requireAuthenticatedOrTrustedJob();
+    const db = await createClient();
+    const [directory, rules, templates] = await Promise.all([
+      readWorkspaceDirectory(actor),
+      db.from('whatsapp_automations').select('*').order('created_at', { ascending: false }),
+      db.from('whatsapp_templates').select('*')
+    ]);
+    if (rules.error || templates.error) throw new Error('Rules unavailable');
+    const byId = new Map(templates.data.map(t => [t.id, t]));
+    const data = rules.data.flatMap(rule => {
+      const tpl = byId.get(rule.template_id);
+      const office = directory.owner(rule);
+      if (!office && !actor.isMaster) return [];
+      const linked = directory.accepts(tpl, office);
+      return [{ ...rule, workspaceCode: office?.code || '', whatsapp_templates: linked ? {
+        template_name: tpl.template_name, campaign_name: tpl.campaign_name, company: tpl.company, message_body: tpl.message_body
+      } : null }];
+    });
+    return { success: true, data };
+  } catch (error) { return workspaceFailure(error); }
 }
 
-export async function saveWhatsappAutomation(autoData) {
-  await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
-  const supabase = await createClient();
-  
-  const payload = {
-    stage_name: autoData.stage_name,
-    template_id: autoData.template_id,
-    frequency: autoData.frequency || 'Once',
-    company: autoData.company || 'All',
-    is_active: autoData.is_active !== undefined ? autoData.is_active : true
-  };
-
-  let result;
-  if (autoData.id) {
-    result = await supabase.from('whatsapp_automations').update(payload).eq('id', autoData.id);
-  } else {
-    result = await supabase.from('whatsapp_automations').insert([payload]);
-  }
-
-  if (result.error) return { success: false, error: result.error.message };
-  return { success: true };
+export async function saveWhatsappAutomation(input) {
+  try {
+    const actor = await workspaceWriter('automations', !!input.id);
+    const directory = await readWorkspaceDirectory(actor);
+    const target = directory.byCode(input.workspaceCode);
+    const db = await createClient();
+    const template = await db.from('whatsapp_templates').select('*').eq('id', input.template_id).single();
+    if (!target?.branch || !directory.accepts(template.data, target)) {
+      throw new ApiTxtError('Choose a template for the selected tenant and branch.');
+    }
+    const table = () => db.from('whatsapp_automations');
+    let company = target.token;
+    if (input.id) {
+      const { data: original } = await table().select('*').eq('id', input.id).single();
+      const previous = directory.owner(original);
+      if (!previous || previous.tenant !== target.tenant) throw new ApiTxtError('Check the original automation workspace.');
+      if (previous.code === target.code) company = original.company;
+    }
+    // The existing automation runner compares company tokens literally. Never create a global rule.
+    if (directory.owner({ company })?.code !== target.code) {
+      throw new ApiTxtError('The branch has no unique automation code. Check its assignment.');
+    }
+    const payload = { stage_name: input.stage_name, template_id: template.data.id,
+      frequency: input.frequency || 'Once', company, is_active: input.is_active ?? true };
+    const result = input.id ? await table().update(payload).eq('id', input.id) : await table().insert([payload]);
+    if (result.error) throw new ApiTxtError('The rule was not saved. Check your automation permissions.');
+    return { success: true };
+  } catch (error) { return workspaceFailure(error); }
 }
 
 export async function deleteWhatsappAutomation(id) {
@@ -647,7 +929,7 @@ export async function dispatchWhatsappTemplateDirect({
   templateParams = ['Customer'],
   recipientName = 'Customer'
 }) {
-  await requireAuthenticatedOrTrustedJob();
+  const actor = await requireAuthenticatedOrTrustedJob();
   let phoneStr = String(phone || '').replace(/\D/g, '');
   if (phoneStr.length === 10) phoneStr = '91' + phoneStr;
   if (!phoneStr || phoneStr.length < 10) {
@@ -665,7 +947,14 @@ export async function dispatchWhatsappTemplateDirect({
 
   // OPTION A: Template-Level Specific Provider Selection
   const tplTarget = String(template?.provider || template?.company || '').trim().toLowerCase();
-  if (tplTarget.includes('[aisensy]') || tplTarget.includes('aisensy')) activeProvider = 'aisensy';
+  // Catalog item "custom" also matches every custom_* ID by substring.
+  const exactTag = tplTarget.match(/\[([^\]]+)\]/)?.[1] || tplTarget;
+  const apiTxtMatch = customBsps.find(b => isApiTxt(b) &&
+    (b.id?.toLowerCase() === exactTag || b.name?.toLowerCase() === exactTag));
+  const exactProvider = [...customBsps, ...globalCatalogData].find(b => b.id?.toLowerCase() === exactTag);
+  if (exactProvider) activeProvider = exactProvider.id;
+  else if (apiTxtMatch) activeProvider = apiTxtMatch.id;
+  else if (tplTarget.includes('[aisensy]') || tplTarget.includes('aisensy')) activeProvider = 'aisensy';
   else if (tplTarget.includes('[interakt]') || tplTarget.includes('interakt')) activeProvider = 'interakt';
   else if (tplTarget.includes('[meta]') || tplTarget.includes('meta')) activeProvider = 'meta';
   else if (tplTarget.includes('[wati]') || tplTarget.includes('wati')) activeProvider = 'wati';
@@ -691,6 +980,13 @@ export async function dispatchWhatsappTemplateDirect({
                       parsedProviderConfig?.client_allocations?.[company.toLowerCase()] ||
                       parsedProviderConfig?.client_allocations?.[company.toUpperCase()];
 
+  if (!activeProvider && !clientAlloc?.default_bsp && parsedProviderConfig?.apitxt_v1) {
+    // Resolve a name alias only for API TXT. Verify the actual scope before opening a key.
+    const alias = Object.values(parsedProviderConfig.apitxt_v1).find(entry => entry.name === company);
+    const candidate = alias && parsedProviderConfig.client_allocations?.[alias.workspace]?.default_bsp;
+    if (customBsps.some(b => isApiTxt(b) && b.id === candidate)) activeProvider = candidate;
+  }
+
   if (!activeProvider) {
     if (clientAlloc?.default_bsp) {
       activeProvider = clientAlloc.default_bsp;
@@ -713,9 +1009,46 @@ export async function dispatchWhatsappTemplateDirect({
   const matchedCustomBsp = customBsps.find(b => b.id === activeProvider || (b.name && b.name.toLowerCase() === String(activeProvider).toLowerCase()));
   const bspDefinition = matchedCustomBsp || (activeProvider !== 'aisensy' ? matchedCatalogBsp : null);
 
+  if (isApiTxt(bspDefinition)) {
+    const scope = await resolveApiTxtScope(actor, company);
+    if (template?.tenant_id && template.tenant_id !== scope.tenantId) {
+      throw new ApiTxtError('Template and API TXT workspace do not match.');
+    }
+    checkApiTxtGateway(parsedProviderConfig, company, scope, bspDefinition.id);
+    try {
+      return await sendApiTxt({ config: parsedProviderConfig, provider: bspDefinition.id, scope,
+        template, phone: phoneStr, values: templateParams, language: template.language || template.wa_language });
+    } catch (error) {
+      const code = error.message?.match(/^(?:WhatsApp|API TXT) (\d+)\b/)?.[1];
+      const failed = code && code !== '200' && !error.message.includes('Check WhatsApp');
+      error.tracking = { workspace:scope.code, provider:bspDefinition.id, phone:phoneStr,
+        reason:error instanceof ApiTxtError ? error.message : 'Check the provider report.',
+        ...(failed && {failureCode:code,failedAt:new Date().toISOString()}) };
+      throw error;
+    }
+  }
+
   const clientCreds = clientAlloc?.credentials || {};
   const bspCreds = clientCreds?.[activeProvider] || clientCreds?.bsp_credentials?.[activeProvider] || parsedProviderConfig?.bsp_credentials?.[activeProvider] || parsedProviderConfig?.[activeProvider] || {};
 
+  const engine = await import('@/lib/whatsappBspEngine');
+  const accepted = async (data, account = '') => {
+    const result = engine.gatewayReceipt(data, activeProvider, phoneStr);
+    if (!result.success) throw new ApiTxtError(result.message);
+    let workspace = company;
+    try {
+      if (!/^TNT\d+(-B\d+)?$/.test(workspace)) {
+        workspace = (await readWorkspaceDirectory(actor)).owner({ company, tenant_id: template.tenant_id })?.code || '';
+      }
+      if (!account && workspace && result.requestId) {
+        const hook = await actor.adminClient.from('wa_official_hooks').select('account')
+          .match({ workspace, provider:activeProvider, enabled:true }).maybeSingle();
+        account = hook.data?.account || '';
+      }
+    } catch { /* Tracking must not repeat a submitted send. */ }
+    return { ...result, tracking: { provider:activeProvider, account, workspace, phone:phoneStr,
+      requestId:result.requestId, kind:'template' } };
+  };
   const finalParams = normalizeTemplateParams(template, templateParams, recipientName);
   const primaryText = finalParams[0] || recipientName || 'Customer';
 
@@ -734,7 +1067,7 @@ export async function dispatchWhatsappTemplateDirect({
         parameters: [{ type: 'image', image: { link: template.image_url } }]
       });
     }
-    components.push({
+    if (/\{\{\s*\d+\s*\}\}/.test(template.message_body || '')) components.push({
       type: 'body',
       parameters: finalParams.map(val => ({ type: 'text', text: val }))
     });
@@ -746,7 +1079,7 @@ export async function dispatchWhatsappTemplateDirect({
       type: 'template',
       template: {
         name: template.campaign_name || template.template_name,
-        language: { code: 'en' },
+        language: { code: template.language || template.wa_language || 'en' },
         components
       }
     };
@@ -763,7 +1096,7 @@ export async function dispatchWhatsappTemplateDirect({
     if (!response.ok || responseData.error) {
       throw new Error(responseData.error?.message || 'Failed to send Meta WhatsApp message');
     }
-    return { success: true, provider: 'meta', phone: phoneStr };
+    return accepted(responseData, meta.phone_number_id);
   }
 
   if (activeProvider === 'interakt') {
@@ -776,8 +1109,8 @@ export async function dispatchWhatsappTemplateDirect({
       type: 'Template',
       template: {
         name: template.campaign_name || template.template_name,
-        languageCode: 'en',
-        bodyValues: finalParams
+        languageCode: template.language || template.wa_language || 'en',
+        bodyValues: /\{\{\s*\d+\s*\}\}/.test(template.message_body || '') ? finalParams : []
       }
     };
 
@@ -793,7 +1126,7 @@ export async function dispatchWhatsappTemplateDirect({
     if (!response.ok || responseData.result === false) {
       throw new Error(responseData.message || 'Failed to send Interakt WhatsApp message');
     }
-    return { success: true, provider: 'interakt', phone: phoneStr };
+    return accepted(responseData);
   }
 
   if (activeProvider === 'wati') {
@@ -823,7 +1156,7 @@ export async function dispatchWhatsappTemplateDirect({
     if (!response.ok || responseData.result === false) {
       throw new Error(responseData.info || 'Failed to send Wati WhatsApp message');
     }
-    return { success: true, provider: 'wati', phone: phoneStr };
+    return accepted(responseData);
   }
 
   if (activeProvider === 'nextel') {
@@ -862,68 +1195,53 @@ export async function dispatchWhatsappTemplateDirect({
     if (!response.ok || responseData.status === 'error') {
       throw new Error(responseData.message || responseData.error || 'Failed to send to ' + phoneStr);
     }
-    return { success: true, provider: 'nextel', phone: phoneStr };
+    return accepted(responseData);
+  }
+
+  if (!matchedCustomBsp && ['twilio','gupshup'].includes(activeProvider)) {
+    const adapters = await import('@/lib/whatsappProviderAdapters');
+    const message = { phone:phoneStr, name:template.campaign_name || template.template_name,
+      values:/\{\{\s*\d+\s*\}\}/.test(template.message_body || '') ? finalParams : [] };
+    // A full settings document can hold another tenant's root keys. Only the
+    // server-scoped connection test supplies a standalone credentials object.
+    let sender = bspCreds;
+    if (parsedProviderConfig?.client_allocations) {
+      const directory = await readWorkspaceDirectory(actor);
+      const binding = credentialWorkspace(directory, company, parsedProviderConfig.client_allocations);
+      const allocation = parsedProviderConfig.client_allocations[binding.key];
+      const allowed = allocation?.allowed_bsps?.length ? allocation.allowed_bsps : parsedProviderConfig.enabled_providers;
+      if (!allowed?.includes(activeProvider) || (template.tenant_id && binding.office.tenantId !== template.tenant_id) ||
+          (template.company && !directory.accepts(template,binding.office,activeProvider))) {
+        throw new ApiTxtError('Choose a template and gateway assigned to this office.');
+      }
+      sender = allocation?.credentials?.[activeProvider] || allocation?.credentials?.bsp_credentials?.[activeProvider] ||
+        (binding.global ? bspCreds : {});
+    }
+    const request = activeProvider === 'twilio' ? adapters.twilioRequest(sender,message) : adapters.gupshupRequest(sender,message);
+    const response = await fetch(request.url, { method:'POST', headers:request.headers, body:request.body,
+      cache:'no-store', redirect:'error', signal:AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error('Gateway HTTP ' + response.status + '. Check the provider report.');
+    return accepted(await response.json());
   }
 
   if (bspDefinition) {
     const endpointUrl = bspCreds.endpoint_url || bspDefinition.default_endpoint || bspDefinition.endpoint_url;
-    const authToken = bspCreds.api_key || bspCreds.access_token || bspCreds.auth_token || bspDefinition.auth_token || '';
-
-    if (!endpointUrl) {
-      throw new Error(`WhatsApp Gateway "${bspDefinition.name}" endpoint URL is not configured`);
-    }
-
-    const headers = { 'Content-Type': 'application/json' };
-    const authType = bspDefinition.auth_type || 'Bearer';
-    const headerName = bspDefinition.auth_header_name || 'Authorization';
-
-    if (authToken) {
-      if (authType === 'Bearer') {
-        headers[headerName] = `Bearer ${authToken.trim()}`;
-      } else if (authType === 'HeaderKey') {
-        headers[headerName] = authToken.trim();
-      } else if (authType === 'Basic') {
-        headers[headerName] = authToken.trim().startsWith('Basic ') ? authToken.trim() : `Basic ${authToken.trim()}`;
-      }
-    }
-
-    const tplName = template.campaign_name || template.template_name || '';
-    const msgBody = template.message_body || '';
-    const imgUrl = template.image_url || '';
-
-    const cleanName = JSON.stringify(primaryText).slice(1, -1);
-    const cleanTplName = JSON.stringify(tplName).slice(1, -1);
-    const cleanMsg = JSON.stringify(msgBody).slice(1, -1);
-    const cleanImg = JSON.stringify(imgUrl).slice(1, -1);
-
-    let renderedPayload = (bspDefinition.payload_format || '{\n  "to": "{{PHONE}}",\n  "message": "{{MESSAGE}}"\n}')
-      .replace(/\{\{PHONE\}\}/g, phoneStr)
-      .replace(/\{\{NAME\}\}/g, cleanName)
-      .replace(/\{\{TEMPLATE_NAME\}\}/g, cleanTplName)
-      .replace(/\{\{MESSAGE\}\}/g, cleanMsg)
-      .replace(/\{\{IMAGE_URL\}\}/g, cleanImg)
-      .replace(/\{\{AUTH_TOKEN\}\}/g, authToken)
-      .replace(/\{\{API_KEY\}\}/g, authToken);
-
-    finalParams.forEach((pVal, idx) => {
-      const escapedVal = JSON.stringify(pVal).slice(1, -1);
-      renderedPayload = renderedPayload.replace(new RegExp(`\\{\\{PARAM_${idx + 1}\\}\\}`, 'g'), escapedVal);
+    if (!endpointUrl) throw new Error('Gateway endpoint URL is missing.');
+    const options = engine.gatewayRequest(bspDefinition, bspCreds, {
+      PHONE: phoneStr, NAME: primaryText, TEMPLATE_NAME: template.campaign_name || template.template_name,
+      MESSAGE: template.message_body, IMAGE_URL: template.image_url,
+      ...Object.fromEntries(finalParams.map((value,i) => ['PARAM_' + (i+1), value]))
     });
-
-    const response = await fetch(endpointUrl, {
-      method: bspDefinition.method || 'POST',
-      headers,
-      body: renderedPayload
-    });
+    const response = await fetch(endpointUrl, { ...options, signal:AbortSignal.timeout(12000) });
 
     const responseText = await response.text();
     let responseData = null;
     try { responseData = JSON.parse(responseText); } catch (_) {}
 
     if (!response.ok) {
-      throw new Error(responseData?.message || responseData?.error || responseText.substring(0, 160) || `${bspDefinition.name} HTTP Error ${response.status}`);
+      throw new Error('Gateway HTTP ' + response.status + '. Check the provider report.');
     }
-    return { success: true, provider: activeProvider, phone: phoneStr };
+    return accepted(responseData);
   }
 
   // AISENSY DEFAULT INTEGRATION
@@ -963,7 +1281,7 @@ export async function dispatchWhatsappTemplateDirect({
   if (!response.ok) {
     throw new Error(responseData.errorMessage || responseData.message || 'Failed to send to ' + phoneStr);
   }
-  return { success: true, provider: 'aisensy', phone: phoneStr };
+  return accepted(responseData);
 }
 
 // ==========================================
@@ -1011,12 +1329,12 @@ export async function sendWhatsappMessage(leadId, templateId, selectedPhones = [
           recipientName
         });
 
-        await supabase.from('whatsapp_message_logs').insert([{
+        await (await import('@/lib/whatsappBspEngine')).writeDeliveryLog(supabase, {
           lead_id: lead.id,
           template_id: template.id,
           status: 'sent to ' + res.phone,
           sent_at: new Date().toISOString()
-        }]);
+        }, res);
 
         successCount++;
       } catch (err) {
@@ -1036,7 +1354,7 @@ export async function sendWhatsappMessage(leadId, templateId, selectedPhones = [
       return { success: false, error: 'Failed to send to all numbers: ' + (lastError?.message || 'Unknown error') };
     }
 
-    return { success: true, message: `Successfully sent to ${successCount} number(s).` + (failCount > 0 ? ` Failed: ${failCount}.` : '') };
+    return { success: true, message: `Gateway accepted ${successCount} request(s). Check delivery in message logs.` + (failCount > 0 ? ` Failed: ${failCount}.` : '') };
 
   } catch (error) {
     console.error('WhatsApp Send Error:', error);
@@ -1173,12 +1491,12 @@ export async function triggerWhatsappAutomationForModule({
           recipientName
         });
 
-        await admin.from('whatsapp_message_logs').insert([{
+        await (await import('@/lib/whatsappBspEngine')).writeDeliveryLog(admin, {
           lead_id: null,
           template_id: template.id,
           status: `${metaTag} sent to ${res.phone}`,
           sent_at: new Date().toISOString()
-        }]);
+        }, res);
         sent++;
       } catch (err) {
         lastError = err;
