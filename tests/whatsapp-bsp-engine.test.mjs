@@ -18,7 +18,11 @@ test('nested BSP receipts and explicit rejection are kept separate', () => {
 test('only registered adapters enable free-form tests and remote checks', () => {
   assert.equal(gatewayFeatures('meta').verification,'remote');
   const txt = gatewayFeatures('custom_a',{auth_type:'ApiTxt'});
-  assert.equal(txt.verification,'local');
+  assert.equal(txt.verification,'remote');
+  assert.equal(txt.wallet,true);
+  assert.equal(gatewayFeatures('twilio').wallet,true);
+  assert.equal(gatewayFeatures('custom').wallet,false);
+  assert.equal(gatewayFeatures('custom').verification,'local');
   assert.ok(txt.modes.includes('document'));
   for (const provider of ['wati','interakt','custom','nextel','aisensy']) {
     assert.deepEqual(gatewayFeatures(provider).modes,['check','template']);

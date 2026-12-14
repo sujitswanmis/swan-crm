@@ -98,9 +98,17 @@ test('API TXT media uses fixed provider origin and reports only explicit billing
   }
 });
 
-function fixture({trusted=false,jobs=[]}={}) {
+function fixture({trusted=false,jobs=[],withApiTxt=false}={}) {
   const hook={enabled:true,id:'hook',account:'123',adapter:'meta',tenant_id:'one',...target};
   const config={enabled_providers:['meta','custom'],client_allocations:{[target.workspace]:{credentials:{meta}}}};
+  if (withApiTxt) {
+    config.custom_bsps=[{id:'custom',auth_type:'ApiTxt'}];
+    config.apitxt_v1={};
+    for (const scope of ['one/HQ','one/TNT00010-B0001','two/HQ']) {
+      const id=api.credentialId({key:scope},'custom');
+      config.apitxt_v1[id]=api.sealApiTxt(id,{project:'PROJ_sample',key:'mock-'+scope});
+    }
+  }
   const tables={
     tenants:[{id:'one',tenant_code:target.workspace,name:'Company'},{id:'two',tenant_code:'TNT00020',name:'Another'}],
     tenant_branches:[1,2].map(n=>({tenant_id:'one',branch_code:'TNT00010-B000'+n,branch_name:'Branch '+n})),
@@ -229,6 +237,81 @@ test('scheduled pulls validate the tenant and active sender before accessing pro
   assert.equal(tables.wa_official_template_sources[0].templates[0].name,sample.name);
   assert.equal(tables.wa_official_template_sources[1].last_error,undefined);
 });
+test('account wallet uses the selected API TXT office and does not run on report load',async()=>{
+  const {actions,actor,calls}=fixture({withApiTxt:true});
+  const input={...target,provider:'custom',from:'2026-01-01',to:'2026-01-01'};
+  const requests=[];
+  network=async (url,options)=>{
+    requests.push({url,options});
+    return json({status:'success',message:'OK',data:requests.length===1
+      ? {balance:0,currency:'INR'} : {balance:'12.35',currency:'USD'}});
+  };
+  const report=await actions.officialCosts(input);
+  assert.equal(report.success,true);
+  assert.equal(report.wallet,undefined);
+  assert.equal(requests.length,0);
+  const req={...input,wallet:true,authkey:'from-browser'};
+  const first=await actions.officialCosts(req);
+  assert.equal(first.wallet.amount,0);
+  assert.equal(first.wallet.currency,'INR');
+  assert.ok(Number.isFinite(Date.parse(first.wallet.asOf)));
+  assert.doesNotMatch(JSON.stringify(first),/mock-|from-browser|PROJ_/);
+  assert.equal(requests[0].url,'https://apitxt.com/api/balance');
+  assert.equal(requests[0].options.method,'POST');
+  assert.equal(requests[0].options.headers['Content-Type'],'application/json');
+  assert.equal(requests[0].options.headers.authkey,undefined);
+  assert.equal(JSON.parse(requests[0].options.body).authkey,'mock-one/HQ');
+  assert.equal((await actions.officialCosts({...req,workspace:'TNT00010-B0002'})).success,false);
+  actor.roleRow.module_access.assigned_branch_codes=['TNT00010-B0001'];
+  const branch=await actions.officialCosts({...req,workspace:'TNT00010-B0001'});
+  assert.equal(branch.wallet.amount,12.35);
+  assert.equal(branch.wallet.currency,'USD');
+  assert.equal(JSON.parse(requests[1].options.body).authkey,'mock-one/TNT00010-B0001');
+  actor.isMaster=true;
+  const other=await actions.officialCosts({...req,workspace:'TNT00020'});
+  assert.equal(other.success,true);
+  assert.equal(JSON.parse(requests[2].options.body).authkey,'mock-two/HQ');
+  assert.equal(requests.length,3);
+  assert.equal(calls.length,1);
+});
+
+test('wallet requires Master or Admin plus Campaign Costs and workspace access',async()=>{
+  const {actions,actor,tables}=fixture({withApiTxt:true});
+  const input={...target,provider:'custom',wallet:true};
+  let attempts=0;
+  network=async()=>{attempts++;return json({status:'success',data:{balance:0,currency:'INR'}});};
+  assert.equal((await actions.officialCosts({...input,workspace:'TNT00020'})).success,false);
+  const access=actor.roleRow.module_access;
+  access.assigned_branch_codes=['TNT00010-B0001'];
+  assert.equal((await actions.officialCosts(input)).success,false);
+  access.assigned_branch_codes=[];
+  access.assigned_branch_scope='all';
+  access.whatsapp_official.sub_items={campaign_costs:{view:false}};
+  assert.equal((await actions.officialCosts(input)).success,false);
+  access.whatsapp_official.sub_items.campaign_costs.view=true;
+  const config=JSON.parse(tables.whatsapp_settings[0].api_key);
+  config.client_allocations[target.workspace].allowed_bsps=['meta'];
+  tables.whatsapp_settings[0].api_key=JSON.stringify(config);
+  assert.equal((await actions.officialCosts(input)).success,false);
+  config.client_allocations[target.workspace].allowed_bsps=['custom','twilio'];
+  tables.whatsapp_settings[0].api_key=JSON.stringify(config);
+  actor.role='manager';
+  actor.isAdmin=false;
+  assert.equal((await actions.officialCosts({...input,wallet:false,from:'2026-01-01',to:'2026-01-01'})).success,true);
+  for(const provider of ['custom','twilio']) {
+    const denied=await actions.officialCosts({...input,provider,isMaster:true,role:'admin'});
+    assert.match(denied.error,/Only Master and Admin/);
+    assert.equal(denied.wallet,undefined);
+  }
+  actor.role='tenant_admin';
+  actor.isAdmin=true;
+  assert.equal((await actions.officialCosts(input)).success,false);
+  actor.isMaster=true;
+  actor.trustedJob=true;
+  assert.equal((await actions.officialCosts(input)).success,false);
+  assert.equal(attempts,0);
+});
+
 test('cost report binds IST days and office, preserves unknown cost separately from zero',async()=>{
   const {actions,calls}=fixture();
   const input={...target,from:'2026-01-01',to:'2026-12-13'};
@@ -256,5 +339,9 @@ test('cache partitions accounts, retains newest chat state, screens expose only 
   assert.doesNotMatch(render('WhatsappTemplateSync'),/Import approved JSON/);
   assert.match(render('WhatsappTemplateSync',{permissions:{edit:true}}),/Import approved JSON/);
   assert.doesNotMatch(render('WhatsappCampaignCosts'),/Check wallet/);
-  assert.match(render('WhatsappCampaignCosts',{target:{...target,provider:'twilio'}}),/Check wallet/);
+  for (const provider of ['twilio','custom']) {
+    const props={target:{...target,provider}};
+    assert.doesNotMatch(render('WhatsappCampaignCosts',props),/wallet/i);
+    assert.match(render('WhatsappCampaignCosts',{...props,allowWallet:true}),/Check wallet.*Account wallet/);
+  }
 });

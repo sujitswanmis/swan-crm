@@ -61,7 +61,9 @@ export default function WhatsappGatewayTesting({ office, provider, definition, m
         style={{ ...field, opacity:features.modes.includes(id) ? 1 : 0.45,
           ...(mode === id && { background:'var(--accent-color, #2563eb)', color:'white' }) }}>{label}</button>)}
     </div>
-    {mode === 'check' && <p>{features.meta ? 'Verify the saved sender with Meta.' : 'Check the saved configuration locally. Provider access remains unverified.'} No message or wallet charge.</p>}
+    {mode === 'check' && <p>{features.apiTxt
+      ? 'Verify the saved API TXT key with a read-only account check. This does not test WhatsApp delivery.'
+      : features.meta ? 'Verify the saved sender with Meta.' : 'Check the saved configuration locally. Provider access remains unverified.'} No message or wallet charge.</p>}
     {features.windowRequired.includes(mode) && <>
       <p>Requires a signed inbound message from this number in the last 24 hours. A real send may use credits.</p>
       <div style={group}>{mode === 'text' ? entry('text','Message') : <>

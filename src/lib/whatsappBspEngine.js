@@ -4,11 +4,11 @@ export function gatewayFeatures(provider, definition) {
   const meta = provider === 'meta' && !apiTxt;
   const native = apiTxt || meta;
   return {
-    apiTxt, meta, verification: meta ? 'remote' : 'local',
+    apiTxt, meta, verification: native ? 'remote' : 'local',
     modes: native ? ['check', 'template', 'text', 'image', 'document'] : ['check', 'template'],
     webhook: apiTxt ? 'apitxt' : meta ? 'meta' : 'signed-json',
     templateSync: meta || provider === 'wati',
-    wallet: provider === 'twilio',
+    wallet: apiTxt || provider === 'twilio',
     transport: apiTxt ? 'API TXT' : provider === 'twilio' ? 'Twilio Content' : provider === 'gupshup' ? 'Gupshup template' :
       ['meta','wati','interakt','aisensy','nextel'].includes(provider) ? 'Provider API' : 'Mapped JSON',
     media: native, windowRequired: ['text', 'image', 'document']

@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 import { requireAuthenticatedOrTrustedJob, isTrustedServerJob } from '@/lib/serverAuthGuard';
 import { getAdminClient } from '@/utils/supabase/adminClient';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
-import { whatsappDirectory, isApiTxt, credentialId, sendApiTxt, downloadApiTxtMedia, ApiTxtError } from '@/lib/whatsappApiTxt';
+import {
+  whatsappDirectory, isApiTxt, credentialId, canCheckWallet, getApiTxtWallet, sendApiTxt, downloadApiTxtMedia, ApiTxtError
+} from '@/lib/whatsappApiTxt';
 import { serviceWindow, freeMessage, metaBody, gatewayReceipt, writeDeliveryLog } from '@/lib/whatsappBspEngine';
 import { recentInbound } from '@/lib/whatsappWebhookEngine';
 import { ProviderIssue, downloadMetaMedia, approvedTemplates, fetchApproved, getWallet, templateSource } from '@/lib/whatsappProviderAdapters';
@@ -226,6 +228,8 @@ export async function officialCosts(input) {
   try {
     const ctx = await context(input,'campaign_costs');
     if (input.wallet === true) {
+      if (!canCheckWallet(ctx.actor)) fail('Only Master and Admin can check the account wallet.');
+      if (ctx.apiTxt) return {success:true,wallet:await getApiTxtWallet(ctx.config,ctx.provider,ctx.scope)};
       if (ctx.provider !== 'twilio') fail('Wallet API unavailable.');
       return {success:true,wallet:await getWallet(ctx.credentials)};
     }

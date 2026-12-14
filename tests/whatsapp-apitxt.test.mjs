@@ -60,7 +60,7 @@ function fixture() {
   const globals = {
     process: { env: state.env },
     fetch: async (url, options) => {
-      state.calls.push({ url, ...options, body: JSON.parse(options.body) });
+      state.calls.push({ url, ...options, body: options.body === undefined ? undefined : JSON.parse(options.body) });
       if (state.offline) throw Error('Network unavailable');
       return { ok: state.http === 200, status: state.http, json: async () => state.response };
     }
@@ -71,6 +71,7 @@ function fixture() {
       const filters = {};
       return {
         select() {
+          if (table === 'whatsapp_templates') this.data = [state.template];
           if (table === 'tenants') this.data = [
             { id: 'own-tenant', tenant_code: target, name: 'Example' },
             { id: 'other', tenant_code: 'TNT00456', name: 'Other' }
@@ -108,7 +109,8 @@ function fixture() {
     '@/lib/whatsappApiTxt': helper,
     '@/lib/whatsappBspEngine': load('src/lib/whatsappBspEngine.js', {}, globals),
     '@/lib/whatsappWebhookEngine': load('src/lib/whatsappWebhookEngine.js', {'node:crypto':crypto}, globals),
-    '@/utils/permissionUtils': { getSubItemPermissions: () => ({}) },
+    '@/utils/permissionUtils': { getSubItemPermissions: (access,role,moduleId,tab) =>
+      tab === 'campaign_costs' ? {view:state.costsView === true} : {} },
     '@/lib/serverAuthGuard': {
       requireAuthenticatedOrTrustedJob: () => state.actor,
       requireAdminOrTrustedJob: opts => {
@@ -243,8 +245,8 @@ async function renderWhatsAppTab(tab, options = {}) {
     '@/components/common/StandardTablePagination': {}, '@/utils/tableColumnResize': { useTableColumnResize: () => ({}) },
     '@/components/ErrorBoundary': {}, '@/components/WhatsappCampaignStudio': {}, '@/components/WhatsappOfficialMessageLogs': {},
     '@/utils/supabase/client': { createClient: () => ({}) },
-    '@/utils/permissionUtils': { filterVisibleSubTabs: (a, b, c, tabs) => tabs, getSubItemPermissions: () => ({ edit: true, add: true }) },
-    '@/app/actions/tenantBranches': { getAllTenantBranches: empty },
+    '@/utils/permissionUtils': { filterVisibleSubTabs: (a, b, c, tabs) => tabs, getSubItemPermissions: () => ({ view: true, edit: true, add: true }) },
+    '@/app/actions/tenantBranches': { getAllTenantBranches: empty, getTenantBranches: empty },
     '@/app/actions/whatsapp': {
       getGlobalBspCatalog: empty, getClientBspAllocations: empty,
       getWhatsappAutomations: async () => ({ success: true, data: [
@@ -253,7 +255,7 @@ async function renderWhatsAppTab(tab, options = {}) {
       ] }),
       getWhatsappTemplates: async () => ({ success: true,
         workspaces: [target, 'TNT00456'].flatMap(tenant => [
-          { code: tenant, tenant, name: tenant, preferred: provider, providers: [provider], writable: true },
+          { code: tenant, tenant, name: tenant, preferred: provider, providers: [provider], walletProviders: [provider], writable: true },
           { code: tenant + '-B0001', tenant, branch: true, name: 'Plant', providers: [provider], writable: true }
         ]),
         data: [{ ...template, workspaceCode: target }, { ...template, id: 'other', workspaceCode: 'TNT00456', campaign_name: 'wrong_tenant' },
@@ -277,7 +279,7 @@ async function renderWhatsAppTab(tab, options = {}) {
 
   function render() {
     index = 0;
-    const tree = Settings({ initialTab: tab, userCompany: options.company || target, isMasterAdmin: true });
+    const tree = Settings({ initialTab: tab, userCompany: options.company || target, isMasterAdmin: !options.role, userRole: options.role });
     const nodes = [];
     function walk(node) {
       if (Array.isArray(node)) return node.forEach(walk);
@@ -500,12 +502,99 @@ test('master must use a template owned by the selected workspace and matching pr
   assert.equal((await send()).success, true);
 });
 
-test('API TXT setup is local, text requires inbound and duplicate protection', async () => {
+test('workspace view marks only supported, assigned gateways for wallet lookup',async()=>{
+  const {actions,state}=fixture();
+  state.actor.isMaster=true;
+  const result=await actions.getWhatsappTemplates({workspaceView:true});
+  assert.equal(result.success,true);
+  assert.deepEqual(Array.from(result.workspaces.find(o=>o.code===target).walletProviders),[provider]);
+  assert.deepEqual(Array.from(result.workspaces.find(o=>o.code==='TNT00456').walletProviders),[]);
+  assert.doesNotMatch(JSON.stringify(result),/legacy-key|old-token/);
+  assert.equal(state.calls.length,0);
+});
+
+test('branch-limited Admin cannot check headquarters or see wallet controls outside the assigned office',async()=>{
+  const {actions,state,save,send}=fixture();
+  await save();
+  const branch=target+'-B0001';
+  state.actor.role='admin';
+  state.actor.roleRow={module_access:{assigned_branch_codes:[branch]}};
+  const list=async()=> (await actions.getWhatsappTemplates({workspaceView:true})).workspaces;
+  assert.ok((await list()).every(office=>!office.walletProviders.length));
+  state.costsView=true;
+  const offices=await list();
+  assert.deepEqual(Array.from(offices.find(o=>o.code===target).walletProviders),[]);
+  assert.deepEqual(Array.from(offices.find(o=>o.code===branch).walletProviders),[provider]);
+  const result=await send({provider,workspace:{tenant:target,code:target},mode:'check'});
+  assert.match(result.error,/assigned office/);
+  assert.equal(state.calls.length,0);
+});
+
+test('Campaign Costs gates wallet by role and rechecks the selection on branch change',async()=>{
+  for (const role of [undefined,'Admin','manager','tenant_admin']) {
+    const {render}=await renderWhatsAppTab('campaign_costs',{role});
+    const wallet=()=>render().find(n=>Object.hasOwn(n.props,'allowWallet')).props.allowWallet;
+    assert.equal(!!wallet(),!role || role==='Admin');
+    render().find(n=>n.type==='branch-picker' && n.props.label==='Branch / Office').props.onChange(target+'-B0001');
+    assert.equal(!!wallet(),false);
+  }
+});
+
+test('API TXT setup verifies only the saved account key with one read-only request', async () => {
+  const { state, save, send, actions } = fixture();
+  const req = { provider, workspace:{tenant:target,code:target}, mode:'check', config:{authkey:'browser-key'} };
+  assert.equal((await send(req)).success,false);
+  await save();
+  await actions.configureWhatsappWebhook({...req,action:'inspect'});
+  assert.equal((await send({...req,workspace:{code:'TNT00456',tenant:'TNT00456'}})).success,false);
+  assert.equal(state.calls.length,0);
+  state.response = {status:'success',message:'OK',data:{balance:1284.5,currency:'INR'}};
+  const result = await send(req);
+  assert.equal(result.success,true);
+  assert.match(result.message,/saved account key.*delivery remain unverified.*No message sent/);
+  assert.doesNotMatch(JSON.stringify(result),/1284|INR|test-key-only|balance|wallet/);
+  assert.equal(state.calls.length,1);
+  const [call] = state.calls;
+  assert.equal(call.url,'https://apitxt.com/api/balance');
+  assert.equal(call.method,'POST');
+  assert.equal(call.headers['Content-Type'],'application/json');
+  assert.equal(call.headers.authkey,undefined);
+  assert.deepEqual(call.body,{authkey:key});
+  assert.equal(call.cache,'no-store');
+  assert.equal(call.redirect,'error');
+  assert.ok(call.signal);
+  assert.equal(state.log,undefined);
+});
+
+test('API TXT setup fails safely on ambiguous, malformed or rejected account responses', async () => {
   const { state, save, send } = fixture();
   await save();
   const req = { provider, workspace:{tenant:target,code:target}, mode:'check' };
-  assert.match((await send(req)).message, /locally/);
-  Object.assign(req,{mode:'text',confirmed:true,testPhone:phone,input:{text:'Hi'}});
+  const valid = {status:'success',data:{balance:0,currency:'USD'}};
+  for (const response of [null,{}, {status:'error',message:key}, {...valid,error:key}, {...valid,success:false},
+    {status:'success'}, {status:'success',data:{balance:42,currency:'invalid'}},
+    ...[null,false,'',' ','1.2x',Infinity,{},[]].map(balance=>({status:'success',data:{balance,currency:'INR'}}))]) {
+    state.response=response;
+    const result=await send(req);
+    assert.equal(result.success,false);
+    assert.doesNotMatch(JSON.stringify(result),/test-key-only|USD|INR/);
+  }
+  state.response=valid;
+  state.http=403;
+  assert.match((await send(req)).error,/Auth Key/);
+  state.http=200;
+  state.offline=true;
+  const count=state.calls.length;
+  assert.match((await send(req)).error,/connection/);
+  assert.equal(state.calls.length,count+1);
+  assert.ok(state.calls.every(call=>call.method==='POST' && call.url==='https://apitxt.com/api/balance'));
+  assert.equal(state.log,undefined);
+});
+
+test('API TXT text requires inbound and duplicate protection', async () => {
+  const { state, save, send } = fixture();
+  await save();
+  const req = {provider,workspace:{tenant:target,code:target},mode:'text',confirmed:true,testPhone:phone,input:{text:'Hi'}};
   assert.match((await send(req)).error, /inbound/);
   state.hook = { id:'h', adapter:'apitxt', enabled:true, account:project };
   state.inbound = { occurred_at:new Date().toISOString() };
@@ -578,7 +667,8 @@ test('test mode controls distinguish local setup from real messages and disable 
   });
   const render = props => renderToStaticMarkup(React.createElement(Panel,{office:{code:target,tenant:target},mode:'check',input:{},...props}));
   assert.match(render({provider:'wati'}),/disabled=""[^>]*>Image/);
-  assert.match(render({provider,definition:{auth_type:'ApiTxt'}}),/configuration locally/);
+  assert.match(render({provider,definition:{auth_type:'ApiTxt'}}),/read-only account check.*does not test WhatsApp delivery/);
+  assert.match(render({provider:'wati'}),/configuration locally/);
   assert.match(render({provider,definition:{auth_type:'ApiTxt'},mode:'document'}),/Public HTTPS media URL/);
 });
 

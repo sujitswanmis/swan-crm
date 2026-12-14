@@ -8,7 +8,7 @@ import { fastSnapshot, rememberSnapshot } from '@/utils/whatsappOfficialCache';
 
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const number = value => Number(value).toLocaleString('en-IN',{maximumFractionDigits:8});
-export default function WhatsappCampaignCosts({target,scope,isActive,scopeControls=null}) {
+export default function WhatsappCampaignCosts({target,scope,isActive,scopeControls=null,allowWallet=false}) {
   const [from,setFrom]=useState(today);
   const [to,setTo]=useState(today);
   const [report,setReport]=useState(null);
@@ -23,12 +23,14 @@ export default function WhatsappCampaignCosts({target,scope,isActive,scopeContro
   const cancel=React.useCallback(()=>{request.current++;},[]);
   const fetchData=React.useCallback(async (balance=false)=>{
     const id=++request.current;
+    if (balance) setWallet(null);
     setBusy(true);
     try {
       const result=await officialCosts({workspace,provider,from,to,wallet:balance});
       if (request.current!==id) return;
       if (!result.success) {
         if(!balance) setReport(null);
+        setWallet(null);
         setNote(result.error);
         return;
       }
@@ -62,7 +64,7 @@ export default function WhatsappCampaignCosts({target,scope,isActive,scopeContro
           {scopeControls}
         </div>
         <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginLeft: 'auto' }}>
-          {provider === 'twilio' && (
+          {allowWallet && (
             <button
               type="button"
               className={crmStyles.button}
@@ -134,26 +136,28 @@ export default function WhatsappCampaignCosts({target,scope,isActive,scopeContro
     </CRMToolbar>
 
     <section className="wao" aria-label="Campaign Costs">
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.5rem',
-        padding: '0.6rem 0.85rem',
-        borderRadius: '10px',
-        border: '1px solid var(--border-light)',
-        backgroundColor: 'var(--bg-primary)',
-        fontSize: '0.82rem',
-        color: 'var(--text-secondary)',
-        marginBottom: '12px'
-      }}>
-        <Wallet size={15} style={{ flexShrink: 0, color: 'var(--accent-color)' }} />
-        <span>
-          <strong style={{ color: 'var(--text-primary)' }}>Wallet</strong>
-          {' · '}
-          {wallet ? `${number(wallet.amount)} ${wallet.currency} · ${new Date(wallet.asOf).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST` :
-            provider === 'twilio' ? 'Check the saved account balance' : 'Unavailable through this gateway'}
-        </span>
-      </div>
+      {allowWallet && (
+        <div role="status" style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          padding: '0.6rem 0.85rem',
+          borderRadius: '10px',
+          border: '1px solid var(--border-light)',
+          backgroundColor: 'var(--bg-primary)',
+          fontSize: '0.82rem',
+          color: 'var(--text-secondary)',
+          marginBottom: '12px'
+        }}>
+          <Wallet size={15} style={{ flexShrink: 0, color: 'var(--accent-color)' }} />
+          <span>
+            <strong style={{ color: 'var(--text-primary)' }}>Account wallet</strong>
+            {' · '}
+            {wallet ? `${number(wallet.amount)} ${wallet.currency} · ${new Date(wallet.asOf).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST` :
+              'Check the saved provider account balance across all campaigns.'}
+          </span>
+        </div>
+      )}
       {note && <p role="alert">{note}</p>}
       {busy && <small role="status">{fastSnapshot(key)?.asOf ? 'Refreshing saved report…' : 'Loading report…'}</small>}
       {data && <>

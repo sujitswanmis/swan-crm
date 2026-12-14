@@ -527,11 +527,11 @@
       "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
       "email": "supujacreations@gmail.com",
       "empName": "SuPuja Creations",
-      "activeSeconds": 1197,
-      "idleSeconds": 2982,
+      "activeSeconds": 1263,
+      "idleSeconds": 3067,
       "firstSeen": "2026-12-14T06:50:45.270872+00:00",
-      "lastSeen": "2026-12-14T07:57:46.214Z",
-      "status": "away",
+      "lastSeen": "2026-12-14T08:02:41.995Z",
+      "status": "working",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
       "lastIp": "::1"
     }

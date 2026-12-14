@@ -2060,7 +2060,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         language: row.language
                       });
                     } : null} />}
-                  {activeTab === 'campaign_costs' && <WhatsappCampaignCosts {...opProps} scopeControls={opScopeControls} />}
+                  {activeTab === 'campaign_costs' && <WhatsappCampaignCosts {...opProps} scopeControls={opScopeControls}
+                    allowWallet={(isMasterAdmin || rLower === 'admin') && !!opOffice?.walletProviders?.includes(opGateway)} />}
                 </div>
               )}
             </div>

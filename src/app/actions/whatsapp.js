@@ -6,7 +6,8 @@ import { revalidatePath } from 'next/cache';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import globalCatalogData from '@/config/whatsappBspCatalog.json';
 import {
-  ApiTxtError, apiTxtPayload, checkApiTxt, credentialId, isApiTxt, publicGateway, resolveApiTxtScope, sealApiTxt, sendApiTxt, whatsappDirectory,
+  ApiTxtError, apiTxtPayload, canCheckWallet, checkApiTxt, credentialId, getApiTxtWallet, isApiTxt,
+  publicGateway, resolveApiTxtScope, sealApiTxt, sendApiTxt, whatsappDirectory,
 } from '@/lib/whatsappApiTxt';
 import {
   requireAuthenticatedOrTrustedJob,
@@ -534,6 +535,12 @@ function validateGateway(ctx, provider) {
 }
 
 async function checkGateway(ctx) {
+  if (ctx.features.apiTxt) {
+    if (!ctx.directory.assignedOffice(ctx.office)) throw new ApiTxtError('Choose an assigned office for the account check.');
+    // The account endpoint verifies the key only. Never return its balance from setup.
+    await getApiTxtWallet(ctx.stored, ctx.binding.provider, ctx.scope);
+    return { success:true, message:'API TXT verified the saved account key. WhatsApp sender and delivery remain unverified. No message sent.' };
+  }
   if (!ctx.features.meta) return { success:true, message:'Saved configuration checked locally. Provider access and delivery remain unverified. No message sent.' };
   const meta = ctx.config.meta;
   const response = await fetch('https://graph.facebook.com/' + meta.api_version + '/' + meta.phone_number_id + '?fields=id', {
@@ -643,9 +650,15 @@ export async function getWhatsappTemplates({ workspaceView = false } = {}) {
       if (!office && !actor.isMaster) return [];
       return [{ ...row, workspaceCode: office?.code || '' }];
     });
+    const custom = Array.isArray(config.custom_bsps) ? config.custom_bsps : [];
+    const walletGateways = new Set(['twilio', ...custom.filter(isApiTxt).map(b => b.id)]);
+    const showWallet = canCheckWallet(actor) && (actor.isMaster ||
+      getSubItemPermissions(actor.roleRow?.module_access || {}, actor.role, 'whatsapp_official', 'campaign_costs').view === true);
     const workspaces = directory.options.map(option => {
-      const { providers, preferred } = workspaceGateways(config, directory.byCode(option.code));
-      return { ...option, providers, preferred };
+      const office = directory.byCode(option.code);
+      const { providers, preferred } = workspaceGateways(config, office);
+      const walletProviders = showWallet && directory.assignedOffice(office) ? providers.filter(id => walletGateways.has(id)) : [];
+      return { ...option, providers, preferred, walletProviders };
     });
     return { success: true, data: rows, workspaces };
   } catch (error) { return workspaceFailure(error); }

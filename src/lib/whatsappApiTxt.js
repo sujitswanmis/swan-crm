@@ -20,6 +20,10 @@ export function publicGateway(bsp) {
 export class ApiTxtError extends Error {}
 
 const normalize = value => String(value ?? '').trim().toLowerCase();
+export function canCheckWallet(actor) {
+  return !actor.trustedJob && (actor.isMaster === true || (actor.isAdmin === true && normalize(actor.role) === 'admin'));
+}
+
 const commonLabel = /^(?:all|all companies|all branches(?: \(universal\))?)$/i;
 
 // Build the alias index before restricting visibility. A duplicate legacy name in
@@ -55,14 +59,22 @@ export function whatsappDirectory(tenants, branches, actor) {
   const access = actor.roleRow?.module_access || {};
   const assigned = [access.assigned_branches, access.assigned_branch_codes, access.assigned_branch_names]
     .filter(Array.isArray).flat().map(normalize).filter(Boolean);
-  const unrestricted = actor.isMaster || actor.isAdmin || normalize(access.assigned_branch_scope) === 'all' ||
+  const allAssigned = normalize(access.assigned_branch_scope) === 'all' ||
     assigned.includes('all') || assigned.includes('all branches');
-  const canSee = office => {
-    if (!office || (!actor.isMaster && actor.tenantId !== office.tenantId)) return false;
-    if (!office.branch || unrestricted) return true;
+  const unrestricted = actor.isMaster || actor.isAdmin || allAssigned;
+  const matchesAssignment = office => {
     const allowed = assigned.length ? assigned : [actor.company, access.branch_name].map(normalize).filter(Boolean);
     return allowed.some(value => [office.code, office.name, office.token, office.branchId].map(normalize).includes(value));
   };
+  const canSee = office => {
+    if (!office || (!actor.isMaster && actor.tenantId !== office.tenantId)) return false;
+    return !office.branch || unrestricted || matchesAssignment(office);
+  };
+  // A tenant admin can browse the directory while account checks remain branch-specific.
+  const limited = [access.assigned_branches, access.assigned_branch_codes, access.assigned_branch_names]
+    .some(items => Array.isArray(items) && items.length) || !!access.assigned_branch_scope;
+  const assignedOffice = office => canSee(office) && (actor.isMaster === true || allAssigned ||
+    (actor.isAdmin === true && !limited) || (office.branch && matchesAssignment(office)));
   const byCode = code => {
     const office = offices.get(String(code || '').trim().toUpperCase());
     return canSee(office) ? office : null;
@@ -97,7 +109,7 @@ export function whatsappDirectory(tenants, branches, actor) {
   }
   const options = [...offices.values()].filter(canSee).map(({ code, tenant, name, branch, hq }) =>
     ({ code, tenant, name, branch, hq, writable: branch || unrestricted }));
-  return { options, owner, accepts, byCode, unrestricted };
+  return { options, owner, accepts, byCode, unrestricted, assignedOffice };
 }
 
 function encryptionKey() {
@@ -201,6 +213,33 @@ export function checkApiTxt(config, provider, scope) {
   const record = config.apitxt_v1?.[id];
   openKey(id, record);
   return record.project;
+}
+
+export async function getApiTxtWallet(config, provider, scope) {
+  const id = credentialId(scope, provider);
+  const authkey = openKey(id, config.apitxt_v1?.[id]);
+  let response, result;
+  try {
+    response = await fetch('https://apitxt.com/api/balance', {
+      // The balance endpoint requires the key in the JSON body on this account.
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ authkey }),
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000)
+    });
+    if (response.ok) result = await response.json();
+  } catch {
+    throw new ApiTxtError('Could not read the API TXT account. Check the connection and try again.');
+  }
+  if (!response.ok || result?.status !== 'success' || result.error || result.success === false) {
+    throw new ApiTxtError('API TXT could not verify the account. Check the saved Auth Key and allowed server IPs.');
+  }
+  const { balance, currency } = result.data || {};
+  const amount = typeof balance === 'string' && /^-?\d+(?:\.\d+)?$/.test(balance.trim())
+    ? Number(balance) : balance;
+  if (!Number.isFinite(amount) || !['INR', 'USD'].includes(currency)) {
+    throw new ApiTxtError('API TXT returned an incomplete account balance. Check the provider dashboard.');
+  }
+  return { amount, currency, asOf: new Date().toISOString() };
 }
 
 export async function downloadApiTxtMedia(config, provider, scope, wamid) {
