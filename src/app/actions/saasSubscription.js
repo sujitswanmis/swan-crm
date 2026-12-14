@@ -83,6 +83,43 @@ const getAdminClient = () => {
 };
 
 const CONFIG_ENTITLEMENT_KEY = 'SAAS_PRICING_CONFIG';
+const SUPUJA_HQ_TENANT_ID = '0a37b8e8-1c28-4e19-8891-951fc3f8f8af';
+
+/**
+ * Non-blocking sync of a SaaS Master Catalog module/rate into SuPuja Creations' Settings -> Product List (`tenant_products`)
+ */
+async function syncSaasModuleToSupujaProductList(admin, { processCode, displayName, category = 'Operations', description = '', monthlyRate = 0 }) {
+  try {
+    if (!admin || !processCode) return;
+    const cleanCode = String(processCode).trim().toUpperCase();
+    const isTelecom = ['CALLING_STANDALONE', 'AI_VOICE_CALL_CENTER', 'WHATSAPP_OFFICIAL'].includes(cleanCode);
+    const prodId = `spc_saas_${cleanCode}`;
+    const nowIso = new Date().toISOString();
+
+    await admin.from('tenant_products').upsert({
+      id: prodId,
+      tenant_id: SUPUJA_HQ_TENANT_ID,
+      company: 'SuPuja Creations',
+      branch_id: 'ALL',
+      branch_name: 'All Branches',
+      name: String(displayName || cleanCode).trim(),
+      sku: `SPC-${cleanCode.replace(/_/g, '-').slice(0, 20)}`,
+      category: 'SaaS Module',
+      sub_category: String(category || 'Operations').trim(),
+      uom: 'Users/Mo',
+      price: Number(monthlyRate) >= 0 ? Number(monthlyRate) : 0,
+      tax_rate: 18,
+      hsn_code: isTelecom ? '998422' : '998314',
+      stock_quantity: 0,
+      min_order_qty: 1,
+      description: String(description || '').trim(),
+      is_active: true,
+      updated_at: nowIso
+    }, { onConflict: 'id' });
+  } catch (syncErr) {
+    console.warn('syncSaasModuleToSupujaProductList warning:', syncErr?.message);
+  }
+}
 
 /**
  * Fetch dynamic pricing config from DB or fallback
@@ -144,6 +181,45 @@ export async function getProcessCatalog(tenantId = null) {
       } else {
         catalog.push(modObj);
       }
+    }
+
+    // Live-sync any active SuPuja Creations Product List items into SaaS Master Catalog
+    try {
+      const { data: supujaProducts } = await admin
+        .from('tenant_products')
+        .select('id, name, sku, category, uom, price, description, is_active')
+        .or(`company.ilike.SuPuja Creations,tenant_id.eq.${SUPUJA_HQ_TENANT_ID}`)
+        .neq('is_active', false);
+
+      for (const p of supujaProducts || []) {
+        const idStr = String(p.id || '');
+        if (!p.name || idStr.endsWith('_SETUP')) continue;
+        const pCode = idStr.startsWith('spc_saas_')
+          ? idStr.slice('spc_saas_'.length).trim().toUpperCase()
+          : (() => {
+              const raw = String(p.sku || p.name || idStr).trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48);
+              return raw ? (/^[A-Z]/.test(raw) ? raw : `PRD_${raw}`) : null;
+            })();
+        if (!pCode) continue;
+
+        const existingIdx = catalog.findIndex(x => x.process_code === pCode);
+        if (existingIdx < 0) {
+          catalog.push({
+            process_code: pCode,
+            display_name: String(p.name).trim(),
+            category: String(p.category || 'OPERATIONS').trim().toUpperCase(),
+            description: String(p.description || `Synced from Product List (${p.uom || 'Units'})`).trim(),
+            monthly_rate_per_user: typeof catalogRates[pCode] === 'number'
+              ? catalogRates[pCode]
+              : Number(p.price || 0),
+            is_active: true,
+            is_custom_added: true,
+            source_product_id: idStr
+          });
+        }
+      }
+    } catch (prodSyncErr) {
+      console.warn('getProcessCatalog product list merge warning:', prodSyncErr?.message);
     }
 
     // If tenantId specified, check for tenant negotiated custom rates
@@ -224,6 +300,14 @@ export async function addNewProcessModule({
       }, { onConflict: 'tenant_id,module_key' });
 
     if (error) throw error;
+
+    await syncSaasModuleToSupujaProductList(admin, {
+      processCode: cleanCode,
+      displayName: cleanName,
+      category: category || 'Operations',
+      description: description || '',
+      monthlyRate: rate
+    });
 
     return {
       success: true,
@@ -433,6 +517,16 @@ export async function updateProcessRate(processCode, newMonthlyRate) {
       }, { onConflict: 'tenant_id,module_key' });
 
     if (error) throw error;
+
+    const matchedMod = [...DEFAULT_PROCESS_CATALOG, ...(config.custom_modules || [])].find(p => p.process_code === processCode);
+    await syncSaasModuleToSupujaProductList(admin, {
+      processCode,
+      displayName: matchedMod?.display_name || processCode,
+      category: matchedMod?.category || 'Operations',
+      description: matchedMod?.description || '',
+      monthlyRate: rates[processCode]
+    });
+
     return { success: true, message: `Price for ${processCode} updated to ₹${newMonthlyRate}` };
   } catch (err) {
     console.error('updateProcessRate error:', err);

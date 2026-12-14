@@ -56,6 +56,7 @@ const EMAIL_MODULE_CATEGORIES = [
   { id: 'attendance', label: 'Smart Attendance & Punch', icon: '⏱️', defaultRecipient: 'employee', color: '#f59e0b' },
   { id: 'leaves', label: 'Leaves & Regularization', icon: '🏖️', defaultRecipient: 'employee', color: '#06b6d4' },
   { id: 'recruitment', label: 'Recruitment Hub', icon: '🧑‍💼', defaultRecipient: 'candidate', color: '#ec4899' },
+  { id: 'compliance_assets', label: 'Compliance & Assets', icon: '🛡️', defaultRecipient: 'compliance_owner', color: '#0f766e' },
   { id: 'general', label: 'General & Broadcast', icon: '📢', defaultRecipient: 'party_business_email', color: '#64748b' },
 ];
 
@@ -102,6 +103,12 @@ const EMAIL_MODULE_RECIPIENT_OPTIONS = {
   recruitment: [
     { id: 'candidate', label: 'Job Candidate Email', icon: '🎓' },
     { id: 'recruiter_hr', label: 'HR / Recruiter Email', icon: '🧑‍💼' },
+  ],
+  compliance_assets: [
+    { id: 'compliance_owner', label: 'Responsible Owner Official Email', icon: '🛡️' },
+    { id: 'escalation_manager', label: 'Escalation Manager / Admin Email', icon: '👔' },
+    { id: 'asset_employee', label: 'Assigned Employee (Asset Holder) Email', icon: '💻' },
+    { id: 'compliance_all', label: 'All Concerned (Owner + Escalation / Holder)', icon: '📢' },
   ],
   general: [
     { id: 'party_business_email', label: 'Party Business Email', icon: '🏢' },
@@ -180,6 +187,13 @@ const EMAIL_AUTOMATION_MODULE_STAGES = {
     'S07 - Shortlisted',
     'S08 - LOI Released',
     'S09 - Joined',
+  ],
+  compliance_assets: [
+    'Compliance / Renewal Reminder (60/30/15/7/1 Days)',
+    'Compliance / Contract Expired (Overdue)',
+    'Asset Warranty / Service / Insurance Due',
+    'Asset Issued & Handover Ack Pending',
+    'Exit Clearance — Asset Recovery Alert',
   ],
   general: [
     'Daily Scheduled Digest',
@@ -4196,6 +4210,7 @@ export default function EmailConfigModule({
                         attendance: ['{{name}}', '{{employee_code}}', '{{date}}', '{{punch_time}}', '{{stage}}', '{{company}}'],
                         leaves: ['{{name}}', '{{leave_type}}', '{{from_date}}', '{{to_date}}', '{{total_days}}', '{{stage}}', '{{approved_by}}', '{{remarks}}'],
                         recruitment: ['{{candidate_name}}', '{{candidate_email}}', '{{candidate_phone}}', '{{job_title}}', '{{candidate_id}}', '{{recruiter_name}}', '{{branch}}'],
+                        compliance_assets: ['{{name}}', '{{title}}', '{{category}}', '{{asset_tag}}', '{{branch}}', '{{expiry_date}}', '{{stage}}', '{{days_left}}', '{{company}}'],
                         general: ['{{name}}', '{{company}}', '{{phone}}', '{{email}}', '{{branch}}', '{{date}}', '{{rep_name}}']
                       };
                       return modPlaceholders[activeModId] || modPlaceholders.leads;

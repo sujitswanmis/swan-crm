@@ -7,6 +7,16 @@ import { WHATSAPP_LOG_VIEW_IDS } from '../../../config/whatsappMessageLogsConfig
 
 const contactAccess = { view: false, add: false, edit: false, delete: false };
 const adminContactAccess = { view: true, add: true, edit: true, delete: true };
+const COMPLIANCE_ASSETS_PRESET_SUB_ITEMS = {
+  dashboard: { view: true, add: true, edit: true, delete: false },
+  compliance_vault: { view: true, add: true, edit: true, delete: false },
+  contracts_renewals: { view: true, add: true, edit: true, delete: false },
+  alerts_calendar: { view: true, add: true, edit: true, delete: false },
+  assets_register: { view: true, add: true, edit: true, delete: false },
+  asset_custody: { view: true, add: true, edit: true, delete: false },
+  maintenance_logs: { view: true, add: true, edit: true, delete: false },
+  audit_export: { view: true, add: true, edit: true, delete: false }
+};
 
 // Theme Config access follows verified account roles outside assignable presets.
 export const THEME_CONFIG_ADMIN_ROLES = Object.freeze(['admin', 'masteradmin', 'master_admin']);
@@ -129,6 +139,9 @@ export const ROLE_PRESETS = [
       location_master: { view: true, read: true, write: true, edit: true, export: true },
       mrp: { view: true, read: true, write: true, edit: true, export: true },
       mrp_against: { view: true, read: true, write: true, edit: true, export: true },
+      finance_gst: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true },
+      payroll: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true },
+      compliance_assets: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true, sub_items: COMPLIANCE_ASSETS_PRESET_SUB_ITEMS },
       recruiter: {
         view: true, read: true, write: true, edit: true, export: true,
         assigned_steps: ['dashboard', 'all_stages', 'S00', 'S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08', 'S09', 'S10', 'S11', 'S12'],
@@ -275,6 +288,9 @@ export const ROLE_PRESETS = [
       location_master: { view: true, read: true, write: true, edit: true, export: true },
       mrp: { view: true, read: true, write: true, edit: true, export: true },
       mrp_against: { view: true, read: true, write: true, edit: true, export: true },
+      finance_gst: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true },
+      payroll: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true },
+      compliance_assets: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true, sub_items: COMPLIANCE_ASSETS_PRESET_SUB_ITEMS },
       recruiter: {
         view: true, read: true, write: true, edit: true, export: true,
         assigned_steps: ['dashboard', 'all_stages', 'S00', 'S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08', 'S09', 'S10', 'S11', 'S12'],

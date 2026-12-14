@@ -1,29 +1,49 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, RefreshCw, LogIn } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  Home,
+  Laptop,
+  LogIn,
+  Mail,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import styles from './error.module.css';
+
+const SUPPORT_EMAIL = 'sales@supujacreations.com';
 
 export default function ErrorBoundary({ error, reset }) {
-  const [isChunkError, setIsChunkError] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [showMailChooser, setShowMailChooser] = useState(false);
+
+  const isChunkError = Boolean(
+    error?.name === 'ChunkLoadError' ||
+      error?.message?.includes('Loading chunk') ||
+      error?.message?.includes('Failed to fetch dynamically imported module')
+  );
 
   useEffect(() => {
     console.error('Next.js Client Runtime Error Caught:', error);
 
-    const isChunk = 
-      error?.name === 'ChunkLoadError' ||
-      error?.message?.includes('Loading chunk') ||
-      error?.message?.includes('Failed to fetch dynamically imported module');
-
-    if (isChunk) {
-      setIsChunkError(true);
+    if (isChunkError) {
       // Auto-reload once on chunk mismatch after fresh deployment
-      const hasAutoReloaded = sessionStorage.getItem('chunk_auto_reloaded');
-      if (!hasAutoReloaded) {
-        sessionStorage.setItem('chunk_auto_reloaded', 'true');
-        window.location.reload();
-      }
+      try {
+        const hasAutoReloaded = sessionStorage.getItem('chunk_auto_reloaded');
+        if (!hasAutoReloaded) {
+          sessionStorage.setItem('chunk_auto_reloaded', 'true');
+          window.location.reload();
+        }
+      } catch (_e) {}
     }
-  }, [error]);
+  }, [error, isChunkError]);
 
   const handleHardReload = () => {
     try {
@@ -37,96 +57,246 @@ export default function ErrorBoundary({ error, reset }) {
     window.location.reload();
   };
 
+  const buildErrorReport = () => {
+    const msg = error?.message || String(error || 'Unknown client runtime error');
+    const istTimestamp = new Date().toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'medium',
+    });
+    return [
+      'SPC Workspace Error Report',
+      `Message: ${msg}`,
+      error?.digest ? `Digest: ${error.digest}` : null,
+      `URL: ${typeof window !== 'undefined' ? window.location.href : 'N/A'}`,
+      `Time (IST): ${istTimestamp}`,
+      `Browser: ${typeof navigator !== 'undefined' ? navigator.userAgent : 'N/A'}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  };
+
+  const handleCopyReport = async () => {
+    try {
+      await navigator.clipboard.writeText(buildErrorReport());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch (_e) {}
+  };
+
+  const buildMailPayload = () => {
+    const shortMsg = (error?.message || 'Workspace Page Error')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80);
+    return {
+      subject: `[SPC Workspace Error] ${shortMsg}`,
+      body: buildErrorReport(),
+    };
+  };
+
+  const handleOpenMailOption = (channel) => {
+    const { subject, body } = buildMailPayload();
+    const encodedTo = encodeURIComponent(SUPPORT_EMAIL);
+    const encodedSubject = encodeURIComponent(subject);
+    const encodedBody = encodeURIComponent(body);
+
+    if (channel === 'gmail') {
+      window.open(
+        `https://mail.google.com/mail/?view=cm&fs=1&to=${encodedTo}&su=${encodedSubject}&body=${encodedBody}`,
+        '_blank',
+        'noopener,noreferrer'
+      );
+    } else if (channel === 'outlook-web') {
+      window.open(
+        `https://outlook.office.com/mail/deeplink/compose?to=${encodedTo}&subject=${encodedSubject}&body=${encodedBody}`,
+        '_blank',
+        'noopener,noreferrer'
+      );
+    } else {
+      window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodedSubject}&body=${encodedBody}`;
+    }
+    setShowMailChooser(false);
+  };
+
+  const errorMessage = error?.message?.trim();
+
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: '#0f172a',
-      color: '#f8fafc',
-      fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      padding: '1.5rem'
-    }}>
-      <div style={{
-        maxWidth: '520px',
-        width: '100%',
-        backgroundColor: '#1e293b',
-        border: '1px solid #334155',
-        borderRadius: '16px',
-        padding: '2.5rem 2rem',
-        textAlign: 'center',
-        boxShadow: '0 20px 45px rgba(0, 0, 0, 0.4)'
-      }}>
-        <div style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: '56px',
-          height: '56px',
-          borderRadius: '50%',
-          backgroundColor: 'rgba(239, 68, 68, 0.15)',
-          color: '#f87171',
-          marginBottom: '1.25rem'
-        }}>
-          <AlertTriangle size={30} />
+    <main className={styles.screen}>
+      <section className={styles.card} role="alert" aria-live="assertive">
+        <header className={styles.topBar}>
+          <span className={styles.brand}>
+            <span className={styles.brandMark} aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/supuja-logo.png"
+                alt=""
+                className={styles.brandLogo}
+              />
+            </span>
+            <span>SPC Workspace</span>
+          </span>
+          <span
+            className={`${styles.statusPill} ${isChunkError ? styles.statusPillUpdate : ''}`}
+          >
+            {isChunkError ? 'Update Ready' : 'Workspace Recovery'}
+          </span>
+        </header>
+
+        <div className={styles.hero}>
+          <div
+            className={`${styles.iconWrap} ${isChunkError ? styles.iconWrapUpdate : ''}`}
+            aria-hidden="true"
+          >
+            {isChunkError ? <Sparkles size={28} /> : <AlertTriangle size={28} />}
+          </div>
+
+          <h1 className={styles.title}>
+            {isChunkError
+              ? 'New Workspace Update Available'
+              : 'Something went wrong loading this page'}
+          </h1>
+
+          <p className={styles.subtitle}>
+            {isChunkError
+              ? 'A newer version of SPC Workspace was deployed. Refresh once to load the updated modules cleanly.'
+              : 'A temporary display error interrupted this view. Your saved data is safe — try reloading this section or refreshing the workspace.'}
+          </p>
         </div>
 
-        <h1 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.6rem', color: '#f8fafc' }}>
-          {isChunkError ? 'New Workspace Update Available' : 'Something went wrong loading this page'}
-        </h1>
+        {(errorMessage || error?.digest) && (
+          <details className={styles.detailsBox}>
+            <summary className={styles.detailsSummary}>
+              <span className={styles.detailsSummaryLeft}>
+                <ChevronDown size={15} className={styles.detailsChevron} aria-hidden="true" />
+                <span>Technical Details</span>
+              </span>
+              {error?.digest && <span className={styles.digestTag}>#{error.digest}</span>}
+            </summary>
+            <div className={styles.detailsBody}>
+              <pre className={styles.errorCode}>
+                {errorMessage || 'Unexpected client error'}
+              </pre>
+              <div className={styles.copyRow}>
+                <button
+                  type="button"
+                  onClick={handleCopyReport}
+                  className={`${styles.copyBtn} ${copied ? styles.copyBtnCopied : ''}`}
+                >
+                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                  {copied ? 'Copied' : 'Copy Error Report'}
+                </button>
+              </div>
+            </div>
+          </details>
+        )}
 
-        <p style={{ fontSize: '0.875rem', color: '#94a3b8', lineHeight: '1.5', marginBottom: '1.75rem' }}>
-          {isChunkError
-            ? 'A new version of the CRM was deployed. Please refresh to load the latest components.'
-            : (error?.message || 'A temporary display error occurred. Please reload to refresh your workspace.')}
-        </p>
-
-        <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+        <div className={styles.actions}>
           <button
             type="button"
             onClick={handleHardReload}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.65rem 1.4rem',
-              backgroundColor: '#3b82f6',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              cursor: 'pointer',
-              transition: 'background-color 0.15s ease'
-            }}
+            className={styles.btnPrimary}
           >
             <RefreshCw size={16} />
             Refresh Workspace
           </button>
 
+          {typeof reset === 'function' && !isChunkError && (
+            <button
+              type="button"
+              onClick={() => reset()}
+              className={styles.btnSecondary}
+            >
+              <RotateCcw size={16} />
+              Try Again
+            </button>
+          )}
+
+          {!isChunkError && (
+            <button
+              type="button"
+              onClick={() => setShowMailChooser((prev) => !prev)}
+              aria-expanded={showMailChooser}
+              className={`${styles.btnSecondary} ${showMailChooser ? styles.btnSecondaryActive : ''}`}
+            >
+              <Mail size={16} />
+              Send Error via Mail
+            </button>
+          )}
+        </div>
+
+        {!isChunkError && showMailChooser && (
+          <div className={styles.mailChooser} role="region" aria-label="Choose mail option">
+            <div className={styles.mailChooserHeader}>
+              <span className={styles.mailChooserTitle}>
+                Send to <strong>{SUPPORT_EMAIL}</strong> via:
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowMailChooser(false)}
+                className={styles.mailChooserClose}
+                aria-label="Close mail options"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className={styles.mailOptionGrid}>
+              <button
+                type="button"
+                onClick={() => handleOpenMailOption('gmail')}
+                className={styles.mailOptionBtn}
+              >
+                <ExternalLink size={15} />
+                <span>Gmail (Browser)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenMailOption('outlook-web')}
+                className={styles.mailOptionBtn}
+              >
+                <ExternalLink size={15} />
+                <span>Outlook Web (Browser)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenMailOption('app')}
+                className={styles.mailOptionBtn}
+              >
+                <Laptop size={15} />
+                <span>Default Mail App</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        <footer className={styles.footerLinks}>
           <button
             type="button"
-            onClick={() => { window.location.href = '/login'; }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.65rem 1.25rem',
-              backgroundColor: '#334155',
-              color: '#cbd5e1',
-              border: 'none',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              cursor: 'pointer'
+            onClick={() => {
+              window.location.href = '/';
             }}
+            className={styles.linkBtn}
           >
-            <LogIn size={16} />
+            <Home size={14} />
+            Go to Home
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              window.location.href = '/login';
+            }}
+            className={styles.linkBtn}
+          >
+            <LogIn size={14} />
             Back to Login
           </button>
-        </div>
-      </div>
-    </div>
+        </footer>
+      </section>
+    </main>
   );
 }
+

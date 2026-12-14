@@ -189,7 +189,7 @@ export function getModulePermissions(moduleAccess, userRole, moduleId, platformK
   }
 
   if (typeof m === 'object') {
-    if (moduleId === 'sales_target_locations') {
+    if (moduleId === 'sales_target_locations' || moduleId === 'finance_gst' || moduleId === 'payroll' || moduleId === 'compliance_assets') {
       if (m.view !== true) {
         return { view: false, add: false, edit: false, delete: false, is_manager: false };
       }
@@ -278,7 +278,7 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
   if (isAdmin) {
     return { view: true, add: true, edit: true, delete: true };
   }
-  if (moduleId === 'sales_target_locations') {
+  if (moduleId === 'sales_target_locations' || moduleId === 'finance_gst' || moduleId === 'payroll' || moduleId === 'compliance_assets') {
     if (subRaw === true) {
       return { view: true, add: parentPerms.add, edit: parentPerms.edit, delete: false };
     }

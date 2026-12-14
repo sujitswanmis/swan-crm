@@ -1,7 +1,7 @@
 import React from 'react';
 import { INTEGRATION_PAGE, INTEGRATION_PAGES, CONFIG_MASTER_PAGES } from './integrationsConfig';
 import { WHATSAPP_LOG_PAGE, WHATSAPP_LOG_PERMISSION_ITEMS } from './whatsappMessageLogsConfig.js';
-import { Home, UserPlus, FileText, Users, Building2, CheckCircle, Archive, BookUser, Globe, Bot, Shield, PhoneCall, Phone, MessageCircle, Settings2, PieChart, ShieldCheck, Clock, CheckSquare, WifiOff, GitMerge, Navigation, CalendarCheck, Target } from 'lucide-react';
+import { Home, UserPlus, FileText, Users, Building2, CheckCircle, Archive, BookUser, Globe, Bot, Shield, PhoneCall, Phone, MessageCircle, Settings2, PieChart, ShieldCheck, Clock, CheckSquare, WifiOff, GitMerge, Navigation, CalendarCheck, Target, IndianRupee } from 'lucide-react';
 
 // Channel Operations / Daily Order Follow-up Sub-Item Groups (Aligned 1:1 with CRM Navigation Bar)
 export const CHANNEL_OPS_ORDER_TABS = [
@@ -428,6 +428,29 @@ export const MODULES_CONFIG = [
   { id: 'mrp', path: 'mrp', label: 'MRP System', category: 'Purchase', icon: <Archive size={20} /> },
   { id: 'mrp_against', path: 'mrp_against', label: 'MRP Against', category: 'Purchase', icon: <FileText size={20} /> },
 
+  // Finance
+  {
+    id: 'finance_gst',
+    path: 'finance_gst',
+    label: 'Billing & GST Book',
+    category: 'Finance',
+    icon: <IndianRupee size={20} />,
+    subItemsType: 'tabs',
+    subItems: [
+      { id: 'dashboard', label: '📊 Dashboard' },
+      { id: 'sales', label: '🧾 Sales & Invoices' },
+      { id: 'notes', label: '🔁 Credit / Debit Notes' },
+      { id: 'purchases', label: '🛒 Purchase Register' },
+      { id: 'expenses', label: '💸 Expense Register' },
+      { id: 'payments', label: '💳 Payments' },
+      { id: 'parties', label: '👥 Customers & Vendors' },
+      { id: 'bank_recon', label: '🏦 Bank Reconciliation' },
+      { id: 'documents', label: '📁 Documents Vault' },
+      { id: 'ca_report', label: '📤 CA Monthly Report' },
+      { id: 'setup', label: '⚙️ GST & Bank Setup' }
+    ]
+  },
+
   // Human Resource
   { 
     id: 'recruiter', 
@@ -460,6 +483,45 @@ export const MODULES_CONFIG = [
     ]
   },
   { id: 'joining', path: 'joining', label: 'Joining Process', category: 'Human Resource', icon: <CheckCircle size={20} /> },
+  {
+    id: 'payroll',
+    path: 'payroll',
+    label: 'Payroll & Salary',
+    category: 'Human Resource',
+    icon: <IndianRupee size={20} />,
+    subItemsType: 'tabs',
+    subItems: [
+      { id: 'dashboard', label: '📊 Dashboard' },
+      { id: 'attendance_sync', label: '📅 Attendance & Approvals' },
+      { id: 'structures', label: '💼 Salary & CTC' },
+      { id: 'run_payroll', label: '⚡ Monthly Payroll Run' },
+      { id: 'advances_loans', label: '💳 Advances & Loans' },
+      { id: 'gratuity_encashment', label: '🌴 Gratuity & Encashment' },
+      { id: 'payslips', label: '🧾 Payslips' },
+      { id: 'bank_statutory', label: '🏦 Bank & Statutory' },
+      { id: 'setup', label: '⚙️ Payroll Setup' }
+    ]
+  },
+
+  // Operations & Admin
+  {
+    id: 'compliance_assets',
+    path: 'compliance-assets',
+    label: 'Compliance & Assets',
+    category: 'Operations & Admin',
+    icon: <ShieldCheck size={20} />,
+    subItemsType: 'tabs',
+    subItems: [
+      { id: 'dashboard', label: '🛡️ Dashboard' },
+      { id: 'compliance_vault', label: '📜 Licenses & Compliance' },
+      { id: 'contracts_renewals', label: '📑 Contracts & Renewals' },
+      { id: 'alerts_calendar', label: '🔔 Alerts Calendar' },
+      { id: 'assets_register', label: '💻 Company Assets' },
+      { id: 'asset_custody', label: '🤝 Issue & Custody' },
+      { id: 'maintenance_logs', label: '🔧 Maintenance Logs' },
+      { id: 'audit_export', label: '📤 Audit & Exports' }
+    ]
+  },
 
   // User Management
   { 

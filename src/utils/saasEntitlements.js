@@ -158,6 +158,42 @@ export const DEFAULT_PROCESS_CATALOG = [
     description: 'End customer registry, machine/product ownership tracking, service & warranty history',
     is_active: true,
     sort_order: 16
+  },
+  {
+    process_code: 'FINANCE_GST',
+    display_name: 'Billing & GST Book',
+    category: 'OPERATIONS',
+    monthly_rate_per_user: 299.00,
+    description: 'GST Sales & Purchase Registers, Expense Tracker, Tax Invoices, Credit/Debit Notes, Payments, Bank Reconciliation, Documents & CA Export',
+    is_active: true,
+    sort_order: 17
+  },
+  {
+    process_code: 'AI_VOICE_CALL_CENTER',
+    display_name: 'AI Voice Call Center',
+    category: 'TELEPHONY',
+    monthly_rate_per_user: 399.00,
+    description: 'AI Voice Call Center — autonomous AI voice agents, outbound campaigns, live monitor & transcripts (Excludes call usage rate)',
+    is_active: true,
+    sort_order: 18
+  },
+  {
+    process_code: 'PAYROLL_SALARY',
+    display_name: 'Payroll & Salary Management',
+    category: 'HR',
+    monthly_rate_per_user: 149.00,
+    description: 'Attendance-linked monthly payroll runs, CTC salary structures, PF/ESI/PT/TDS statutory deductions, staff advances/loans EMI, printable PDF payslips & NEFT bank transfer sheets',
+    is_active: true,
+    sort_order: 19
+  },
+  {
+    process_code: 'COMPLIANCE_ASSETS',
+    display_name: 'Compliance Vault & Company Assets',
+    category: 'OPERATIONS',
+    monthly_rate_per_user: 99.00,
+    description: 'Licenses, Statutory Compliance, Rent/AMC/Insurance Contracts, IST Auto-Expiry Renewal Reminders (60/30/15/7/1d), Company Asset Register, QR Tags, Employee Handover & Exit Clearance',
+    is_active: true,
+    sort_order: 20
   }
 ];
 
@@ -187,7 +223,11 @@ export const PROCESS_TO_TABS_MAP = {
   DAILY_ORDER_FOLLOWUP: ['orders', 'frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback'],
   COMPLAINT_MANAGEMENT: ['complaints'],
   MONTHLY_PARTY_FEEDBACK: ['monthly_feedback'],
-  END_CUSTOMER_MASTER: ['end_customers']
+  END_CUSTOMER_MASTER: ['end_customers'],
+  FINANCE_GST: ['finance_gst', 'finance-gst'],
+  AI_VOICE_CALL_CENTER: ['aicallcenter'],
+  PAYROLL_SALARY: ['payroll'],
+  COMPLIANCE_ASSETS: ['compliance_assets', 'compliance-assets']
 };
 
 /**
@@ -210,7 +250,7 @@ export const TAB_TO_ALLOWED_PROCESSES = {
   callcenter: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING'],
   call_contacts: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING'],
   calladmin: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING'],
-  aicallcenter: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING'],
+  aicallcenter: ['CALLING_STANDALONE', 'LEADS_WITH_CALLING', 'AI_VOICE_CALL_CENTER'],
   delegation: ['TASK_DELEGATION'],
   checklist: ['SMART_CHECKLIST'],
   attendance: ['ATTENDANCE'],
@@ -225,7 +265,12 @@ export const TAB_TO_ALLOWED_PROCESSES = {
   whatsapp_official: ['WHATSAPP_OFFICIAL'],
   field_force: ['FIELD_FORCE'],
   'field-force': ['FIELD_FORCE'],
-  task_planner: ['TASK_PLANNER']
+  task_planner: ['TASK_PLANNER'],
+  finance_gst: ['FINANCE_GST'],
+  'finance-gst': ['FINANCE_GST'],
+  payroll: ['PAYROLL_SALARY'],
+  compliance_assets: ['COMPLIANCE_ASSETS'],
+  'compliance-assets': ['COMPLIANCE_ASSETS']
 };
 
 /**

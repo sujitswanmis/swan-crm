@@ -6,6 +6,89 @@ import path from 'path';
 import { requireAuthenticatedOrTrustedJob, requireAdminUser } from '@/lib/serverAuthGuard';
 
 const PRODUCT_ADMIN_MODULES = ['settings', 'config_master', 'product_master'];
+const DEFAULT_SWAN_CONFIG_TENANT_ID = '00000000-0000-0000-0000-000000000001';
+
+function deriveSaasProcessCodeFromProduct(product) {
+  const idStr = String(product?.id || '').trim();
+  if (idStr.startsWith('spc_saas_')) {
+    return idStr.slice('spc_saas_'.length).trim().toUpperCase();
+  }
+  const base = String(product?.sku || product?.name || idStr)
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48);
+  if (!base) return null;
+  return /^[A-Z]/.test(base) ? base : `PRD_${base}`;
+}
+
+async function syncSupujaProductToSaasCatalog(admin, product, { action = 'upsert' } = {}) {
+  try {
+    if (!admin || !product) return;
+    const idStr = String(product.id || '');
+    if (idStr.endsWith('_SETUP')) return;
+    const processCode = deriveSaasProcessCodeFromProduct(product);
+    if (!processCode) return;
+
+    const { data: cfgRow } = await admin
+      .from('tenant_entitlements')
+      .select('config_json')
+      .eq('tenant_id', DEFAULT_SWAN_CONFIG_TENANT_ID)
+      .eq('module_key', 'SAAS_PRICING_CONFIG')
+      .maybeSingle();
+
+    const nextConfig = (cfgRow?.config_json && typeof cfgRow.config_json === 'object') ? { ...cfgRow.config_json } : {};
+    const rates = { ...(nextConfig.rates || {}) };
+    let customModules = Array.isArray(nextConfig.custom_modules) ? [...nextConfig.custom_modules] : [];
+
+    if (action === 'delete') {
+      customModules = customModules.filter((m) => m.source_product_id !== idStr && m.process_code !== processCode);
+      delete rates[processCode];
+    } else if (action === 'toggle') {
+      customModules = customModules.map((m) =>
+        (m.source_product_id === idStr || m.process_code === processCode)
+          ? { ...m, is_active: product.is_active !== false }
+          : m
+      );
+    } else {
+      const rateNum = Number(product.price) >= 0 ? Number(product.price) : 0;
+      rates[processCode] = rateNum;
+
+      if (!idStr.startsWith('spc_saas_')) {
+        const modEntry = {
+          process_code: processCode,
+          display_name: String(product.name || processCode).trim(),
+          category: String(product.category || 'OPERATIONS').trim().toUpperCase(),
+          description: String(product.description || `Synced from Product List (${product.uom || 'Units'})`).trim(),
+          monthly_rate_per_user: rateNum,
+          is_active: product.is_active !== false,
+          source_product_id: idStr,
+          updated_at: new Date().toISOString()
+        };
+        const existingIdx = customModules.findIndex((m) => m.source_product_id === idStr || m.process_code === processCode);
+        if (existingIdx >= 0) {
+          customModules[existingIdx] = { ...customModules[existingIdx], ...modEntry };
+        } else {
+          customModules.push(modEntry);
+        }
+      }
+    }
+
+    nextConfig.rates = rates;
+    nextConfig.custom_modules = customModules;
+    nextConfig.updated_at = new Date().toISOString();
+
+    await admin.from('tenant_entitlements').upsert({
+      tenant_id: DEFAULT_SWAN_CONFIG_TENANT_ID,
+      module_key: 'SAAS_PRICING_CONFIG',
+      is_enabled: true,
+      config_json: nextConfig
+    }, { onConflict: 'tenant_id,module_key' });
+  } catch (saasSyncErr) {
+    console.warn('Product List -> SaaS Catalog sync warning:', saasSyncErr?.message);
+  }
+}
 
 const PRODUCTS_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'tenant_products.json');
 
@@ -380,6 +463,11 @@ export async function saveTenantProduct({
           } = productRecord;
           await admin.from('tenant_products').upsert(dbSafeRecord, { onConflict: 'id' });
         }
+
+        // Non-blocking 2-way sync: ANY SuPuja Creations Product (Add or Edit) -> SaaS Master Pricing Catalog
+        if (key === 'SuPuja Creations') {
+          await syncSupujaProductToSaasCatalog(admin, productRecord, { action: 'upsert' });
+        }
       }
     } catch (_dbErr) {
       // Table may not exist yet, fallback to JSON storage
@@ -438,7 +526,15 @@ export async function toggleTenantProductStatus(productId, company = 'Default', 
     try {
       const admin = getAdminClient();
       if (admin) {
-        await admin.from('tenant_products').update({ is_active: isActive, updated_at: istTime }).eq('id', productId);
+        const { data: toggledRow } = await admin
+          .from('tenant_products')
+          .update({ is_active: isActive, updated_at: istTime })
+          .eq('id', productId)
+          .select('id, sku, name, company, price, category, description, uom, is_active')
+          .maybeSingle();
+        if (key === 'SuPuja Creations' && toggledRow) {
+          await syncSupujaProductToSaasCatalog(admin, toggledRow, { action: 'toggle' });
+        }
       }
     } catch (_) {}
 
@@ -473,7 +569,15 @@ export async function deleteTenantProduct(productId, company = 'Default') {
     try {
       const admin = getAdminClient();
       if (admin) {
+        const { data: oldRow } = await admin
+          .from('tenant_products')
+          .select('id, sku, name, company')
+          .eq('id', productId)
+          .maybeSingle();
         await admin.from('tenant_products').delete().eq('id', productId);
+        if (key === 'SuPuja Creations' && oldRow) {
+          await syncSupujaProductToSaasCatalog(admin, oldRow, { action: 'delete' });
+        }
       }
     } catch (_) {}
 

@@ -203,6 +203,7 @@ export const WA_TEMPLATE_CATEGORIES = [
   { id: 'attendance', label: 'Smart Attendance & Punch', icon: '⏱️', defaultRecipient: 'employee', color: '#f59e0b' },
   { id: 'leaves', label: 'Leaves & Regularization', icon: '🏖️', defaultRecipient: 'employee', color: '#06b6d4' },
   { id: 'recruitment', label: 'Recruitment Hub', icon: '🧑‍💼', defaultRecipient: 'candidate', color: '#ec4899' },
+  { id: 'compliance_assets', label: 'Compliance & Assets', icon: '🛡️', defaultRecipient: 'compliance_owner', color: '#0f766e' },
   { id: 'general', label: 'General & Broadcast', icon: '📢', defaultRecipient: 'party_business', color: '#64748b' },
 ];
 
@@ -256,6 +257,12 @@ export const WA_MODULE_RECIPIENT_OPTIONS = {
   recruitment: [
     { id: 'candidate', label: 'Job Candidate / Applicant', icon: '🎓', desc: 'Candidate phone' },
     { id: 'recruiter_hr', label: 'HR / Recruiter', icon: '🧑‍💼', desc: 'Interviewer phone' },
+  ],
+  compliance_assets: [
+    { id: 'compliance_owner', label: 'Responsible Owner / Primary Custodian', icon: '🛡️', desc: 'Owner mobile' },
+    { id: 'escalation_manager', label: 'Escalation Manager / Admin', icon: '👔', desc: 'Manager / HOD alert' },
+    { id: 'asset_employee', label: 'Assigned Employee (Asset Holder)', icon: '💻', desc: 'Custody employee phone' },
+    { id: 'compliance_all', label: 'All Concerned (Owner + Escalation / Holder)', icon: '📢', desc: 'Notify all linked staff' },
   ],
   general: [
     { id: 'party_business', label: 'Party Business Contact', icon: '🏢', desc: 'Firm / Channel' },
@@ -357,6 +364,14 @@ export const WA_CATEGORY_VARIABLE_TAGS = {
     { num: 4, name: 'Interview Venue / Link', token: '{{4}}', desc: 'Plant Address / Google Meet' },
     { num: 5, name: 'HR Contact Mobile', token: '{{5}}', desc: '+91 XXXXX XXXXX' },
   ],
+  compliance_assets: [
+    { num: 1, name: 'Record / Asset Title', token: '{{1}}', desc: 'License, Contract or Asset Name' },
+    { num: 2, name: 'Category / Asset Tag', token: '{{2}}', desc: 'e.g. NSMLR-AST-0001 / Fire NOC' },
+    { num: 3, name: 'Branch / Plant', token: '{{3}}', desc: 'Branch Location' },
+    { num: 4, name: 'Expiry / Issued Date (IST)', token: '{{4}}', desc: 'DD-MMM-YYYY' },
+    { num: 5, name: 'Alert Stage / Days Left', token: '{{5}}', desc: '30D / Overdue / Ack Pending' },
+    { num: 6, name: 'Recipient Name', token: '{{6}}', desc: 'Owner / Employee Name' },
+  ],
   general: [
     { num: 1, name: 'Recipient Name', token: '{{1}}', desc: 'Person Name' },
     { num: 2, name: 'Company Name', token: '{{2}}', desc: 'Organization' },
@@ -453,6 +468,13 @@ export const WA_AUTOMATION_MODULE_STAGES = {
     'Interview Reminder (Same Day)',
     'Selected / Offer Letter Issued',
     'Joining Welcome & Onboarding',
+  ],
+  compliance_assets: [
+    'Compliance / Renewal Reminder (60/30/15/7/1 Days)',
+    'Compliance / Contract Expired (Overdue)',
+    'Asset Warranty / Service / Insurance Due',
+    'Asset Issued & Handover Ack Pending',
+    'Exit Clearance — Asset Recovery Alert',
   ],
   general: [
     'Daily Scheduled Digest',

@@ -1,0 +1,750 @@
+'use client';
+
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  ShieldCheck,
+  FileText,
+  FileSpreadsheet,
+  Bell,
+  Laptop,
+  ArrowRightLeft,
+  Wrench,
+  History,
+  RefreshCw,
+  AlertTriangle,
+  Download,
+  Upload,
+} from 'lucide-react';
+import { getComplianceAssetsWorkspace, getComplianceAssetsDelta } from '@/app/actions/complianceAssets';
+import { getSubItemPermissions } from '@/utils/permissionUtils';
+import { formatISTDateTime } from '@/lib/complianceAssets';
+import {
+  readComplianceLocalSnapshot,
+  saveComplianceLocalSnapshot,
+  applyComplianceAssetsDelta,
+} from '@/utils/complianceAssetsLocalDb';
+import ComplianceDashboardTab from './ComplianceDashboardTab';
+import ComplianceVaultTab from './ComplianceVaultTab';
+import ContractsRenewalsTab from './ContractsRenewalsTab';
+import AlertsCalendarTab from './AlertsCalendarTab';
+import AssetsRegisterTab from './AssetsRegisterTab';
+import AssetCustodyTab from './AssetCustodyTab';
+import MaintenanceLogsTab from './MaintenanceLogsTab';
+import AssetHandoverModal from './AssetHandoverModal';
+import AssetCustodyHistoryModal from './AssetCustodyHistoryModal';
+import ComplianceExcelImportModal from './ComplianceExcelImportModal';
+import { exportComplianceAndAssetsExcel, exportAuditTrailExcel } from './ComplianceAssetsExcelExport';
+
+const TABS = [
+  { id: 'dashboard', label: '🛡️ Dashboard', icon: ShieldCheck },
+  { id: 'compliance_vault', label: '📜 Licenses & Compliance', icon: FileText },
+  { id: 'contracts_renewals', label: '📑 Contracts & Renewals', icon: FileSpreadsheet },
+  { id: 'alerts_calendar', label: '🔔 Alerts Calendar', icon: Bell },
+  { id: 'assets_register', label: '💻 Company Assets', icon: Laptop },
+  { id: 'asset_custody', label: '🤝 Issue & Custody', icon: ArrowRightLeft },
+  { id: 'maintenance_logs', label: '🔧 Maintenance Logs', icon: Wrench },
+  { id: 'audit_export', label: '📤 Audit & Exports', icon: History },
+];
+
+export default function ComplianceAssetsModule({
+  tenantId = null,
+  userEmail = '',
+  userRole = '',
+  moduleAccess = {},
+  branches = [],
+  initialSubTab = 'dashboard',
+  activeSubTab = null,
+  onSubTabChange = null,
+}) {
+  const [subTab, setSubTab] = useState(activeSubTab || initialSubTab || 'dashboard');
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMode, setSyncMode] = useState('');
+  const [hydratedFromLocal, setHydratedFromLocal] = useState(false);
+  const [lastDeltaCount, setLastDeltaCount] = useState(0);
+  const [schemaPending, setSchemaPending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [toast, setToast] = useState(null);
+  const [qrAsset, setQrAsset] = useState(null);
+  const [historyAsset, setHistoryAsset] = useState(null);
+  const [holderReceipt, setHolderReceipt] = useState(null);
+  const [qrAutoSign, setQrAutoSign] = useState(false);
+  const qrHandledRef = useRef(false);
+  const [importDataset, setImportDataset] = useState(null);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditActionFilter, setAuditActionFilter] = useState('ALL');
+
+  const [workspace, setWorkspace] = useState({
+    perms: { view: true, add: false, edit: false, export: false, manage: false, selfOnly: false, subTabs: {} },
+    items: [],
+    renewals: [],
+    alertLogs: [],
+    assets: [],
+    myAssets: [],
+    custodyLogs: [],
+    maintenanceLogs: [],
+    auditLogs: [],
+    employees: [],
+    inactiveDirectory: {},
+    exitClearanceAlerts: [],
+    customCategories: { licenses: [], contracts: [], assets: [], byKind: {} },
+  });
+  const workspaceRef = useRef(workspace);
+  useEffect(() => {
+    workspaceRef.current = workspace;
+  }, [workspace]);
+
+  const userEmailHint = String(userEmail || moduleAccess?._userEmail || '').trim().toLowerCase();
+
+  const onSubTabChangeRef = useRef(onSubTabChange);
+  useEffect(() => {
+    onSubTabChangeRef.current = onSubTabChange;
+  }, [onSubTabChange]);
+
+  const handleChangeTab = useCallback((nextId) => {
+    setSubTab(nextId);
+    if (typeof onSubTabChangeRef.current === 'function') onSubTabChangeRef.current(nextId);
+  }, []);
+
+  const showToast = useCallback((message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  }, []);
+
+  const runFullSync = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    setSyncing(true);
+    try {
+      const res = await getComplianceAssetsWorkspace({ requestedTenantId: tenantId });
+      if (!res?.success) {
+        setSchemaPending(Boolean(res?.schemaPending));
+        setErrorMsg(res?.error || 'Could not load Compliance & Assets.');
+        return;
+      }
+      setSchemaPending(false);
+      setErrorMsg('');
+      setWorkspace(res);
+      setSyncMode('full');
+      saveComplianceLocalSnapshot(tenantId || 'default', userEmailHint, res, res.serverSyncedAt).catch(() => {});
+      if (res.perms?.selfOnly && typeof onSubTabChangeRef.current === 'function') {
+        onSubTabChangeRef.current('asset_custody');
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'Unexpected error.');
+    } finally {
+      setLoading(false);
+      setSyncing(false);
+    }
+  }, [tenantId, userEmailHint]);
+
+  const runDeltaOrFullSync = useCallback(async (baseState = null) => {
+    const current = baseState || workspaceRef.current;
+    const cursor = current?.serverSyncedAt;
+    if (!cursor) {
+      await runFullSync({ silent: Boolean(current?.items?.length || current?.assets?.length) });
+      return;
+    }
+    setSyncing(true);
+    try {
+      const deltaRes = await getComplianceAssetsDelta({ requestedTenantId: tenantId, since: cursor });
+      if (!deltaRes?.success) {
+        if (deltaRes?.requiresFullSync) {
+          await runFullSync({ silent: true });
+          return;
+        }
+        setSchemaPending(Boolean(deltaRes?.schemaPending));
+        setErrorMsg(deltaRes?.error || 'Delta sync failed.');
+        return;
+      }
+      const nextState = applyComplianceAssetsDelta(current, deltaRes);
+      setSchemaPending(false);
+      setErrorMsg('');
+      setWorkspace(nextState);
+      setLastDeltaCount(Number(deltaRes.changedCount || 0));
+      setSyncMode('delta');
+      saveComplianceLocalSnapshot(tenantId || 'default', userEmailHint, nextState, nextState.serverSyncedAt).catch(() => {});
+    } catch {
+      await runFullSync({ silent: true });
+    } finally {
+      setLoading(false);
+      setSyncing(false);
+    }
+  }, [tenantId, userEmailHint, runFullSync]);
+
+  const loadWorkspace = useCallback(async () => {
+    setErrorMsg('');
+    await runDeltaOrFullSync();
+  }, [runDeltaOrFullSync]);
+
+  useEffect(() => {
+    if (qrHandledRef.current || loading) return;
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const signAssetTag = String(params.get('signAsset') || '').trim().toUpperCase();
+    const signEmpCode = String(params.get('signEmp') || '').trim().toLowerCase();
+    if (!signAssetTag && !signEmpCode) return undefined;
+
+    const pool = [...(workspace.assets || []), ...(workspace.myAssets || [])];
+    if (pool.length === 0) return undefined;
+
+    const timer = setTimeout(() => {
+      if (qrHandledRef.current) return;
+      if (signAssetTag) {
+        const match = pool.find((a) => String(a.asset_tag || '').trim().toUpperCase() === signAssetTag);
+        if (match) {
+          qrHandledRef.current = true;
+          setQrAutoSign(true);
+          setQrAsset(match);
+        }
+        return;
+      }
+
+      if (signEmpCode) {
+        const empItems = pool.filter(
+          (a) =>
+            a.status === 'ASSIGNED' &&
+            (String(a.assigned_emp_code || '').trim().toLowerCase() === signEmpCode ||
+              String(a.assigned_emp_name || '').trim().toLowerCase() === signEmpCode)
+        );
+        if (empItems.length > 0) {
+          qrHandledRef.current = true;
+          const first = empItems[0];
+          setQrAutoSign(true);
+          setHolderReceipt({
+            emp_code: first.assigned_emp_code || '',
+            emp_name: first.assigned_emp_name || 'Employee',
+            department: first.assigned_department || 'General',
+            branch_name: first.branch_name || 'Head Office',
+            totalValue: empItems.reduce((s, x) => s + Number(x.current_value ?? x.purchase_cost ?? 0), 0),
+            assets: empItems,
+          });
+        }
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loading, workspace.assets, workspace.myAssets]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const cached = await readComplianceLocalSnapshot(tenantId || 'default', userEmailHint);
+        if (active && cached?.data?.perms) {
+          setWorkspace(cached.data);
+          setSchemaPending(false);
+          setLoading(false);
+          setHydratedFromLocal(true);
+          setSyncMode('local');
+          await runDeltaOrFullSync(cached.data);
+          return;
+        }
+      } catch {}
+      if (active) {
+        await runFullSync();
+      }
+    })();
+    return () => { active = false; };
+  }, [tenantId, userEmailHint, runDeltaOrFullSync, runFullSync]);
+
+  const visibleTabs = useMemo(() => {
+    if (workspace.perms?.selfOnly) return TABS.filter((t) => t.id === 'asset_custody');
+    return TABS.filter((t) => getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', t.id).view);
+  }, [workspace.perms?.selfOnly, moduleAccess, userRole]);
+
+  const effectiveSubTab = useMemo(() => {
+    if (workspace.perms?.selfOnly) return 'asset_custody';
+    if (activeSubTab && visibleTabs.some((t) => t.id === activeSubTab)) return activeSubTab;
+    if (visibleTabs.some((t) => t.id === subTab)) return subTab;
+    return visibleTabs[0]?.id || subTab;
+  }, [workspace.perms?.selfOnly, activeSubTab, subTab, visibleTabs]);
+
+  const canWriteTab = useCallback((tabId) => {
+    if (workspace.perms?.selfOnly) return false;
+    if (workspace.perms?.subTabs?.[tabId]) return Boolean(workspace.perms.subTabs[tabId].write);
+    const sp = getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', tabId);
+    return Boolean(workspace.perms?.edit && (sp.add || sp.edit));
+  }, [workspace.perms, moduleAccess, userRole]);
+
+  const canExport = Boolean(workspace.perms?.export !== false);
+  const canMasterExport = Boolean(!workspace.perms?.selfOnly && canExport);
+  const canImportAny = Boolean(
+    !workspace.perms?.selfOnly &&
+      (canWriteTab('compliance_vault') ||
+        canWriteTab('contracts_renewals') ||
+        canWriteTab('assets_register') ||
+        canWriteTab('asset_custody') ||
+        canWriteTab('maintenance_logs'))
+  );
+
+  const handleExportMaster = async () => {
+    if (!canMasterExport) {
+      showToast('You do not have permission to export Compliance & Assets data.', 'error');
+      return;
+    }
+    await exportComplianceAndAssetsExcel({
+      items: workspace.items,
+      assets: workspace.assets,
+      maintenanceLogs: workspace.maintenanceLogs,
+      custodyLogs: workspace.custodyLogs,
+      auditLogs: workspace.auditLogs,
+    });
+    showToast('Downloaded Compliance & Assets Excel Workbook.', 'success');
+  };
+
+  return (
+    <div
+      data-spc-module-theme
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: '100%',
+        background: 'var(--spc-view-bg, #f8fafc)',
+        color: 'var(--spc-view-ink, #0f172a)',
+      }}
+    >
+      {/* Top Sub-Tab Bar */}
+      <div
+        role="navigation"
+        aria-label="Compliance & Assets subpages"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          padding: '10px 16px',
+          background: 'var(--spc-view-surface, #ffffff)',
+          borderBottom: '1px solid var(--spc-view-border, #e2e8f0)',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+          {visibleTabs.map((t) => {
+            const isActive = effectiveSubTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => handleChangeTab(t.id)}
+                aria-current={isActive ? 'page' : undefined}
+                style={{
+                  flexShrink: 0,
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  border: isActive ? '1px solid #4f46e5' : '1px solid var(--spc-view-border, #cbd5e1)',
+                  background: isActive ? '#eef2ff' : 'var(--spc-view-surface, #ffffff)',
+                  color: isActive ? '#3730a3' : 'var(--spc-view-muted, #475569)',
+                  fontWeight: isActive ? 700 : 500,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
+          {syncMode && (
+            <span
+              title={
+                workspace.serverSyncedAt
+                  ? `Source: ${hydratedFromLocal ? 'IndexedDB LocalDB (0ms) + ' : ''}${syncMode === 'delta' ? `Delta Sync (+${lastDeltaCount} changes)` : 'Full Sync'} · Cursor: ${formatISTDateTime(workspace.serverSyncedAt)}`
+                  : 'LocalDB'
+              }
+              style={{
+                padding: '4px 8px',
+                borderRadius: 99,
+                fontSize: 10,
+                fontWeight: 700,
+                background: syncMode === 'delta' ? '#ecfdf5' : syncMode === 'local' ? '#eef2ff' : '#f1f5f9',
+                color: syncMode === 'delta' ? '#047857' : syncMode === 'local' ? '#3730a3' : '#475569',
+                border: `1px solid ${syncMode === 'delta' ? '#a7f3d0' : syncMode === 'local' ? '#c7d2fe' : '#cbd5e1'}`,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {syncing
+                ? (hydratedFromLocal ? 'LocalDB · Delta Syncing...' : 'Syncing...')
+                : syncMode === 'delta'
+                  ? `${hydratedFromLocal ? 'LocalDB + ' : ''}Delta (+${lastDeltaCount})`
+                  : syncMode === 'local'
+                    ? 'Instant LocalDB'
+                    : 'Full Synced'}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={loadWorkspace}
+            disabled={loading || syncing}
+            style={{
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '6px 10px',
+              borderRadius: 8,
+              border: '1px solid var(--spc-view-border, #cbd5e1)',
+              background: 'transparent',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={13} /> {syncing ? 'Syncing...' : 'Refresh'}
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div
+          role="status"
+          style={{
+            margin: '12px 18px 0',
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: toast.type === 'error' ? '#fef2f2' : '#ecfdf5',
+            border: `1px solid ${toast.type === 'error' ? '#fecaca' : '#a7f3d0'}`,
+            color: toast.type === 'error' ? '#991b1b' : '#065f46',
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          {toast.message}
+        </div>
+      )}
+
+      <div style={{ padding: 18, flex: 1 }}>
+        {schemaPending ? (
+          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: 20, color: '#92400e' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, marginBottom: 6 }}>
+              <AlertTriangle size={18} /> Database Migration Required
+            </div>
+            <div style={{ fontSize: 13 }}>
+              {errorMsg} Run <code>migrations/73_compliance_assets_core.sql</code> in Supabase SQL Editor and click <strong>Refresh</strong>.
+            </div>
+          </div>
+        ) : errorMsg ? (
+          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: 16, color: '#991b1b', fontSize: 13 }}>
+            {errorMsg}
+          </div>
+        ) : loading && workspace.items.length === 0 && workspace.assets.length === 0 ? (
+          <div style={{ padding: 36, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+            Loading Compliance Vault & Company Assets...
+          </div>
+        ) : visibleTabs.length === 0 ? (
+          <div style={{ padding: 36, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+            No Compliance & Assets sections are enabled for your role.
+          </div>
+        ) : (
+          <>
+            {effectiveSubTab === 'dashboard' && visibleTabs.some((t) => t.id === 'dashboard') && (
+              <ComplianceDashboardTab
+                items={workspace.items}
+                assets={workspace.assets}
+                exitClearanceAlerts={workspace.exitClearanceAlerts}
+                onGoTab={handleChangeTab}
+                onExportExcel={canMasterExport ? handleExportMaster : null}
+                onImportExcel={canImportAny ? () => setImportDataset('master') : null}
+              />
+            )}
+
+            {effectiveSubTab === 'compliance_vault' && visibleTabs.some((t) => t.id === 'compliance_vault') && (
+              <ComplianceVaultTab
+                tenantId={workspace.tenantId || tenantId}
+                mode="licenses"
+                items={workspace.items}
+                renewals={workspace.renewals}
+                branches={branches}
+                employees={workspace.employees}
+                customCategories={workspace.customCategories?.licenses || []}
+                customCategoriesByKind={workspace.customCategories?.byKind || {}}
+                canWrite={canWriteTab('compliance_vault')}
+                canExport={canMasterExport}
+                onOpenImport={canWriteTab('compliance_vault') ? () => setImportDataset('licenses') : null}
+                onReload={loadWorkspace}
+                onToast={showToast}
+              />
+            )}
+
+            {effectiveSubTab === 'contracts_renewals' && visibleTabs.some((t) => t.id === 'contracts_renewals') && (
+              <ContractsRenewalsTab
+                tenantId={workspace.tenantId || tenantId}
+                items={workspace.items}
+                renewals={workspace.renewals}
+                branches={branches}
+                employees={workspace.employees}
+                customCategories={workspace.customCategories?.contracts || []}
+                customCategoriesByKind={workspace.customCategories?.byKind || {}}
+                canWrite={canWriteTab('contracts_renewals')}
+                canExport={canMasterExport}
+                onOpenImport={canWriteTab('contracts_renewals') ? () => setImportDataset('contracts') : null}
+                onReload={loadWorkspace}
+                onToast={showToast}
+              />
+            )}
+
+            {effectiveSubTab === 'alerts_calendar' && visibleTabs.some((t) => t.id === 'alerts_calendar') && (
+              <AlertsCalendarTab
+                tenantId={workspace.tenantId || tenantId}
+                items={workspace.items}
+                assets={workspace.assets}
+                alertLogs={workspace.alertLogs}
+                canWrite={canWriteTab('alerts_calendar')}
+                canExport={canMasterExport}
+                onOpenImport={
+                  canWriteTab('compliance_vault') || canWriteTab('contracts_renewals')
+                    ? () => setImportDataset('contracts')
+                    : null
+                }
+                onReload={loadWorkspace}
+                onToast={showToast}
+              />
+            )}
+
+            {effectiveSubTab === 'assets_register' && visibleTabs.some((t) => t.id === 'assets_register') && (
+              <AssetsRegisterTab
+                tenantId={workspace.tenantId || tenantId}
+                assets={workspace.assets}
+                branches={branches}
+                employees={workspace.employees}
+                customAssetCategories={workspace.customCategories?.assets || []}
+                canWrite={canWriteTab('assets_register')}
+                canExport={canMasterExport}
+                onOpenImport={canWriteTab('assets_register') ? () => setImportDataset('assets') : null}
+                onReload={loadWorkspace}
+                onOpenQr={setQrAsset}
+                onOpenHistory={setHistoryAsset}
+                onToast={showToast}
+              />
+            )}
+
+            {effectiveSubTab === 'asset_custody' && visibleTabs.some((t) => t.id === 'asset_custody') && (
+              <AssetCustodyTab
+                tenantId={workspace.tenantId || tenantId}
+                assets={workspace.assets}
+                myAssets={workspace.myAssets}
+                custodyLogs={workspace.custodyLogs}
+                employees={workspace.employees}
+                exitClearanceAlerts={workspace.exitClearanceAlerts}
+                isSelfOnly={workspace.perms?.selfOnly}
+                canWrite={canWriteTab('asset_custody')}
+                canExport={canExport}
+                onOpenImport={canWriteTab('asset_custody') ? () => setImportDataset('custody') : null}
+                onReload={loadWorkspace}
+                onOpenQr={setQrAsset}
+                onOpenHistory={setHistoryAsset}
+                onOpenHolderReceipt={setHolderReceipt}
+                onToast={showToast}
+              />
+            )}
+
+            {effectiveSubTab === 'maintenance_logs' && visibleTabs.some((t) => t.id === 'maintenance_logs') && (
+              <MaintenanceLogsTab
+                tenantId={workspace.tenantId || tenantId}
+                assets={workspace.assets}
+                maintenanceLogs={workspace.maintenanceLogs}
+                canWrite={canWriteTab('maintenance_logs')}
+                canExport={canMasterExport}
+                onOpenImport={canWriteTab('maintenance_logs') ? () => setImportDataset('maintenance') : null}
+                onReload={loadWorkspace}
+                onToast={showToast}
+              />
+            )}
+
+            {effectiveSubTab === 'audit_export' && visibleTabs.some((t) => t.id === 'audit_export') && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Master Compliance & Assets Excel Pack</h3>
+                    <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)' }}>
+                      5-Sheet Workbook: Compliance & Contracts · Company Assets · Custody Trail · Maintenance Logs · Audit Trail
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {canImportAny && (
+                      <button
+                        type="button"
+                        onClick={() => setImportDataset('master')}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        <Upload size={14} /> Import from Excel
+                      </button>
+                    )}
+                    {canMasterExport && (
+                      <button type="button" onClick={handleExportMaster} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                        <Download size={14} /> Download Master Excel
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {(() => {
+                  const q = auditSearch.trim().toLowerCase();
+                  const filteredLogs = (workspace.auditLogs || []).filter((log) => {
+                    if (auditActionFilter !== 'ALL' && log.action !== auditActionFilter) return false;
+                    if (!q) return true;
+                    return (
+                      String(log.summary || '').toLowerCase().includes(q) ||
+                      String(log.actor_name || '').toLowerCase().includes(q) ||
+                      String(log.action || '').toLowerCase().includes(q) ||
+                      String(log.entity_type || '').toLowerCase().includes(q)
+                    );
+                  });
+
+                  const actionBadgeStyle = (act = '') => {
+                    const a = String(act).toUpperCase();
+                    if (a.includes('RETURN') || a.includes('RETIRE')) return { bg: '#fef2f2', color: '#b91c1c' };
+                    if (a.includes('ISSUE') || a.includes('SIGNATURE')) return { bg: '#f0fdfa', color: '#0f766e' };
+                    if (a.includes('REGISTER') || a.includes('CREATE') || a.includes('RENEW')) return { bg: '#ecfdf5', color: '#047857' };
+                    if (a.includes('IMPORT')) return { bg: '#eef2ff', color: '#3730a3' };
+                    return { bg: '#eff6ff', color: '#1d4ed8' };
+                  };
+
+                  return (
+                    <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
+                          Immutable Governance Audit Trail ({filteredLogs.length}{(auditSearch || auditActionFilter !== 'ALL') ? ` / ${workspace.auditLogs.length}` : ''})
+                        </h3>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <input
+                            type="text"
+                            value={auditSearch}
+                            onChange={(e) => setAuditSearch(e.target.value)}
+                            placeholder="Search user, asset, summary..."
+                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, width: 210, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                          />
+                          <select
+                            value={auditActionFilter}
+                            onChange={(e) => setAuditActionFilter(e.target.value)}
+                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                          >
+                            <option value="ALL">All Actions</option>
+                            {Array.from(new Set(workspace.auditLogs.map((l) => l.action).filter(Boolean))).map((act) => (
+                              <option key={act} value={act}>{act}</option>
+                            ))}
+                          </select>
+                          {canMasterExport && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await exportAuditTrailExcel({ auditLogs: filteredLogs });
+                                showToast(`Downloaded ${filteredLogs.length} Governance Audit Trail row(s).`, 'success');
+                              }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                            >
+                              <Download size={13} /> Export Audit Logs
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {filteredLogs.length === 0 ? (
+                        <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: '#64748b' }}>
+                          No matching audit entries recorded yet.
+                        </div>
+                      ) : (
+                        <div style={{ overflowX: 'auto', maxHeight: 460, overflowY: 'auto', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10 }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                            <thead>
+                              <tr style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--spc-view-bg, #f8fafc)', borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
+                                <th style={{ padding: '8px 10px', width: 42 }}>#</th>
+                                <th style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>Timestamp (IST)</th>
+                                <th style={{ padding: '8px 10px' }}>Action</th>
+                                <th style={{ padding: '8px 10px' }}>Actor &amp; Role</th>
+                                <th style={{ padding: '8px 10px' }}>Entity</th>
+                                <th style={{ padding: '8px 10px' }}>Summary / Details</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredLogs.map((log, idx) => {
+                                const badge = actionBadgeStyle(log.action);
+                                const displaySummary =
+                                  log.action === 'ADD_CUSTOM_CATEGORY'
+                                    ? `Added custom category: "${log.summary || ''}"`
+                                    : (log.summary || log.action);
+                                const displayEntity = String(log.entity_type || '—')
+                                  .replace(/^custom_category_/, 'category:')
+                                  .replace(/_/g, ' ');
+                                return (
+                                  <tr key={log.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
+                                    <td style={{ padding: '8px 10px', color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
+                                    <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', fontSize: 11, color: '#475569' }}>
+                                      {formatISTDateTime(log.created_at)}
+                                    </td>
+                                    <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                                      <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: badge.bg, color: badge.color }}>
+                                        {log.action}
+                                      </span>
+                                    </td>
+                                    <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                                      <div style={{ fontWeight: 700 }}>{log.actor_name || 'System'}</div>
+                                      <div style={{ fontSize: 10, color: '#64748b' }}>{log.actor_role || '—'}</div>
+                                    </td>
+                                    <td style={{ padding: '8px 10px', fontSize: 11, color: '#475569', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>
+                                      {displayEntity}
+                                    </td>
+                                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>
+                                      {displaySummary}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {(qrAsset || holderReceipt) && (
+        <AssetHandoverModal
+          key={`${qrAsset?.id || holderReceipt?.emp_code || holderReceipt?.emp_name || 'receipt'}:${qrAutoSign ? 'sign' : 'view'}`}
+          asset={qrAsset}
+          holderGroup={holderReceipt}
+          tenantId={workspace.tenantId || tenantId}
+          canIssuerSign={canWriteTab('asset_custody')}
+          autoOpenSign={qrAutoSign}
+          onSigned={loadWorkspace}
+          onToast={showToast}
+          onClose={() => {
+            setQrAsset(null);
+            setHolderReceipt(null);
+            setQrAutoSign(false);
+          }}
+        />
+      )}
+
+      {historyAsset && (
+        <AssetCustodyHistoryModal
+          asset={historyAsset}
+          tenantId={workspace.tenantId || tenantId}
+          initialLogs={workspace.custodyLogs}
+          canExport={canMasterExport}
+          onClose={() => setHistoryAsset(null)}
+        />
+      )}
+
+      {importDataset && (
+        <ComplianceExcelImportModal
+          tenantId={workspace.tenantId || tenantId}
+          initialDataset={importDataset}
+          branches={branches}
+          employees={workspace.employees}
+          assets={workspace.assets}
+          customCategories={workspace.customCategories}
+          onClose={() => setImportDataset(null)}
+          onImported={loadWorkspace}
+          onToast={showToast}
+        />
+      )}
+    </div>
+  );
+}

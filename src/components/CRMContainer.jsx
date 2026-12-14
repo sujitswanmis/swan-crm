@@ -28,7 +28,7 @@ import { isFeatureEntitled } from '@/utils/saasEntitlements';
 import SubscriptionExpiryBanner from './SaaS/SubscriptionExpiryBanner';
 import SubscriptionExpiredModal from './SaaS/SubscriptionExpiredModal';
 import AddonPurchaseModal from './SaaS/AddonPurchaseModal';
-import { Database, LayoutDashboard, Home, Users, UserCheck, Settings, Bell, Search, Shield, LogOut, FilePlus2, FileSpreadsheet, CheckCircle, Archive, FileText, PieChart, UserPlus, MessageCircle, MessageSquare, ChevronDown, ChevronRight, ChevronLeft, Menu, Palette, Check, Bot, PhoneCall, Phone, BookOpen, BookUser, Building2, MapPin, ShieldCheck, Camera, User, Upload, Loader2, Trash2, Calendar, Clock, AlertTriangle, AlertCircle, X, ExternalLink, CheckSquare, WifiOff, Sparkles, Volume2, CheckCircle2, Play, Settings2, FormInput, Workflow, Monitor, Target, FileType, Compass, Layers, Network, Activity, Crown, GitMerge, Sliders, Send, Mail, Zap, Package, Truck, Navigation as NavigationIcon, CalendarCheck, Repeat, Megaphone, CreditCard } from 'lucide-react';
+import { Database, LayoutDashboard, Home, Users, UserCheck, Settings, Bell, Search, Shield, LogOut, FilePlus2, FileSpreadsheet, CheckCircle, Archive, FileText, PieChart, UserPlus, MessageCircle, MessageSquare, ChevronDown, ChevronRight, ChevronLeft, Menu, Palette, Check, Bot, PhoneCall, Phone, Headphones, BookOpen, Building2, MapPin, ShieldCheck, Camera, User, Upload, Loader2, Trash2, Calendar, Clock, AlertTriangle, AlertCircle, X, ExternalLink, CheckSquare, WifiOff, Sparkles, Volume2, CheckCircle2, Play, Settings2, FormInput, Workflow, Monitor, Target, FileType, Compass, Layers, FoldVertical, UnfoldVertical, PanelLeft, PanelLeftClose, Network, Activity, Crown, GitMerge, Sliders, Send, Mail, Zap, Package, Truck, Navigation as NavigationIcon, CalendarCheck, Repeat, Megaphone, CreditCard } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { getTeamMembers } from '@/app/actions/team';
@@ -81,6 +81,9 @@ const PartyMasterModule = dynamic(() => import('./Party/PartyMasterModule'), { l
 const ChannelOperationsModule = dynamic(() => import('./Party/ChannelOperationsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const LocationManagementModule = dynamic(() => import('./Location/LocationManagementModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const SalesTargetLocationsModule = dynamic(() => import('./SalesTargets/SalesTargetLocationsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
+const FinanceGstModule = dynamic(() => import('./FinanceGst/FinanceGstModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
+const PayrollModule = dynamic(() => import('./Payroll/PayrollModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
+const ComplianceAssetsModule = dynamic(() => import('./ComplianceAssets/ComplianceAssetsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const AttendanceModule = dynamic(() => import('./Attendance/AttendanceModule'), { loading: () => <WorkspaceSkeleton variant="attendance" /> });
 const TeamManagement = dynamic(() => import('@/components/TeamManagement'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const UserManagementContainer = dynamic(() => import('@/components/UserManagement/UserManagementContainer'), { loading: () => <WorkspaceSkeleton variant="table" /> });
@@ -421,13 +424,22 @@ export function isModuleVisibleOnPlatform(tabId, moduleAccess = {}, userRole = '
     ? 'party'
     : (typeof tabId === 'string' && (tabId.startsWith('channel_ops') || tabId.startsWith('channel-operations')))
       ? 'channel_ops'
-      : tabId;
+      : (typeof tabId === 'string' && (tabId.startsWith('finance_gst/') || tabId.startsWith('finance-gst/')))
+        ? 'finance_gst'
+        : (typeof tabId === 'string' && tabId.startsWith('payroll/'))
+          ? 'payroll'
+          : (typeof tabId === 'string' && (tabId.startsWith('compliance_assets/') || tabId.startsWith('compliance-assets/')))
+            ? 'compliance_assets'
+            : tabId;
 
   const modKeys =
     baseId === 'dashboard' ? ['analytics'] :
     baseId === 'ai' ? ['ai', 'new_swan_ai'] :
     baseId === 'location_master' || baseId === 'location_territory' || baseId === 'location-master' ? ['location_master', 'location_territory'] :
     baseId === 'sales_target_locations' || baseId === 'sales-target-locations' ? ['sales_target_locations'] :
+    baseId === 'finance_gst' || baseId === 'finance-gst' ? ['finance_gst'] :
+    baseId === 'payroll' ? ['payroll'] :
+    baseId === 'compliance_assets' || baseId === 'compliance-assets' ? ['compliance_assets'] :
     [baseId];
 
   // If any resolved module object explicitly blocks the active platform, deny on this platform
@@ -492,6 +504,15 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
   if (tabId === 'sales_target_locations' || tabId === 'sales-target-locations') {
     return moduleAccess['sales_target_locations']?.view === true;
   }
+  if (tabId === 'finance_gst' || tabId === 'finance-gst' || (typeof tabId === 'string' && (tabId.startsWith('finance_gst/') || tabId.startsWith('finance-gst/')))) {
+    return moduleAccess['finance_gst']?.view === true;
+  }
+  if (tabId === 'payroll' || (typeof tabId === 'string' && tabId.startsWith('payroll/'))) {
+    return moduleAccess['payroll']?.view === true;
+  }
+  if (tabId === 'compliance_assets' || tabId === 'compliance-assets' || (typeof tabId === 'string' && (tabId.startsWith('compliance_assets/') || tabId.startsWith('compliance-assets/')))) {
+    return moduleAccess['compliance_assets']?.view === true;
+  }
   if (tabId === 'public_users') return moduleAccess['public_users']?.view === true;
   if (tabId === 'aiadmin') return moduleAccess['aiadmin']?.view === true;
   if (tabId === 'aiknowledgebase') return moduleAccess['aiknowledgebase']?.view === true;
@@ -507,6 +528,49 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
 
   return moduleAccess[tabId]?.view === true;
 }
+
+export const FINANCE_GST_SUBTABS = [
+  { id: 'dashboard', label: '📊 Dashboard', title: 'Dashboard' },
+  { id: 'sales', label: '🧾 Sales & Invoices', title: 'Sales & Invoices' },
+  { id: 'notes', label: '🔁 Credit / Debit Notes', title: 'Credit / Debit Notes' },
+  { id: 'purchases', label: '🛒 Purchase Register', title: 'Purchase Register' },
+  { id: 'expenses', label: '💸 Expense Register', title: 'Expense Register' },
+  { id: 'payments', label: '💳 Payments', title: 'Payments' },
+  { id: 'parties', label: '👥 Customers & Vendors', title: 'Customers & Vendors' },
+  { id: 'bank_recon', label: '🏦 Bank Reconciliation', title: 'Bank Reconciliation' },
+  { id: 'documents', label: '📁 Documents Vault', title: 'Documents Vault' },
+  { id: 'ca_report', label: '📤 CA Monthly Report', title: 'CA Monthly Report' },
+  { id: 'setup', label: '⚙️ GST & Bank Setup', title: 'GST & Bank Setup' },
+];
+
+export const FINANCE_GST_SUBTAB_TITLES = Object.fromEntries(FINANCE_GST_SUBTABS.map(t => [t.id, t.title]));
+
+export const PAYROLL_SUBTABS = [
+  { id: 'dashboard', label: '📊 Dashboard', title: 'Dashboard' },
+  { id: 'attendance_sync', label: '📅 Attendance & Approvals', title: 'Attendance & Approvals' },
+  { id: 'structures', label: '💼 Salary & CTC', title: 'Salary & CTC' },
+  { id: 'run_payroll', label: '⚡ Monthly Payroll Run', title: 'Monthly Payroll Run' },
+  { id: 'advances_loans', label: '💳 Advances & Loans', title: 'Advances & Loans' },
+  { id: 'gratuity_encashment', label: '🌴 Gratuity & Encashment', title: 'Gratuity & Encashment' },
+  { id: 'payslips', label: '🧾 Payslips', title: 'Payslips' },
+  { id: 'bank_statutory', label: '🏦 Bank & Statutory', title: 'Bank & Statutory' },
+  { id: 'setup', label: '⚙️ Payroll Setup', title: 'Payroll Setup' },
+];
+
+export const PAYROLL_SUBTAB_TITLES = Object.fromEntries(PAYROLL_SUBTABS.map(t => [t.id, t.title]));
+
+export const COMPLIANCE_ASSETS_SUBTABS = [
+  { id: 'dashboard', label: '🛡️ Dashboard', title: 'Dashboard' },
+  { id: 'compliance_vault', label: '📜 Licenses & Compliance', title: 'Licenses & Compliance' },
+  { id: 'contracts_renewals', label: '📑 Contracts & Renewals', title: 'Contracts & Renewals' },
+  { id: 'alerts_calendar', label: '🔔 Alerts Calendar', title: 'Alerts Calendar' },
+  { id: 'assets_register', label: '💻 Company Assets', title: 'Company Assets' },
+  { id: 'asset_custody', label: '🤝 Issue & Custody', title: 'Issue & Custody' },
+  { id: 'maintenance_logs', label: '🔧 Maintenance Logs', title: 'Maintenance Logs' },
+  { id: 'audit_export', label: '📤 Audit & Exports', title: 'Audit & Exports' },
+];
+
+export const COMPLIANCE_ASSETS_SUBTAB_TITLES = Object.fromEntries(COMPLIANCE_ASSETS_SUBTABS.map(t => [t.id, t.title]));
 
 export const PARTY_SUBTAB_TITLES = {
   dashboard: 'Party Master Dashboard',
@@ -555,7 +619,7 @@ export const MODULE_COLORS = {
   aiknowledgebase: '#a855f7',
   callcenter: '#06b6d4',
   calladmin: '#06b6d4',
-  aicallcenter: '#06b6d4',
+  aicallcenter: '#ec4899',
   attendance: '#f97316',
   checklist: '#10b981',
   delegation: '#0ea5e9',
@@ -575,6 +639,11 @@ export const MODULE_COLORS = {
   sales_target_locations: '#0f766e',
   mrp: '#d97706',
   mrp_against: '#b45309',
+  finance_gst: '#0f766e',
+  'finance-gst': '#0f766e',
+  payroll: '#0f766e',
+  compliance_assets: '#4f46e5',
+  'compliance-assets': '#4f46e5',
   recruiter: '#ec4899',
   joining: '#10b981',
   user_management_new: '#3b82f6',
@@ -596,18 +665,18 @@ function renderNavIconBadge(icon, color = '#3b82f6') {
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        width: '30px',
-        height: '30px',
-        minWidth: '30px',
-        borderRadius: '8px',
-        background: `linear-gradient(135deg, ${color}20, ${color}38)`,
-        border: `1.5px solid ${color}45`,
+        width: '26px',
+        height: '26px',
+        minWidth: '26px',
+        borderRadius: '7px',
+        background: `linear-gradient(135deg, ${color}1f, ${color}38)`,
+        border: `1px solid ${color}48`,
         color: color,
-        boxShadow: `0 2px 6px ${color}22`,
+        boxShadow: `0 1px 4px ${color}1f`,
         flexShrink: 0
       }}
     >
-      {React.isValidElement(icon) ? React.cloneElement(icon, { size: 16, style: { flexShrink: 0, strokeWidth: 2.2 } }) : icon}
+      {React.isValidElement(icon) ? React.cloneElement(icon, { size: 14, style: { flexShrink: 0, strokeWidth: 2.2 } }) : icon}
     </span>
   );
 }
@@ -620,18 +689,18 @@ function renderMiniSubBadge(icon, color = '#3b82f6') {
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        width: '22px',
-        height: '22px',
-        minWidth: '22px',
-        borderRadius: '6px',
-        background: `linear-gradient(135deg, ${color}22, ${color}40)`,
-        border: `1px solid ${color}50`,
+        width: '20px',
+        height: '20px',
+        minWidth: '20px',
+        borderRadius: '5px',
+        background: `linear-gradient(135deg, ${color}20, ${color}3a)`,
+        border: `1px solid ${color}48`,
         color: color,
-        boxShadow: `0 1px 4px ${color}20`,
+        boxShadow: `0 1px 3px ${color}1c`,
         flexShrink: 0
       }}
     >
-      {React.isValidElement(icon) ? React.cloneElement(icon, { size: 13, style: { flexShrink: 0, strokeWidth: 2.2 } }) : icon}
+      {React.isValidElement(icon) ? React.cloneElement(icon, { size: 12, style: { flexShrink: 0, strokeWidth: 2.2 } }) : icon}
     </span>
   );
 }
@@ -640,6 +709,17 @@ const AI_VOICE_SUBPAGES = MODULES_CONFIG.find(({ id }) => id === 'aicallcenter')
   ...tab,
   slug: tab.id === 'settings' ? 'incoming-settings' : tab.id.replaceAll('_', '-'),
 }));
+const AI_VOICE_SIDEBAR_ICONS = {
+  dashboard: '📊',
+  agents: '🤖',
+  test_call: '📞',
+  campaigns: '📢',
+  settings: '⚙️',
+  live_calls: '🔴',
+  call_history: '🕒',
+  usage_cost: '💰',
+  diagnostics: '🛠️',
+};
 const AI_VOICE_SUBPAGE_ALIASES = new Map([
   ...AI_VOICE_SUBPAGES.flatMap(({ id, slug }) => [[id, id], [slug, id]]),
   ['ai-agents', 'agents'],
@@ -670,6 +750,11 @@ export const MODULE_DISPLAY_NAMES = {
   orders: 'Order Management',
   mrp: 'MRP System',
   mrp_against: 'MRP Against',
+  finance_gst: 'Billing & GST Book',
+  'finance-gst': 'Billing & GST Book',
+  payroll: 'Payroll & Salary',
+  compliance_assets: 'Compliance & Assets',
+  'compliance-assets': 'Compliance & Assets',
   recruiter: 'Recruiter System',
   joining: 'Joining Process',
   attendance: 'Smart Attendance Station',
@@ -906,6 +991,15 @@ export default function CRMContainer({
     }
     if (path === 'sales-target-locations' || path === 'sales_target_locations') {
       return 'sales_target_locations';
+    }
+    if (path === 'finance-gst' || path === 'finance_gst' || (path && (path.startsWith('finance_gst/') || path.startsWith('finance-gst/')))) {
+      return 'finance_gst';
+    }
+    if (path === 'payroll' || (path && path.startsWith('payroll/'))) {
+      return 'payroll';
+    }
+    if (path === 'compliance-assets' || path === 'compliance_assets' || (path && (path.startsWith('compliance_assets/') || path.startsWith('compliance-assets/')))) {
+      return 'compliance_assets';
     }
     if (path === 'aiadmin' || path.startsWith('aiadmin/')) {
       return 'aiadmin';
@@ -1219,6 +1313,54 @@ export default function CRMContainer({
       return queryTab;
     }
     return 'agents';
+  });
+  const [financeGstMenuExpanded, setFinanceGstMenuExpanded] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    return cleanPath === 'finance_gst' || cleanPath === 'finance-gst' || cleanPath.startsWith('finance_gst/') || cleanPath.startsWith('finance-gst/');
+  });
+  const [financeGstSubTab, setFinanceGstSubTab] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    const queryTab = (searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
+    if (cleanPath.startsWith('finance_gst/') || cleanPath.startsWith('finance-gst/')) {
+      const sub = cleanPath.split('/')[1];
+      if (sub && FINANCE_GST_SUBTAB_TITLES[sub]) return sub;
+    }
+    if (queryTab && FINANCE_GST_SUBTAB_TITLES[queryTab]) return queryTab;
+    return 'dashboard';
+  });
+  const [payrollMenuExpanded, setPayrollMenuExpanded] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    return cleanPath === 'payroll' || cleanPath.startsWith('payroll/');
+  });
+  const [payrollSubTab, setPayrollSubTab] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    const queryTab = (searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
+    if (cleanPath.startsWith('payroll/')) {
+      const sub = cleanPath.split('/')[1];
+      if (sub && PAYROLL_SUBTAB_TITLES[sub]) return sub;
+    }
+    if (queryTab && PAYROLL_SUBTAB_TITLES[queryTab]) return queryTab;
+    return 'dashboard';
+  });
+  const [complianceAssetsMenuExpanded, setComplianceAssetsMenuExpanded] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    return cleanPath === 'compliance_assets' || cleanPath === 'compliance-assets' || cleanPath.startsWith('compliance_assets/') || cleanPath.startsWith('compliance-assets/');
+  });
+  const [complianceAssetsSubTab, setComplianceAssetsSubTab] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    const queryTab = (searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
+    if (cleanPath.startsWith('compliance_assets/') || cleanPath.startsWith('compliance-assets/')) {
+      const sub = cleanPath.split('/')[1];
+      if (sub && COMPLIANCE_ASSETS_SUBTAB_TITLES[sub]) return sub;
+    }
+    if (queryTab && COMPLIANCE_ASSETS_SUBTAB_TITLES[queryTab]) return queryTab;
+    return 'dashboard';
   });
   const [partyMenuExpanded, setPartyMenuExpanded] = useState(() => {
     const raw = (initialRoute || pathname || '');
@@ -1874,14 +2016,18 @@ export default function CRMContainer({
     const cleanTab = String(tab).toLowerCase().trim();
     const salesTabs = ['registration', 'report', 'leads', 'orders', 'party', 'channel_ops', 'channel-operations', 'location_master', 'location_territory', 'sales_target_locations', 'sales-target-locations'];
     const purchaseTabs = ['mrp', 'mrp_against'];
-    const hrTabs = ['recruiter', 'joining'];
+    const financeTabs = ['finance_gst', 'finance-gst'];
+    const hrTabs = ['recruiter', 'joining', 'payroll'];
+    const opsAdminTabs = ['compliance_assets', 'compliance-assets'];
     const communicationTabs = ['whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config'];
     const systemTabs = ['team', 'public_users', 'aiadmin', 'aiknowledgebase', 'calladmin', 'admin_message_config', 'offline_rule'];
     const settingsTabs = ['settings'];
 
     if (salesTabs.includes(cleanTab) || cleanTab.startsWith('party/') || cleanTab.startsWith('channel-operations') || cleanTab.startsWith('channel_ops') || cleanTab.startsWith('location')) return 'Sales';
     if (purchaseTabs.includes(cleanTab)) return 'Purchase';
-    if (hrTabs.includes(cleanTab)) return 'Human Resource';
+    if (financeTabs.includes(cleanTab) || cleanTab.startsWith('finance_gst/') || cleanTab.startsWith('finance-gst/')) return 'Finance';
+    if (hrTabs.includes(cleanTab) || cleanTab.startsWith('payroll/')) return 'Human Resource';
+    if (opsAdminTabs.includes(cleanTab) || cleanTab.startsWith('compliance_assets/') || cleanTab.startsWith('compliance-assets/')) return 'Operations & Admin';
     if (cleanTab === 'user_management_new' || cleanTab.startsWith('user_management')) return 'User Management';
     if (cleanTab === 'workplace' || cleanTab === 'workflow' || cleanTab.startsWith('workflow/')) return 'Workflow Builder';
     if (communicationTabs.includes(cleanTab) || cleanTab.startsWith('email-config') || cleanTab.startsWith('email_config')) return 'Communication Center';
@@ -1891,15 +2037,37 @@ export default function CRMContainer({
     return null;
   };
 
-  const saveSidebarCollapsed = (collapsed) => {
-    if (isThemePreview) return;
+  const readSidebarFlag = (key) => {
+    if (typeof window === 'undefined') return null;
     try {
-      const val = collapsed ? 'true' : 'false';
-      localStorage.setItem('crm-sidebar-collapsed', val);
-      if (typeof document !== 'undefined') {
-        document.cookie = `crm-sidebar-collapsed=${val}; path=/; max-age=31536000; SameSite=Lax`;
+      const val = localStorage.getItem(key);
+      if (val === 'true' || val === 'false') return val === 'true';
+    } catch (_e) {}
+    try {
+      if (typeof document !== 'undefined' && document.cookie) {
+        const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=(true|false)`));
+        if (match) return match[1] === 'true';
       }
     } catch (_e) {}
+    return null;
+  };
+
+  const saveSidebarFlag = (key, enabled) => {
+    if (isThemePreview) return;
+    const val = enabled ? 'true' : 'false';
+    try {
+      if (typeof window !== 'undefined') localStorage.setItem(key, val);
+    } catch (_e) {}
+    try {
+      if (typeof document !== 'undefined') {
+        document.cookie = `${key}=${val}; path=/; max-age=31536000; SameSite=Lax`;
+      }
+    } catch (_e) {}
+  };
+
+  const saveSidebarCollapsed = (collapsed) => {
+    saveSidebarFlag('crm-sidebar-collapsed', collapsed);
   };
 
   const saveExpandedCategories = (categories) => {
@@ -1955,7 +2123,9 @@ export default function CRMContainer({
       'Master System': Boolean(targetCat === 'Master System'),
       'Sales': Boolean(targetCat === 'Sales'),
       'Purchase': Boolean(targetCat === 'Purchase'),
+      'Finance': Boolean(targetCat === 'Finance'),
       'Human Resource': Boolean(targetCat === 'Human Resource'),
+      'Operations & Admin': Boolean(targetCat === 'Operations & Admin'),
       'User Management': Boolean(targetCat === 'User Management'),
       'Workflow Builder': Boolean(targetCat === 'Workflow Builder'),
       'Communication Center': Boolean(targetCat === 'Communication Center'),
@@ -1981,14 +2151,51 @@ export default function CRMContainer({
   });
 
   const sidebarMountedRef = useRef(false);
+  const autoHideTimerRef = useRef(null);
+  const [sidebarAutoCollapseInactive, setSidebarAutoCollapseInactive] = useState(false);
+  const [sidebarAutoHide, setSidebarAutoHide] = useState(false);
+
+  const toggleSidebarAutoCollapse = () => {
+    const next = !sidebarAutoCollapseInactive;
+    setSidebarAutoCollapseInactive(next);
+    saveSidebarFlag('crm-sidebar-auto-collapse', next);
+  };
+
+  const toggleSidebarAutoHide = () => {
+    if (autoHideTimerRef.current) {
+      clearTimeout(autoHideTimerRef.current);
+      autoHideTimerRef.current = null;
+    }
+    const next = !sidebarAutoHide;
+    setSidebarAutoHide(next);
+    saveSidebarFlag('crm-sidebar-auto-hide', next);
+    if (!next) {
+      setIsSidebarCollapsed(false);
+      saveSidebarCollapsed(false);
+    }
+  };
 
   useEffect(() => {
     try {
-      const savedCollapsed = localStorage.getItem('crm-sidebar-collapsed');
-      if (savedCollapsed !== null) {
-        const shouldCollapse = savedCollapsed === 'true';
-        setIsSidebarCollapsed(prev => (prev !== shouldCollapse ? shouldCollapse : prev));
-        saveSidebarCollapsed(shouldCollapse);
+      const savedAutoCollapse = readSidebarFlag('crm-sidebar-auto-collapse');
+      if (savedAutoCollapse !== null) {
+        setSidebarAutoCollapseInactive(savedAutoCollapse);
+      }
+      const savedAutoHide = readSidebarFlag('crm-sidebar-auto-hide');
+      if (savedAutoHide === true) {
+        setSidebarAutoHide(true);
+        if (typeof window !== 'undefined' && window.innerWidth > 1024 && !isThemePreview) {
+          setIsSidebarCollapsed(true);
+        }
+      } else {
+        if (savedAutoHide === false) {
+          setSidebarAutoHide(false);
+        }
+        const savedCollapsed = readSidebarFlag('crm-sidebar-collapsed');
+        if (savedCollapsed !== null) {
+          setIsSidebarCollapsed(prev => (prev !== savedCollapsed ? savedCollapsed : prev));
+          saveSidebarCollapsed(savedCollapsed);
+        }
       }
       const savedCats = localStorage.getItem('crm-expanded-categories');
       if (savedCats) {
@@ -2005,6 +2212,12 @@ export default function CRMContainer({
       }
     } catch (_e) {}
     sidebarMountedRef.current = true;
+    return () => {
+      if (autoHideTimerRef.current) {
+        clearTimeout(autoHideTimerRef.current);
+        autoHideTimerRef.current = null;
+      }
+    };
   }, []);
 
   const [userManagementSubTab, setUserManagementSubTab] = useState(() => {
@@ -2039,9 +2252,9 @@ export default function CRMContainer({
   };
 
   useEffect(() => {
-    if (!sidebarMountedRef.current) return;
+    if (!sidebarMountedRef.current || sidebarAutoHide) return;
     saveSidebarCollapsed(isSidebarCollapsed);
-  }, [isSidebarCollapsed]);
+  }, [isSidebarCollapsed, sidebarAutoHide]);
 
   // Auto-expand categories and submenus when activeTab changes
   useEffect(() => {
@@ -2059,48 +2272,92 @@ export default function CRMContainer({
       });
     }
 
-    // Auto-expand submenus
+    // Auto-expand active module submenu and collapse inactive submenus
     const cleanTab = String(activeTab || '').toLowerCase();
-    if (cleanTab === 'dashboard' || cleanTab.startsWith('dashboard/') || ['scorecard', 'overview', 'lead-data'].includes(cleanTab)) setAnalyticsMenuExpanded(true);
-    if (cleanTab === 'registration' || cleanTab.startsWith('registration/') || cleanTab === 'report') setRegistrationMenuExpanded(true);
-    if (cleanTab === 'leads') setLeadDataExpanded(true);
-    if (cleanTab === 'recruiter') setRecruiterMenuExpanded(true);
-    if (cleanTab === 'attendance' || cleanTab.startsWith('attendance/')) setAttendanceMenuExpanded(true);
-    if (cleanTab === 'checklist' || cleanTab.startsWith('checklist/')) setChecklistMenuExpanded(true);
-    if (cleanTab === 'delegation' || cleanTab.startsWith('delegation/')) setDelegationMenuExpanded(true);
-    if (cleanTab === 'task_planner' || cleanTab.startsWith('task_planner/')) setTaskPlannerMenuExpanded(true);
-    if (cleanTab === 'party' || cleanTab.startsWith('party/')) setPartyMenuExpanded(true);
-    if (cleanTab === 'channel_ops' || cleanTab === 'channel-operations' || cleanTab.startsWith('channel_ops/') || cleanTab.startsWith('channel-operations/')) {
-      if (channelOpsSubTab === 'complaints') {
-        setComplaintMenuExpanded(true);
-      } else if (['frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback'].includes(channelOpsSubTab)) {
-        setChannelOpsMenuExpanded(true);
-      }
+    const isAnalytics = cleanTab === 'dashboard' || cleanTab.startsWith('dashboard/') || ['scorecard', 'overview', 'lead-data'].includes(cleanTab);
+    const isRegistration = cleanTab === 'registration' || cleanTab.startsWith('registration/') || cleanTab === 'report';
+    const isLeads = cleanTab === 'leads';
+    const isRecruiter = cleanTab === 'recruiter';
+    const isAttendance = cleanTab === 'attendance' || cleanTab.startsWith('attendance/');
+    const isChecklist = cleanTab === 'checklist' || cleanTab.startsWith('checklist/');
+    const isDelegation = cleanTab === 'delegation' || cleanTab.startsWith('delegation/');
+    const isTaskPlanner = cleanTab === 'task_planner' || cleanTab.startsWith('task_planner/');
+    const isFieldForce = cleanTab === 'field_force' || cleanTab === 'field-force' || cleanTab.startsWith('field_force/') || cleanTab.startsWith('field-force/');
+    const isParty = cleanTab === 'party' || cleanTab.startsWith('party/');
+    const isChannelOps = cleanTab === 'channel_ops' || cleanTab === 'channel-operations' || cleanTab.startsWith('channel_ops/') || cleanTab.startsWith('channel-operations/');
+    const isAi = ['ai', 'aiadmin', 'aiknowledgebase'].includes(cleanTab) || cleanTab.startsWith('aiadmin/');
+    const isWaOfficial = cleanTab === 'whatsapp_official';
+    const isEmailConfig = cleanTab === 'email_config' || cleanTab.startsWith('email-config') || cleanTab.startsWith('email_config');
+    const isMessageGroup = isWaOfficial || isEmailConfig || ['whatsapp_unofficial', 'sms_config', 'rcs_config'].includes(cleanTab);
+    const isCallCenter = ['callcenter', 'calladmin', 'call_contacts'].includes(cleanTab) || cleanTab.startsWith('calladmin/');
+    const isAiVoice = cleanTab === 'aicallcenter' || cleanTab.startsWith('aicallcenter/');
+    const isWorkflow = cleanTab === 'workplace' || cleanTab === 'workflow' || cleanTab.startsWith('workflow/');
+    const isSettings = cleanTab === 'settings' || cleanTab.startsWith('settings/') || cleanTab === 'sessions';
+    const isSaas = ['saas_master', 'saas_studio'].includes(cleanTab) || cleanTab.startsWith('saas-master/');
+    const isConfigMaster = cleanTab === 'config_master' || cleanTab.startsWith('config-master/');
+    const isUserMgmt = cleanTab === 'user_management_new' || cleanTab.startsWith('user_management_new/');
+    const isFinanceGst = cleanTab === 'finance_gst' || cleanTab === 'finance-gst' || cleanTab.startsWith('finance_gst/') || cleanTab.startsWith('finance-gst/');
+    const isPayroll = cleanTab === 'payroll' || cleanTab.startsWith('payroll/');
+    const isComplianceAssets = cleanTab === 'compliance_assets' || cleanTab === 'compliance-assets' || cleanTab.startsWith('compliance_assets/') || cleanTab.startsWith('compliance-assets/');
+
+    if (sidebarAutoCollapseInactive) {
+      setAnalyticsMenuExpanded(isAnalytics);
+      setFinanceGstMenuExpanded(isFinanceGst);
+      setPayrollMenuExpanded(isPayroll);
+      setComplianceAssetsMenuExpanded(isComplianceAssets);
+      setRegistrationMenuExpanded(isRegistration);
+      setLeadDataExpanded(isLeads);
+      setRecruiterMenuExpanded(isRecruiter);
+      setAttendanceMenuExpanded(isAttendance);
+      setChecklistMenuExpanded(isChecklist);
+      setDelegationMenuExpanded(isDelegation);
+      setTaskPlannerMenuExpanded(isTaskPlanner);
+      setFieldForceMenuExpanded(isFieldForce);
+      setPartyMenuExpanded(isParty);
+      setComplaintMenuExpanded(isChannelOps && channelOpsSubTab === 'complaints');
+      setChannelOpsMenuExpanded(isChannelOps && ['frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback'].includes(channelOpsSubTab));
+      setAiMenuExpanded(isAi);
+      setWaOfficialMenuExpanded(isWaOfficial);
+      setEmailConfigMenuExpanded(isEmailConfig);
+      setMessageMenuExpanded(isMessageGroup);
+      setCallCenterMenuExpanded(isCallCenter);
+      setAiVoiceMenuExpanded(isAiVoice);
+      setWorkflowMenuExpanded(isWorkflow);
+      setSettingsMenuExpanded(isSettings);
+      setSaasMenuExpanded(isSaas);
+      setConfigMasterMenuExpanded(isConfigMaster);
+      setUserManageMenuExpanded(isUserMgmt && ['user_manage', 'roles', 'hierarchy'].includes(userManagementSubTab));
+      setUserAuditMenuExpanded(isUserMgmt && ['sessions', 'audit'].includes(userManagementSubTab));
+    } else {
+      if (isAnalytics) setAnalyticsMenuExpanded(true);
+      if (isFinanceGst) setFinanceGstMenuExpanded(true);
+      if (isPayroll) setPayrollMenuExpanded(true);
+      if (isComplianceAssets) setComplianceAssetsMenuExpanded(true);
+      if (isRegistration) setRegistrationMenuExpanded(true);
+      if (isLeads) setLeadDataExpanded(true);
+      if (isRecruiter) setRecruiterMenuExpanded(true);
+      if (isAttendance) setAttendanceMenuExpanded(true);
+      if (isChecklist) setChecklistMenuExpanded(true);
+      if (isDelegation) setDelegationMenuExpanded(true);
+      if (isTaskPlanner) setTaskPlannerMenuExpanded(true);
+      if (isFieldForce) setFieldForceMenuExpanded(true);
+      if (isParty) setPartyMenuExpanded(true);
+      if (isChannelOps && channelOpsSubTab === 'complaints') setComplaintMenuExpanded(true);
+      if (isChannelOps && ['frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback'].includes(channelOpsSubTab)) setChannelOpsMenuExpanded(true);
+      if (isAi) setAiMenuExpanded(true);
+      if (isWaOfficial) setWaOfficialMenuExpanded(true);
+      if (isEmailConfig) setEmailConfigMenuExpanded(true);
+      if (isMessageGroup) setMessageMenuExpanded(true);
+      if (isCallCenter) setCallCenterMenuExpanded(true);
+      if (isAiVoice) setAiVoiceMenuExpanded(true);
+      if (isWorkflow) setWorkflowMenuExpanded(true);
+      if (isSettings) setSettingsMenuExpanded(true);
+      if (isSaas) setSaasMenuExpanded(true);
+      if (isConfigMaster) setConfigMasterMenuExpanded(true);
+      if (isUserMgmt && ['user_manage', 'roles', 'hierarchy'].includes(userManagementSubTab)) setUserManageMenuExpanded(true);
+      if (isUserMgmt && ['sessions', 'audit'].includes(userManagementSubTab)) setUserAuditMenuExpanded(true);
     }
-    if (['ai', 'aiadmin', 'aiknowledgebase'].includes(cleanTab) || cleanTab.startsWith('aiadmin/')) setAiMenuExpanded(true);
-    if (cleanTab === 'whatsapp_official') {
-      setMessageMenuExpanded(true);
-      setWaOfficialMenuExpanded(true);
-    }
-    if (['whatsapp_unofficial', 'sms_config', 'rcs_config'].includes(cleanTab)) setMessageMenuExpanded(true);
-    if (cleanTab === 'email_config' || cleanTab.startsWith('email-config') || cleanTab.startsWith('email_config')) {
-      setMessageMenuExpanded(true);
-      setEmailConfigMenuExpanded(true);
-    }
-    if (['callcenter', 'calladmin', 'call_contacts'].includes(cleanTab) || cleanTab.startsWith('calladmin/')) setCallCenterMenuExpanded(true);
-    if (cleanTab === 'aicallcenter') setAiVoiceMenuExpanded(true);
-    if (cleanTab === 'workplace' || cleanTab === 'workflow' || cleanTab.startsWith('workflow/')) setWorkflowMenuExpanded(true);
-    if (cleanTab === 'settings' || cleanTab.startsWith('settings/') || cleanTab === 'sessions') setSettingsMenuExpanded(true);
-    if (['saas_master', 'saas_studio'].includes(cleanTab) || cleanTab.startsWith('saas-master/')) setSaasMenuExpanded(true);
-    if (cleanTab === 'config_master' || cleanTab.startsWith('config-master/')) setConfigMasterMenuExpanded(true);
-    if (cleanTab === 'user_management_new' || cleanTab.startsWith('user_management_new/')) {
-      if (['user_manage', 'roles', 'hierarchy'].includes(userManagementSubTab)) {
-        setUserManageMenuExpanded(true);
-      } else if (['sessions', 'audit'].includes(userManagementSubTab)) {
-        setUserAuditMenuExpanded(true);
-      }
-    }
-  }, [activeTab]);
+  }, [activeTab, sidebarAutoCollapseInactive]);
 
   const [expiredBillingView, setExpiredBillingView] = useState(false);
 
@@ -3599,6 +3856,7 @@ export default function CRMContainer({
   const [userAttendanceApprovals, setUserAttendanceApprovals] = useState([]);
   const [userOrderPipelineAlerts, setUserOrderPipelineAlerts] = useState([]);
   const [userWorkflowSlaAlerts, setUserWorkflowSlaAlerts] = useState([]);
+  const [userComplianceAlerts, setUserComplianceAlerts] = useState([]);
   const userChecklistSlotsRef = useRef(userChecklistSlots);
   useEffect(() => {
     userChecklistSlotsRef.current = userChecklistSlots;
@@ -3767,11 +4025,12 @@ export default function CRMContainer({
   }, [leadsFilterStage]);
 
   useEffect(() => {
-    // Sync initial sidebar collapse state from localStorage on mount if present
-    const savedSidebar = localStorage.getItem('crm-sidebar-collapsed');
-    if (savedSidebar !== null) {
-      const isColl = savedSidebar === 'true';
-      setIsSidebarCollapsed(prev => (prev !== isColl ? isColl : prev));
+    // Sync initial sidebar collapse state only when Auto-Hide is not active
+    if (readSidebarFlag('crm-sidebar-auto-hide') !== true) {
+      const savedSidebar = readSidebarFlag('crm-sidebar-collapsed');
+      if (savedSidebar !== null) {
+        setIsSidebarCollapsed(prev => (prev !== savedSidebar ? savedSidebar : prev));
+      }
     }
 
     // Sync initial route path and parameters on mount
@@ -3811,6 +4070,13 @@ export default function CRMContainer({
       tab = 'location_master';
     } else if (tab === 'sales-target-locations') {
       tab = 'sales_target_locations';
+    } else if (tab === 'finance-gst' || tab === 'finance_gst' || (tab && (tab.startsWith('finance_gst/') || tab.startsWith('finance-gst/')))) {
+      const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+      if (sub && FINANCE_GST_SUBTAB_TITLES[sub.toLowerCase()]) {
+        setFinanceGstSubTab(sub.toLowerCase());
+      }
+      tab = 'finance_gst';
+      setFinanceGstMenuExpanded(true);
     } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
       tab = 'aiadmin';
     } else if (tab === 'aicallcenter' || (tab && tab.startsWith('aicallcenter/'))) {
@@ -3941,6 +4207,13 @@ export default function CRMContainer({
       if (healthSub) setConfigMasterHealthSubTab(healthSub.toLowerCase());
       tab = isMasterAdmin ? 'config_master' : 'dashboard';
       if (isMasterAdmin) setConfigMasterMenuExpanded(true);
+    } else if (tab === 'compliance-assets' || tab === 'compliance_assets' || (tab && (tab.startsWith('compliance_assets/') || tab.startsWith('compliance-assets/')))) {
+      const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+      if (sub && COMPLIANCE_ASSETS_SUBTAB_TITLES[sub.toLowerCase()]) {
+        setComplianceAssetsSubTab(sub.toLowerCase());
+      }
+      tab = 'compliance_assets';
+      setComplianceAssetsMenuExpanded(true);
     }
     if (tab) {
       setActiveTab(tab);
@@ -4011,6 +4284,13 @@ export default function CRMContainer({
         tab = 'location_master';
       } else if (tab === 'sales-target-locations') {
         tab = 'sales_target_locations';
+      } else if (tab === 'finance-gst' || tab === 'finance_gst' || (tab && (tab.startsWith('finance_gst/') || tab.startsWith('finance-gst/')))) {
+        const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+        if (sub && FINANCE_GST_SUBTAB_TITLES[sub.toLowerCase()]) {
+          setFinanceGstSubTab(sub.toLowerCase());
+        }
+        tab = 'finance_gst';
+        setFinanceGstMenuExpanded(true);
       } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
         tab = 'aiadmin';
       } else if (tab === 'aicallcenter' || (tab && tab.startsWith('aicallcenter/'))) {
@@ -4150,6 +4430,13 @@ export default function CRMContainer({
         if (healthSub) setConfigMasterHealthSubTab(healthSub.toLowerCase());
         tab = isMasterAdmin ? 'config_master' : 'dashboard';
         if (isMasterAdmin) setConfigMasterMenuExpanded(true);
+      } else if (tab === 'compliance-assets' || tab === 'compliance_assets' || (tab && (tab.startsWith('compliance_assets/') || tab.startsWith('compliance-assets/')))) {
+        const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+        if (sub && COMPLIANCE_ASSETS_SUBTAB_TITLES[sub.toLowerCase()]) {
+          setComplianceAssetsSubTab(sub.toLowerCase());
+        }
+        tab = 'compliance_assets';
+        setComplianceAssetsMenuExpanded(true);
       }
       
       if (!tab || tab === 'home') {
@@ -4220,7 +4507,7 @@ export default function CRMContainer({
       const allPossibleTabs = [
         'home', 'dashboard', 'leads', 'attendance', 'checklist', 'delegation', 'field_force',
         'registration', 'report', 'orders', 'mrp', 'mrp_against', 'recruiter', 'joining',
-        'party', 'channel_ops', 'location_master', 'sales_target_locations', 'ai', 'callcenter', 'call_contacts', 'whatsapp_official',
+        'party', 'channel_ops', 'location_master', 'sales_target_locations', 'finance_gst', 'ai', 'callcenter', 'call_contacts', 'whatsapp_official',
         'whatsapp_unofficial', 'calladmin', 'aicallcenter', 'email_config', 'user_management_new',
         'team', 'admin_message_config', 'settings'
       ];
@@ -4535,6 +4822,25 @@ export default function CRMContainer({
       return;
     }
 
+    if (tabId === 'compliance_assets' || tabId === 'compliance-assets') {
+      const rawSub = String(explicitSubTab || '').toLowerCase();
+      const targetSub = explicitSubTab
+        ? (COMPLIANCE_ASSETS_SUBTAB_TITLES[rawSub] ? rawSub : 'dashboard')
+        : (complianceAssetsSubTab || 'dashboard');
+      setActiveTab('compliance_assets');
+      setVisitedTabs(prev => new Set(prev).add('compliance_assets'));
+      if (explicitSubTab) {
+        setComplianceAssetsSubTab(targetSub);
+        setComplianceAssetsMenuExpanded(true);
+      }
+      const qsSuffix = preserveQuery && String(preserveQuery).startsWith('?') ? preserveQuery : '';
+      window.history.pushState(null, '', `/compliance-assets/${targetSub}${qsSuffix}`);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+      return;
+    }
+
     if (tabId === 'checklist' && explicitSubTab) {
       setChecklistSubTab(explicitSubTab);
       setChecklistMenuExpanded(true);
@@ -4618,7 +4924,8 @@ export default function CRMContainer({
           'call-admin': 'calladmin',
           'user-management': 'user_management_new',
           'location-master': 'location_master',
-          'workflow': 'workplace'
+          'workflow': 'workplace',
+          'compliance-assets': 'compliance_assets'
         };
         const mapped = aliasMap[seg0] || seg0;
         const validTabs = new Set([
@@ -4627,7 +4934,7 @@ export default function CRMContainer({
           'attendance', 'recruiter', 'joining', 'channel_ops', 'party', 'field_force',
           'workplace', 'callcenter', 'calladmin', 'aicallcenter', 'ai', 'new_swan_ai',
           'aiadmin', 'aiknowledgebase', 'mrp', 'mrp_against', 'team', 'user_management_new',
-          'location_master', 'settings'
+          'location_master', 'settings', 'compliance_assets'
         ]);
         if (!validTabs.has(mapped)) return false;
 
@@ -5055,6 +5362,60 @@ export default function CRMContainer({
     }
   };
 
+  const handleFinanceGstSubTabChange = (subTabId) => {
+    const cleanSub = (subTabId || 'dashboard').toLowerCase();
+    const resolved = FINANCE_GST_SUBTAB_TITLES[cleanSub] ? cleanSub : 'dashboard';
+    setFinanceGstSubTab(resolved);
+    setFinanceGstMenuExpanded(true);
+    if (activeTab !== 'finance_gst' && activeTab !== 'finance-gst') {
+      setActiveTab('finance_gst');
+      setVisitedTabs(prev => new Set(prev).add('finance_gst'));
+    }
+    const newPath = `/finance_gst/${resolved}`;
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', newPath);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+    }
+  };
+
+  const handlePayrollSubTabChange = (subTabId) => {
+    const cleanSub = (subTabId || 'dashboard').toLowerCase();
+    const resolved = PAYROLL_SUBTAB_TITLES[cleanSub] ? cleanSub : 'dashboard';
+    setPayrollSubTab(resolved);
+    setPayrollMenuExpanded(true);
+    if (activeTab !== 'payroll') {
+      setActiveTab('payroll');
+      setVisitedTabs(prev => new Set(prev).add('payroll'));
+    }
+    const newPath = `/payroll/${resolved}`;
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', newPath);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+    }
+  };
+
+  const handleComplianceAssetsSubTabChange = (subTabId) => {
+    const cleanSub = (subTabId || 'dashboard').toLowerCase();
+    const resolved = COMPLIANCE_ASSETS_SUBTAB_TITLES[cleanSub] ? cleanSub : 'dashboard';
+    setComplianceAssetsSubTab(resolved);
+    setComplianceAssetsMenuExpanded(true);
+    if (activeTab !== 'compliance_assets' && activeTab !== 'compliance-assets') {
+      setActiveTab('compliance_assets');
+      setVisitedTabs(prev => new Set(prev).add('compliance_assets'));
+    }
+    const newPath = `/compliance-assets/${resolved}`;
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', newPath);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+    }
+  };
+
   const handlePartySubTabChange = (subTabId) => {
     let cleanSub = (subTabId || 'dashboard').toLowerCase();
     if (cleanSub === 'r03' || cleanSub === 'party-master-report') cleanSub = 'report';
@@ -5192,6 +5553,7 @@ export default function CRMContainer({
       handleSettingSubTabChange,
       handleSaasSubTabChange,
       handleConfigMasterSubTabChange,
+      handleComplianceAssetsSubTabChange,
       setRecruiterFilterStage,
     };
   });
@@ -5280,6 +5642,11 @@ export default function CRMContainer({
           if (subTab) handlers.handleConfigMasterSubTabChange(subTab);
           else handlers.handleTabChange('config_master');
           break;
+        case 'compliance_assets':
+        case 'compliance-assets':
+          if (subTab) handlers.handleComplianceAssetsSubTabChange(subTab);
+          else handlers.handleTabChange('compliance_assets');
+          break;
         default:
           handlers.handleTabChange(tab);
           break;
@@ -5310,6 +5677,7 @@ export default function CRMContainer({
       settings: currentSettingSubTab,
       saas_master: saasSubTab,
       config_master: configMasterSubTab,
+      compliance_assets: complianceAssetsSubTab,
     };
     try {
       window.parent?.postMessage(
@@ -5343,6 +5711,7 @@ export default function CRMContainer({
     currentSettingSubTab,
     saasSubTab,
     configMasterSubTab,
+    complianceAssetsSubTab,
   ]);
 
   // Seamless cross-module navigation directly to Lead profile & table (permission-aware)
@@ -5885,6 +6254,7 @@ export default function CRMContainer({
       const approvals = Array.isArray(res.attendanceApprovals) ? res.attendanceApprovals : [];
       const orderPipeline = Array.isArray(res.orderPipelineAlerts) ? res.orderPipelineAlerts : [];
       const workflowSla = Array.isArray(res.workflowSlaAlerts) ? res.workflowSlaAlerts : [];
+      const complianceItemsAlerts = Array.isArray(res.complianceAlerts) ? res.complianceAlerts : [];
 
       setUserDelegationTasks(current => sameAlertItems(current, tasks) ? current : tasks);
       setUserChecklistSlots(current => sameAlertItems(current, slots) ? current : slots);
@@ -5896,6 +6266,7 @@ export default function CRMContainer({
       setUserAttendanceApprovals(current => sameAlertItems(current, approvals) ? current : approvals);
       setUserOrderPipelineAlerts(current => sameAlertItems(current, orderPipeline) ? current : orderPipeline);
       setUserWorkflowSlaAlerts(current => sameAlertItems(current, workflowSla) ? current : workflowSla);
+      setUserComplianceAlerts(current => sameAlertItems(current, complianceItemsAlerts) ? current : complianceItemsAlerts);
 
       const { storageKey, keys: dailyLedger } = readDailyAlertLedger();
       const isInitialSync = !initialAlertSyncFinishedRef.current;
@@ -6040,6 +6411,28 @@ export default function CRMContainer({
               targetSubTab: 'order_followup',
               rawItem: orderCalls[0],
               isUrgent: false
+            });
+          }
+        }
+      }
+
+      // Summary / urgent alert for Compliance, Contracts & Asset Handover Ack Pending
+      for (const ca of complianceItemsAlerts.slice(0, 5)) {
+        if (!ca.is_overdue && ca.kind !== 'asset_ack') continue;
+        const compKey = `comp_${ca.id}`;
+        if (!markOrCheckSeen(notifiedTaskIdsRef.current, compKey)) {
+          if (!isInitialSync || dispatchedInInitialBatch < 4) {
+            dispatchedInInitialBatch += 1;
+            triggerUnifiedAlert({
+              id: compKey,
+              type: 'compliance_assets',
+              title: ca.title,
+              subtitle: ca.subtitle,
+              details: ca.badge,
+              dueTime: '',
+              targetTab: 'compliance_assets',
+              rawItem: ca,
+              isUrgent: Boolean(ca.is_overdue)
             });
           }
         }
@@ -6438,6 +6831,36 @@ export default function CRMContainer({
     : [];
   const aiVoiceRoute = resolveAiVoiceRoute(pathname, searchParams, aiVoiceSubpages);
 
+  const showAnalyticsModule = canShowSidebarModule('dashboard', userRole === 'admin' || userRole === 'Admin' || moduleAccess['analytics']?.view);
+  const showAiChatbotModule = canShowSidebarModule('ai', isTabPermitted('ai', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['ai']?.view || moduleAccess['new_swan_ai']?.view);
+  const showCallCenterModule = Boolean(canOpenCallingDesk || canOpenCallContacts);
+  const showAiVoiceModule = aiVoiceSubpages.length > 0;
+  const showAttendanceModule = canShowSidebarModule('attendance', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['attendance']?.view);
+  const showChecklistModule = canShowSidebarModule('checklist', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['checklist']?.view !== false);
+  const showDelegationModule = canShowSidebarModule('delegation', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['delegation']?.view !== false);
+  const showTaskPlannerModule = canShowSidebarModule(
+    'task_planner',
+    isFeatureEntitled('task_planner', effectiveTenantEntitlements, effectiveTenantId) &&
+      ((userRole === 'admin' || userRole === 'Admin') || isTabPermitted('task_planner', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail))
+  );
+  const showFieldForceModule = canShowSidebarModule(
+    'field_force',
+    isFeatureEntitled('field_force', effectiveTenantEntitlements, effectiveTenantId) &&
+      ((userRole === 'admin' || userRole === 'Admin') || isTabPermitted('field_force', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail))
+  );
+  const hasWorkspaceModules = Boolean(
+    showAnalyticsModule ||
+    showAiChatbotModule ||
+    showCallCenterModule ||
+    showAiVoiceModule ||
+    showAttendanceModule ||
+    showChecklistModule ||
+    showDelegationModule ||
+    showTaskPlannerModule ||
+    showFieldForceModule
+  );
+  const activeSidebarCategory = getCategoryForTab(activeTab);
+
   const allowedAnalyticsChannelPages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)
     ? ANALYTICS_CHANNEL_PAGES.filter(page =>
         getSubItemPermissions(moduleAccess, userRole, 'analytics', page.id, ssrSafePlatformKey).view &&
@@ -6476,16 +6899,55 @@ export default function CRMContainer({
         ref={sidebarRef}
         className={`sidebar spc-sidebar ${isSidebarOpen ? 'open' : ''} ${isSidebarCollapsed ? 'collapsed' : ''}`}
         onScroll={(e) => updateSidebarScrollState(e.currentTarget)}
+        onMouseEnter={() => {
+          if (!sidebarAutoHide || isThemePreview) return;
+          if (typeof window !== 'undefined' && window.innerWidth <= 1024) return;
+          if (autoHideTimerRef.current) {
+            clearTimeout(autoHideTimerRef.current);
+            autoHideTimerRef.current = null;
+          }
+          if (isSidebarCollapsed) setIsSidebarCollapsed(false);
+        }}
+        onMouseLeave={() => {
+          if (!sidebarAutoHide || isThemePreview) return;
+          if (typeof window !== 'undefined' && window.innerWidth <= 1024) return;
+          if (autoHideTimerRef.current) clearTimeout(autoHideTimerRef.current);
+          autoHideTimerRef.current = setTimeout(() => {
+            setIsSidebarCollapsed(true);
+          }, 220);
+        }}
       >
-        <div ref={sidebarHeaderRef} className="sidebar-header" style={{ display: 'flex', justifyContent: isSidebarCollapsed ? 'center' : 'space-between', alignItems: 'center', position: 'relative', padding: isSidebarCollapsed ? '1rem 0.5rem' : '0.9rem 1rem', borderBottom: '1px solid var(--border-light)' }}>
+        <div
+          ref={sidebarHeaderRef}
+          className="sidebar-header"
+          style={{
+            display: 'flex',
+            justifyContent: isSidebarCollapsed && !isSidebarOpen ? 'center' : 'space-between',
+            alignItems: 'center',
+            gap: isSidebarCollapsed && !isSidebarOpen ? '0' : '0.5rem',
+            position: 'relative',
+            padding: isSidebarCollapsed && !isSidebarOpen ? '0.9rem 0' : '0.9rem 1rem',
+            borderBottom: '1px solid var(--border-light)'
+          }}
+        >
           <div 
             onClick={() => { if (isSidebarCollapsed) setIsSidebarCollapsed(false); }}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', overflow: 'hidden', minWidth: 0, cursor: isSidebarCollapsed ? 'pointer' : 'default', justifyContent: isSidebarCollapsed ? 'center' : 'flex-start', width: isSidebarCollapsed ? '100%' : 'auto' }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: isSidebarCollapsed && !isSidebarOpen ? '0' : '0.65rem',
+              overflow: 'hidden',
+              minWidth: 0,
+              cursor: isSidebarCollapsed ? 'pointer' : 'default',
+              justifyContent: isSidebarCollapsed && !isSidebarOpen ? 'center' : 'flex-start',
+              width: isSidebarCollapsed && !isSidebarOpen ? '100%' : 'auto'
+            }}
             title={isSidebarCollapsed ? "Click to expand sidebar" : undefined}
           >
             <div className="spc-sidebar-logo" style={{
               width: isSidebarCollapsed ? '38px' : '36px',
               height: isSidebarCollapsed ? '38px' : '36px',
+              margin: isSidebarCollapsed && !isSidebarOpen ? '0 auto' : undefined,
               borderRadius: '10px',
               background: '#ffffff',
               padding: '2px',
@@ -6528,7 +6990,16 @@ export default function CRMContainer({
               </div>
             )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: isSidebarCollapsed && !isSidebarOpen ? '0' : '0.35rem',
+              flexShrink: 0,
+              width: isSidebarCollapsed && !isSidebarOpen ? 0 : 'auto',
+              overflow: 'visible'
+            }}
+          >
             <button
               type="button"
               data-flat="true"
@@ -6550,6 +7021,62 @@ export default function CRMContainer({
             >
               <X size={18} />
             </button>
+            {!isSidebarCollapsed && (
+              <>
+                <button
+                  type="button"
+                  data-flat="true"
+                  onClick={toggleSidebarAutoCollapse}
+                  className="sidebar-collapse-toggle desktop-only-icon"
+                  aria-pressed={sidebarAutoCollapseInactive}
+                  title={sidebarAutoCollapseInactive ? 'Auto-Collapse Others: ON (only active menu stays open — click for multi-open)' : 'Auto-Collapse Others: OFF (multiple menus stay open — click to auto-collapse)'}
+                  style={{
+                    background: sidebarAutoCollapseInactive ? 'var(--accent-color)' : 'transparent',
+                    border: sidebarAutoCollapseInactive ? '1px solid var(--accent-color)' : '1px dashed var(--border-light)',
+                    cursor: 'pointer',
+                    color: sidebarAutoCollapseInactive ? 'var(--crm-theme-on-accent, #ffffff)' : 'var(--text-secondary)',
+                    opacity: sidebarAutoCollapseInactive ? 1 : 0.65,
+                    boxShadow: sidebarAutoCollapseInactive ? '0 2px 6px color-mix(in srgb, var(--accent-color) 35%, transparent)' : 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '0.25rem',
+                    borderRadius: '8px',
+                    width: '26px',
+                    height: '26px',
+                    transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+                  }}
+                >
+                  {sidebarAutoCollapseInactive ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}
+                </button>
+                <button
+                  type="button"
+                  data-flat="true"
+                  onClick={toggleSidebarAutoHide}
+                  className="sidebar-collapse-toggle desktop-only-icon"
+                  aria-pressed={sidebarAutoHide}
+                  title={sidebarAutoHide ? 'Auto-Hide Sidebar: ON (collapses on mouse leave — click to pin open)' : 'Auto-Hide Sidebar: OFF (pinned open — click to auto-hide on mouse leave)'}
+                  style={{
+                    background: sidebarAutoHide ? 'var(--accent-color)' : 'transparent',
+                    border: sidebarAutoHide ? '1px solid var(--accent-color)' : '1px dashed var(--border-light)',
+                    cursor: 'pointer',
+                    color: sidebarAutoHide ? 'var(--crm-theme-on-accent, #ffffff)' : 'var(--text-secondary)',
+                    opacity: sidebarAutoHide ? 1 : 0.65,
+                    boxShadow: sidebarAutoHide ? '0 2px 6px color-mix(in srgb, var(--accent-color) 35%, transparent)' : 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '0.25rem',
+                    borderRadius: '8px',
+                    width: '26px',
+                    height: '26px',
+                    transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+                  }}
+                >
+                  {sidebarAutoHide ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
+                </button>
+              </>
+            )}
             <button 
               onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
               className="sidebar-collapse-toggle desktop-only-icon"
@@ -6685,30 +7212,33 @@ export default function CRMContainer({
                 className="nav-item" 
                 data-active={activeTab === 'home'}
                 title={isSidebarCollapsed ? "Home Workspace" : undefined}
-                style={{ 
-                  background: activeTab === 'home' 
-                    ? 'linear-gradient(135deg, rgba(37, 99, 235, 0.16) 0%, rgba(59, 130, 246, 0.16) 100%)' 
-                    : (isSidebarScrolled && !isSidebarCollapsed ? 'var(--bg-main, rgba(0,0,0,0.02))' : 'none'), 
-                  borderTop: isSidebarScrolled && !isSidebarCollapsed && activeTab !== 'home' ? '1px solid var(--border-light)' : 'none',
-                  borderRight: isSidebarScrolled && !isSidebarCollapsed && activeTab !== 'home' ? '1px solid var(--border-light)' : 'none',
-                  borderBottom: isSidebarScrolled && !isSidebarCollapsed && activeTab !== 'home' ? '1px solid var(--border-light)' : 'none',
-                  borderLeft: activeTab === 'home' ? '3px solid #2563eb' : (isSidebarScrolled && !isSidebarCollapsed ? '1px solid var(--border-light)' : 'none'),
-                  width: isSidebarScrolled && !isSidebarCollapsed ? 'auto' : '100%',
-                  flex: '1 1 0%',
-                  minWidth: 0,
-                  textAlign: 'left', 
-                  cursor: 'pointer', 
-                  fontFamily: 'inherit', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: isSidebarScrolled && !isSidebarCollapsed ? '0.4rem' : '0.75rem',
-                  padding: isSidebarCollapsed ? '0' : (isSidebarScrolled ? '0.3rem 0.45rem' : undefined),
+                style={{
+                  '--nav-item-color': '#2563eb',
+                  ...(isSidebarScrolled && !isSidebarCollapsed ? {
+                    width: 'auto',
+                    flex: '1 1 0%',
+                    minWidth: 0,
+                    gap: '0.4rem',
+                    padding: '0.28rem 0.45rem',
+                    borderRadius: '8px',
+                  } : {
+                    width: '100%',
+                    flex: '1 1 0%',
+                    minWidth: 0,
+                  }),
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  display: 'flex',
+                  alignItems: 'center',
                   marginBottom: '0',
-                  borderRadius: isSidebarScrolled ? '8px' : undefined
                 }}
               >
+                {!isSidebarScrolled && !isSidebarCollapsed && (
+                  <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
+                )}
                 {renderNavIconBadge(<Home size={18} />, '#2563eb')}
-                <span style={{ fontWeight: activeTab === 'home' ? 700 : 500, fontSize: isSidebarScrolled ? '0.84rem' : undefined }}>Home</span>
+                <span>Home</span>
               </button>
 
               {/* Scrolled Collapse Toggle on right */}
@@ -6760,53 +7290,54 @@ export default function CRMContainer({
                   <SidebarSubmenu collapsed={isSidebarCollapsed}>
                     <button
                       onClick={() => {
+                        const isCurrentlyActive = activeTab === 'saas_master' || activeTab === 'saas_studio';
                         if (isSidebarCollapsed) {
                           setIsSidebarCollapsed(false);
+                          setSaasMenuExpanded(true);
+                        } else if (!isCurrentlyActive) {
                           setSaasMenuExpanded(true);
                         } else {
                           setSaasMenuExpanded(!saasMenuExpanded);
                         }
-                        handleTabChange('saas_master');
+                        if (!isCurrentlyActive) handleTabChange('saas_master');
                       }}
                       className="nav-item"
                       data-active={activeTab === 'saas_master' || activeTab === 'saas_studio'}
+                      data-expanded={saasMenuExpanded ? 'true' : undefined}
                       title={isSidebarCollapsed ? "SaaS Master" : undefined}
                       style={{
-                        background: (activeTab === 'saas_master' || activeTab === 'saas_studio')
-                          ? 'linear-gradient(135deg, rgba(79, 70, 229, 0.16) 0%, rgba(124, 58, 237, 0.16) 100%)'
-                          : 'none',
-                        borderLeft: (activeTab === 'saas_master' || activeTab === 'saas_studio') ? '3px solid #7c3aed' : 'none',
+                        '--nav-item-color': '#f59e0b',
                         width: '100%',
                         textAlign: 'left',
                         cursor: 'pointer',
                         fontFamily: 'inherit',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '0.75rem'
                       }}
                     >
-                      <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                        {saasMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                      <span className="nav-chevron">
+                        {saasMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                       </span>
                       {renderNavIconBadge(<Crown />, '#f59e0b')}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                        <span style={{ fontWeight: (activeTab === 'saas_master' || activeTab === 'saas_studio') ? 600 : 500 }}>SaaS Master</span>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minWidth: 0 }}>
+                        <span>SaaS Master</span>
                         <span style={{
-                          fontSize: '0.62rem',
+                          fontSize: '0.60rem',
                           background: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
                           color: '#92400e',
-                          padding: '1px 6px',
+                          padding: '1px 5px',
                           borderRadius: '999px',
                           fontWeight: 800,
                           letterSpacing: '0.04em',
-                          border: '1px solid #fcd34d'
+                          border: '1px solid #fcd34d',
+                          flexShrink: 0
                         }}>
                           SAAS
                         </span>
                       </div>
                     </button>
 
-                    <div className={`submenu-list ${saasMenuExpanded ? 'expanded' : ''}`}>
+                    <div className={`submenu-list ${saasMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#f59e0b' }}>
                       <div className="submenu-inner">
                         <button
                           onClick={() => handleSaasSubTabChange('pricing')}
@@ -6872,53 +7403,54 @@ export default function CRMContainer({
                   <SidebarSubmenu collapsed={isSidebarCollapsed}>
                     <button
                       onClick={() => {
+                        const isCurrentlyActive = activeTab === 'config_master';
                         if (isSidebarCollapsed) {
                           setIsSidebarCollapsed(false);
+                          setConfigMasterMenuExpanded(true);
+                        } else if (!isCurrentlyActive) {
                           setConfigMasterMenuExpanded(true);
                         } else {
                           setConfigMasterMenuExpanded(!configMasterMenuExpanded);
                         }
-                        handleTabChange('config_master');
+                        if (!isCurrentlyActive) handleTabChange('config_master');
                       }}
                       className="nav-item"
                       data-active={activeTab === 'config_master'}
+                      data-expanded={configMasterMenuExpanded ? 'true' : undefined}
                       title={isSidebarCollapsed ? "Config Master" : undefined}
                       style={{
-                        background: activeTab === 'config_master'
-                          ? 'linear-gradient(135deg, rgba(59, 130, 246, 0.16) 0%, rgba(99, 102, 241, 0.16) 100%)'
-                          : 'none',
-                        borderLeft: activeTab === 'config_master' ? '3px solid #3b82f6' : 'none',
+                        '--nav-item-color': '#6366f1',
                         width: '100%',
                         textAlign: 'left',
                         cursor: 'pointer',
                         fontFamily: 'inherit',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '0.75rem'
                       }}
                     >
-                      <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                        {configMasterMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                      <span className="nav-chevron">
+                        {configMasterMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                       </span>
                       {renderNavIconBadge(<Sliders />, '#6366f1')}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                        <span style={{ fontWeight: activeTab === 'config_master' ? 600 : 500 }}>Config Master</span>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minWidth: 0 }}>
+                        <span>Config Master</span>
                         <span style={{
-                          fontSize: '0.62rem',
+                          fontSize: '0.60rem',
                           background: 'linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%)',
                           color: '#3730a3',
-                          padding: '1px 6px',
+                          padding: '1px 5px',
                           borderRadius: '999px',
                           fontWeight: 800,
                           letterSpacing: '0.04em',
-                          border: '1px solid #a5b4fc'
+                          border: '1px solid #a5b4fc',
+                          flexShrink: 0
                         }}>
                           CONFIG
                         </span>
                       </div>
                     </button>
 
-                    <div className={`submenu-list ${configMasterMenuExpanded ? 'expanded' : ''}`}>
+                    <div className={`submenu-list ${configMasterMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#6366f1' }}>
                       <div className="submenu-inner">
                         <button
                           onClick={() => handleConfigMasterSubTabChange('notifications')}
@@ -6984,37 +7516,42 @@ export default function CRMContainer({
             </div>
           )}
 
-          {canShowSidebarModule('dashboard', userRole === 'admin' || userRole === 'Admin' || moduleAccess['analytics']?.view) && (
+          {/* Subtle Divider Separating Master System from Regular Modules (Master Admin Only) */}
+          {isMasterAdmin && hasWorkspaceModules && (
+            <div className="sidebar-master-divider" role="separator" aria-hidden="true" />
+          )}
+
+          {showAnalyticsModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  const isCurrentlyActive = activeTab === 'dashboard';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
                     setAnalyticsMenuExpanded(true);
-                    if (activeTab !== 'dashboard') {
-                      handleTabChange('dashboard');
-                    }
+                  } else if (!isCurrentlyActive) {
+                    setAnalyticsMenuExpanded(true);
                   } else {
-                    const nextExpanded = !analyticsMenuExpanded;
-                    setAnalyticsMenuExpanded(nextExpanded);
-                    if (activeTab !== 'dashboard') {
-                      handleTabChange('dashboard');
-                    }
+                    setAnalyticsMenuExpanded(!analyticsMenuExpanded);
+                  }
+                  if (!isCurrentlyActive) {
+                    handleTabChange('dashboard');
                   }
                 }}
                 className="nav-item" 
                 data-active={activeTab === 'dashboard'}
+                data-expanded={analyticsMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Analytics Dashboard" : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#3b82f6', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                  {analyticsMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron">
+                  {analyticsMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
                 {renderNavIconBadge(<PieChart />, '#3b82f6')}
                 <span>Analytics Dashboard</span>
               </button>
 
-              <div className={`submenu-list ${analyticsMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${analyticsMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#3b82f6' }}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'overview', ssrSafePlatformKey).view && (
                     <button
@@ -7096,31 +7633,35 @@ export default function CRMContainer({
           )}
 
           {/* AI Chatbot & AI Suite */}
-          {canShowSidebarModule('ai', isTabPermitted('ai', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['ai']?.view || moduleAccess['new_swan_ai']?.view) && (
+          {showAiChatbotModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  const isCurrentlyActive = ['ai', 'aiadmin', 'aiknowledgebase'].includes(activeTab);
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
+                    setAiMenuExpanded(true);
+                  } else if (!isCurrentlyActive) {
                     setAiMenuExpanded(true);
                   } else {
                     setAiMenuExpanded(!aiMenuExpanded);
                   }
-                  handleTabChange('ai');
+                  if (!isCurrentlyActive) handleTabChange('ai');
                 }}
                 className="nav-item" 
                 data-active={['ai', 'aiadmin', 'aiknowledgebase'].includes(activeTab)}
+                data-expanded={aiMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "AI Chatbot" : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#a855f7', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                  {aiMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron">
+                  {aiMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
                 {renderNavIconBadge(<Bot />, '#a855f7')}
                 <span>AI Chatbot</span>
               </button>
               
-              <div className={`submenu-list ${aiMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${aiMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#a855f7' }}>
                 <div className="submenu-inner">
                   <button
                     onClick={() => handleTabChange('ai')}
@@ -7153,31 +7694,35 @@ export default function CRMContainer({
           )}
 
           {/* Call Center */}
-          {(canOpenCallingDesk || canOpenCallContacts) && (
+          {showCallCenterModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  const isCurrentlyActive = ['callcenter', 'calladmin', 'call_contacts'].includes(activeTab);
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
+                    setCallCenterMenuExpanded(true);
+                  } else if (!isCurrentlyActive) {
                     setCallCenterMenuExpanded(true);
                   } else {
                     setCallCenterMenuExpanded(!callCenterMenuExpanded);
                   }
-                  handleTabChange(canOpenCallingDesk ? 'callcenter' : 'call_contacts');
+                  if (!isCurrentlyActive) handleTabChange(canOpenCallingDesk ? 'callcenter' : 'call_contacts');
                 }}
                 className="nav-item" 
                 data-active={['callcenter', 'calladmin', 'call_contacts'].includes(activeTab)}
+                data-expanded={callCenterMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Call Center" : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#06b6d4', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                  {callCenterMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron">
+                  {callCenterMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
                 {renderNavIconBadge(<PhoneCall />, '#06b6d4')}
                 <span>Call Center</span>
               </button>
               
-              <div className={`submenu-list ${callCenterMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${callCenterMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#06b6d4' }}>
                 <div className="submenu-inner">
                   {canOpenCallingDesk && <button
                     onClick={() => handleTabChange('callcenter')}
@@ -7188,8 +7733,7 @@ export default function CRMContainer({
                   </button>}
                   {canOpenCallContacts && <button type="button" className="submenu-item"
                     data-active={activeTab === 'call_contacts'} onClick={() => handleTabChange('call_contacts')}>
-                    <BookUser size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
-                    Contact List
+                    📇 Contact List
                   </button>}
                   {canShowSidebarModule('calladmin', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['calladmin']?.view) && (
                     <button
@@ -7205,7 +7749,7 @@ export default function CRMContainer({
             </SidebarSubmenu>
           )}
 
-          {aiVoiceSubpages.length > 0 && (
+          {showAiVoiceModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button
                 type="button"
@@ -7216,17 +7760,18 @@ export default function CRMContainer({
                 }}
                 className="nav-item"
                 data-active={activeTab === 'aicallcenter'}
+                data-expanded={aiVoiceMenuExpanded ? 'true' : undefined}
                 aria-expanded={aiVoiceMenuExpanded}
                 title={isSidebarCollapsed ? 'AI Voice Call Center' : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#ec4899', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }} aria-hidden="true">
-                  {aiVoiceMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron" aria-hidden="true">
+                  {aiVoiceMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
-                {renderNavIconBadge(<Bot />, '#06b6d4')}
+                {renderNavIconBadge(<Headphones />, '#ec4899')}
                 <span>AI Voice Call Center</span>
               </button>
-              <div className={`submenu-list ${aiVoiceMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${aiVoiceMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#ec4899' }}>
                 <div className="submenu-inner">
                   {aiVoiceSubpages.map(({ id, slug, label }) => {
                     const isActivePage = activeTab === 'aicallcenter' && (aiVoiceRoute?.tabId || aiVoiceSubpages[0].id) === id;
@@ -7239,7 +7784,7 @@ export default function CRMContainer({
                         aria-current={isActivePage ? 'page' : undefined}
                         data-active={isActivePage}
                       >
-                        {label}
+                        <span aria-hidden="true">{AI_VOICE_SIDEBAR_ICONS[id] || '🎙️'}</span>{' '}{label}
                       </button>
                     );
                   })}
@@ -7249,31 +7794,35 @@ export default function CRMContainer({
           )}
 
           {/* Smart Attendance (Positioned Above Sales) */}
-          {canShowSidebarModule('attendance', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['attendance']?.view) && (
+          {showAttendanceModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  const isCurrentlyActive = activeTab === 'attendance';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
+                    setAttendanceMenuExpanded(true);
+                  } else if (!isCurrentlyActive) {
                     setAttendanceMenuExpanded(true);
                   } else {
                     setAttendanceMenuExpanded(!attendanceMenuExpanded);
                   }
-                  handleTabChange('attendance');
+                  if (!isCurrentlyActive) handleTabChange('attendance');
                 }}
                 className="nav-item" 
                 data-active={activeTab === 'attendance'}
+                data-expanded={attendanceMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Smart Attendance" : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#f97316', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                  {attendanceMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron">
+                  {attendanceMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
                 {renderNavIconBadge(<Clock />, '#f97316')}
                 <span>Smart Attendance</span>
               </button>
               
-              <div className={`submenu-list ${attendanceMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${attendanceMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#f97316' }}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'my_attendance', ssrSafePlatformKey).view && (
                     <button
@@ -7362,31 +7911,35 @@ export default function CRMContainer({
           )}
 
           {/* Smart Checklist (Daily, Weekly, 15-Day, Monthly, Quarterly, 6-Month, 1-Year) */}
-          {canShowSidebarModule('checklist', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['checklist']?.view !== false) && (
+          {showChecklistModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  const isCurrentlyActive = activeTab === 'checklist';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
+                    setChecklistMenuExpanded(true);
+                  } else if (!isCurrentlyActive) {
                     setChecklistMenuExpanded(true);
                   } else {
                     setChecklistMenuExpanded(!checklistMenuExpanded);
                   }
-                  handleTabChange('checklist');
+                  if (!isCurrentlyActive) handleTabChange('checklist');
                 }}
                 className="nav-item" 
                 data-active={activeTab === 'checklist'}
+                data-expanded={checklistMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Smart Checklist" : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#10b981', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                  {checklistMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron">
+                  {checklistMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
                 {renderNavIconBadge(<CheckSquare />, '#10b981')}
                 <span>Smart Checklist</span>
               </button>
               
-              <div className={`submenu-list ${checklistMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${checklistMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#10b981' }}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'dashboard', ssrSafePlatformKey).view && (
                     <button
@@ -7430,31 +7983,35 @@ export default function CRMContainer({
           )}
 
           {/* Delegation Tasks (Emp-to-Emp Task Management) */}
-          {canShowSidebarModule('delegation', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['delegation']?.view !== false) && (
+          {showDelegationModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  const isCurrentlyActive = activeTab === 'delegation';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
+                    setDelegationMenuExpanded(true);
+                  } else if (!isCurrentlyActive) {
                     setDelegationMenuExpanded(true);
                   } else {
                     setDelegationMenuExpanded(!delegationMenuExpanded);
                   }
-                  handleTabChange('delegation');
+                  if (!isCurrentlyActive) handleTabChange('delegation');
                 }}
                 className="nav-item" 
                 data-active={activeTab === 'delegation'}
+                data-expanded={delegationMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Delegation Tasks" : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#0ea5e9', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                  {delegationMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron">
+                  {delegationMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
                 {renderNavIconBadge(<Users />, '#0ea5e9')}
                 <span>Delegation Tasks</span>
               </button>
               
-              <div className={`submenu-list ${delegationMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${delegationMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#0ea5e9' }}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'dashboard', ssrSafePlatformKey).view && (
                     <button
@@ -7498,35 +8055,35 @@ export default function CRMContainer({
           )}
 
           {/* Smart Task Planner & Daily Scheduler */}
-          {canShowSidebarModule(
-            'task_planner',
-            isFeatureEntitled('task_planner', effectiveTenantEntitlements, effectiveTenantId) &&
-              ((userRole === 'admin' || userRole === 'Admin') || isTabPermitted('task_planner', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail))
-          ) && (
+          {showTaskPlannerModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  const isCurrentlyActive = activeTab === 'task_planner';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
+                    setTaskPlannerMenuExpanded(true);
+                  } else if (!isCurrentlyActive) {
                     setTaskPlannerMenuExpanded(true);
                   } else {
                     setTaskPlannerMenuExpanded(!taskPlannerMenuExpanded);
                   }
-                  handleTabChange('task_planner');
+                  if (!isCurrentlyActive) handleTabChange('task_planner');
                 }}
                 className="nav-item" 
                 data-active={activeTab === 'task_planner'}
+                data-expanded={taskPlannerMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Task Planner" : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#6366f1', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                  {taskPlannerMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron">
+                  {taskPlannerMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
                 {renderNavIconBadge(<CalendarCheck />, '#6366f1')}
                 <span>Task Planner</span>
               </button>
               
-              <div className={`submenu-list ${taskPlannerMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${taskPlannerMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#6366f1' }}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'dashboard', ssrSafePlatformKey).view && (
                     <button
@@ -7588,35 +8145,35 @@ export default function CRMContainer({
           )}
 
           {/* Field Force Management (Mobile App, Tasks, Custom Forms, Radar) */}
-          {canShowSidebarModule(
-            'field_force',
-            isFeatureEntitled('field_force', effectiveTenantEntitlements, effectiveTenantId) &&
-              ((userRole === 'admin' || userRole === 'Admin') || isTabPermitted('field_force', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail))
-          ) && (
+          {showFieldForceModule && (
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  const isCurrentlyActive = activeTab === 'field_force';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
+                    setFieldForceMenuExpanded(true);
+                  } else if (!isCurrentlyActive) {
                     setFieldForceMenuExpanded(true);
                   } else {
                     setFieldForceMenuExpanded(!fieldForceMenuExpanded);
                   }
-                  handleTabChange('field_force');
+                  if (!isCurrentlyActive) handleTabChange('field_force');
                 }}
                 className="nav-item" 
                 data-active={activeTab === 'field_force'}
+                data-expanded={fieldForceMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Field Force Management" : undefined}
-                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                style={{ '--nav-item-color': '#14b8a6', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
-                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                  {fieldForceMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="nav-chevron">
+                  {fieldForceMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </span>
                 {renderNavIconBadge(<NavigationIcon />, '#14b8a6')}
                 <span>Field Force System</span>
               </button>
               
-              <div className={`submenu-list ${fieldForceMenuExpanded ? 'expanded' : ''}`}>
+              <div className={`submenu-list ${fieldForceMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#14b8a6' }}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'mobile_dashboard', ssrSafePlatformKey).view && (
                     <button
@@ -7668,7 +8225,7 @@ export default function CRMContainer({
             </SidebarSubmenu>
           )}
 
-          {['Sales', 'Purchase', 'Human Resource'].map(category => {
+          {['Sales', 'Purchase', 'Finance', 'Human Resource', 'Operations & Admin'].map(category => {
             const visibleModules = MODULES_CONFIG.filter(m =>
               m.category === category &&
               isFeatureEntitled(m.id, effectiveTenantEntitlements, effectiveTenantId) &&
@@ -7682,6 +8239,7 @@ export default function CRMContainer({
                 <button
                   onClick={() => toggleCategory(category)}
                   className="category-header"
+                  data-active={activeSidebarCategory === category}
                   suppressHydrationWarning
                 >
                   {expandedCategories[category] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -7695,6 +8253,18 @@ export default function CRMContainer({
                   <div className="category-modules-inner">
                     {visibleModules.map(module => {
                       if (module.id === 'report') return null;
+                      const moduleColor = MODULE_COLORS[module.id] || '#2563eb';
+                      const isModuleExpanded =
+                        (module.id === 'registration' && registrationMenuExpanded) ||
+                        (module.id === 'leads' && leadDataExpanded) ||
+                        (module.id === 'recruiter' && recruiterMenuExpanded) ||
+                        (module.id === 'attendance' && attendanceMenuExpanded) ||
+                        (module.id === 'party' && partyMenuExpanded) ||
+                        ((module.id === 'channel_ops' || module.id === 'channel-operations') && channelOpsMenuExpanded) ||
+                        (module.id === 'finance_gst' && financeGstMenuExpanded) ||
+                        (module.id === 'payroll' && payrollMenuExpanded) ||
+                        (module.id === 'compliance_assets' && complianceAssetsMenuExpanded);
+                      const hasModuleSubmenu = ['registration', 'leads', 'recruiter', 'attendance', 'party', 'channel_ops', 'channel-operations', 'finance_gst', 'payroll', 'compliance_assets'].includes(module.id);
                       return (
                         <React.Fragment key={module.id}>
                           {((module.id !== 'channel_ops' && module.id !== 'channel-operations') || isFeatureEntitled('order_followup', effectiveTenantEntitlements, effectiveTenantId)) && (
@@ -7748,56 +8318,64 @@ export default function CRMContainer({
                                 setChannelOpsMenuExpanded(!channelOpsMenuExpanded);
                               }
                               handleTabChange('channel_ops');
+                            } else if (module.id === 'finance_gst') {
+                              if (isSidebarCollapsed) {
+                                setIsSidebarCollapsed(false);
+                                setFinanceGstMenuExpanded(true);
+                              } else {
+                                setFinanceGstMenuExpanded(!financeGstMenuExpanded);
+                              }
+                              handleTabChange('finance_gst');
+                            } else if (module.id === 'payroll') {
+                              if (isSidebarCollapsed) {
+                                setIsSidebarCollapsed(false);
+                                setPayrollMenuExpanded(true);
+                              } else {
+                                setPayrollMenuExpanded(!payrollMenuExpanded);
+                              }
+                              handleTabChange('payroll');
+                            } else if (module.id === 'compliance_assets') {
+                              if (isSidebarCollapsed) {
+                                setIsSidebarCollapsed(false);
+                                setComplianceAssetsMenuExpanded(true);
+                              } else {
+                                setComplianceAssetsMenuExpanded(!complianceAssetsMenuExpanded);
+                              }
+                              handleTabChange('compliance_assets');
                             } else {
                               handleTabChange(module.path || module.id); 
                             }
                           }}
                           className="nav-item" 
-                          data-active={module.id === 'registration' ? (activeTab === 'registration' || activeTab === 'report') : activeTab === (module.path || module.id)}
+                          data-active={
+                            module.id === 'registration'
+                              ? (activeTab === 'registration' || activeTab === 'report')
+                              : module.id === 'compliance_assets'
+                                ? (activeTab === 'compliance_assets' || activeTab === 'compliance-assets')
+                                : activeTab === (module.path || module.id)
+                          }
+                          data-expanded={isModuleExpanded ? 'true' : undefined}
                           title={isSidebarCollapsed ? module.label : undefined}
-                          style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                          style={{ '--nav-item-color': moduleColor, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                         >
-                          {module.id === 'registration' && (
-                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                              {registrationMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                          {hasModuleSubmenu ? (
+                            <span className="nav-chevron">
+                              {isModuleExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                             </span>
+                          ) : (
+                            <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                           )}
-                          {module.id === 'leads' && (
-                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                              {leadDataExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                            </span>
-                          )}
-                          {module.id === 'recruiter' && (
-                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                              {recruiterMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                            </span>
-                          )}
-                          {module.id === 'attendance' && (
-                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                              {attendanceMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                            </span>
-                          )}
-                          {module.id === 'party' && (
-                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                              {partyMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                            </span>
-                          )}
-                          {(module.id === 'channel_ops' || module.id === 'channel-operations') && (
-                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                              {channelOpsMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                            </span>
-                          )}
-                          {renderNavIconBadge(module.icon, MODULE_COLORS[module.id] || '#2563eb')}
+                          {renderNavIconBadge(module.icon, moduleColor)}
                           <span>{module.label}</span>
                           {module.id === 'party' && partyPendingCount > 0 && (
-                            <span style={{ marginLeft: 'auto', background: '#ef4444', color: '#fff', fontSize: '0.68rem', fontWeight: 800, padding: '0.1rem 0.45rem', borderRadius: '10px', lineHeight: '1' }}>
+                            <span style={{ marginLeft: 'auto', background: '#ef4444', color: '#fff', fontSize: '0.65rem', fontWeight: 800, padding: '0.1rem 0.4rem', borderRadius: '10px', lineHeight: '1' }}>
                               {partyPendingCount}
                             </span>
                           )}
                         </button>
                         
                         {module.id === 'recruiter' && (
-                          <div className={`submenu-list ${recruiterMenuExpanded ? 'expanded' : ''}`}>
+                          <div className={`submenu-list ${recruiterMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
                             <div className="submenu-inner">
                               {/* Determine allowed stages for this user */}
                               {(() => {
@@ -7834,7 +8412,6 @@ export default function CRMContainer({
                                             onClick={() => { handleTabChange('recruiter'); setRecruiterFilterStage('dashboard'); }}
                                             className="submenu-item"
                                             data-active={activeTab === 'recruiter' && recruiterFilterStage === 'dashboard'}
-                                            style={{ fontWeight: 'bold', color: 'var(--accent-color)' }}
                                           >
                                             📊 Recruiter Dashboard
                                           </button>
@@ -7844,7 +8421,6 @@ export default function CRMContainer({
                                             onClick={() => { handleTabChange('recruiter'); setRecruiterFilterStage('all_stages'); }}
                                             className="submenu-item"
                                             data-active={activeTab === 'recruiter' && recruiterFilterStage === 'all_stages'}
-                                            style={{ fontWeight: 'bold' }}
                                           >
                                             🔍 Recruiter All Stage
                                           </button>
@@ -7904,7 +8480,7 @@ export default function CRMContainer({
                         )}
                         
                         {module.id === 'leads' && (
-                          <div className={`submenu-list ${leadDataExpanded ? 'expanded' : ''}`}>
+                          <div className={`submenu-list ${leadDataExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
                             <div className="submenu-inner">
                               {(() => {
                                 const canSeeDashboard = getSubItemPermissions(moduleAccess, userRole, 'leads', 'lead_dashboard', ssrSafePlatformKey).view;
@@ -7932,7 +8508,7 @@ export default function CRMContainer({
                                         }}
                                         className="submenu-item"
                                         data-active={activeTab === 'leads' && leadsFilterStage === 'hourly_work'}
-                                        style={{ fontSize: '0.82rem', paddingLeft: '1.75rem', opacity: 0.9 }}
+                                        style={{ paddingLeft: '1.35rem' }}
                                       >
                                         ⏰ Hourly Work
                                       </button>
@@ -7981,7 +8557,7 @@ export default function CRMContainer({
                         )}
 
                         {module.id === 'registration' && (
-                          <div className={`submenu-list ${registrationMenuExpanded ? 'expanded' : ''}`}>
+                          <div className={`submenu-list ${registrationMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
                             <div className="submenu-inner">
                               {(() => {
                                 const regPath = (pathname || initialRoute || '').toLowerCase();
@@ -8061,8 +8637,86 @@ export default function CRMContainer({
                           </div>
                         )}
 
+                        {module.id === 'finance_gst' && (
+                          <div className={`submenu-list ${financeGstMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
+                            <div className="submenu-inner">
+                              {FINANCE_GST_SUBTABS.map((sub) => {
+                                const canSeeSub = (userRole === 'admin' || userRole === 'Admin') || isMasterAdmin || !moduleAccess?.finance_gst?.sub_items || moduleAccess.finance_gst.sub_items[sub.id]?.view !== false;
+                                if (!canSeeSub) return null;
+                                const isSubActive = (activeTab === 'finance_gst' || activeTab === 'finance-gst') && financeGstSubTab === sub.id;
+                                return (
+                                  <button
+                                    key={sub.id}
+                                    onClick={() => handleFinanceGstSubTabChange(sub.id)}
+                                    className="submenu-item"
+                                    data-active={isSubActive}
+                                  >
+                                    <span>{sub.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {module.id === 'payroll' && (
+                          <div className={`submenu-list ${payrollMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
+                            <div className="submenu-inner">
+                              {PAYROLL_SUBTABS.map((sub) => {
+                                const canSeeSub = (userRole === 'admin' || userRole === 'Admin') || isMasterAdmin || !moduleAccess?.payroll?.sub_items || moduleAccess.payroll.sub_items[sub.id]?.view !== false;
+                                if (!canSeeSub) return null;
+                                const isSubActive = activeTab === 'payroll' && payrollSubTab === sub.id;
+                                return (
+                                  <button
+                                    key={sub.id}
+                                    onClick={() => handlePayrollSubTabChange(sub.id)}
+                                    className="submenu-item"
+                                    data-active={isSubActive}
+                                  >
+                                    <span>{sub.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {module.id === 'compliance_assets' && (
+                          <div className={`submenu-list ${complianceAssetsMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
+                            <div className="submenu-inner">
+                              {(() => {
+                                const caMod = moduleAccess?.compliance_assets;
+                                const isSelfOnlyCompliance = !checkIsAdminRole(userRole) && !isMasterAdmin && !(
+                                  caMod === true ||
+                                  caMod?.add === true ||
+                                  caMod?.edit === true ||
+                                  caMod?.write === true ||
+                                  caMod?.is_manager === true
+                                );
+                                return COMPLIANCE_ASSETS_SUBTABS.map((sub) => {
+                                  const canSeeSub = isSelfOnlyCompliance
+                                    ? sub.id === 'asset_custody'
+                                    : getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', sub.id, ssrSafePlatformKey).view;
+                                  if (!canSeeSub) return null;
+                                  const isSubActive = (activeTab === 'compliance_assets' || activeTab === 'compliance-assets') && complianceAssetsSubTab === sub.id;
+                                  return (
+                                    <button
+                                      key={sub.id}
+                                      onClick={() => handleComplianceAssetsSubTabChange(sub.id)}
+                                      className="submenu-item"
+                                      data-active={isSubActive}
+                                    >
+                                      <span>{sub.label}</span>
+                                    </button>
+                                  );
+                                });
+                              })()}
+                            </div>
+                          </div>
+                        )}
+
                         {module.id === 'party' && (
-                          <div className={`submenu-list ${partyMenuExpanded ? 'expanded' : ''}`}>
+                          <div className={`submenu-list ${partyMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
                             <div className="submenu-inner">
                               {(() => {
                                 const canSeePartySub = (subId) => (userRole === 'admin' || userRole === 'Admin') || isMasterAdmin || !moduleAccess?.party?.sub_items || moduleAccess.party.sub_items[subId]?.view !== false;
@@ -8073,7 +8727,6 @@ export default function CRMContainer({
                                         onClick={() => handlePartySubTabChange('dashboard')}
                                         className="submenu-item"
                                         data-active={activeTab === 'party' && partySubTab === 'dashboard'}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: (activeTab === 'party' && partySubTab === 'dashboard') ? 700 : 600, color: (activeTab === 'party' && partySubTab === 'dashboard') ? 'var(--accent-color)' : undefined }}
                                       >
                                         <span>📊 Party Master Dashboard</span>
                                       </button>
@@ -8084,7 +8737,6 @@ export default function CRMContainer({
                                         onClick={() => handlePartySubTabChange('all_party_stage')}
                                         className="submenu-item"
                                         data-active={activeTab === 'party' && partySubTab === 'all_party_stage'}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: (activeTab === 'party' && partySubTab === 'all_party_stage') ? 700 : 600, color: (activeTab === 'party' && partySubTab === 'all_party_stage') ? 'var(--accent-color)' : undefined }}
                                       >
                                         <span>📋 All Party Stage</span>
                                       </button>
@@ -8223,7 +8875,7 @@ export default function CRMContainer({
                         )}
 
                         {(module.id === 'channel_ops' || module.id === 'channel-operations') && (
-                          <div className={`submenu-list ${channelOpsMenuExpanded ? 'expanded' : ''}`}>
+                          <div className={`submenu-list ${channelOpsMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
                             <div className="submenu-inner">
                               {getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'frequency_rules', ssrSafePlatformKey).view && (
                                 <button
@@ -8272,7 +8924,6 @@ export default function CRMContainer({
                                         onClick={() => handlePipelineStageSelect('ALL')}
                                         className="submenu-item"
                                         data-active={activeTab === 'channel_ops' && channelOpsSubTab === 'order_pipeline' && (orderPipelineStage === 'ALL' || !orderPipelineStage)}
-                                        style={{ fontSize: '0.78rem', fontWeight: 600 }}
                                       >
                                         📦 Order All Stage
                                       </button>
@@ -8296,7 +8947,6 @@ export default function CRMContainer({
                                           onClick={() => handlePipelineStageSelect(stg.id)}
                                           className="submenu-item"
                                           data-active={activeTab === 'channel_ops' && channelOpsSubTab === 'order_pipeline' && orderPipelineStage === stg.id}
-                                          style={{ fontSize: '0.78rem' }}
                                         >
                                           {stg.label}
                                         </button>
@@ -8332,8 +8982,9 @@ export default function CRMContainer({
                             className="nav-item"
                             data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'monthly_feedback'}
                             title={isSidebarCollapsed ? "Monthly Health Checks" : undefined}
-                            style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                            style={{ '--nav-item-color': '#4f46e5', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                           >
+                            <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                             {renderNavIconBadge(<Calendar />, '#4f46e5')}
                             <span>Monthly Health Checks</span>
                           </button>
@@ -8354,22 +9005,22 @@ export default function CRMContainer({
                             }}
                             className="nav-item"
                             data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'complaints'}
+                            data-expanded={complaintMenuExpanded ? 'true' : undefined}
                             title={isSidebarCollapsed ? "Complaint Management" : undefined}
-                            style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                            style={{ '--nav-item-color': '#ef4444', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                           >
-                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                              {complaintMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                            <span className="nav-chevron">
+                              {complaintMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                             </span>
                             {renderNavIconBadge(<AlertTriangle />, '#ef4444')}
                             <span>Complaint Management</span>
                           </button>
-                          <div className={`submenu-list ${complaintMenuExpanded ? 'expanded' : ''}`}>
+                          <div className={`submenu-list ${complaintMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#ef4444' }}>
                             <div className="submenu-inner">
                               <button
                                 onClick={() => handleComplaintStageSelect('ALL')}
                                 className="submenu-item"
                                 data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'complaints' && (complaintStageFilter === 'ALL' || !complaintStageFilter)}
-                                style={{ fontWeight: 600 }}
                               >
                                 📋 Complaints All Stage
                               </button>
@@ -8405,8 +9056,9 @@ export default function CRMContainer({
                             className="nav-item"
                             data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'end_customers'}
                             title={isSidebarCollapsed ? "End Customer Master" : undefined}
-                            style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                            style={{ '--nav-item-color': '#16a34a', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                           >
+                            <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                             {renderNavIconBadge(<Truck />, '#16a34a')}
                             <span>End Customer Master</span>
                           </button>
@@ -8464,17 +9116,18 @@ export default function CRMContainer({
                         }}
                         className="nav-item"
                         data-active={activeTab === 'user_management_new' && ['user_manage', 'roles', 'hierarchy'].includes(userManagementSubTab)}
+                        data-expanded={userManageMenuExpanded ? 'true' : undefined}
                         title={isSidebarCollapsed ? "User System" : undefined}
-                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                        style={{ '--nav-item-color': '#3b82f6', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
-                        <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                          {userManageMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        <span className="nav-chevron">
+                          {userManageMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                         </span>
                         {renderNavIconBadge(<Users />, '#3b82f6')}
                         <span>User System</span>
                       </button>
 
-                      <div className={`submenu-list ${userManageMenuExpanded ? 'expanded' : ''}`}>
+                      <div className={`submenu-list ${userManageMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#3b82f6' }}>
                         <div className="submenu-inner">
                           {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'user_manage', ssrSafePlatformKey).view && (
                             <button
@@ -8543,17 +9196,18 @@ export default function CRMContainer({
                         }}
                         className="nav-item"
                         data-active={activeTab === 'user_management_new' && ['sessions', 'audit'].includes(userManagementSubTab)}
+                        data-expanded={userAuditMenuExpanded ? 'true' : undefined}
                         title={isSidebarCollapsed ? "User Audit System" : undefined}
-                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                        style={{ '--nav-item-color': '#10b981', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
-                        <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                          {userAuditMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        <span className="nav-chevron">
+                          {userAuditMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                         </span>
                         {renderNavIconBadge(<Monitor />, '#10b981')}
                         <span>User Audit System</span>
                       </button>
 
-                      <div className={`submenu-list ${userAuditMenuExpanded ? 'expanded' : ''}`}>
+                      <div className={`submenu-list ${userAuditMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#10b981' }}>
                         <div className="submenu-inner">
                           {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'sessions', ssrSafePlatformKey).view && (
                             <button
@@ -8635,20 +9289,18 @@ export default function CRMContainer({
                         data-active={isSubActive}
                         title={isSidebarCollapsed ? sub.label : undefined}
                         style={{
-                          background: isSubActive ? 'var(--primary-light, rgba(37, 99, 235, 0.12))' : 'none',
-                          border: 'none',
+                          '--nav-item-color': '#8b5cf6',
                           width: '100%',
                           textAlign: 'left',
                           cursor: 'pointer',
                           fontFamily: 'inherit',
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '0.75rem',
-                          paddingLeft: '1.25rem'
                         }}
                       >
-                        <SubIcon size={16} style={{ flexShrink: 0, color: isSubActive ? 'var(--primary-color, #2563eb)' : 'inherit' }} />
-                        <span style={{ fontWeight: isSubActive ? 700 : 500 }}>{sub.label}</span>
+                        <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
+                        {renderNavIconBadge(<SubIcon />, '#8b5cf6')}
+                        <span>{sub.label}</span>
                       </button>
                     );
                   })}
@@ -8693,17 +9345,18 @@ export default function CRMContainer({
                           }}
                           className="nav-item" 
                           data-active={activeTab === 'whatsapp_official'}
+                          data-expanded={waOfficialMenuExpanded ? 'true' : undefined}
                           title={isSidebarCollapsed ? "WhatsApp Official" : undefined}
-                          style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                          style={{ '--nav-item-color': '#22c55e', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                         >
-                          <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                            {waOfficialMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                          <span className="nav-chevron">
+                            {waOfficialMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                           </span>
                           {renderNavIconBadge(<MessageSquare />, '#22c55e')}
                           <span>WhatsApp Official</span>
                         </button>
 
-                        <div className={`submenu-list ${waOfficialMenuExpanded ? 'expanded' : ''}`}>
+                        <div className={`submenu-list ${waOfficialMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#22c55e' }}>
                           <div className="submenu-inner">
                             {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'templates', ssrSafePlatformKey).view && (
                               <button
@@ -8807,8 +9460,9 @@ export default function CRMContainer({
                         className="nav-item" 
                         data-active={activeTab === 'whatsapp_unofficial'}
                         title={isSidebarCollapsed ? "WhatsApp UnOfficial" : undefined}
-                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                        style={{ '--nav-item-color': '#16a34a', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
+                        <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<MessageCircle />, '#16a34a')}
                         <span>WhatsApp UnOfficial</span>
                       </button>
@@ -8820,8 +9474,9 @@ export default function CRMContainer({
                         className="nav-item" 
                         data-active={activeTab === 'sms_config'}
                         title={isSidebarCollapsed ? "SMS" : undefined}
-                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                        style={{ '--nav-item-color': '#f59e0b', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
+                        <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<Send />, '#f59e0b')}
                         <span>SMS</span>
                       </button>
@@ -8833,8 +9488,9 @@ export default function CRMContainer({
                         className="nav-item" 
                         data-active={activeTab === 'rcs_config'}
                         title={isSidebarCollapsed ? "RCS" : undefined}
-                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                        style={{ '--nav-item-color': '#6366f1', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
+                        <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<Zap />, '#6366f1')}
                         <span>RCS</span>
                       </button>
@@ -8856,17 +9512,18 @@ export default function CRMContainer({
                           }}
                           className="nav-item" 
                           data-active={activeTab === 'email_config'}
+                          data-expanded={emailConfigMenuExpanded ? 'true' : undefined}
                           title={isSidebarCollapsed ? "Email" : undefined}
-                          style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                          style={{ '--nav-item-color': '#3b82f6', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                         >
-                          <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                            {emailConfigMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                          <span className="nav-chevron">
+                            {emailConfigMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                           </span>
                           {renderNavIconBadge(<Mail />, '#3b82f6')}
                           <span>Email</span>
                         </button>
 
-                        <div className={`submenu-list ${emailConfigMenuExpanded ? 'expanded' : ''}`}>
+                        <div className={`submenu-list ${emailConfigMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#3b82f6' }}>
                           <div className="submenu-inner">
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'smtp', ssrSafePlatformKey).view && (
                               <button
@@ -8966,6 +9623,7 @@ export default function CRMContainer({
                 <button
                   onClick={() => toggleCategory('System')}
                   className="category-header"
+                  data-active={activeSidebarCategory === 'System'}
                   suppressHydrationWarning
                 >
                   {expandedCategories['System'] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -8984,8 +9642,9 @@ export default function CRMContainer({
                         className="nav-item" 
                         data-active={activeTab === 'team'}
                         title={isSidebarCollapsed ? "Team Management" : undefined}
-                        style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                        style={{ '--nav-item-color': '#475569', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
+                        <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<Shield />, '#475569')}
                         <span>Team Management</span>
                       </button>
@@ -9001,6 +9660,7 @@ export default function CRMContainer({
               <button
                 onClick={() => toggleCategory('Settings')}
                 className="category-header"
+                data-active={activeSidebarCategory === 'Settings'}
                 suppressHydrationWarning
               >
                 {expandedCategories['Settings'] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -9041,8 +9701,9 @@ export default function CRMContainer({
                             className="nav-item"
                             data-active={isItemActive}
                             title={isSidebarCollapsed ? standaloneItem.label : undefined}
-                            style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                            style={{ '--nav-item-color': group.color, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                           >
+                            <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                             {renderNavIconBadge(<IconComponent />, group.color)}
                             <span>{standaloneItem.label}</span>
                           </button>
@@ -9070,17 +9731,18 @@ export default function CRMContainer({
                             }}
                             className="nav-item"
                             data-active={isGroupActive}
+                            data-expanded={isGroupExpanded ? 'true' : undefined}
                             title={isSidebarCollapsed ? group.label : undefined}
-                            style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+                            style={{ '--nav-item-color': group.color, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                           >
-                            <span className="nav-chevron" style={{ marginRight: '-0.25rem' }}>
-                              {isGroupExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                            <span className="nav-chevron">
+                              {isGroupExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                             </span>
                             {renderNavIconBadge(<GroupIcon />, group.color)}
                             <span>{group.label}</span>
                           </button>
 
-                          <div className={`submenu-list ${isGroupExpanded ? 'expanded' : ''}`}>
+                          <div className={`submenu-list ${isGroupExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': group.color }}>
                             <div className="submenu-inner">
                               {visibleItems.map(item => {
                                 const ItemIcon = item.icon;
@@ -9279,6 +9941,21 @@ export default function CRMContainer({
                   {activeTab === 'location_territory' && 'Universal Location & Territory Master'}
                   {activeTab === 'location_master' && 'Central Location Master'}
                   {activeTab === 'sales_target_locations' && 'Sales Target & Locations'}
+                  {(activeTab === 'finance_gst' || activeTab === 'finance-gst') && (
+                    FINANCE_GST_SUBTAB_TITLES[financeGstSubTab]
+                      ? `Billing & GST Book • ${FINANCE_GST_SUBTAB_TITLES[financeGstSubTab]}`
+                      : 'Billing & GST Book'
+                  )}
+                  {activeTab === 'payroll' && (
+                    PAYROLL_SUBTAB_TITLES[payrollSubTab]
+                      ? `Payroll & Salary • ${PAYROLL_SUBTAB_TITLES[payrollSubTab]}`
+                      : 'Payroll & Salary'
+                  )}
+                  {(activeTab === 'compliance_assets' || activeTab === 'compliance-assets') && (
+                    COMPLIANCE_ASSETS_SUBTAB_TITLES[complianceAssetsSubTab]
+                      ? `Compliance & Assets • ${COMPLIANCE_ASSETS_SUBTAB_TITLES[complianceAssetsSubTab]}`
+                      : 'Compliance & Assets'
+                  )}
                   {activeTab === 'whatsapp_official' && 'WhatsApp Official'}
                   {activeTab === 'whatsapp_unofficial' && 'WhatsApp UnOfficial'}
                   {activeTab === 'sms_config' && 'SMS Config'}
@@ -9306,7 +9983,7 @@ export default function CRMContainer({
                     configMasterSubTab === 'offline_rule' ? 'Config Master — Offline Rules & Sync Policy' :
                     'Config Master — Public User Management'
                   )}
-                  {!['home', 'dashboard', 'leads', 'orders', 'mrp', 'mrp_against', 'recruiter', 'joining', 'attendance', 'checklist', 'delegation', 'field_force', 'registration', 'report', 'aiadmin', 'aiknowledgebase', 'callcenter', 'calladmin', 'aicallcenter', 'team', 'user_management_new', 'client_registration', 'client_report', 'workplace', 'public_users', 'party', 'channel_ops', 'channel-operations', 'location_territory', 'location_master', 'sales_target_locations', 'whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config', 'admin_message_config', 'settings', 'saas_master', 'saas_studio', 'config_master'].includes(activeTab) && (
+                  {!['home', 'dashboard', 'leads', 'orders', 'mrp', 'mrp_against', 'finance_gst', 'finance-gst', 'payroll', 'compliance_assets', 'compliance-assets', 'recruiter', 'joining', 'attendance', 'checklist', 'delegation', 'field_force', 'registration', 'report', 'aiadmin', 'aiknowledgebase', 'callcenter', 'calladmin', 'aicallcenter', 'team', 'user_management_new', 'client_registration', 'client_report', 'workplace', 'public_users', 'party', 'channel_ops', 'channel-operations', 'location_territory', 'location_master', 'sales_target_locations', 'whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config', 'admin_message_config', 'settings', 'saas_master', 'saas_studio', 'config_master'].includes(activeTab) && (
                     activeTab === 'call_contacts' ? 'Contact List' : activeTab ? activeTab.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Dashboard'
                   )}
                 </h1>
@@ -9438,7 +10115,7 @@ export default function CRMContainer({
             <div style={{ position: 'relative', flexShrink: 0 }} ref={notificationMenuRef}>
               {(() => {
                 const totalAlertCount = isMounted
-                  ? ((dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0))
+                  ? ((dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) + (userComplianceAlerts?.length || 0))
                   : 0;
                 return (
                   <button
@@ -9544,7 +10221,7 @@ export default function CRMContainer({
                         padding: '0.2rem 0.6rem',
                         borderRadius: '9999px'
                       }}>
-                        {(dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0)} Total
+                        {(dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) + (userComplianceAlerts?.length || 0)} Total
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -9626,7 +10303,8 @@ export default function CRMContainer({
                     flexShrink: 0
                   }}>
                     {[
-                      { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) },
+                      { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) + (userComplianceAlerts?.length || 0) },
+                      { id: 'compliance', label: 'Compliance', Icon: Shield, count: userComplianceAlerts.length },
                       { id: 'approvals', label: 'Approvals', Icon: UserCheck, count: userAttendanceApprovals.length },
                       { id: 'checklist', label: 'Checklist', Icon: CheckSquare, count: userChecklistSlots.length },
                       { id: 'delegation', label: 'Delegation', Icon: Target, count: userDelegationTasks.length },
@@ -10583,6 +11261,55 @@ export default function CRMContainer({
                     </div>
                   )}
 
+                  {/* TAB CONTENT: COMPLIANCE & ASSETS */}
+                  {notifMainTab === 'compliance' && (
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                      {userComplianceAlerts.length === 0 ? (
+                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                          <Shield size={28} style={{ opacity: 0.4, color: '#10b981' }} />
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Compliance &amp; Assets Clear!</span>
+                          <span style={{ fontSize: '0.78rem' }}>No pending handovers or due renewals right now.</span>
+                        </div>
+                      ) : (
+                        userComplianceAlerts.map(ca => (
+                          <div
+                            key={`comp_alert_${ca.id}`}
+                            onClick={() => {
+                              setShowNotifications(false);
+                              navigateFromRawUrlRef.current?.(ca.url);
+                            }}
+                            style={{
+                              padding: '0.75rem 0.85rem',
+                              borderRadius: '10px',
+                              border: ca.is_overdue ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-light)',
+                              backgroundColor: 'var(--bg-primary)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.3rem',
+                              cursor: 'pointer',
+                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.72rem', fontWeight: 800, color: ca.is_overdue ? '#ef4444' : '#d97706' }}>
+                                {ca.kind === 'asset_ack' ? '✍️ ASSET HANDOVER ACK' : ca.is_overdue ? '🚨 EXPIRED / OVERDUE' : '🛡️ RENEWAL DUE'}
+                              </span>
+                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: ca.is_overdue ? '#fee2e2' : '#fef3c7', color: ca.is_overdue ? '#b91c1c' : '#b45309' }}>
+                                {ca.badge}
+                              </span>
+                            </div>
+                            <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                              {ca.title}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                              {ca.subtitle}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
                   {/* TAB CONTENT: WORKFLOWS SLA */}
                   {notifMainTab === 'workflows' && (
                     <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
@@ -11220,6 +11947,62 @@ export default function CRMContainer({
                           </div>
                         </div>
                       )}
+
+                      {/* Section 11: Compliance, Contracts & Asset Alerts */}
+                      {userComplianceAlerts.length > 0 && (
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f766e', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                              🛡️ Compliance &amp; Assets ({userComplianceAlerts.length})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowNotifications(false);
+                                navigateFromRawUrlRef.current?.('/compliance-assets/alerts_calendar');
+                              }}
+                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                            >
+                              <span>Open Vault</span>
+                              <ChevronRight size={13} />
+                            </button>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            {userComplianceAlerts.slice(0, 4).map(ca => (
+                              <div
+                                key={`all_comp_${ca.id}`}
+                                onClick={() => {
+                                  setShowNotifications(false);
+                                  navigateFromRawUrlRef.current?.(ca.url);
+                                }}
+                                style={{
+                                  padding: '0.5rem 0.75rem',
+                                  borderRadius: '8px',
+                                  backgroundColor: 'var(--bg-primary)',
+                                  border: ca.is_overdue ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: '0.5rem'
+                                }}
+                              >
+                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    {ca.title}
+                                  </span>
+                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                    {ca.subtitle}
+                                  </span>
+                                </div>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ca.is_overdue ? '#ef4444' : '#d97706', flexShrink: 0 }}>
+                                  {ca.badge}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -11726,18 +12509,21 @@ export default function CRMContainer({
                     teamMembers={teamMembers}
                     moduleAccess={moduleAccess}
                     tenantId={effectiveTenantId}
+                    tenantEntitlements={effectiveTenantEntitlements}
                     userCompany={userCompany}
                     onNavigate={(tab, subTab, stage) => {
                       if (tab === 'leads') {
-                        if (stage || subTab) {
-                          const targetStage = stage || (typeof subTab === 'string' && subTab.includes('Stage') ? subTab : null);
-                          if (targetStage && targetStage !== 'all_leads') {
-                            handleStageChange(targetStage);
-                          } else {
-                            handleStageChange('All Leads');
-                          }
-                        }
                         handleTabChange('leads');
+                        const target = stage || subTab;
+                        if (target === 'lead_dashboard') {
+                          handleStageChange('lead_dashboard', 'overview');
+                        } else if (target === 'hourly_work') {
+                          handleStageChange('hourly_work', 'hourly');
+                        } else if (target && target !== 'all_leads' && target !== 'All Leads') {
+                          handleStageChange(target);
+                        } else {
+                          handleStageChange(null);
+                        }
                       } else if ((tab === 'channel_ops' || tab === 'channel-operations') && subTab === 'order_pipeline') {
                         if (stage) {
                           handlePipelineStageSelect(String(stage).toUpperCase());
@@ -11750,21 +12536,77 @@ export default function CRMContainer({
                         } else {
                           handleComplaintStageSelect('ALL');
                         }
-                      } else if (tab === 'recruiter') {
-                        if (stage) {
-                          setRecruiterFilterStage(stage);
+                      } else if (tab === 'channel_ops' || tab === 'channel-operations') {
+                        if (subTab) {
+                          handleChannelOpsSubTabChange(subTab);
                         } else {
-                          setRecruiterFilterStage('dashboard');
+                          handleTabChange('channel_ops');
                         }
+                      } else if (tab === 'recruiter') {
+                        setRecruiterFilterStage(stage || subTab || 'dashboard');
                         handleTabChange('recruiter');
-                      } else if (['scorecard', 'overview', 'pipeline', 'lead-data', 'leads-data'].includes(tab)) {
-                        const canonical = (tab === 'pipeline' || tab === 'leads-data') ? 'lead-data' : tab;
-                        setActiveTab('dashboard');
-                        setDashboardSubTab(canonical);
-                        window.history.pushState(null, '', `/${canonical}`);
+                      } else if (tab === 'payroll') {
+                        if (subTab) handlePayrollSubTabChange(subTab);
+                        else handleTabChange('payroll');
+                      } else if (tab === 'compliance_assets' || tab === 'compliance-assets') {
+                        if (subTab) handleComplianceAssetsSubTabChange(subTab);
+                        else handleTabChange('compliance_assets');
+                      } else if (tab === 'dashboard' || ['scorecard', 'overview', 'pipeline', 'lead-data', 'leads-data'].includes(tab)) {
+                        const targetSub = tab === 'dashboard' ? subTab : ((tab === 'pipeline' || tab === 'leads-data') ? 'lead-data' : tab);
+                        if (targetSub) {
+                          handleAnalyticsSubTabChange(targetSub);
+                        } else {
+                          handleTabChange('dashboard');
+                        }
+                      } else if (tab === 'saas_master') {
+                        if (subTab) handleSaasSubTabChange(subTab);
+                        else handleTabChange('saas_master');
+                      } else if (tab === 'config_master') {
+                        if (subTab) handleConfigMasterSubTabChange(subTab);
+                        else handleTabChange('config_master');
+                      } else if (tab === 'attendance') {
+                        if (subTab) handleAttendanceSubTabChange(subTab);
+                        else handleTabChange('attendance');
+                      } else if (tab === 'field_force') {
+                        if (subTab) handleFieldForceSubTabChange(subTab);
+                        else handleTabChange('field_force');
+                      } else if (tab === 'checklist') {
+                        if (subTab) handleChecklistSubTabChange(subTab);
+                        else handleTabChange('checklist');
+                      } else if (tab === 'delegation') {
+                        if (subTab) handleDelegationSubTabChange(subTab);
+                        else handleTabChange('delegation');
+                      } else if (tab === 'task_planner') {
+                        if (subTab) handleTaskPlannerSubTabChange(subTab);
+                        else handleTabChange('task_planner');
+                      } else if (tab === 'party') {
+                        if (subTab) handlePartySubTabChange(subTab);
+                        else handleTabChange('party');
+                      } else if (tab === 'user_management_new') {
+                        if (subTab) handleUserManagementSubTabChange(subTab);
+                        else handleTabChange('user_management_new');
+                      } else if (tab === 'calladmin') {
+                        if (subTab) handleCallAdminSubTabChange(subTab);
+                        else handleTabChange('calladmin');
+                      } else if (tab === 'whatsapp_official') {
+                        if (subTab) handleWaOfficialSubTabChange(subTab);
+                        else handleTabChange('whatsapp_official');
+                      } else if (tab === 'email_config') {
+                        if (subTab) handleEmailSubTabChange(subTab);
+                        else handleTabChange('email_config');
+                      } else if (tab === 'workplace' || tab === 'workflow') {
+                        if (subTab) handleWorkflowSubTabChange(subTab);
+                        else handleTabChange('workplace');
+                      } else if (tab === 'settings') {
+                        if (subTab) handleSettingSubTabChange(subTab);
+                        else handleTabChange('settings');
+                      } else if (tab === 'aicallcenter') {
+                        const matchedVoicePage = subTab
+                          ? AI_VOICE_SUBPAGES.find((p) => p.id === subTab || p.slug === subTab)
+                          : null;
+                        handleTabChange('aicallcenter', matchedVoicePage?.slug || subTab || undefined);
                       } else if (subTab) {
-                        setActiveTab(tab);
-                        window.history.pushState(null, '', `/${tab}?tab=${subTab}`);
+                        handleTabChange(tab, subTab);
                       } else {
                         handleTabChange(tab);
                       }
@@ -12435,6 +13277,58 @@ export default function CRMContainer({
                     tenantId={effectiveTenantId}
                     adminCompanyFilter={adminCompanyFilter}
                     teamMembers={teamMembers}
+                  />
+                </ErrorBoundary>
+              </KeepAliveTab>
+
+              {/* Billing & GST Book (Standalone Finance Module) */}
+              <KeepAliveTab
+                isActive={activeTab === 'finance_gst' || activeTab === 'finance-gst'}
+                isVisited={isTabPermitted('finance_gst', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) && (visitedTabs.has('finance_gst') || visitedTabs.has('finance-gst') || activeTab === 'finance_gst' || activeTab === 'finance-gst')}
+              >
+                <ErrorBoundary>
+                  <FinanceGstModule
+                    tenantId={effectiveTenantId}
+                    initialSubTab={financeGstSubTab}
+                    activeSubTab={financeGstSubTab}
+                    onSubTabChange={(tab) => handleFinanceGstSubTabChange(tab)}
+                  />
+                </ErrorBoundary>
+              </KeepAliveTab>
+
+              {/* Payroll & Salary Management (Standalone Attendance-Linked HR Module) */}
+              <KeepAliveTab
+                isActive={activeTab === 'payroll'}
+                isVisited={isTabPermitted('payroll', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) && (visitedTabs.has('payroll') || activeTab === 'payroll')}
+              >
+                <ErrorBoundary>
+                  <PayrollModule
+                    tenantId={effectiveTenantId}
+                    userRole={userRole}
+                    moduleAccess={moduleAccess}
+                    adminCompanyFilter={adminCompanyFilter}
+                    initialSubTab={payrollSubTab}
+                    activeSubTab={payrollSubTab}
+                    onSubTabChange={(tab) => handlePayrollSubTabChange(tab)}
+                  />
+                </ErrorBoundary>
+              </KeepAliveTab>
+
+              {/* Compliance, Contracts & Renewal Vault + Company Assets (Standalone Operations & Admin Module) */}
+              <KeepAliveTab
+                isActive={activeTab === 'compliance_assets' || activeTab === 'compliance-assets'}
+                isVisited={isTabPermitted('compliance_assets', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) && (visitedTabs.has('compliance_assets') || visitedTabs.has('compliance-assets') || activeTab === 'compliance_assets' || activeTab === 'compliance-assets')}
+              >
+                <ErrorBoundary>
+                  <ComplianceAssetsModule
+                    tenantId={effectiveTenantId}
+                    userEmail={userEmail}
+                    userRole={userRole}
+                    moduleAccess={moduleAccess}
+                    branches={liveTenantBranches}
+                    initialSubTab={complianceAssetsSubTab}
+                    activeSubTab={complianceAssetsSubTab}
+                    onSubTabChange={(tab) => handleComplianceAssetsSubTabChange(tab)}
                   />
                 </ErrorBoundary>
               </KeepAliveTab>

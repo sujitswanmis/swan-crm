@@ -1100,12 +1100,21 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
 
 .sidebar .nav-chevron {
   opacity: 1;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s ease, color 0.18s ease;
   display: flex !important;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin-right: -0.15rem;
   color: var(--text-secondary);
+}
+
+.sidebar .nav-chevron-spacer {
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
 }
 
 .sidebar.collapsed .nav-chevron {
@@ -1124,27 +1133,51 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.5rem;
-  padding: 0.52rem 0.7rem;
-  font-size: 0.72rem;
+  gap: 0.45rem;
+  padding: 0.38rem 0.6rem;
+  font-size: 0.70rem;
   font-weight: 700;
+  line-height: 1.2;
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  margin-bottom: 0.2rem;
+  margin-bottom: 0.15rem;
   margin-top: 0.35rem;
   margin-left: 1px;
   margin-right: 1px;
   font-family: inherit;
-  border-radius: 8px;
+  border-radius: 7px;
   box-shadow: var(--neumorphic-shadow-flat);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .category-header:hover {
   color: var(--text-primary);
   box-shadow: var(--neumorphic-shadow-hover);
   transform: translateY(-0.5px);
+}
+
+.category-header[data-active="true"] {
+  color: var(--accent-color);
+  border-color: color-mix(in srgb, var(--accent-color) 32%, transparent) !important;
+  background-color: color-mix(in srgb, var(--accent-color) 7%, var(--bg-surface, #ffffff)) !important;
+}
+
+.sidebar-master-divider {
+  height: 1px;
+  margin: 0.45rem 0.55rem 0.5rem;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--border-light, rgba(148, 163, 184, 0.45)) 12%,
+    var(--border-light, rgba(148, 163, 184, 0.45)) 88%,
+    transparent 100%
+  );
+  flex-shrink: 0;
+}
+
+.sidebar.collapsed .sidebar-master-divider {
+  margin: 0.45rem 0.75rem;
 }
 
 .category-header span {
@@ -1194,13 +1227,13 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
 .category-modules-list.expanded {
   grid-template-rows: 1fr;
   visibility: visible;
-  padding: 0.25rem 0;
+  padding: 0.15rem 0;
 }
 .category-modules-inner {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 2px;
 }
 
 /* Submenu layout and animations */
@@ -1216,15 +1249,15 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
 .submenu-list.expanded {
   grid-template-rows: 1fr;
   visibility: visible;
-  padding-top: 0.15rem;
-  padding-bottom: 0.35rem;
+  padding-top: 0.1rem;
+  padding-bottom: 0.22rem;
 }
 .submenu-inner {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding-left: 1.25rem;
+  gap: 1.5px;
+  padding-left: 1.1rem;
   position: relative;
 }
 
@@ -1232,31 +1265,31 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
 .submenu-inner::before {
   content: '';
   position: absolute;
-  left: 14px;
-  top: -0.15rem;
-  bottom: 0.6rem;
+  left: 12px;
+  top: -0.1rem;
+  bottom: 0.5rem;
   width: 1.5px;
-  background-color: var(--accent-color);
+  background-color: var(--nav-item-color, var(--accent-color));
   opacity: 0.35;
 }
 
 .submenu-item {
   background: transparent !important;
   border: 1px solid transparent !important;
-  border-left: 3.5px solid transparent !important;
-  border-radius: 4px 8px 8px 4px !important;
+  border-radius: 7px !important;
   text-align: left;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
   color: var(--text-secondary);
   font-weight: 500;
-  padding: 0.42rem 0.65rem;
+  padding: 0.3rem 0.55rem;
   box-shadow: none !important;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   width: 100%;
   margin-left: 0;
   position: relative;
@@ -1268,49 +1301,66 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
   left: -6px;
   top: 50%;
   transform: translateY(-50%);
-  width: 6px;
+  width: 5px;
   height: 1.5px;
-  background-color: var(--accent-color);
+  background-color: var(--nav-item-color, var(--accent-color));
   opacity: 0.35;
-  transition: opacity 0.18s ease, height 0.18s ease, background-color 0.18s ease;
+  transition: opacity 0.16s ease, height 0.16s ease, background-color 0.16s ease;
 }
 
-/* Neutral subtle hover strictly for non-active submenu items */
-.submenu-item:not([data-active="true"]):hover {
-  color: var(--text-primary) !important;
-  background-color: var(--nav-hover-bg, rgba(148, 163, 184, 0.08)) !important;
-  border-color: transparent !important;
-  border-left-color: transparent !important;
-  box-shadow: none !important;
-  transform: translateX(2px) !important;
+/* Crisp glowing hover strictly for non-active submenu items */
+.submenu-item:not([data-active="true"]):hover,
+.submenu-item:not([data-active="true"]):focus-visible {
+  color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 85%, var(--text-primary)) !important;
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 12%, var(--bg-surface, #ffffff)) !important;
+  border-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 38%, transparent) !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 24%, transparent), inset 2.5px 0 0 var(--nav-item-color, var(--accent-color)) !important;
+  transform: translateX(3px) !important;
 }
 
-/* Active / Selected Submenu Item - High Contrast & Unmistakable */
+.submenu-item:not([data-active="true"]):hover::before,
+.submenu-item:not([data-active="true"]):focus-visible::before {
+  opacity: 1 !important;
+  height: 2px !important;
+  width: 7px !important;
+  background-color: var(--nav-item-color, var(--accent-color)) !important;
+}
+
+/* Active / Selected Submenu Item - Sleek child accent tinted to parent module */
 .submenu-item[data-active="true"] {
   background-color: var(--nav-active-bg) !important;
-  background-color: color-mix(in srgb, var(--accent-color) 14%, var(--bg-surface, #ffffff)) !important;
-  color: var(--accent-color) !important;
-  font-weight: 700 !important;
-  border: 1px solid rgba(37, 99, 235, 0.28) !important;
-  border: 1px solid color-mix(in srgb, var(--accent-color) 32%, transparent) !important;
-  border-left: 3.5px solid var(--accent-color) !important;
-  border-radius: 4px 8px 8px 4px !important;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.15) !important;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--accent-color) 16%, transparent) !important;
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 9%, var(--bg-surface, #ffffff)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 82%, var(--text-primary)) !important;
+  font-weight: 600 !important;
+  border: 1px solid color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 22%, transparent) !important;
+  border-radius: 7px !important;
+  box-shadow: none !important;
   transform: none !important;
+  padding-left: 0.68rem;
 }
 
 .submenu-item[data-active="true"]::before {
   opacity: 1 !important;
   height: 2px !important;
-  background-color: var(--accent-color) !important;
+  background-color: var(--nav-item-color, var(--accent-color)) !important;
+}
+
+.submenu-item[data-active="true"]::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 5px;
+  bottom: 5px;
+  width: 2.5px;
+  border-radius: 999px;
+  background-color: var(--nav-item-color, var(--accent-color));
+  pointer-events: none;
 }
 
 .submenu-item[data-active="true"]:hover {
-  background-color: color-mix(in srgb, var(--accent-color) 18%, var(--bg-surface, #ffffff)) !important;
-  color: var(--accent-color) !important;
-  border-left: 3.5px solid var(--accent-color) !important;
-  font-weight: 700 !important;
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 13%, var(--bg-surface, #ffffff)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 86%, var(--text-primary)) !important;
+  font-weight: 600 !important;
   transform: none !important;
 }
 
@@ -1474,59 +1524,81 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
 }
 
 .nav-list {
-  padding: 0.45rem 0.35rem;
+  padding: 0.35rem;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.38rem 0.65rem;
-  border-radius: 6px 10px 10px 6px !important;
+  gap: 0.55rem;
+  padding: 0.28rem 0.55rem 0.28rem 0.65rem;
+  border-radius: 8px !important;
   color: var(--text-secondary);
   text-decoration: none;
-  font-weight: 600;
-  font-size: 0.86rem;
+  font-weight: 500;
+  font-size: 0.82rem;
+  line-height: 1.25;
   background-color: transparent !important;
   border: 1px solid transparent !important;
-  border-left: 3.5px solid transparent !important;
   box-shadow: none !important;
-  margin: 1px 2px !important;
+  margin: 0 !important;
   position: relative;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.nav-item:not([data-active="true"]):hover {
+.nav-item:not([data-active="true"]):not([data-expanded="true"]):hover {
   color: var(--text-primary) !important;
-  background-color: var(--nav-hover-bg, rgba(148, 163, 184, 0.08)) !important;
-  border-color: transparent !important;
-  border-left-color: transparent !important;
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 7%, transparent) !important;
+  border-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 16%, transparent) !important;
   transform: translateX(2px);
+}
+
+.nav-item[data-expanded="true"]:not([data-active="true"]) {
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 7%, var(--bg-surface, #ffffff)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 75%, var(--text-primary)) !important;
+  font-weight: 600 !important;
+  border: 1px solid color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 20%, transparent) !important;
+}
+
+.nav-item[data-expanded="true"]:not([data-active="true"]) .nav-chevron {
+  color: var(--nav-item-color, var(--accent-color));
 }
 
 .nav-item[data-active="true"] {
   background-color: var(--nav-active-bg) !important;
-  background-color: color-mix(in srgb, var(--accent-color) 12%, var(--bg-surface, #ffffff)) !important;
-  color: var(--accent-color) !important;
-  font-weight: 700 !important;
-  border: 1px solid rgba(37, 99, 235, 0.25) !important;
-  border: 1px solid color-mix(in srgb, var(--accent-color) 28%, transparent) !important;
-  border-left: 3.5px solid var(--accent-color) !important;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.12) !important;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--accent-color) 14%, transparent) !important;
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 12%, var(--bg-surface, #ffffff)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 82%, var(--text-primary)) !important;
+  font-weight: 600 !important;
+  border: 1px solid color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 30%, transparent) !important;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 14%, transparent) !important;
+}
+
+.nav-item[data-active="true"] .nav-chevron {
+  color: var(--nav-item-color, var(--accent-color));
 }
 
 .nav-item[data-active="true"]::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 999px;
+  background-color: var(--nav-item-color, var(--accent-color));
+  pointer-events: none;
+}
+
+.sidebar.collapsed .nav-item[data-active="true"]::before {
   display: none !important;
 }
 
 .nav-item[data-active="true"]:hover {
-  background-color: color-mix(in srgb, var(--accent-color) 16%, var(--bg-surface, #ffffff)) !important;
-  color: var(--accent-color) !important;
-  border-left: 3.5px solid var(--accent-color) !important;
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 16%, var(--bg-surface, #ffffff)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--accent-color)) 86%, var(--text-primary)) !important;
 }
 
 .main-content {
@@ -2962,9 +3034,30 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   --bg-primary: var(--crm-theme-raised);
 }
 
-:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover) :is(.nav-item, .submenu-item)[data-active="true"] {
-  background-color: var(--crm-theme-raised) !important;
-  color: var(--crm-theme-accent-ink, var(--crm-theme-text)) !important;
+:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover) .nav-item[data-active="true"] {
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 14%, var(--crm-theme-navigation)) !important;
+  border-color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 32%, var(--crm-theme-border)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 82%, var(--crm-theme-text)) !important;
+}
+
+:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover) .nav-item[data-expanded="true"]:not([data-active="true"]) {
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 8%, var(--crm-theme-navigation)) !important;
+  border-color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 22%, var(--crm-theme-border)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 75%, var(--crm-theme-text)) !important;
+}
+
+:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover) .submenu-item[data-active="true"] {
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 10%, var(--crm-theme-navigation)) !important;
+  border-color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 24%, var(--crm-theme-border)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 82%, var(--crm-theme-text)) !important;
+}
+
+:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover) .submenu-item:not([data-active="true"]):hover,
+:root[data-crm-custom-theme] :is(.spc-sidebar, .sidebar-submenu-popover) .submenu-item:not([data-active="true"]):focus-visible {
+  background-color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 14%, var(--crm-theme-navigation)) !important;
+  border-color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 42%, var(--crm-theme-border)) !important;
+  color: color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 86%, var(--crm-theme-text)) !important;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--nav-item-color, var(--crm-theme-accent)) 26%, transparent), inset 2.5px 0 0 var(--nav-item-color, var(--crm-theme-accent)) !important;
 }
 
 /* Keep the header palette off the Softphone launcher and its controls. */

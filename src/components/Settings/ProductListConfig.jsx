@@ -21,6 +21,11 @@ import {
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 
 const DEFAULT_CATEGORIES = [
+  'SaaS Module',
+  'SaaS Setup',
+  'Software Service',
+  'Subscription',
+  'Consulting',
   'Implement',
   'Rotavator',
   'Plough',
@@ -38,8 +43,14 @@ const DEFAULT_CATEGORIES = [
   'General'
 ];
 
-const UOM_OPTIONS = ['Units', 'Pcs', 'Kg', 'Ton', 'Box', 'Set', 'Nos', 'Mtr', 'Ltr'];
-const TAX_SLABS = [0, 5, 18, 28];
+const UOM_OPTIONS = [
+  'Units', 'Pcs', 'Nos', 'Pair', 'Dozen', 'Set',
+  'Box', 'Carton', 'Pack', 'Packet', 'Bag', 'Bottle', 'Can', 'Roll', 'Bundle', 'Sheet', 'Strip',
+  'Kg', 'Gram', 'Quintal', 'Ton', 'Ltr', 'Ml', 'Mtr', 'Cm', 'Feet', 'Sq.Ft', 'Sq.Mtr',
+  'Users/Mo', 'Users/Year', 'Month', 'Quarter', 'Year', 'Day', 'Hours',
+  'License', 'Seat', 'Service', 'Project', 'Visit', 'Job', 'Trip', 'Call/Min', 'Credits'
+];
+const TAX_SLABS = [0, 5, 12, 18, 28];
 
 const COVERAGE_TYPE_OPTIONS = ['Warranty', 'Guarantee', 'Both', 'None'];
 const COVERAGE_UNIT_OPTIONS = ['Days', 'Months', 'Years'];
@@ -118,6 +129,59 @@ export default function ProductListConfig({ userCompany = '' }) {
   // Data state
   const [products, setProducts] = useState([]);
   const [branches, setBranches] = useState([]);
+  const customUomStorageKey = `crm_custom_uoms_${effectiveCompany.replace(/\s+/g, '_').toLowerCase()}`;
+  const [customUoms, setCustomUoms] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = JSON.parse(localStorage.getItem(`crm_custom_uoms_${(userCompany || 'Swan Hosting').replace(/\s+/g, '_').toLowerCase()}`) || '[]');
+        return Array.isArray(saved) ? saved : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  });
+  const [showAddUom, setShowAddUom] = useState(false);
+  const [newUomInput, setNewUomInput] = useState('');
+
+  const availableUomOptions = useMemo(() => {
+    const merged = [...UOM_OPTIONS, ...customUoms];
+    for (const p of products || []) {
+      const u = String(p?.uom || '').trim();
+      if (u) merged.push(u);
+    }
+    const seen = new Set();
+    const out = [];
+    for (const u of merged) {
+      const clean = String(u || '').trim();
+      if (!clean) continue;
+      const lower = clean.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      out.push(clean);
+    }
+    return out;
+  }, [customUoms, products]);
+
+  const handleAddCustomUom = () => {
+    const clean = String(newUomInput || '').trim().slice(0, 32);
+    if (!clean) return;
+    const exists = availableUomOptions.find((u) => u.toLowerCase() === clean.toLowerCase());
+    if (exists) {
+      setFormData(prev => ({ ...prev, uom: exists }));
+      setNewUomInput('');
+      setShowAddUom(false);
+      return;
+    }
+    const next = [...customUoms, clean];
+    setCustomUoms(next);
+    try {
+      localStorage.setItem(customUomStorageKey, JSON.stringify(next));
+    } catch {}
+    setFormData(prev => ({ ...prev, uom: clean }));
+    setNewUomInput('');
+    setShowAddUom(false);
+  };
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
@@ -2538,9 +2602,26 @@ export default function ProductListConfig({ userCompany = '' }) {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                    Unit (UOM)
-                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#334155' }}>
+                      Unit (UOM)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddUom((v) => !v)}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#2563eb',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        padding: 0
+                      }}
+                    >
+                      {showAddUom ? 'Close' : '+ Add UOM'}
+                    </button>
+                  </div>
                   <select
                     value={formData.uom}
                     onChange={(e) => setFormData(prev => ({ ...prev, uom: e.target.value }))}
@@ -2553,10 +2634,50 @@ export default function ProductListConfig({ userCompany = '' }) {
                       background: '#ffffff'
                     }}
                   >
-                    {UOM_OPTIONS.map(u => (
+                    {availableUomOptions.map(u => (
                       <option key={u} value={u}>{u}</option>
                     ))}
                   </select>
+                  {showAddUom && (
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+                      <input
+                        type="text"
+                        placeholder="Custom UOM (e.g. Users/Mo, Drum)"
+                        value={newUomInput}
+                        onChange={(e) => setNewUomInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddCustomUom();
+                          }
+                        }}
+                        style={{
+                          flex: 1,
+                          padding: '0.4rem 0.6rem',
+                          borderRadius: '6px',
+                          border: '1px solid #93c5fd',
+                          fontSize: '0.8rem',
+                          background: '#f8fafc'
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCustomUom}
+                        style={{
+                          padding: '0.4rem 0.75rem',
+                          borderRadius: '6px',
+                          border: 'none',
+                          background: '#2563eb',
+                          color: '#fff',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 

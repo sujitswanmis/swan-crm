@@ -1,0 +1,270 @@
+'use client';
+
+import React, { useState, useMemo } from 'react';
+import { Wrench, Plus, X, Save, CheckCircle2, Download, Upload } from 'lucide-react';
+import { exportMaintenanceLogsExcel } from './ComplianceAssetsExcelExport';
+import { formatINR, formatISTDate, getISTTodayISO } from '@/lib/complianceAssets';
+import { addAssetMaintenanceLog, updateAssetMaintenanceStatus } from '@/app/actions/complianceAssets';
+
+const inputStyle = {
+  width: '100%',
+  padding: '7px 10px',
+  borderRadius: 8,
+  border: '1px solid var(--spc-view-border, #cbd5e1)',
+  fontSize: 13,
+  background: 'var(--spc-view-surface, #fff)',
+  color: 'var(--spc-view-ink, #0f172a)',
+};
+
+export default function MaintenanceLogsTab({
+  tenantId,
+  assets = [],
+  maintenanceLogs = [],
+  canWrite = false,
+  canExport = false,
+  onOpenImport = null,
+  onReload,
+  onToast,
+}) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [form, setForm] = useState({
+    asset_id: '',
+    service_type: 'PREVENTIVE',
+    service_date: getISTTodayISO(),
+    next_due_date: '',
+    vendor_name: '',
+    odometer_km: '',
+    cost_amount: 0,
+    invoice_ref: '',
+    status: 'COMPLETED',
+    description: '',
+  });
+
+  const assetById = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
+
+  const handleMarkCompleted = async (log) => {
+    setUpdatingId(log.id);
+    try {
+      const res = await updateAssetMaintenanceStatus({
+        logId: log.id,
+        status: 'COMPLETED',
+        requestedTenantId: tenantId,
+      });
+      if (res.success) {
+        onToast('Maintenance marked COMPLETED and asset status restored.', 'success');
+        await onReload();
+      } else {
+        onToast(res.error || 'Could not update maintenance status.', 'error');
+      }
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await addAssetMaintenanceLog(form, tenantId);
+      if (res.success) {
+        onToast('Maintenance / service log recorded.', 'success');
+        setShowAdd(false);
+        setForm({
+          asset_id: '',
+          service_type: 'PREVENTIVE',
+          service_date: getISTTodayISO(),
+          next_due_date: '',
+          vendor_name: '',
+          odometer_km: '',
+          cost_amount: 0,
+          invoice_ref: '',
+          status: 'COMPLETED',
+          description: '',
+        });
+        await onReload();
+      } else {
+        onToast(res.error || 'Failed to record log.', 'error');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Wrench size={18} color="#b45309" />
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Asset Service, Repair & AMC Maintenance Logs ({maintenanceLogs.length})</h3>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {canExport && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await exportMaintenanceLogsExcel({ maintenanceLogs, assets });
+                  onToast(`Exported ${maintenanceLogs.length} Maintenance Log(s) to Excel.`, 'success');
+                }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+              >
+                <Download size={14} /> Export Excel
+              </button>
+            )}
+            {canWrite && onOpenImport && (
+              <button
+                type="button"
+                onClick={onOpenImport}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+              >
+                <Upload size={14} /> Import Excel
+              </button>
+            )}
+            {canWrite && (
+              <button type="button" onClick={() => setShowAdd(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <Plus size={14} /> Log Service / Repair
+              </button>
+            )}
+          </div>
+        </div>
+
+        {maintenanceLogs.length === 0 ? (
+          <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>No maintenance or repair records logged yet.</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
+                  <th style={{ padding: '8px 10px' }}>Date</th>
+                  <th style={{ padding: '8px 10px' }}>Asset</th>
+                  <th style={{ padding: '8px 10px' }}>Service Type / Vendor</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Cost</th>
+                  <th style={{ padding: '8px 10px' }}>Next Service Due</th>
+                  <th style={{ padding: '8px 10px' }}>Status</th>
+                  {canWrite && <th style={{ padding: '8px 10px', textAlign: 'right' }}>Actions</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {maintenanceLogs.map((m) => {
+                  const asset = assetById.get(m.asset_id);
+                  return (
+                    <tr key={m.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
+                      <td style={{ padding: '9px 10px', fontWeight: 600 }}>{formatISTDate(m.service_date)}</td>
+                      <td style={{ padding: '9px 10px' }}>
+                        <div style={{ fontWeight: 700 }}>{asset ? `${asset.asset_tag} · ${asset.asset_name}` : 'Asset'}</div>
+                        {m.odometer_km && <div style={{ fontSize: 10, color: '#64748b' }}>Odometer: {m.odometer_km} km</div>}
+                      </td>
+                      <td style={{ padding: '9px 10px' }}>
+                        <div style={{ fontWeight: 600 }}>{String(m.service_type || '').replace(/_/g, ' ')}</div>
+                        <div style={{ fontSize: 11, color: '#64748b' }}>{m.vendor_name || '—'} {m.invoice_ref ? `· Inv ${m.invoice_ref}` : ''}</div>
+                      </td>
+                      <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 800 }}>{formatINR(m.cost_amount)}</td>
+                      <td style={{ padding: '9px 10px' }}>{formatISTDate(m.next_due_date)}</td>
+                      <td style={{ padding: '9px 10px', fontWeight: 700 }}>{m.status}</td>
+                      {canWrite && (
+                        <td style={{ padding: '9px 10px', textAlign: 'right' }}>
+                          {m.status !== 'COMPLETED' ? (
+                            <button
+                              type="button"
+                              disabled={updatingId === m.id}
+                              onClick={() => handleMarkCompleted(m)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              <CheckCircle2 size={11} /> {updatingId === m.id ? 'Updating...' : 'Mark Completed'}
+                            </button>
+                          ) : (
+                            <span style={{ fontSize: 11, color: '#64748b' }}>—</span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {showAdd && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <form onSubmit={handleSave} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 500, padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Log Asset Service / Repair</h3>
+              <button type="button" onClick={() => setShowAdd(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <label style={{ fontSize: 11, fontWeight: 700 }}>Select Asset *</label>
+                <select required value={form.asset_id} onChange={(e) => setForm((p) => ({ ...p, asset_id: e.target.value }))} style={inputStyle}>
+                  <option value="">-- Select Company Asset --</option>
+                  {assets.map((a) => <option key={a.id} value={a.id}>{a.asset_tag} · {a.asset_name}</option>)}
+                </select>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 700 }}>Service Type</label>
+                  <select value={form.service_type} onChange={(e) => setForm((p) => ({ ...p, service_type: e.target.value }))} style={inputStyle}>
+                    <option value="PREVENTIVE">Preventive Service</option>
+                    <option value="REPAIR">Breakdown / Repair</option>
+                    <option value="AMC_VISIT">AMC Visit</option>
+                    <option value="WARRANTY_CLAIM">Warranty Claim</option>
+                    <option value="VEHICLE_SERVICE">Vehicle Servicing</option>
+                    <option value="INSURANCE_RENEWAL">Insurance Renewal</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 700 }}>Status</label>
+                  <select value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))} style={inputStyle}>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="IN_PROGRESS">In Progress</option>
+                    <option value="SCHEDULED">Scheduled</option>
+                  </select>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 700 }}>Service Date</label>
+                  <input type="date" value={form.service_date} onChange={(e) => setForm((p) => ({ ...p, service_date: e.target.value }))} style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 700 }}>Next Due Date</label>
+                  <input type="date" value={form.next_due_date} onChange={(e) => setForm((p) => ({ ...p, next_due_date: e.target.value }))} style={inputStyle} />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 700 }}>Vendor / Workshop</label>
+                  <input value={form.vendor_name} onChange={(e) => setForm((p) => ({ ...p, vendor_name: e.target.value }))} style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 700 }}>Cost Amount (₹)</label>
+                  <input type="number" min="0" value={form.cost_amount} onChange={(e) => setForm((p) => ({ ...p, cost_amount: Number(e.target.value || 0) }))} style={inputStyle} />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 700 }}>Invoice / Bill Ref</label>
+                  <input value={form.invoice_ref} onChange={(e) => setForm((p) => ({ ...p, invoice_ref: e.target.value }))} style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 700 }}>Odometer km (Vehicles)</label>
+                  <input type="number" min="0" value={form.odometer_km} onChange={(e) => setForm((p) => ({ ...p, odometer_km: e.target.value }))} style={inputStyle} />
+                </div>
+              </div>
+              <textarea rows={2} placeholder="Work performed / parts replaced..." value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} style={inputStyle} />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" onClick={() => setShowAdd(false)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
+                <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                  <Save size={13} /> {saving ? 'Saving...' : 'Save Log'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

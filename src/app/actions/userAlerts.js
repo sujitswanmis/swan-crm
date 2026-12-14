@@ -54,6 +54,7 @@ export async function getUserPendingAlerts({
     attendanceApprovals: [],
     orderPipelineAlerts: [],
     workflowSlaAlerts: [],
+    complianceAlerts: [],
     checkedAt: new Date().toISOString()
   };
   if (!emailClean) {
@@ -71,6 +72,7 @@ export async function getUserPendingAlerts({
   let attendanceApprovals = [];
   let orderPipelineAlerts = [];
   let workflowSlaAlerts = [];
+  let complianceAlerts = [];
 
   let currentUserId = null;
   let uRow = null;
@@ -78,7 +80,7 @@ export async function getUserPendingAlerts({
   try {
     const { data: roleRow } = await adminClient
       .from('user_roles')
-      .select('user_id, emp_name, role, tenant_id, company, emp_department, department, module_access')
+      .select('user_id, emp_name, emp_code, role, tenant_id, company, emp_department, department, module_access')
       .ilike('email', emailClean)
       .maybeSingle();
     uRow = roleRow || null;
@@ -804,6 +806,112 @@ export async function getUserPendingAlerts({
     console.warn('Error fetching workflow SLA alerts:', err.message);
   }
 
+  // 11. Compliance, Contracts & Asset Alerts (Assigned Ack Pending + Due/Expired Expiries)
+  try {
+    const modComp = uRow?.module_access?.compliance_assets;
+    const isComplianceMgr = isTenantAdmin || modComp === true || modComp?.is_manager === true || modComp?.manage === true;
+    const empCodeClean = String(uRow?.emp_code || '').trim().toUpperCase();
+    const istTodayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const istTodayMs = Date.parse(`${istTodayStr}T00:00:00+05:30`);
+    const calcDaysLeft = (dateVal) => {
+      const clean = String(dateVal || '').trim().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+      const ms = Date.parse(`${clean}T00:00:00+05:30`);
+      return Number.isFinite(ms) ? Math.round((ms - istTodayMs) / 86400000) : null;
+    };
+
+    const [{ data: compItems }, { data: compAssets }] = await Promise.all([
+      adminClient
+        .from('compliance_items')
+        .select('id, title, category, record_kind, branch_name, expiry_date, snoozed_until, workflow_status, owner_user_id, owner_email, escalation_user_id, escalation_email')
+        .eq('tenant_id', effectiveTenantId)
+        .eq('is_archived', false)
+        .neq('workflow_status', 'ARCHIVED')
+        .not('expiry_date', 'is', null),
+      adminClient
+        .from('company_assets')
+        .select('id, asset_tag, asset_name, asset_category, branch_name, status, assigned_user_id, assigned_email, assigned_emp_code, acknowledged_at, warranty_expiry, insurance_expiry, next_service_due')
+        .eq('tenant_id', effectiveTenantId)
+        .eq('is_archived', false),
+    ]);
+
+    const collectedComp = [];
+    for (const a of compAssets || []) {
+      const isMyAsset =
+        (currentUserId && a.assigned_user_id && String(a.assigned_user_id) === String(currentUserId)) ||
+        (empCodeClean && a.assigned_emp_code && String(a.assigned_emp_code).trim().toUpperCase() === empCodeClean) ||
+        (emailClean && a.assigned_email && String(a.assigned_email).trim().toLowerCase() === emailClean);
+
+      if (a.status === 'ASSIGNED' && !a.acknowledged_at && isMyAsset) {
+        collectedComp.push({
+          id: `asset_ack_${a.id}`,
+          kind: 'asset_ack',
+          is_overdue: true,
+          days_left: 0,
+          title: `Sign Asset Handover: ${a.asset_tag} (${a.asset_name})`,
+          subtitle: `${a.asset_category || 'Company Asset'} • ${a.branch_name || 'Head Office'} • Ack Pending`,
+          badge: 'Ack Pending',
+          url: buildNotificationUrl('/compliance-assets/asset_custody', { sub: 'my_assets', signAsset: a.asset_tag }),
+        });
+      }
+
+      if (isComplianceMgr && a.status !== 'RETIRED' && a.status !== 'LOST') {
+        const assetDates = [
+          { key: 'warranty_expiry', label: 'Warranty' },
+          { key: 'insurance_expiry', label: 'Insurance' },
+          { key: 'next_service_due', label: 'Service/AMC' },
+        ];
+        for (const df of assetDates) {
+          const dl = calcDaysLeft(a[df.key]);
+          if (dl === null || dl > 15) continue;
+          collectedComp.push({
+            id: `asset_exp_${a.id}_${df.key}`,
+            kind: 'asset_expiry',
+            is_overdue: dl < 0,
+            days_left: dl,
+            title: `${a.asset_tag} (${a.asset_name}) ${df.label}`,
+            subtitle: `${a.branch_name || 'Head Office'} • ${dl < 0 ? `Overdue ${Math.abs(dl)}d` : dl === 0 ? 'Due Today' : `Due in ${dl}d`} (${a[df.key]})`,
+            badge: dl < 0 ? `Overdue ${Math.abs(dl)}d` : dl === 0 ? 'Due Today' : `${dl}d left`,
+            url: buildNotificationUrl('/compliance-assets/alerts_calendar'),
+          });
+        }
+      }
+    }
+
+    for (const it of compItems || []) {
+      const snoozeLeft = it.snoozed_until ? calcDaysLeft(it.snoozed_until) : null;
+      if (snoozeLeft !== null && snoozeLeft > 0) continue;
+      const isAssignedUser =
+        (currentUserId && (it.owner_user_id === currentUserId || it.escalation_user_id === currentUserId)) ||
+        (emailClean && (String(it.owner_email || '').toLowerCase() === emailClean || String(it.escalation_email || '').toLowerCase() === emailClean));
+      if (!isComplianceMgr && !isAssignedUser) continue;
+
+      const dl = calcDaysLeft(it.expiry_date);
+      if (dl === null || dl > 30) continue;
+      collectedComp.push({
+        id: `comp_exp_${it.id}`,
+        kind: 'compliance_expiry',
+        is_overdue: dl < 0,
+        days_left: dl,
+        title: `${it.title}`,
+        subtitle: `${it.category || it.record_kind} • ${it.branch_name || 'Head Office'} • ${dl < 0 ? `Expired ${Math.abs(dl)}d ago` : dl === 0 ? 'Expires Today' : `Due in ${dl}d`} (${it.expiry_date})`,
+        badge: dl < 0 ? `Expired ${Math.abs(dl)}d` : dl === 0 ? 'Expires Today' : `${dl}d left`,
+        url: buildNotificationUrl('/compliance-assets/alerts_calendar'),
+      });
+    }
+
+    collectedComp.sort((x, y) => {
+      if (x.is_overdue !== y.is_overdue) return x.is_overdue ? -1 : 1;
+      return (x.days_left ?? 999) - (y.days_left ?? 999);
+    });
+    complianceAlerts = collectedComp.slice(0, 25);
+  } catch (err) {
+    // Graceful no-op if compliance tables not yet provisioned
+    if (!/relation|table/i.test(String(err?.message || ''))) {
+      console.warn('Error fetching compliance alerts:', err?.message || err);
+    }
+  }
+
   return {
     success: true,
     delegationTasks,
@@ -816,6 +924,7 @@ export async function getUserPendingAlerts({
     attendanceApprovals,
     orderPipelineAlerts,
     workflowSlaAlerts,
+    complianceAlerts,
     checkedAt: new Date().toISOString()
   };
 }
