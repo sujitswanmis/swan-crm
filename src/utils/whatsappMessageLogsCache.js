@@ -4,16 +4,18 @@ import { summarizeWhatsappMessageLogs } from './whatsappMessageAnalytics.js';
 
 const DATABASE = 'crm_whatsapp_api_logs_v1';
 const FAST_PREFIX = 'crm_whatsapp_api_logs:';
-const CACHE_FORMAT = 3;
+const CACHE_FORMAT = 4;
 const memory = new Map();
 let databasePromise;
 
-export function createWhatsappMessageLogsScope({ userId, tenantId, userCompany, userRole, moduleAccess, fromDate, toDate }) {
+export function createWhatsappMessageLogsScope({ userId, tenantId, userCompany, userRole, moduleAccess, fromDate, toDate, allowedLogViews }) {
   if (!userId) return null;
   // Keep older cache entries intact; they lack stable customer identity and
   // must not qualify for delta-only hydration of this view.
   return JSON.stringify([CACHE_FORMAT, userId, tenantId || userCompany || 'own', userRole,
-    moduleAccess?.is_master_admin === true, moduleAccess?.whatsapp_official || null, fromDate, toDate]);
+    moduleAccess?.is_master_admin === true, moduleAccess?.whatsapp_official || null, fromDate, toDate,
+    moduleAccess?.assigned_branch_scope, moduleAccess?.assigned_branch_codes, moduleAccess?.assigned_branches,
+    moduleAccess?.assigned_branch_names, allowedLogViews]);
 }
 
 export const whatsappMessageLogsStorageKey = scope => `${FAST_PREFIX}${scope}`;

@@ -42,7 +42,7 @@ import ResponsiveTableResizer from './ResponsiveTableResizer';
 import GlobalSpotlightModal from './GlobalSearch/GlobalSpotlightModal';
 import SessionExpiryTracker from './SessionExpiryTracker';
 import OfflineSyncCenter from './OfflineSyncCenter';
-import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, markLeadStartupTiming } from '@/utils/offlineSync';
+import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, markLeadStartupTiming, pruneStaleLeadSnapshotsFromLocalStorage } from '@/utils/offlineSync';
 import { getUserPendingAlerts } from '@/app/actions/userAlerts';
 import { storePendingModuleFilter, buildNotificationUrl, mapLeadStatusToStageCode } from '@/utils/notificationDeepLink';
 import UserNotificationPreferencesModal from '@/components/common/UserNotificationPreferencesModal';
@@ -274,6 +274,27 @@ export function computeBellPopoverLayout(rect, viewportWidth, viewportHeight) {
 // Helper to map DB status to Team Management Stage format
 export const getStageFromStatus = (status) => {
   return getLeadStageKey(status);
+};
+
+// Safe browser localStorage helpers to prevent QuotaExceededError crashes when origin storage is full
+const safeLocalStorageSet = (key, value) => {
+  if (typeof window === 'undefined') return false;
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (_e) {
+    return false;
+  }
+};
+
+const safeLocalStorageRemove = (key) => {
+  if (typeof window === 'undefined') return false;
+  try {
+    localStorage.removeItem(key);
+    return true;
+  } catch (_e) {
+    return false;
+  }
 };
 
 // Formats follow-up date with exact 4-digit year DD/MM/YYYY and hh:mm am/pm
@@ -615,6 +636,30 @@ function renderMiniSubBadge(icon, color = '#3b82f6') {
   );
 }
 
+const AI_VOICE_SUBPAGES = MODULES_CONFIG.find(({ id }) => id === 'aicallcenter').subItems.map((tab) => ({
+  ...tab,
+  slug: tab.id === 'settings' ? 'incoming-settings' : tab.id.replaceAll('_', '-'),
+}));
+const AI_VOICE_SUBPAGE_ALIASES = new Map([
+  ...AI_VOICE_SUBPAGES.flatMap(({ id, slug }) => [[id, id], [slug, id]]),
+  ['ai-agents', 'agents'],
+  ['testcall', 'test_call'],
+  ['incoming_settings', 'settings'],
+  ['livecalls', 'live_calls'],
+  ['callhistory', 'call_history'],
+  ['history', 'call_history'],
+  ['usage', 'usage_cost'],
+]);
+
+function resolveAiVoiceRoute(pathname, searchParams, subpages) {
+  const [moduleId, segment] = String(pathname || '').replace(/^\/+|\/+$/g, '').toLowerCase().split('/');
+  if (moduleId !== 'aicallcenter') return null;
+  const requested = segment || (searchParams?.get('tab') || searchParams?.get('subtab') || '').trim().toLowerCase();
+  const requestedId = AI_VOICE_SUBPAGE_ALIASES.get(requested) || 'dashboard';
+  const tabId = subpages.find(({ id }) => id === requestedId)?.id ?? subpages[0]?.id;
+  return { tabId, campaignId: tabId === 'campaigns' ? searchParams?.get('id') || null : null };
+}
+
 export const MODULE_DISPLAY_NAMES = {
   home: 'Home Workspace',
   dashboard: 'Analytics Dashboard',
@@ -639,7 +684,7 @@ export const MODULE_DISPLAY_NAMES = {
   'sales-target-locations': 'Sales Target & Locations',
   callcenter: 'Softphone & Call Center',
   calladmin: 'Call Admin Dashboard',
-  aicallcenter: 'AI Call Center',
+  aicallcenter: 'AI Voice Call Center',
   ai: 'AI Assistant',
   aiadmin: 'AI Admin Panel',
   aiknowledgebase: 'AI Knowledge Base',
@@ -962,6 +1007,9 @@ export default function CRMContainer({
         }
       } catch (_e) {}
     }
+    if (typeof pruneStaleLeadSnapshotsFromLocalStorage === 'function') {
+      try { pruneStaleLeadSnapshotsFromLocalStorage(userId, effectiveStage); } catch (_e) {}
+    }
     const fast = getFastLeadsSnapshot(userId, { userCompany, userRole, stageKey: effectiveStage, displayFields: true });
     if (Array.isArray(fast) && fast.length > 0) {
       setRawLeads(fast);
@@ -1158,6 +1206,7 @@ export default function CRMContainer({
   });
   const [callAdminMenuExpanded, setCallAdminMenuExpanded] = useState(false);
   const [callCenterMenuExpanded, setCallCenterMenuExpanded] = useState(false);
+  const [aiVoiceMenuExpanded, setAiVoiceMenuExpanded] = useState(false);
   const [callAdminSubTab, setCallAdminSubTab] = useState(() => {
     const raw = (initialRoute || pathname || '');
     let cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -1380,7 +1429,7 @@ export default function CRMContainer({
     return 'smtp';
   });
   const [waOfficialSubTab, setWaOfficialSubTab] = useState(() => {
-    const validTabs = ['templates', 'campaigns', 'automations', 'sent_logs', 'catalog', 'allocations', 'settings'];
+    const validTabs = ['templates', 'campaigns', 'automations', 'live_chat', 'template_sync', 'campaign_costs', 'sent_logs', 'catalog', 'allocations', 'settings'];
     let queryTab = (searchParams?.get('wa_tab') || initialSearchParams?.wa_tab || '').toLowerCase();
     if (!queryTab && typeof window !== 'undefined') {
       try {
@@ -1702,23 +1751,27 @@ export default function CRMContainer({
       { name: '08 - Transfer to Party', substages: ['Pending Confirmation', 'Transferred to Party Master', 'Won - Transferred'] }
     ];
 
-    const saved = localStorage.getItem('crm_config');
-    let config = saved ? JSON.parse(saved) : {};
+    let saved = null;
+    try { saved = localStorage.getItem('crm_config'); } catch (_e) {}
+    let config = {};
+    if (saved) {
+      try { config = JSON.parse(saved) || {}; } catch (_e) { config = {}; }
+    }
     
     // If stages are completely missing, initialize with defaultStages
     if (!config.stages || !Array.isArray(config.stages) || config.stages.length === 0) {
       config.stages = defaultStages;
-      localStorage.setItem('crm_config', JSON.stringify(config));
+      safeLocalStorageSet('crm_config', JSON.stringify(config));
       window.dispatchEvent(new Event('crm_config_updated'));
     } else {
       const s08Index = config.stages.findIndex(s => s.name?.includes('08 - Transfer to Party'));
       if (s08Index === -1) {
         config.stages.push({ name: '08 - Transfer to Party', substages: ['Pending Confirmation', 'Transferred to Party Master', 'Won - Transferred'] });
-        localStorage.setItem('crm_config', JSON.stringify(config));
+        safeLocalStorageSet('crm_config', JSON.stringify(config));
         window.dispatchEvent(new Event('crm_config_updated'));
       } else if (!config.stages[s08Index].substages?.includes('Pending Confirmation')) {
         config.stages[s08Index].substages = ['Pending Confirmation', 'Transferred to Party Master', 'Won - Transferred'];
-        localStorage.setItem('crm_config', JSON.stringify(config));
+        safeLocalStorageSet('crm_config', JSON.stringify(config));
         window.dispatchEvent(new Event('crm_config_updated'));
       }
     }
@@ -1732,7 +1785,8 @@ export default function CRMContainer({
       .then(res => res.json())
       .then(data => {
         if (data?.config) {
-          const currentLocal = localStorage.getItem('crm_config');
+          let currentLocal = null;
+          try { currentLocal = localStorage.getItem('crm_config'); } catch (_e) {}
           let merged = { ...data.config };
           if (!merged.stages || !Array.isArray(merged.stages)) {
             merged.stages = defaultStages;
@@ -1757,7 +1811,7 @@ export default function CRMContainer({
               }
             } catch (err) {}
           }
-          localStorage.setItem('crm_config', JSON.stringify(merged));
+          safeLocalStorageSet('crm_config', JSON.stringify(merged));
           window.dispatchEvent(new CustomEvent('crm_config_updated', { detail: merged }));
         }
       })
@@ -1768,7 +1822,7 @@ export default function CRMContainer({
       .then(res => res.json())
       .then(data => {
         if (data?.settings) {
-          localStorage.setItem('crmPageNavSettings', JSON.stringify(data.settings));
+          safeLocalStorageSet('crmPageNavSettings', JSON.stringify(data.settings));
           window.dispatchEvent(new Event('crm_page_nav_updated'));
         }
       })
@@ -1822,7 +1876,7 @@ export default function CRMContainer({
     const purchaseTabs = ['mrp', 'mrp_against'];
     const hrTabs = ['recruiter', 'joining'];
     const communicationTabs = ['whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config'];
-    const systemTabs = ['team', 'public_users', 'aiadmin', 'aiknowledgebase', 'calladmin', 'aicallcenter', 'admin_message_config', 'offline_rule'];
+    const systemTabs = ['team', 'public_users', 'aiadmin', 'aiknowledgebase', 'calladmin', 'admin_message_config', 'offline_rule'];
     const settingsTabs = ['settings'];
 
     if (salesTabs.includes(cleanTab) || cleanTab.startsWith('party/') || cleanTab.startsWith('channel-operations') || cleanTab.startsWith('channel_ops') || cleanTab.startsWith('location')) return 'Sales';
@@ -2033,7 +2087,8 @@ export default function CRMContainer({
       setMessageMenuExpanded(true);
       setEmailConfigMenuExpanded(true);
     }
-    if (['callcenter', 'calladmin', 'aicallcenter', 'call_contacts'].includes(cleanTab) || cleanTab.startsWith('calladmin/')) setCallCenterMenuExpanded(true);
+    if (['callcenter', 'calladmin', 'call_contacts'].includes(cleanTab) || cleanTab.startsWith('calladmin/')) setCallCenterMenuExpanded(true);
+    if (cleanTab === 'aicallcenter') setAiVoiceMenuExpanded(true);
     if (cleanTab === 'workplace' || cleanTab === 'workflow' || cleanTab.startsWith('workflow/')) setWorkflowMenuExpanded(true);
     if (cleanTab === 'settings' || cleanTab.startsWith('settings/') || cleanTab === 'sessions') setSettingsMenuExpanded(true);
     if (['saas_master', 'saas_studio'].includes(cleanTab) || cleanTab.startsWith('saas-master/')) setSaasMenuExpanded(true);
@@ -3698,16 +3753,16 @@ export default function CRMContainer({
 
   const handleDismissDesktopPrompt = (e) => {
     if (e) e.stopPropagation();
-    localStorage.setItem('crm_desktop_notif_dismissed', 'true');
+    safeLocalStorageSet('crm_desktop_notif_dismissed', 'true');
     setIsDesktopPromptDismissed(true);
   };
 
   // Sync stage with localStorage when it changes (initial load covered by state initializer)
   useEffect(() => {
     if (leadsFilterStage) {
-      localStorage.setItem('crmActiveStage', leadsFilterStage);
+      safeLocalStorageSet('crmActiveStage', leadsFilterStage);
     } else {
-      localStorage.removeItem('crmActiveStage');
+      safeLocalStorageRemove('crmActiveStage');
     }
   }, [leadsFilterStage]);
 
@@ -4050,7 +4105,7 @@ export default function CRMContainer({
         setWorkflowMenuExpanded(true);
       } else if (tab === 'whatsapp_official' || tab === 'whatsapp-official') {
         const waSub = (params.get('wa_tab') || '').toLowerCase();
-        if (waSub && ['templates', 'campaigns', 'automations', 'sent_logs', 'catalog', 'allocations', 'settings'].includes(waSub)) {
+        if (waSub && ['templates', 'campaigns', 'automations', 'live_chat', 'template_sync', 'campaign_costs', 'sent_logs', 'catalog', 'allocations', 'settings'].includes(waSub)) {
           setWaOfficialSubTab(waSub);
           try { localStorage.setItem('crm_wa_official_subtab', waSub); } catch (_e) {}
         }
@@ -4296,13 +4351,15 @@ export default function CRMContainer({
     }
 
     if (tabId === 'aicallcenter' || (tabId && tabId.startsWith('aicallcenter/'))) {
+      if (!isTabPermitted('aicallcenter', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)) return;
       setActiveTab('aicallcenter');
       const subSeg = explicitSubTab || (tabId.startsWith('aicallcenter/') ? tabId.slice('aicallcenter/'.length) : '');
-      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+      const currentPath = window.location.pathname;
+      const currentUrl = currentPath + window.location.search;
       const targetUrl = subSeg
         ? `/aicallcenter/${subSeg}`
-        : (currentPath.toLowerCase().startsWith('/aicallcenter/') ? `${currentPath}${window.location.search || ''}` : '/aicallcenter/dashboard');
-      window.history.pushState(null, '', targetUrl);
+        : (currentPath.toLowerCase().startsWith('/aicallcenter/') ? currentUrl : '/aicallcenter/dashboard');
+      if (targetUrl !== currentUrl) window.history.pushState(null, '', targetUrl);
       if (window.innerWidth <= 768) setIsSidebarOpen(false);
       return;
     }
@@ -5086,21 +5143,23 @@ export default function CRMContainer({
     const params = new URLSearchParams(window.location.search);
     if (stage) {
       params.set('stage', stage);
-      localStorage.setItem('crmActiveStage', stage);
+      safeLocalStorageSet('crmActiveStage', stage);
       if (subtab) {
         params.set('subtab', subtab);
-        localStorage.setItem('crm_lead_dashboard_subtab', subtab);
+        safeLocalStorageSet('crm_lead_dashboard_subtab', subtab);
       } else if (stage === 'hourly_work') {
         params.set('subtab', 'hourly');
-        localStorage.setItem('crm_lead_dashboard_subtab', 'hourly');
+        safeLocalStorageSet('crm_lead_dashboard_subtab', 'hourly');
       } else if (stage === 'lead_dashboard' || stage === 'dashboard') {
-        const existingSub = params.get('subtab') || localStorage.getItem('crm_lead_dashboard_subtab') || 'overview';
+        let savedSub = null;
+        try { savedSub = localStorage.getItem('crm_lead_dashboard_subtab'); } catch (_e) {}
+        const existingSub = params.get('subtab') || savedSub || 'overview';
         params.set('subtab', existingSub);
       }
     } else {
       params.set('stage', 'all');
       params.delete('subtab');
-      localStorage.removeItem('crmActiveStage');
+      safeLocalStorageRemove('crmActiveStage');
     }
     
     // Update URL instantly
@@ -6373,6 +6432,11 @@ export default function CRMContainer({
   };
   const canShowExistingSettings = canShowSidebarModule('settings', userRole === 'admin' || userRole === 'Admin' || moduleAccess['settings']?.view || globalRolePermissions?.editSettings);
   const canOpenCallingDesk = canShowSidebarModule('callcenter', isTabPermitted('callcenter', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['callcenter']?.view);
+  const canOpenAiVoice = isTabPermitted('aicallcenter', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail);
+  const aiVoiceSubpages = canOpenAiVoice
+    ? AI_VOICE_SUBPAGES.filter(({ id }) => isMasterAdmin || getSubItemPermissions(moduleAccess, userRole, 'aicallcenter', id, ssrSafePlatformKey).view)
+    : [];
+  const aiVoiceRoute = resolveAiVoiceRoute(pathname, searchParams, aiVoiceSubpages);
 
   const allowedAnalyticsChannelPages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)
     ? ANALYTICS_CHANNEL_PAGES.filter(page =>
@@ -7102,7 +7166,7 @@ export default function CRMContainer({
                   handleTabChange(canOpenCallingDesk ? 'callcenter' : 'call_contacts');
                 }}
                 className="nav-item" 
-                data-active={['callcenter', 'calladmin', 'aicallcenter', 'call_contacts'].includes(activeTab)}
+                data-active={['callcenter', 'calladmin', 'call_contacts'].includes(activeTab)}
                 title={isSidebarCollapsed ? "Call Center" : undefined}
                 style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
               >
@@ -7136,15 +7200,49 @@ export default function CRMContainer({
                       ⚙️ Call Admin & SIP
                     </button>
                   )}
-                  {canShowSidebarModule('aicallcenter', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['aicallcenter']?.view) && (
-                    <button
-                      onClick={() => handleTabChange('aicallcenter')}
-                      className="submenu-item"
-                      data-active={activeTab === 'aicallcenter'}
-                    >
-                      🤖 AI Voice Call Center
-                    </button>
-                  )}
+                </div>
+              </div>
+            </SidebarSubmenu>
+          )}
+
+          {aiVoiceSubpages.length > 0 && (
+            <SidebarSubmenu collapsed={isSidebarCollapsed}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSidebarCollapsed) setIsSidebarCollapsed(false);
+                  setAiVoiceMenuExpanded(isSidebarCollapsed || activeTab !== 'aicallcenter' || !aiVoiceMenuExpanded);
+                  if (activeTab !== 'aicallcenter') handleTabChange('aicallcenter', aiVoiceSubpages[0].slug);
+                }}
+                className="nav-item"
+                data-active={activeTab === 'aicallcenter'}
+                aria-expanded={aiVoiceMenuExpanded}
+                title={isSidebarCollapsed ? 'AI Voice Call Center' : undefined}
+                style={{ background: 'none', border: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
+              >
+                <span className="nav-chevron" style={{ marginRight: '-0.25rem' }} aria-hidden="true">
+                  {aiVoiceMenuExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                </span>
+                {renderNavIconBadge(<Bot />, '#06b6d4')}
+                <span>AI Voice Call Center</span>
+              </button>
+              <div className={`submenu-list ${aiVoiceMenuExpanded ? 'expanded' : ''}`}>
+                <div className="submenu-inner">
+                  {aiVoiceSubpages.map(({ id, slug, label }) => {
+                    const isActivePage = activeTab === 'aicallcenter' && (aiVoiceRoute?.tabId || aiVoiceSubpages[0].id) === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className="submenu-item"
+                        onClick={() => handleTabChange('aicallcenter', slug)}
+                        aria-current={isActivePage ? 'page' : undefined}
+                        data-active={isActivePage}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </SidebarSubmenu>
@@ -8643,6 +8741,15 @@ export default function CRMContainer({
                               </button>
                             )}
 
+                            {[['live_chat','Live Chat'], ['template_sync','Template Sync'], ['campaign_costs','Campaign Costs']].map(([id,label]) =>
+                              getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', id, ssrSafePlatformKey).view === true && (
+                                <button key={id} onClick={() => handleWaOfficialSubTabChange(id)} className="submenu-item"
+                                  data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === id}
+                                  style={{ display:'flex', alignItems:'center', gap:'0.6rem' }}>
+                                  {renderMiniSubBadge(id === 'template_sync' ? <Repeat /> : <Send />, '#0284c7')}
+                                  <span>{label}</span>
+                                </button>
+                              ))}
                             {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'sent_logs', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('sent_logs')}
@@ -9154,7 +9261,7 @@ export default function CRMContainer({
                   {activeTab === 'aiknowledgebase' && 'AI Knowledge Base'}
                   {activeTab === 'callcenter' && 'Telecalling'}
                   {activeTab === 'calladmin' && 'Call Admin'}
-                  {activeTab === 'aicallcenter' && 'AI Call Center'}
+                  {activeTab === 'aicallcenter' && 'AI Voice Call Center'}
                   {activeTab === 'team' && 'Team Management'}
                   {activeTab === 'user_management_new' && 'User Management'}
                   {activeTab === 'client_registration' && 'Lead Registration'}
@@ -12176,22 +12283,23 @@ export default function CRMContainer({
               </KeepAliveTab>
 
               {/* AI Call Center */}
-              <KeepAliveTab 
-                isActive={activeTab === 'aicallcenter'} 
-                isVisited={isTabPermitted('aicallcenter', moduleAccess, userRole) && visitedTabs.has('aicallcenter')}
-              >
-                <ErrorBoundary>
-                  <AiCallCenterModule
-                    moduleAccess={moduleAccess}
-                    userRole={userRole}
-                    tenantId={effectiveTenantId}
-                    userCompany={userCompany}
-                    userId={userId}
-                    isMasterAdmin={isMasterAdmin}
-                    onNavigateTab={handleTabChange}
-                  />
-                </ErrorBoundary>
-              </KeepAliveTab>
+              {canOpenAiVoice && (
+                <KeepAliveTab
+                  key={`aicallcenter:${effectiveTenantId || userCompany || ''}:${aiVoiceSubpages.map(({ id }) => id).join(',')}`}
+                  isActive={activeTab === 'aicallcenter'}
+                  isVisited={visitedTabs.has('aicallcenter') || activeTab === 'aicallcenter'}
+                >
+                  <ErrorBoundary>
+                    <AiCallCenterModule
+                      subpages={aiVoiceSubpages}
+                      route={aiVoiceRoute}
+                      tenantId={effectiveTenantId}
+                      userCompany={userCompany}
+                      onNavigateTab={handleTabChange}
+                    />
+                  </ErrorBoundary>
+                </KeepAliveTab>
+              )}
 
               {/* Team Management */}
               <KeepAliveTab 
@@ -12538,7 +12646,12 @@ export default function CRMContainer({
         onNavigate={(tab, stage, searchQuery) => {
           handleTabChange(tab);
           if (tab === 'leads') {
-            handleStageChange(stage);
+            const normalizedStage = !stage || stage === 'all'
+              ? null
+              : (['lead_dashboard', 'dashboard', 'hourly_work'].includes(stage)
+                ? stage
+                : getStageFromStatus(stage));
+            handleStageChange(normalizedStage);
             if (searchQuery) {
               setActiveSearchQuery(searchQuery);
             }

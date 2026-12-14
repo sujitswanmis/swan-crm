@@ -1,11 +1,20 @@
 'use client';
 
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { formatBranchStandard } from '@/utils/branchAccess';
 import MobileTableView, { useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { CRMPage, CRMPageHeader, CRMCard, CRMToolbar, CRMTabs, CRMTabPanel, CRMStatusBadge, CRMViewToggle, crmStyles, useCRMPageSize, useCRMPageSizeOptions, useCRMResizableTable } from '@/components/common/CRMDesignSystem';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import WhatsappOfficialMessageLogs from '@/components/WhatsappOfficialMessageLogs';
+import WhatsappOfficialInbox from '@/components/WhatsappOfficialInbox';
+import WhatsappTemplateSync from '@/components/WhatsappTemplateSync';
+import WhatsappCampaignCosts from '@/components/WhatsappCampaignCosts';
+import { cacheScope } from '@/utils/whatsappOfficialCache';
+import './WhatsappOfficialOperations.css';
+import WhatsappGatewayTesting from '@/components/WhatsappGatewayTesting';
+import { useWhatsappDialog } from '@/components/WhatsappOfficialDialog';
 import WhatsappCampaignStudio from '@/components/WhatsappCampaignStudio';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
@@ -42,10 +51,142 @@ const TEMPLATE_MINIMUMS = { select: 48, name: 110, provider: 100, branch: 150, c
 const AUTOMATION_MINIMUMS = { select: 48, company: 100, stage: 110, template: 120, frequency: 100, status: 100, actions: 144 };
 const WA_EDGE_MAXIMUMS = { select: 72, actions: 180 };
 
+function WorkspaceFields({ offices, value, onChange, filter = false, compact = false, loading = false, rule = false, lockTenant = false, credentials = false }) {
+  const selected = offices.find(o => o.code === value);
+  const tenant = selected?.tenant || '';
+  const tenants = offices.filter(o => !o.branch);
+  const branches = offices.filter(o => o.branch && o.tenant === tenant);
+  const options = items => items.map(o => ({ branch_code: o.code, branch_name: o.name }));
+  const common = filter || (!rule && tenants.some(o => o.code === tenant && o.writable));
+  const isInline = filter || compact;
+  const tenantFieldStyle = isInline
+    ? { width: '185px', minWidth: '150px', maxWidth: '210px', flex: '0 0 auto' }
+    : { minWidth: 0, flex: '1 1 210px' };
+  const branchFieldStyle = isInline
+    ? { width: '155px', minWidth: '135px', maxWidth: '185px', flex: '0 0 auto' }
+    : { minWidth: 0, flex: '1 1 210px' };
+  const triggerStyle = isInline
+    ? { height: '38px', minHeight: '38px', padding: '0.15rem 0.55rem', borderRadius: '9px' }
+    : undefined;
+  const statusPillStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    height: '38px',
+    padding: '0 0.7rem',
+    borderRadius: '9px',
+    border: '1px solid var(--border-light)',
+    backgroundColor: 'var(--bg-primary)',
+    color: 'var(--text-secondary)',
+    fontSize: '0.78rem',
+    fontWeight: 500,
+    whiteSpace: 'nowrap',
+    flexShrink: 0
+  };
+
+  if (isInline) {
+    if (!tenants.length) {
+      return <span role="status" style={statusPillStyle}>{loading ? 'Loading workspaces…' : 'No workspace available'}</span>;
+    }
+    return (
+      <>
+        <UniversalBranchSelect
+          label=""
+          title="TENANT"
+          style={tenantFieldStyle}
+          triggerStyle={triggerStyle}
+          branches={options(tenants)}
+          value={tenant}
+          disabled={lockTenant || tenants.length === 1}
+          allowAll={filter && tenants.length > 1}
+          allValue=""
+          allLabel="All Tenants"
+          placeholder="Select tenant"
+          onChange={onChange}
+        />
+        {branches.length ? (
+          <UniversalBranchSelect
+            label=""
+            title="BRANCH / OFFICE"
+            style={branchFieldStyle}
+            triggerStyle={triggerStyle}
+            branches={options(branches)}
+            value={selected?.branch ? value : ''}
+            allowAll={common}
+            allValue=""
+            allLabel="All Branches"
+            placeholder="Select branch"
+            onChange={code => onChange(code || tenant)}
+          />
+        ) : (!filter && tenant) ? (
+          <span style={statusPillStyle}>
+            {common ? 'All Branches' : 'No active branches'}
+          </span>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', minWidth: 0, gap: 10, flex: '1 1 450px' }}>
+      {tenants.length ? (
+        <>
+          <UniversalBranchSelect
+            label={credentials ? 'Headquarters' : 'Tenant'}
+            title="TENANT"
+            style={tenantFieldStyle}
+            branches={options(tenants)}
+            value={tenant}
+            disabled={lockTenant || tenants.length === 1}
+            allowAll={false}
+            allValue=""
+            allLabel="All Tenants"
+            placeholder="Select tenant"
+            onChange={onChange}
+          />
+          {branches.length ? (
+            <UniversalBranchSelect
+              label="Branch / Office"
+              title="BRANCH / OFFICE"
+              style={branchFieldStyle}
+              branches={options(branches)}
+              value={selected?.branch ? value : ''}
+              allowAll={common}
+              allValue=""
+              allLabel="All Branches"
+              placeholder="Select branch"
+              onChange={code => onChange(code || tenant)}
+            />
+          ) : (
+            <span style={{ ...statusPillStyle, ...branchFieldStyle, alignSelf: 'flex-end' }}>
+              {tenant ? (common ? 'All Branches' : 'No active branches') : 'Select tenant for branches'}
+            </span>
+          )}
+        </>
+      ) : (
+        <span role="status" style={statusPillStyle}>{loading ? 'Loading workspaces…' : 'No workspace available'}</span>
+      )}
+    </div>
+  );
+}
+
+function withinWorkspace(row, selected, offices, includeChildren = false) {
+  const source = offices.get(row?.workspaceCode);
+  const target = offices.get(selected);
+  if (!source || !target || source.tenant !== target.tenant) return false;
+  return !source.branch || source.code === target.code || (!target.branch && (includeChildren || source.hq));
+}
+
+function createCustomGatewayId(name) {
+  return 'custom_' + name.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now().toString(36);
+}
+
 const ALL_WA_TABS = [
   { id: 'templates', label: 'Templates Library', icon: MessageSquare },
   { id: 'automations', label: 'Stage Automations', icon: Repeat },
   { id: 'campaigns', label: 'Broadcast Campaigns', icon: Send },
+  { id: 'live_chat', label: 'Live Chat', icon: MessageSquare },
+  { id: 'template_sync', label: 'Template Sync', icon: RefreshCw },
+  { id: 'campaign_costs', label: 'Campaign Costs', icon: Layers },
   { id: 'sent_logs', label: 'API Message Sent Logs', icon: Send },
   { id: 'catalog', label: 'Master BSP Catalog (20+)', icon: Layers },
   { id: 'allocations', label: 'Client Allocation Matrix', icon: Users },
@@ -368,6 +509,7 @@ export const renderAutomationPreviewBody = (rawBody, moduleId) => {
 };
 
 export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', userCompany = '', isMasterAdmin = false, userId = '', tenantId = null, isActive = true, allowedLogViews, initialTab = null, onTabChange = null }) {
+  const { ask, notify, dialog } = useWhatsappDialog();
   const rLower = String(userRole || '').trim().toLowerCase();
   const isAdmin = !userRole || rLower === 'admin' || rLower === 'superadmin' || rLower === 'super_admin' || rLower === 'masteradmin' || rLower === 'owner' || rLower.includes('admin');
 
@@ -465,7 +607,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   const [defaultProvider, setDefaultProvider] = useState('aisensy');
   const [accountLimit, setAccountLimit] = useState(1);
   const [metaConfig, setMetaConfig] = useState({ phone_number_id: '', waba_id: '', access_token: '', api_version: 'v21.0' });
-  const [aisensyConfig, setAisensyConfig] = useState({ api_key: '', user_name: 'New Swan Group' });
+  const [aisensyConfig, setAisensyConfig] = useState({ api_key: '', user_name: '' });
   const [interaktConfig, setInteraktConfig] = useState({ api_key: '' });
   const [watiConfig, setWatiConfig] = useState({ endpoint_url: '', access_token: '' });
   const [nextelConfig, setNextelConfig] = useState({ endpoint_url: '' });
@@ -477,8 +619,11 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   const [tenantsList, setTenantsList] = useState([]);
   const [selectedHqForAllocation, setSelectedHqForAllocation] = useState('NEW_SWAN_GROUP');
   const [selectedClientForAllocation, setSelectedClientForAllocation] = useState('NEW_SWAN_GROUP');
-  const [selectedHqForCredentials, setSelectedHqForCredentials] = useState(() => userCompany || 'NEW_SWAN_GROUP');
-  const [selectedClientForCredentials, setSelectedClientForCredentials] = useState(() => userCompany || 'NEW_SWAN_GROUP');
+  const [selectedClientForCredentials, setSelectedClientForCredentials] = useState('');
+  const [loadedOffice, setLoadedOffice] = useState('');
+  const [operationsOffice,setOperationsOffice] = useState('');
+  const [operationsGateway,setOperationsGateway] = useState('');
+  const [globalRouting, setGlobalRouting] = useState(false);
   const [overviewTableHqFilter, setOverviewTableHqFilter] = useState('All');
   const [activeAdminSubTab, setActiveAdminSubTab] = useState('catalog'); // 'catalog' | 'allocations' | 'credentials'
   const [isClientScoped, setIsClientScoped] = useState(false);
@@ -507,7 +652,37 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   const [apiKeyNstlp, setApiKeyNstlp] = useState('');
 
   // Test Connection State
-  const [testProvider, setTestProvider] = useState('aisensy');
+  const [requestedTestProvider, setTestProvider] = useState('');
+  const availableProviders = isClientScoped && assignedBsps.length ? assignedBsps : enabledProviders;
+  const activeDefault = availableProviders.includes(defaultProvider) ? defaultProvider : availableProviders[0] || '';
+  const testProvider = availableProviders.includes(requestedTestProvider) ? requestedTestProvider : activeDefault;
+  const testingApiTxt = customBsps.some(b => b.id === testProvider && b.auth_type === 'ApiTxt');
+  const [testMode, setTestMode] = useState('check');
+  const [testInput, setTestInput] = useState({});
+  const [apiTxtProjects, setApiTxtProjects] = useState({});
+  const [apiTxtInputs, setApiTxtInputs] = useState({});
+  const [apiTxtScope, setApiTxtScope] = useState('');
+  const updateApiTxtInput = (id, field, value) => {
+    setTestFeedback(null);
+    setApiTxtInputs(prev => ({
+      ...prev, [id]: { project: apiTxtProjects[id] || '', ...prev[id], [field]: value }
+    }));
+  };
+  const [testTemplateId, setTestTemplateId] = useState('');
+  const [testLanguage, setTestLanguage] = useState('');
+  const [testValues, setTestValues] = useState([]);
+  const credentialsRequest = useRef(0);
+  const verificationRequest = useRef(0);
+  const resetVerification = (mode = 'check') => {
+    setTestMode(mode);
+    setTestInput({});
+    verificationRequest.current++;
+    setTestingConnection(false);
+    setTestFeedback(null);
+    setTestTemplateId('');
+    setTestLanguage('');
+    setTestValues([]);
+  };
   const [testPhone, setTestPhone] = useState('');
   const [testingConnection, setTestingConnection] = useState(false);
   const [testFeedback, setTestFeedback] = useState(null);
@@ -515,6 +690,21 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
   // Templates State
   const [templates, setTemplates] = useState([]);
+  const [workspaces, setWorkspaces] = useState([]);
+  const [workspaceError, setWorkspaceError] = useState('');
+  const officeMap = React.useMemo(() => new Map(workspaces.map(o => [o.code, o])), [workspaces]);
+  const credentialOffice = officeMap.get(selectedClientForCredentials);
+  const credentialsReady = !!credentialOffice && loadedOffice === credentialOffice.code;
+  const testTemplates = credentialsReady ? templates.filter(t => {
+    const tag = t.company?.match(/\[([^\]]+)\]/)?.[1];
+    return withinWorkspace(t, credentialOffice.code, officeMap) &&
+      (tag || t.provider) === testProvider && (!t.provider || t.provider === testProvider);
+  }) : [];
+  const testTemplate = testTemplates.find(t => String(t.id) === testTemplateId);
+  const testVariableCount = new Set(Array.from(
+    String(testTemplate?.message_body || '').matchAll(/\{\{\s*(\d+)\s*\}\}/g), m => m[1]
+  )).size;
+  const testName = testTemplate?.campaign_name || testTemplate?.template_name;
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [currentTemplate, setCurrentTemplate] = useState({ template_name: '', campaign_name: '', message_body: '', image_url: '', company: 'All' });
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -531,7 +721,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   // Branches & Office State
   const [branches, setBranches] = useState([]);
   const [selectedTemplateBsp, setSelectedTemplateBsp] = useState('aisensy');
-  const [selectedTemplateBranch, setSelectedTemplateBranch] = useState('New Swan Group (Headquarters)');
+  const [selectedTemplateBranch, setSelectedTemplateBranch] = useState('');
+  const templateOffice = officeMap.get(selectedTemplateBranch);
+  const templateProviders = templateOffice?.providers || [];
   const [filterBsp, setFilterBsp] = useState('All');
   const [filterBranch, setFilterBranch] = useState('All');
   const [filterCategory, setFilterCategory] = useState('All');
@@ -576,71 +768,32 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     });
   }, [branches, currentTenantCode]);
 
-  const tenantBranchOptions = React.useMemo(() => {
-    const list = [];
-    const fallbackSwanBranches = [
-      { branch_name: 'New Swan Group (Headquarters)', custom_code: 'NSG', branch_code: 'TNT00002-B0001' },
-      { branch_name: 'New Swan Multitech Limited Raian', custom_code: 'NSMLR', branch_code: 'TNT00002-B0002' },
-      { branch_name: 'New Swan Technologies Limited Paharuwal', custom_code: 'NSTLP', branch_code: 'TNT00002-B0003' },
-      { branch_name: 'New Swan Enterprises - 1', custom_code: 'NSE1', branch_code: 'TNT00002-B0004' },
-      { branch_name: 'New Swan Enterprises - 2', custom_code: 'NSE2', branch_code: 'TNT00002-B0005' },
-      { branch_name: 'New Swan Enterprises - 3', custom_code: 'NSE3', branch_code: 'TNT00002-B0006' },
-      { branch_name: 'New Swan Enterprises - 4', custom_code: 'NSE4', branch_code: 'TNT00002-B0007' },
-      { branch_name: 'New Swan Autocomp Pvt. Ltd.', custom_code: 'NSACPL1', branch_code: 'TNT00002-B0008' }
-    ];
+  // Broadcast campaigns retain their existing tenantBranches input.
+  const officeLabel = React.useCallback(code => {
+    const office = officeMap.get(code);
+    if (!office) return 'Unassigned workspace';
+    return office.branch
+      ? formatBranchStandard({ branch_code: code, branch_name: office.name })
+      : code + ' — ' + office.name + ' (All Branches)';
+  }, [officeMap]);
 
-    const source = (tenantBranches && tenantBranches.length > 0) ? tenantBranches : fallbackSwanBranches;
-
-    source.forEach(b => {
-      const customCode = (b.custom_code || b.legacy_code || '').trim();
-      const branchName = (b.branch_name || b.name || '').trim();
-      
-      let val = branchName;
-      if (customCode === 'NSMLR' || branchName.toLowerCase().includes('multitech')) {
-        val = 'NSMLR';
-      } else if (customCode === 'NSTLP' || branchName.toLowerCase().includes('technologies')) {
-        val = 'NSTLP';
-      }
-
-      // Clean, consistent branch name across all branches without any appended short code
-      const cleanBranchName = branchName.replace(/\s*\((?:NSMLR|NSTLP|NSE\d|NSACPL\d*|NSG)\)/gi, '').trim();
-      const label = cleanBranchName;
-
-      list.push({
-        value: val,
-        customCode: customCode,
-        branchName: branchName,
-        label: label
-      });
-    });
-
-    return list;
-  }, [tenantBranches]);
-
-  const autoCompanyOptions = React.useMemo(() => {
-    const set = new Set();
-    tenantBranchOptions.forEach(opt => {
-      if (opt.value && opt.value !== 'All') set.add(opt.value);
-    });
-    automations.forEach(a => {
-      if (a.company && a.company !== 'All') set.add(a.company);
-    });
-    return Array.from(set);
-  }, [automations, tenantBranchOptions]);
-
-  const resolveBranchDisplayName = React.useCallback((comp) => {
-    if (!comp || comp === 'All') return 'All Companies';
-    const found = tenantBranchOptions.find(o => 
-      o.value.toUpperCase() === comp.toUpperCase() ||
-      o.customCode?.toUpperCase() === comp.toUpperCase() ||
-      o.branchName.toUpperCase() === comp.toUpperCase()
-    );
-    if (found) return found.branchName;
-    if (comp === 'NSMLR' || comp.toLowerCase().includes('multitech')) return 'New Swan Multitech Limited Raian';
-    if (comp === 'NSTLP' || comp.toLowerCase().includes('technologies')) return 'New Swan Technologies Limited Paharuwal';
-    if (comp === 'NSG' || comp.toLowerCase().includes('group')) return 'New Swan Group (Headquarters)';
-    return comp;
-  }, [tenantBranchOptions]);
+  const onlyTenant = workspaces.filter(o => !o.branch);
+  const resetTemplateOffice = () => {
+    setFilterBranch(onlyTenant.length === 1 ? onlyTenant[0].code : 'All');
+    setTemplatePage(1);
+    setSelectedTemplateIds([]);
+  };
+  const resetRuleOffice = () => {
+    setAutoCompanyFilter(onlyTenant.length === 1 ? onlyTenant[0].code : 'ALL');
+    setAutoPage(1);
+    setSelectedAutoIds([]);
+  };
+  const initialOffice = value => {
+    if (officeMap.has(value)) return value;
+    if (officeMap.has(apiTxtScope)) return apiTxtScope;
+    return workspaces.find(o => !o.branch && o.name === userCompany)?.code ||
+      (onlyTenant.length === 1 ? onlyTenant[0].code : '');
+  };
 
   const filteredAutomations = React.useMemo(() => {
     return automations.filter(auto => {
@@ -653,7 +806,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
         const modMatch = catMeta.label.toLowerCase().includes(q) || parsedStage.moduleId.toLowerCase().includes(q);
         const tplIdMatch = (auto.template_id || '').toLowerCase().includes(q);
         const tplNameMatch = (auto.whatsapp_templates?.template_name || '').toLowerCase().includes(q);
-        const compDisplay = resolveBranchDisplayName(auto.company);
+        const compDisplay = officeLabel(auto.workspaceCode);
         const compMatch = (auto.company || '').toLowerCase().includes(q) || compDisplay.toLowerCase().includes(q);
         if (!stageMatch && !modMatch && !tplIdMatch && !tplNameMatch && !compMatch) return false;
       }
@@ -662,13 +815,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
         if (parsedStage.moduleId !== autoModuleFilter) return false;
       }
       // 3. Company filter
-      if (autoCompanyFilter !== 'ALL') {
-        const autoComp = (auto.company || '').toUpperCase();
-        const autoCompDisplay = resolveBranchDisplayName(auto.company).toUpperCase();
-        const filterComp = autoCompanyFilter.toUpperCase();
-        const filterCompDisplay = resolveBranchDisplayName(autoCompanyFilter).toUpperCase();
-        if (autoComp !== filterComp && autoCompDisplay !== filterCompDisplay) return false;
-      }
+      if (autoCompanyFilter !== 'ALL' && !withinWorkspace(auto, autoCompanyFilter, officeMap, true)) return false;
       // 4. Status filter
       if (autoStatusFilter === 'ACTIVE' && !auto.is_active) return false;
       if (autoStatusFilter === 'PAUSED' && auto.is_active) return false;
@@ -678,7 +825,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       }
       return true;
     });
-  }, [automations, autoSearch, autoModuleFilter, autoCompanyFilter, autoStatusFilter, autoFrequencyFilter]);
+  }, [automations, autoSearch, autoModuleFilter, autoCompanyFilter, autoStatusFilter, autoFrequencyFilter, officeLabel, officeMap]);
 
   const paginatedAutomations = React.useMemo(() => {
     if (autoPageSize === 100000) return filteredAutomations;
@@ -695,7 +842,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   }, [totalAutoPages, autoPage]);
 
   useEffect(() => {
-    loadAllData();
+    loadAllData(userCompany);
     const loadConfig = () => {
       const saved = localStorage.getItem('crm_config');
       if (saved) {
@@ -712,18 +859,22 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     return () => window.removeEventListener('crm_config_updated', loadConfig);
   }, [userCompany]);
 
-  const loadAllData = async () => {
+  const loadAllData = async (workspace) => {
     setLoading(true);
-    const effectiveComp = userCompany || 'New Swan Group';
+    const request = ++credentialsRequest.current;
+    const effectiveComp = workspace ?? (selectedClientForCredentials || userCompany);
+    resetCredentials();
+    if (workspace !== undefined) setSelectedClientForCredentials('');
     const [setRes, tplRes, autoRes, branchRes, catRes, allocRes] = await Promise.all([
-      getWhatsappSettings(effectiveComp),
-      getWhatsappTemplates(),
-      getWhatsappAutomations(),
-      isAdmin ? getAllTenantBranches() : getTenantBranches(effectiveComp),
-      getGlobalBspCatalog(),
-      getClientBspAllocations()
+      getWhatsappSettings(effectiveComp).catch(() => null),
+      getWhatsappTemplates({ workspaceView: true }).catch(() => ({ error: 'Could not load templates and workspaces.' })),
+      getWhatsappAutomations().catch(() => ({ error: 'Could not load automations.' })),
+      (isAdmin ? getAllTenantBranches() : getTenantBranches(effectiveComp)).catch(() => ({})),
+      getGlobalBspCatalog().catch(() => ({})),
+      getClientBspAllocations().catch(() => ({}))
     ]);
 
+    if (request !== credentialsRequest.current) return;
     if (branchRes.success && Array.isArray(branchRes.branches)) {
       setBranches(branchRes.branches);
     }
@@ -737,41 +888,20 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       setTenantsList(allocRes.tenants || []);
     }
     
-    if (setRes.success && setRes.data) {
-      const d = setRes.data;
-      if (Array.isArray(d.custom_bsps)) {
-        setCustomBsps(d.custom_bsps);
-      }
-
-      setIsClientScoped(!!d.is_client_scoped);
-      const assigned = Array.isArray(d.assigned_bsps) ? d.assigned_bsps : [];
-      setAssignedBsps(assigned);
-      if (d.bsp_credentials && typeof d.bsp_credentials === 'object') {
-        setBspCredentials(d.bsp_credentials);
-      }
-
-      const initialEnabled = Array.isArray(d.enabled_providers) && d.enabled_providers.length > 0
-        ? d.enabled_providers
-        : (d.api_key_nstlp ? ['aisensy', 'nextel'] : ['aisensy']);
-      setEnabledProviders(initialEnabled);
-
-      const def = d.default_provider || d.provider || initialEnabled[0] || 'aisensy';
-      setDefaultProvider(def);
-      setTestProvider(def);
-      setSelectedTemplateBsp(def);
-      setAccountLimit(d.account_limit || initialEnabled.length);
-
-      if (d.meta) setMetaConfig({ phone_number_id: d.meta.phone_number_id || '', waba_id: d.meta.waba_id || '', access_token: d.meta.access_token || '', api_version: d.meta.api_version || 'v21.0' });
-      if (d.aisensy) setAisensyConfig({ api_key: d.aisensy.api_key || d.api_key_nsmlr || '', user_name: d.aisensy.user_name || 'New Swan Group' });
-      if (d.interakt) setInteraktConfig({ api_key: d.interakt.api_key || '' });
-      if (d.wati) setWatiConfig({ endpoint_url: d.wati.endpoint_url || '', access_token: d.wati.access_token || '' });
-      if (d.nextel) setNextelConfig({ endpoint_url: d.nextel.endpoint_url || d.api_key_nstlp || '' });
-
-      setApiKeyNsmlr(d.api_key_nsmlr || d.aisensy?.api_key || d.api_key || '');
-      setApiKeyNstlp(d.api_key_nstlp || d.nextel?.endpoint_url || '');
+    const offices = tplRes.workspaces || [];
+    const requested = offices.find(o => o.code === effectiveComp || o.name === effectiveComp);
+    applyCredentials(setRes, offices, requested?.code);
+    const only = offices.filter(o => !o.branch);
+    setWorkspaces(offices);
+    setWorkspaceError(tplRes.error || autoRes.error || '');
+    setTemplates(tplRes.success ? tplRes.data || [] : []);
+    setAutomations(autoRes.success ? autoRes.data || [] : []);
+    if (workspace !== undefined) {
+      setFilterBranch(only.length === 1 ? only[0].code : 'All');
+      setAutoCompanyFilter(only.length === 1 ? only[0].code : 'ALL');
+      setSelectedTemplateIds([]);
+      setSelectedAutoIds([]);
     }
-    if (tplRes.success) setTemplates(tplRes.data || []);
-    if (autoRes.success) setAutomations(autoRes.data || []);
     setLoading(false);
   };
 
@@ -781,7 +911,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       let updated;
       if (prev.includes(pId)) {
         if (prev.length === 1) {
-          alert('At least one WhatsApp provider must remain enabled.');
+          notify('At least one WhatsApp provider must remain enabled.');
           return prev;
         }
         updated = prev.filter(x => x !== pId);
@@ -921,61 +1051,72 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     }
   };
 
-  const branchOptionsForSelectedCredentialsHq = React.useMemo(() => {
-    const targetHq = String(selectedHqForCredentials || userCompany || 'NEW_SWAN_GROUP').toLowerCase();
-    const hqItem = hqOptions.find(h => h.code.toLowerCase() === targetHq);
-    const hqName = (hqItem?.name || '').toLowerCase();
+  const resetCredentials = () => {
+    resetVerification();
+    setTestPhone('');
+    setShowSecretToken(false);
+    setLoadedOffice('');
+    setGlobalRouting(false);
+    setApiTxtInputs({});
+    setApiTxtProjects({});
+    setApiTxtScope('');
+    setAssignedBsps([]);
+    setEnabledProviders([]);
+    setDefaultProvider('');
+    setTestProvider('');
+    setBspCredentials({});
+    setMetaConfig({ phone_number_id: '', waba_id: '', access_token: '', api_version: 'v21.0' });
+    setAisensyConfig({ api_key: '', user_name: '' });
+    setInteraktConfig({ api_key: '' });
+    setWatiConfig({ endpoint_url: '', access_token: '' });
+    setNextelConfig({ endpoint_url: '' });
+    setApiKeyNsmlr('');
+    setApiKeyNstlp('');
+  };
 
-    return allClients.filter(c => {
-      const cHq = (c.hqCode || '').toLowerCase();
-      const cTenant = (c.tenantCode || '').toLowerCase();
-      const cGroup = (c.group || '').toLowerCase();
-      const cCode = (c.code || '').toLowerCase();
-      const matchesCode = cHq === targetHq || cTenant === targetHq || cCode === targetHq;
-      const matchesExactGroup = hqName && cGroup === hqName;
-      return matchesCode || matchesExactGroup;
-    });
-  }, [allClients, selectedHqForCredentials, userCompany, hqOptions]);
-
-  const loadClientCredentials = async (clientCode) => {
-    setLoading(true);
-    const res = await getWhatsappSettings(clientCode);
-    if (res.success && res.data) {
-      const d = res.data;
-      if (d.meta) setMetaConfig({ phone_number_id: d.meta.phone_number_id || '', waba_id: d.meta.waba_id || '', access_token: d.meta.access_token || '', api_version: d.meta.api_version || 'v21.0' });
-      if (d.aisensy) setAisensyConfig({ api_key: d.aisensy.api_key || '', user_name: d.aisensy.user_name || clientCode });
-      if (d.interakt) setInteraktConfig({ api_key: d.interakt.api_key || '' });
-      if (d.wati) setWatiConfig({ endpoint_url: d.wati.endpoint_url || '', access_token: d.wati.access_token || '' });
-      if (d.nextel) setNextelConfig({ endpoint_url: d.nextel.endpoint_url || '' });
-      if (d.bsp_credentials && typeof d.bsp_credentials === 'object') setBspCredentials(d.bsp_credentials);
-      if (d.default_provider) setDefaultProvider(d.default_provider);
-      if (Array.isArray(d.assigned_bsps)) setAssignedBsps(d.assigned_bsps);
-      setIsClientScoped(!!d.is_client_scoped);
+  function applyCredentials(result, offices, requestedCode) {
+    const d = result?.data;
+    const office = offices.find(o => o.code === d?.workspace_code);
+    if (!result?.success || !office || office.tenant !== d.workspace_tenant ||
+        (requestedCode && office.code !== requestedCode) ||
+        (d.custom_bsps?.some(b => b.auth_type === 'ApiTxt') && d.apitxt_scope !== office.code)) {
+      return;
     }
+    setSelectedClientForCredentials(office.code);
+    setLoadedOffice(office.code);
+    setGlobalRouting(!!d.global_routing);
+    setApiTxtProjects(d.apitxt_projects || {});
+    setApiTxtScope(d.apitxt_scope || '');
+    setCustomBsps(d.custom_bsps || []);
+    setIsClientScoped(!!d.is_client_scoped);
+    setAssignedBsps(d.assigned_bsps || []);
+    const enabled = d.enabled_providers || [];
+    setEnabledProviders(enabled);
+    const def = d.default_provider || d.provider || enabled[0] || '';
+    setDefaultProvider(def);
+    setTestProvider(def);
+    setAccountLimit(d.account_limit || enabled.length);
+    setBspCredentials(d.bsp_credentials || {});
+    if (d.meta) setMetaConfig(d.meta);
+    if (d.aisensy) setAisensyConfig(d.aisensy);
+    if (d.interakt) setInteraktConfig(d.interakt);
+    if (d.wati) setWatiConfig(d.wati);
+    if (d.nextel) setNextelConfig(d.nextel);
+    setApiKeyNsmlr(d.api_key_nsmlr || '');
+    setApiKeyNstlp(d.api_key_nstlp || '');
+    return true;
+  }
+
+  const loadClientCredentials = async code => {
+    const request = ++credentialsRequest.current;
+    resetCredentials();
+    setSelectedClientForCredentials(code);
+    setLoading(true);
+    const res = await getWhatsappSettings(code).catch(() => null);
+    if (request !== credentialsRequest.current) return;
+    const ready = applyCredentials(res, workspaces, code);
     setLoading(false);
-  };
-
-  const handleCredentialsHqChange = (newHqCode) => {
-    setSelectedHqForCredentials(newHqCode);
-    const targetHq = String(newHqCode || '').toLowerCase();
-    const hqItem = hqOptions.find(h => h.code.toLowerCase() === targetHq);
-    const hqName = (hqItem?.name || '').toLowerCase();
-
-    const matching = allClients.filter(c => {
-      const cHq = (c.hqCode || '').toLowerCase();
-      const cGroup = (c.group || '').toLowerCase();
-      const cCode = (c.code || '').toLowerCase();
-      return cHq === targetHq || cGroup === targetHq || cCode === targetHq || (hqName && cGroup.includes(hqName));
-    });
-
-    const newTarget = matching.length > 0 ? (matching[0].code || matching[0].name) : newHqCode;
-    setSelectedClientForCredentials(newTarget);
-    loadClientCredentials(newTarget);
-  };
-
-  const handleCredentialsClientChange = (newClientCode) => {
-    setSelectedClientForCredentials(newClientCode);
-    loadClientCredentials(newClientCode);
+    if (ready) return res.data;
   };
 
   const filteredTableClients = React.useMemo(() => {
@@ -1038,7 +1179,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     let updatedAllowed;
     if (currentAllowed.includes(bspId)) {
       if (currentAllowed.length === 1) {
-        alert('Each client or branch must have at least one assigned BSP gateway.');
+        notify('Each client or branch must have at least one assigned BSP gateway.');
         return;
       }
       updatedAllowed = currentAllowed.filter(x => x !== bspId);
@@ -1107,18 +1248,22 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
   // --- SETTINGS LOGIC ---
   const handleSaveSettings = async (customBspsOverride, enabledProvidersOverride) => {
+    if (!credentialsReady || loading) return { success: false };
+    const request = credentialsRequest.current;
+    const savingApiTxt = !customBspsOverride && Object.keys(apiTxtInputs).length > 0;
     setLoading(true);
     const activeCustomBsps = customBspsOverride || customBsps;
     const activeEnabled = enabledProvidersOverride || enabledProviders;
-    const targetClient = selectedClientForCredentials || userCompany || 'NEW_SWAN_GROUP';
+    const targetClient = credentialOffice.code;
     const payload = {
       target_client: targetClient,
+      workspace_tenant: credentialOffice.tenant,
       enabled_providers: activeEnabled,
-      default_provider: defaultProvider,
-      provider: defaultProvider,
+      default_provider: activeDefault || defaultProvider,
+      provider: activeDefault || defaultProvider,
+      ...(savingApiTxt ? { apitxt_inputs: apiTxtInputs } : {}),
       account_limit: Number(accountLimit) || activeEnabled.length,
       custom_bsps: activeCustomBsps,
-      client_allocations: clientAllocations,
       bsp_credentials: bspCredentials,
       meta: metaConfig,
       aisensy: aisensyConfig,
@@ -1128,41 +1273,64 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       api_key_nsmlr: aisensyConfig.api_key || apiKeyNsmlr,
       api_key_nstlp: nextelConfig.endpoint_url || apiKeyNstlp
     };
-    const res = await saveWhatsappSettings(payload);
+    const res = await saveWhatsappSettings(payload).catch(() => ({ success: false, error: 'Unable to save configuration.' }));
+    if (request !== credentialsRequest.current) return { success: false };
     setLoading(false);
     if (res.success) {
+      if (savingApiTxt) {
+        setApiTxtProjects(prev => ({ ...prev, ...Object.fromEntries(
+          Object.entries(apiTxtInputs).map(([id, entry]) => [id, entry.project.trim()])
+        ) }));
+        setApiTxtInputs({});
+        resetVerification();
+      }
       if (!customBspsOverride) {
-        alert(`WhatsApp API settings saved successfully for ${targetClient}!`);
+        notify(`WhatsApp API settings saved successfully for ${targetClient}!`);
       }
       const allocRes = await getClientBspAllocations();
       if (allocRes.success) {
         setClientAllocations(allocRes.allocations || {});
       }
     } else {
-      alert('Error saving settings: ' + res.error);
+      notify('Error saving settings: ' + res.error);
     }
     return res;
   };
 
   const handleTestConnection = async () => {
-    if (!testPhone.trim()) {
-      alert('Please enter a recipient mobile number (e.g. 9876543210) to test the connection.');
+    if (!credentialsReady || !testProvider || loading || testingConnection) return;
+    const sending = testMode !== 'check';
+    if (testingApiTxt && (!apiTxtProjects[testProvider] || apiTxtInputs[testProvider])) {
+      setTestFeedback({ success:false, error:'Save the key and project for this workspace first.' });
       return;
     }
+    if (sending && !testPhone.trim()) return notify('Enter one recipient mobile number.');
+    let apiTxt;
+    if (testMode === 'template') {
+      if (!testName || testVariableCount > 100 || Array.from({ length:testVariableCount }, (_, i) => testValues[i]).some(v => !v?.trim())) {
+        setTestFeedback({ success:false, error:'Choose a saved template and enter all numbered variables.' });
+        return;
+      }
+      apiTxt = { target:credentialOffice.code, templateId:testTemplateId, name:testName,
+        language:testLanguage.trim(), values:testValues, confirmed:true };
+    }
+    const request = ++verificationRequest.current;
+    if (sending && !await ask('Send ' + (apiTxt?.name || testMode) + ' via ' + getBspDisplayName(testProvider) +
+      ' to ' + testPhone.trim() + ' for ' + credentialOffice.code + '?\n\nThis real WhatsApp message may use wallet credits.', 'Send message')) return;
+    if (request !== verificationRequest.current) return;
     setTestingConnection(true);
     setTestFeedback(null);
-    const config = {
-      meta: metaConfig,
-      aisensy: aisensyConfig,
-      interakt: interaktConfig,
-      wati: watiConfig,
-      nextel: nextelConfig,
-      custom_bsps: customBsps,
-      bsp_credentials: bspCredentials
-    };
-    const res = await testWhatsappProviderConnection({ provider: testProvider, config, testPhone });
-    setTestingConnection(false);
-    setTestFeedback(res);
+    try {
+      const res = await testWhatsappProviderConnection({
+        workspace:{ tenant:credentialOffice.tenant, code:credentialOffice.code },
+        provider:testProvider, testPhone, apiTxt, mode:testMode, confirmed:sending, input:testInput
+      });
+      if (request === verificationRequest.current) setTestFeedback(res);
+    } catch {
+      if (request === verificationRequest.current) setTestFeedback({ success: false, error: 'Request not confirmed. Check provider history before retrying.' });
+    } finally {
+      if (request === verificationRequest.current) setTestingConnection(false);
+    }
   };
 
   // --- CUSTOM BSP SELF-SERVE ENGINE LOGIC ---
@@ -1201,22 +1369,26 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
   const handleResetBspOverride = async (bspId, bspName, e) => {
     if (e) e.stopPropagation();
-    if (!window.confirm(`Reset "${bspName}" back to original official catalog defaults?`)) {
+    if (!await ask(`Reset "${bspName}" back to original official catalog defaults?`)) {
       return;
     }
     const updatedCustomBsps = customBsps.filter(b => b.id !== bspId);
     setCustomBsps(updatedCustomBsps);
     await handleSaveSettings(updatedCustomBsps);
-    alert(`"${bspName}" reset to official catalog defaults.`);
+    notify(`"${bspName}" reset to official catalog defaults.`);
   };
 
   const handleSaveCustomBsp = async () => {
+    if (/^https:\/\/apitxt\.com\/api\/sendWA\/?(?:[?#]|$)/i.test(customBspForm.endpoint_url.trim()) && customBspForm.auth_type !== 'ApiTxt') {
+      notify('Choose the API TXT preset. Enter the key only in API Credentials & Setup.');
+      return;
+    }
     if (!customBspForm.name.trim()) {
-      alert('Please enter a BSP Name (e.g., Gupshup, Twilio, DoubleTick).');
+      notify('Please enter a BSP Name (e.g., Gupshup, Twilio, DoubleTick).');
       return;
     }
     if (!customBspForm.endpoint_url.trim()) {
-      alert('Please enter the API Endpoint URL.');
+      notify('Please enter the API Endpoint URL.');
       return;
     }
 
@@ -1229,11 +1401,11 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     try {
       JSON.parse(testJson);
     } catch (err) {
-      alert('JSON Payload Format syntax error:\n' + err.message + '\n\nPlease ensure your payload format is valid JSON.');
+      notify('JSON Payload Format syntax error:\n' + err.message + '\n\nPlease ensure your payload format is valid JSON.');
       return;
     }
 
-    const bspId = customBspForm.id || ('custom_' + customBspForm.name.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now().toString(36));
+    const bspId = customBspForm.id || createCustomGatewayId(customBspForm.name);
     const newBsp = {
       ...customBspForm,
       id: bspId,
@@ -1253,17 +1425,21 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       updatedEnabled = [...updatedEnabled, bspId];
     }
 
+    const saved = await handleSaveSettings(updatedCustomBsps, updatedEnabled);
+    if (!saved.success) return;
     setCustomBsps(updatedCustomBsps);
     setEnabledProviders(updatedEnabled);
     setShowCustomBspModal(false);
-
-    await handleSaveSettings(updatedCustomBsps, updatedEnabled);
-    alert(`Custom BSP "${newBsp.name}" configured and activated successfully!`);
+    if (newBsp.auth_type === 'ApiTxt') {
+      notify('API TXT gateway saved. Assign the gateway to the workspace, then set its project and key in API Credentials & Setup.');
+      return;
+    }
+    notify(`Custom BSP "${newBsp.name}" configured and activated successfully!`);
   };
 
   const handleDeleteCustomBsp = async (bspId, bspName, e) => {
     if (e) e.stopPropagation();
-    if (!window.confirm(`Are you sure you want to delete custom BSP "${bspName}"? Templates mapped to it will fall back to the default gateway.`)) {
+    if (!await ask(`Are you sure you want to delete custom BSP "${bspName}"? Templates mapped to it will fall back to the default gateway.`)) {
       return;
     }
 
@@ -1279,7 +1455,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     if (selectedTemplateBsp === bspId) setSelectedTemplateBsp(updatedEnabled[0]);
 
     await handleSaveSettings(updatedCustomBsps, updatedEnabled);
-    alert(`Custom BSP "${bspName}" removed.`);
+    notify(`Custom BSP "${bspName}" removed.`);
   };
 
   const combinedCatalog = React.useMemo(() => {
@@ -1341,7 +1517,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     const { error: uploadError } = await supabase.storage.from('whatsapp_media').upload(filePath, file);
     
     if (uploadError) {
-      alert('Error uploading image: ' + uploadError.message);
+      notify('Error uploading image: ' + uploadError.message);
       setUploadingImage(false);
       return;
     }
@@ -1394,9 +1570,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   };
 
   const handleOpenCreateTemplate = () => {
-    setSelectedTemplateBsp(defaultProvider || 'aisensy');
-    const firstBranch = 'New Swan Group (Headquarters)';
+    const firstBranch = initialOffice(filterBranch);
     setSelectedTemplateBranch(firstBranch);
+    setSelectedTemplateBsp(officeMap.get(firstBranch)?.preferred || '');
     setSelectedTemplateCategory('leads');
     setSelectedTemplateRecipient(WA_TEMPLATE_CATEGORIES[0]?.defaultRecipient || 'lead_business');
     setCurrentTemplate({ template_name: '', campaign_name: '', message_body: '', image_url: '', company: 'All' });
@@ -1405,8 +1581,10 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
   const handleOpenEditTemplate = (tpl) => {
     const meta = parseTemplateMeta(tpl.company);
-    setSelectedTemplateBsp(meta.bsp);
-    setSelectedTemplateBranch(meta.branch);
+    if (!tpl.workspaceCode) return notify('Template ownership is unclear. Verify the original tenant before editing.');
+    const office = officeMap.get(tpl.workspaceCode);
+    setSelectedTemplateBsp(office?.providers.includes(meta.bsp) ? meta.bsp : '');
+    setSelectedTemplateBranch(tpl.workspaceCode);
     const cat = meta.category || 'leads';
     setSelectedTemplateCategory(cat);
     const recipients = getRecipientsForCategory(cat);
@@ -1421,29 +1599,34 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
   const handleSaveTemplate = async () => {
     if (!currentTemplate.template_name || !currentTemplate.campaign_name || !currentTemplate.message_body) {
-      alert('Please fill all required fields');
+      notify('Please fill all required fields');
+      return;
+    }
+    if (!templateOffice?.writable || !templateProviders.includes(selectedTemplateBsp)) {
+      notify('Select an authorized tenant, branch and assigned gateway.');
       return;
     }
     setLoading(true);
-    const branchLabel = selectedTemplateBranch || 'New Swan Group (Headquarters)';
-    const bspLabel = selectedTemplateBsp || defaultProvider || 'aisensy';
-    const catLabel = selectedTemplateCategory || 'leads';
-    const recipientLabel = selectedTemplateRecipient || getCategoryMeta(catLabel).defaultRecipient || 'lead_business';
-    const combinedCompany = `${branchLabel} [${bspLabel}] {category:${catLabel},recipient:${recipientLabel}}`;
-
-    const res = await saveWhatsappTemplate({
-      ...currentTemplate,
-      company: combinedCompany
-    });
-
-    if (res.success) {
+    try {
+      const res = await saveWhatsappTemplate({
+        id: currentTemplate.id, template_name: currentTemplate.template_name,
+        campaign_name: currentTemplate.campaign_name, message_body: currentTemplate.message_body,
+        image_url: currentTemplate.image_url, language:currentTemplate.language, workspaceCode: templateOffice.code,
+        gateway: selectedTemplateBsp, category: selectedTemplateCategory, recipient: selectedTemplateRecipient
+      });
+      if (!res.success) return notify('Error saving template: ' + res.error);
       setShowTemplateForm(false);
-      setCurrentTemplate({ template_name: '', campaign_name: '', message_body: '', image_url: '', company: 'All' });
-      loadAllData();
-    } else {
-      alert('Error saving template: ' + res.error);
+      setFilterBranch(templateOffice.code);
+      setTemplatePage(1);
+      setFilterBsp('All');
+      setTemplateSearch('');
+      setFilterCategory('All');
+      await loadAllData();
+    } catch {
+      notify('Could not confirm the save. Check the template library before retrying.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleInsertVariableToken = (token) => {
@@ -1487,7 +1670,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   }, [currentTemplate.message_body, selectedTemplateCategory]);
 
   const handleDeleteTemplate = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this template? Automations linked to it will break.')) return;
+    if (!await ask('Are you sure you want to delete this template? Automations linked to it will break.')) return;
     const res = await deleteWhatsappTemplate(id);
     if (res.success) {
       setSelectedTemplateIds(prev => prev.filter(x => x !== id));
@@ -1507,7 +1690,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
         const nameMatch = (tpl.template_name || '').toLowerCase().includes(q);
         const campMatch = (tpl.campaign_name || '').toLowerCase().includes(q);
         const bodyMatch = (tpl.message_body || '').toLowerCase().includes(q);
-        const branchMatch = (meta.branch || '').toLowerCase().includes(q);
+        const branchMatch = officeLabel(tpl.workspaceCode).toLowerCase().includes(q);
         const bspMatch = (meta.bsp || '').toLowerCase().includes(q) || getBspDisplayName(meta.bsp).toLowerCase().includes(q);
         const catMeta = getCategoryMeta(meta.category);
         const catMatch = (catMeta.label || '').toLowerCase().includes(q);
@@ -1527,14 +1710,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
     // 3. Filter by Branch
     if (filterBranch !== 'All') {
-      list = list.filter(tpl => {
-        const meta = parseTemplateMeta(tpl.company);
-        const resolvedBranch = resolveBranchDisplayName(meta.branch).toLowerCase();
-        const targetFilter = resolveBranchDisplayName(filterBranch).toLowerCase();
-        return resolvedBranch.includes(targetFilter) ||
-               meta.branch.toLowerCase().includes(filterBranch.toLowerCase()) ||
-               (filterBranch === 'All Branches (Universal)' && (meta.branch.toLowerCase().includes('all') || meta.branch.toLowerCase().includes('universal')));
-      });
+      list = list.filter(tpl => withinWorkspace(tpl, filterBranch, officeMap, true));
     }
 
     // 4. Filter by Category / Module
@@ -1546,7 +1722,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     }
 
     return list;
-  }, [templates, templateSearch, filterBsp, filterBranch, filterCategory]);
+  }, [templates, templateSearch, filterBsp, filterBranch, filterCategory, officeMap, officeLabel]);
 
   // Total pages
   const totalTemplatePages = Math.max(1, Math.ceil(filteredTemplates.length / templatePerPage));
@@ -1593,7 +1769,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
   const handleBulkDeleteTemplates = async () => {
     if (selectedTemplateIds.length === 0) return;
-    if (!window.confirm(`Are you sure you want to delete ${selectedTemplateIds.length} selected template(s)? Automations linked to them may break.`)) return;
+    if (!await ask(`Are you sure you want to delete ${selectedTemplateIds.length} selected template(s)? Automations linked to them may break.`)) return;
     setDeletingBulkTemplates(true);
     let successCount = 0;
     for (const id of selectedTemplateIds) {
@@ -1602,7 +1778,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     }
     setDeletingBulkTemplates(false);
     setSelectedTemplateIds([]);
-    alert(`Successfully deleted ${successCount} template(s).`);
+    notify(`Successfully deleted ${successCount} template(s).`);
     loadAllData();
   };
 
@@ -1614,7 +1790,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     setAutoRecipient(defRec);
     setAutoRawStage('');
     setShowAllCategoryTemplates(false);
-    setCurrentAuto({ stage_name: '', template_id: '', frequency: 'Once', company: 'All', is_active: true });
+    setCurrentAuto({ stage_name: '', template_id: '', frequency: 'Once', workspaceCode: initialOffice(autoCompanyFilter), is_active: true });
     setShowAutoForm(true);
   };
 
@@ -1625,7 +1801,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     setAutoRecipient(parsed.recipientId);
     setAutoRawStage(parsed.stageLabel);
     setShowAllCategoryTemplates(false);
-    setCurrentAuto(cleanAuto);
+    if (!auto.workspaceCode) return notify('Verify the original automation workspace before editing.');
+    setCurrentAuto({ ...cleanAuto, template_id: whatsapp_templates ? auto.template_id : '' });
     setShowAutoForm(true);
   };
 
@@ -1683,16 +1860,18 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   const handleSaveAutomation = async () => {
     const computedStageName = autoRawStage ? encodeAutomationStage(autoModule, autoRecipient, autoRawStage) : currentAuto.stage_name;
     if (!computedStageName) {
-      alert('Please select a target stage or trigger event');
+      notify('Please select a target stage or trigger event');
       return;
     }
-    if (!currentAuto.template_id) {
-      alert('Please select a template');
+    if (!officeMap.get(currentAuto.workspaceCode)?.branch ||
+        !templates.some(t => t.id === currentAuto.template_id && withinWorkspace(t, currentAuto.workspaceCode, officeMap) &&
+          (showAllCategoryTemplates || parseTemplateMeta(t.company).category === autoModule))) {
+      notify('Choose the tenant, branch and a matching template');
       return;
     }
     setSavingAuto(true);
     const payloadToSave = { ...currentAuto, stage_name: computedStageName };
-    const res = await saveWhatsappAutomation(payloadToSave);
+    const res = await saveWhatsappAutomation(payloadToSave).catch(() => ({ success: false, error: 'Unable to save the rule.' }));
     if (res.success) {
       setShowAutoForm(false);
       setAutoRawStage('');
@@ -1702,13 +1881,13 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
         setAutomations(autoRes.data);
       }
     } else {
-      alert('Error saving automation: ' + res.error);
+      notify('Error saving automation: ' + res.error);
     }
     setSavingAuto(false);
   };
 
   const handleDeleteAutomation = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this rule?')) return;
+    if (!await ask('Are you sure you want to delete this rule?')) return;
     const res = await deleteWhatsappAutomation(id);
     if (res.success) {
       setSelectedAutoIds(prev => prev.filter(x => x !== id));
@@ -1717,7 +1896,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
         setAutomations(autoRes.data);
       }
     } else {
-      alert('Error deleting automation: ' + res.error);
+      notify('Error deleting automation: ' + res.error);
     }
   };
 
@@ -1741,7 +1920,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   const handleBulkToggleAutoStatus = async (isActive) => {
     if (selectedAutoIds.length === 0) return;
     const actionName = isActive ? 'activate' : 'pause';
-    if (!window.confirm(`Are you sure you want to ${actionName} ${selectedAutoIds.length} selected rule(s)?`)) return;
+    if (!await ask(`Are you sure you want to ${actionName} ${selectedAutoIds.length} selected rule(s)?`)) return;
     
     setUpdatingBulkAuto(true);
     // Optimistic update
@@ -1749,7 +1928,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
     const res = await bulkUpdateWhatsappAutomationStatus(selectedAutoIds, isActive);
     if (!res.success) {
-      alert(`Error updating rules: ${res.error}`);
+      notify(`Error updating rules: ${res.error}`);
       // Revert from server
       const autoRes = await getWhatsappAutomations();
       if (autoRes.success && Array.isArray(autoRes.data)) {
@@ -1767,7 +1946,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
     const res = await toggleWhatsappAutomationStatus(auto.id, newStatus);
     if (!res.success) {
-      alert(`Error changing rule status: ${res.error}`);
+      notify(`Error changing rule status: ${res.error}`);
       setAutomations(prev => prev.map(a => a.id === auto.id ? { ...a, is_active: auto.is_active } : a));
     }
   };
@@ -1775,6 +1954,16 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   const templatesPerms = getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'templates');
   const automationsPerms = getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'automations');
   const settingsPerms = getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'settings');
+
+  const operationsTab = ['live_chat','template_sync','campaign_costs'].includes(activeTab) &&
+    visibleTabs.find(t=>t.id===activeTab);
+  const opOffice = officeMap.get(operationsOffice || initialOffice(loadedOffice));
+  const opProviders = opOffice?.writable ? opOffice.providers || [] : [];
+  const opGateway = opProviders.includes(operationsGateway) ? operationsGateway :
+    opProviders.includes(opOffice?.preferred) ? opOffice.preferred : opProviders[0] || '';
+  const opPermissions = operationsTab && getSubItemPermissions(moduleAccess,userRole,'whatsapp_official',activeTab);
+  const opScope = operationsTab && cacheScope(userId,opOffice?.code,opGateway,activeTab);
+  const opProps = { target:{workspace:opOffice?.code,provider:opGateway},scope:opScope,permissions:opPermissions,isActive };
 
   if (visibleTabs.length === 0) {
     return (
@@ -1787,15 +1976,115 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
   return (
     <div data-spc-module-theme>
+    {dialog}
     <CRMPage data-spc-theme="whatsapp-official" style={{ minHeight: '80vh' }}>
+      {workspaceError && ['templates', 'automations', 'settings'].includes(activeTab) && (
+        <div role="alert">{workspaceError}</div>
+      )}
       
       {/* Enterprise B2B SaaS Segmented Sub-Tab Navigation */}
       <CRMTabs id="wa-official" label="WhatsApp Official pages" items={visibleTabs} value={activeTab} onChange={handleTabChange} />
       <CRMTabPanel tabsId="wa-official" value={activeTab}>
+      {operationsTab && opPermissions.view === true && (() => {
+        const opDescriptions = {
+          live_chat: 'View incoming WhatsApp conversations and reply directly within active 24-hour customer service windows.',
+          template_sync: 'Sync approved templates from your connected BSP gateway or import provider JSON exports to map into CRM.',
+          campaign_costs: 'Monitor WhatsApp campaign delivery metrics, billing credits, and estimated spend across IST date ranges.'
+        };
+        const opScopeControls = (
+          <>
+            <WorkspaceFields compact loading={loading} offices={workspaces} value={opOffice?.code || ''} onChange={code => {
+              setOperationsOffice(code); setOperationsGateway('');
+            }} />
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+              <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Gateway:</span>
+              <select
+                aria-label="Operations gateway"
+                className={crmStyles.field}
+                disabled={!opProviders.length}
+                value={opGateway}
+                onChange={e => setOperationsGateway(e.target.value)}
+                style={{
+                  height: '38px',
+                  minWidth: '125px',
+                  maxWidth: '185px',
+                  padding: '0 0.65rem',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                  cursor: opProviders.length ? 'pointer' : 'not-allowed'
+                }}
+              >
+                {!opProviders.length && <option value="">Select an office</option>}
+                {opProviders.map(id => <option key={id} value={id}>{getBspDisplayName(id)}</option>)}
+              </select>
+            </div>
+          </>
+        );
+        return (
+          <ErrorBoundary>
+            <div>
+              <CRMPageHeader
+                icon={operationsTab.icon}
+                title={operationsTab.label}
+                description={opDescriptions[activeTab] || ''}
+              />
+              {!opGateway ? (
+                <>
+                  <CRMToolbar style={{ gap: '0.6rem', padding: '12px 14px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0 }}>
+                      {opScopeControls}
+                    </div>
+                  </CRMToolbar>
+                  <section className="wao" aria-label={operationsTab.label}>
+                    <p role="status" style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                      {workspaceError || 'Choose an authorized office with an assigned gateway.'}
+                    </p>
+                  </section>
+                </>
+              ) : (
+                <div key={opScope || [opOffice.code, opGateway, activeTab].join('/')}>
+                  {activeTab === 'live_chat' && <WhatsappOfficialInbox {...opProps} ask={ask} scopeControls={opScopeControls} />}
+                  {activeTab === 'template_sync' && <WhatsappTemplateSync {...opProps} templates={templates} scopeControls={opScopeControls}
+                    onMap={templatesPerms.add && visibleTabs.some(t => t.id === 'templates') ? row => {
+                      handleTabChange('templates');
+                      handleOpenCreateTemplate();
+                      setSelectedTemplateBranch(opOffice.code);
+                      setSelectedTemplateBsp(opGateway);
+                      setCurrentTemplate({
+                        template_name: row.name + ' (' + row.language + ')',
+                        campaign_name: row.name,
+                        message_body: row.body,
+                        image_url: '',
+                        company: opOffice.code,
+                        language: row.language
+                      });
+                    } : null} />}
+                  {activeTab === 'campaign_costs' && <WhatsappCampaignCosts {...opProps} scopeControls={opScopeControls} />}
+                </div>
+              )}
+            </div>
+          </ErrorBoundary>
+        );
+      })()}
 
       {activeTab === 'sent_logs' && visibleTabs.some(tab => tab.id === 'sent_logs') && (
         <ErrorBoundary>
           <WhatsappOfficialMessageLogs
+            onRetry={settingsPerms.edit && visibleTabs.some(tab => tab.id === 'settings') ? async row => {
+              handleTabChange('settings');
+              const saved = await loadClientCredentials(row.workspaceCode);
+              if (!saved) return;
+              const office = officeMap.get(row.workspaceCode);
+              const template = templates.find(t => t.id === row.templateId);
+              if (!office || !template || !withinWorkspace(template, office.code, officeMap) ||
+                  !saved.assigned_bsps?.includes(row.gateway)) return notify('Template or gateway is no longer available for this office.');
+              resetVerification('template');
+              setTestProvider(row.gateway);
+              setTestPhone(row.recipient);
+              setTestTemplateId(String(row.templateId));
+              notify('Review the recipient, template and variables in Live Connection Verification. Nothing has been sent.');
+            } : null}
             userId={userId}
             tenantId={tenantId}
             userCompany={userCompany}
@@ -1814,7 +2103,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           <CRMPageHeader icon={activeTab === 'catalog' ? Layers : activeTab === 'allocations' ? Users : Settings}
             title={activeTab === 'catalog' ? 'Master BSP Gateway Catalog (20+ Gateways)' : activeTab === 'allocations' ? 'Client & Branch WhatsApp Allocation Matrix' : 'WhatsApp API Credentials & Gateway Setup'}
             description={activeTab === 'catalog' ? 'Browse official WhatsApp Business Solution Providers (BSPs) or add custom HTTP webhook gateways.' : activeTab === 'allocations' ? 'Assign permitted BSP gateways and default sender endpoints to each Headquarters and Operational Branch Office.' : isAdmin ? 'Configure official WhatsApp Business API credentials per Headquarters and Branch Office.' : 'Configure official WhatsApp Business API credentials for your assigned workspace.'}
-            actions={isClientScoped && <CRMStatusBadge tone="info"><Building2 size={12} /> Workspace: {userCompany || 'New Swan Group'}</CRMStatusBadge>} />
+            actions={credentialsReady && <CRMStatusBadge tone="info"><Building2 size={12} /> Workspace: {officeLabel(loadedOffice)}</CRMStatusBadge>} />
 
           {/* ======================================================== */}
           {/* TIER 1: MASTER BSP CATALOG (ALL 20+ GLOBAL GATEWAYS)    */}
@@ -2407,10 +2696,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                                 <button className={crmStyles.button}
                                   type="button"
                                   onClick={() => {
-                                    if (c.hqCode) setSelectedHqForCredentials(c.hqCode);
-                                    const code = c.code || c.name;
-                                    setSelectedClientForCredentials(code);
-                                    loadClientCredentials(code);
+                                    loadClientCredentials(c.code);
                                     handleTabChange('settings');
                                   }}
                                   style={{ padding: '0.3rem 0.55rem', borderRadius: '4px', border: '1px solid rgba(37, 99, 235, 0.3)', backgroundColor: 'rgba(37, 99, 235, 0.08)', color: 'var(--accent-color, #2563eb)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
@@ -2435,13 +2721,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           {/* TIER 3: WORKSPACE API SETUP & CREDENTIALS               */}
           {/* ======================================================== */}
           {(!isAdmin || activeTab === 'settings') && (() => {
-            const activeClientObj = allClients.find(c => 
-              (c.code || '').toLowerCase() === (selectedClientForCredentials || '').toLowerCase() || 
-              (c.name || '').toLowerCase() === (selectedClientForCredentials || '').toLowerCase()
-            );
-            const activeClientName = activeClientObj?.name || selectedClientForCredentials || userCompany || 'New Swan Group';
-            const targetClientStr = String(selectedClientForCredentials || userCompany || 'NEW_SWAN_GROUP').toUpperCase();
-            const isNewSwan = targetClientStr === 'NEW_SWAN_GROUP' || targetClientStr.includes('NSMLR') || targetClientStr.includes('NSTLP') || targetClientStr.includes('NEW SWAN');
+            const activeClientName = officeLabel(loadedOffice);
+            const isNewSwan = globalRouting;
 
             return (
               <div>
@@ -2470,72 +2751,15 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                      {/* FILTER 1: HEADQUARTERS */}
-                      <div className={crmStyles.scopeField} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <span>🏢</span> Headquarters:
-                        </label>
-                        <select className={crmStyles.field}
-                          value={selectedHqForCredentials}
-                          onChange={(e) => handleCredentialsHqChange(e.target.value)}
-                          style={{
-                            padding: '0.55rem 0.85rem',
-                            borderRadius: '6px',
-                            border: '1.5px solid var(--accent-color, #2563eb)',
-                            backgroundColor: 'var(--bg-surface)',
-                            fontWeight: 700,
-                            fontSize: '0.88rem',
-                            color: 'var(--text-primary)',
-                            minWidth: '200px',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          {hqOptions.map(hq => (
-                            <option key={hq.code} value={hq.code}>
-                              {hq.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* FILTER 2: BRANCH / OFFICE */}
-                      <div className={crmStyles.scopeField} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <span>🏭</span> Branch / Office:
-                        </label>
-                        <select className={crmStyles.field}
-                          value={selectedClientForCredentials}
-                          onChange={(e) => handleCredentialsClientChange(e.target.value)}
-                          style={{
-                            padding: '0.55rem 0.85rem',
-                            borderRadius: '6px',
-                            border: '1.5px solid var(--accent-color, #2563eb)',
-                            backgroundColor: 'var(--bg-surface)',
-                            fontWeight: 700,
-                            fontSize: '0.88rem',
-                            color: 'var(--text-primary)',
-                            minWidth: '230px',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          {branchOptionsForSelectedCredentialsHq.length > 0 ? (
-                            branchOptionsForSelectedCredentialsHq.map(b => (
-                              <option key={b.id || b.code} value={b.code || b.name}>
-                                {b.name}
-                              </option>
-                            ))
-                          ) : (
-                            <option value={selectedHqForCredentials}>
-                              {selectedHqForCredentials} (Headquarters)
-                            </option>
-                          )}
-                        </select>
-                      </div>
-                    </div>
+                    <WorkspaceFields credentials offices={workspaces}
+                      value={selectedClientForCredentials} onChange={loadClientCredentials} />
                   </div>
                 )}
 
+                {!credentialsReady ? (
+                  loading ? <p role="status">Loading workspace settings…</p> :
+                    <p role="alert">Workspace settings could not be verified. Select the office again or refresh.</p>
+                ) : <>
                 {/* ACTIVE WORKSPACE STATUS BADGE */}
                 <div style={{ 
                   marginBottom: '1.25rem', 
@@ -2583,8 +2807,12 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <select className={crmStyles.field}
-                    value={defaultProvider}
-                    onChange={(e) => setDefaultProvider(e.target.value)}
+                    value={activeDefault}
+                    onChange={(e) => {
+                      setDefaultProvider(e.target.value);
+                      setTestProvider(e.target.value);
+                      resetVerification();
+                    }}
                     disabled={!settingsPerms.edit}
                     style={{ 
                       padding: '0.5rem 0.85rem', 
@@ -2844,6 +3072,15 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         </div>
                       </div>
 
+                      {({gallabox:['api_secret'],infobip:['sender_number'],cm:['sender_name'],
+                        messagebird:['channel_id','namespace'],yellowai:['bot_id'],bhashsms:['username','password','sender_id']
+                      }[pId] || []).map(field=><label key={field} style={{display:'block',marginBottom:12}}>
+                        {field.replaceAll('_',' ').toUpperCase()}
+                        <input className={crmStyles.field} style={{width:'100%'}} autoComplete="off"
+                          type={['api_secret','password'].includes(field)?'password':'text'}
+                          value={creds[field] || ''} disabled={!settingsPerms.edit}
+                          onChange={event=>handleUpdateBspCredential(pId,field,event.target.value)}/>
+                      </label>)}
                       {/* Provider Specific Helper Fields */}
                       {pId === 'twilio' && (
                         <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
@@ -2919,7 +3156,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>{cb.name} Gateway Configuration</h3>
                       <span style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.15rem 0.45rem', borderRadius: '4px', backgroundColor: 'rgba(139, 92, 246, 0.15)', color: 'var(--spc-view-violet)' }}>Custom BSP</span>
                     </div>
-                    {settingsPerms.edit && (
+                    {settingsPerms.edit && cb.auth_type !== 'ApiTxt' && (
                       <button className={crmStyles.button}
                         type="button"
                         onClick={(e) => handleOpenEditCustomBsp(cb, e)}
@@ -2955,19 +3192,40 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         Authentication:
                       </label>
                       <div style={{ padding: '0.6rem 0.75rem', borderRadius: '6px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', fontSize: '0.82rem' }}>
-                        {cb.auth_type === 'Bearer' ? 'Bearer Token' : cb.auth_type === 'HeaderKey' ? `Header (${cb.auth_header_name || 'apikey'})` : cb.auth_type === 'Basic' ? 'Basic Auth' : 'None / URL'}
-                        {' '}• {cb.auth_token ? '•••••••• (Configured)' : 'No Token'}
+                        {cb.auth_type === 'ApiTxt' ? (
+                          <>JSON body · {apiTxtProjects[cb.id] ? 'Key configured' : 'New key required'}</>
+                        ) : (
+                          <>{cb.auth_type === 'Bearer' ? 'Bearer Token' : cb.auth_type === 'HeaderKey' ? `Header (${cb.auth_header_name || 'apikey'})` : cb.auth_type === 'Basic' ? 'Basic Auth' : 'None / URL'}
+                          {' '}• {cb.auth_token ? '•••••••• (Configured)' : 'No Token'}</>
+                        )}
                       </div>
                     </div>
                   </div>
-                  <div>
+                  {cb.auth_type === 'ApiTxt' ? (
+                    <fieldset disabled={loading || !settingsPerms.edit || testingConnection} style={{ border: 0, padding: 0, minWidth: 0 }}>
+                      <legend style={{ fontWeight: 600, marginBottom: 8 }}>{apiTxtScope || 'Select an authorized workspace'} · API TXT credentials</legend>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                        <label style={{ flex: '1 1 210px' }}>Project reference ID
+                          <input className={crmStyles.field} style={{ width: '100%' }} autoComplete="off" placeholder="PROJ_…"
+                            value={apiTxtInputs[cb.id]?.project ?? apiTxtProjects[cb.id] ?? ''}
+                            onChange={e => updateApiTxtInput(cb.id, 'project', e.target.value)} />
+                        </label>
+                        <label style={{ flex: '1 1 210px' }}>API key
+                          <input className={crmStyles.field} style={{ width: '100%' }} type="password" autoComplete="new-password"
+                            placeholder={apiTxtProjects[cb.id] ? 'Saved · enter a replacement key' : 'Enter a newly generated key'}
+                            value={apiTxtInputs[cb.id]?.key || ''} onChange={e => updateApiTxtInput(cb.id, 'key', e.target.value)} />
+                        </label>
+                      </div>
+                      <p style={{ fontSize: '0.84rem', marginTop: 8 }}>Save Configuration before testing. Changing the project requires a new key. Rotate any key previously pasted into a shared payload.</p>
+                    </fieldset>
+                  ) : <div>
                     <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
                       Payload Template Format:
                     </label>
                     <pre style={{ margin: 0, padding: '0.75rem', borderRadius: '6px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', fontFamily: 'monospace', fontSize: '0.78rem', maxHeight: '110px', overflowY: 'auto' }}>
                       {cb.payload_format}
                     </pre>
-                  </div>
+                  </div>}
                 </div>
               ))}
 
@@ -3016,13 +3274,15 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   Live Connection Verification
                 </h3>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                  Select an enabled provider and verify connectivity before broadcasting messages.
+                  Use the saved settings for this office. Choose Check setup to test without sending.
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', marginBottom: testFeedback ? '0.75rem' : 0 }}>
                   <select className={crmStyles.field}
                     value={testProvider}
-                    onChange={(e) => setTestProvider(e.target.value)}
+                    aria-label="Test gateway"
+                    disabled={loading || testingConnection}
+                    onChange={(e) => { setTestProvider(e.target.value); resetVerification(); }}
                     style={{
                       padding: '0.65rem 0.85rem',
                       borderRadius: '6px',
@@ -3033,17 +3293,23 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       color: 'var(--text-primary)'
                     }}
                   >
-                    {((isClientScoped && assignedBsps.length > 0) ? assignedBsps : enabledProviders).map(p => (
+                    {availableProviders.map(p => (
                       <option key={p} value={p}>
                         Test {getBspDisplayName(p)} Gateway
                       </option>
                     ))}
                   </select>
 
-                  <input className={crmStyles.field}
+                  {credentialsReady && testProvider && <WhatsappGatewayTesting key={[credentialOffice.code, testProvider, apiTxtProjects[testProvider], metaConfig.phone_number_id].join('/')}
+                    office={credentialOffice} provider={testProvider} definition={customBsps.find(b => b.id === testProvider)}
+                    disabled={loading || testingConnection || !settingsPerms.edit}
+                    mode={testMode} changeMode={resetVerification} input={testInput}
+                    changeInput={value => { setTestInput(value); setTestFeedback(null); }} />}
+                  {testMode !== 'check' && <input aria-label="Test recipient" className={crmStyles.field}
                     type="text"
                     value={testPhone}
-                    onChange={(e) => setTestPhone(e.target.value)}
+                    disabled={testingConnection}
+                    onChange={(e) => { setTestPhone(e.target.value); setTestFeedback(null); }}
                     placeholder="Recipient Mobile (e.g. 9876543210)"
                     style={{ 
                       flex: '1 1 200px', 
@@ -3053,11 +3319,41 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       backgroundColor: 'var(--bg-surface)', 
                       fontSize: '0.85rem' 
                     }}
-                  />
+                  />}
+                  {testMode === 'template' && (
+                    <fieldset disabled={loading || testingConnection} style={{ flex: '1 0 100%', minWidth: 0, padding: 0, border: 0 }}>
+                      <legend style={{ marginBottom: 8 }}>Choose a saved template approved by this gateway. Sending a test may use wallet credits.</legend>
+                      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                        <label style={{ flex: '2 1 220px', minWidth: 0 }}>Template
+                          <select className={crmStyles.field} style={{ width: '100%' }} value={testTemplateId}
+                            disabled={!testTemplates.length} onChange={e => { resetVerification('template'); setTestTemplateId(e.target.value); }}>
+                            <option value="">{testTemplates.length ? 'Select a saved template' : 'No templates available for this workspace'}</option>
+                            {testTemplates.map(t => <option key={t.id} value={t.id}>{t.campaign_name || t.template_name}</option>)}
+                          </select>
+                        </label>
+                        <label style={{ flex: '1 1 150px' }}>Language (optional)
+                          <input className={crmStyles.field} style={{ width: '100%' }} value={testLanguage} placeholder="en_US or hi"
+                            onChange={e => { setTestLanguage(e.target.value); setTestFeedback(null); }} />
+                        </label>
+                        {Array.from({ length: Math.min(testVariableCount, 100) }, (_, i) => (
+                          <label key={i} style={{ flex: '1 1 160px' }}>Variable {i + 1}
+                            <input className={crmStyles.field} style={{ width: '100%' }} value={testValues[i] || ''}
+                              onChange={e => {
+                                const next = [...testValues];
+                                next[i] = e.target.value;
+                                setTestValues(next);
+                                setTestFeedback(null);
+                              }} />
+                          </label>
+                        ))}
+                      </div>
+                      {testTemplate && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginTop: 8 }}>{testTemplate.message_body}</p>}
+                    </fieldset>
+                  )}
                   <button className={crmStyles.button}
                     type="button"
                     onClick={handleTestConnection}
-                    disabled={testingConnection || !settingsPerms.edit}
+                    disabled={!testProvider || loading || testingConnection || !settingsPerms.edit || (!credentialsReady || (testMode === 'template' && !testTemplate))}
                     style={{ 
                       padding: '0.65rem 1.25rem', 
                       backgroundColor: 'transparent', 
@@ -3073,7 +3369,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                     }}
                   >
                     <RefreshCw size={16} className={testingConnection ? 'animate-spin' : ''} />
-                    {testingConnection ? 'Verifying...' : `Test ${getBspDisplayName(testProvider)}`}
+                    {testingConnection ? 'Verifying...' : testMode !== 'check' ? 'Send Test via ' + getBspDisplayName(testProvider) : testProvider ? `Check ${getBspDisplayName(testProvider)} setup` : 'Select gateway'}
                   </button>
                 </div>
 
@@ -3091,7 +3387,11 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                     marginTop: '0.75rem'
                   }}>
                     {testFeedback.success ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-                    <span>{testFeedback.message || testFeedback.error}</span>
+                    <span role="status" style={{ overflowWrap:'anywhere', minWidth:0 }}>{testFeedback.message || testFeedback.error}</span>
+                    {testingApiTxt && testFeedback.success && testFeedback.requestId?.startsWith('TXN_') && (
+                      <a href={'https://apitxt.com/whatsapp/broadcast/report/' + encodeURIComponent(testFeedback.requestId)}
+                        target="_blank" rel="noopener noreferrer">View delivery report</a>
+                    )}
                   </div>
                 )}
               </CRMCard>
@@ -3123,6 +3423,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>🔒 Read-only view. Contact administrator to update API keys.</span>
                 )}
               </div>
+              </>}
             </div>
           );
         })()}
@@ -3137,10 +3438,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           )} />
 
           {/* SEARCH, FILTERS, PER PAGE & VIEW MODE TOOLBAR */}
-          <CRMToolbar >
-            {/* LEFT: SEARCH INPUT */}
-            <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '380px' }}>
-              <Search size={16} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+          <CRMToolbar style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', padding: '12px 14px' }}>
+            <div style={{ position: 'relative', flex: '1 1 190px', minWidth: '160px', maxWidth: '280px' }}>
+              <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', pointerEvents: 'none' }} />
               <input className={crmStyles.field}
                 type="text"
                 value={templateSearch}
@@ -3148,83 +3448,70 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   setTemplateSearch(e.target.value);
                   setTemplatePage(1);
                 }}
-                placeholder="Search templates by name, campaign, message, branch..."
+                placeholder="Search templates, campaigns..."
                 style={{
                   width: '100%',
-                  padding: '0.55rem 2rem 0.55rem 2.2rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'var(--bg-surface)',
-                  fontSize: '0.85rem',
+                  height: '38px',
+                  padding: '0 2rem 0 2.1rem',
+                  fontSize: '0.82rem',
                   color: 'var(--text-primary)'
                 }}
               />
               {templateSearch && (
-                <button className={crmStyles.button}
+                <button
                   type="button"
+                  aria-label="Clear template search"
                   onClick={() => { setTemplateSearch(''); setTemplatePage(1); }}
-                  style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '2px' }}
+                  style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '2px', display: 'inline-flex', alignItems: 'center' }}
                 >
                   <X size={14} />
                 </button>
               )}
             </div>
 
-            {/* MIDDLE: FILTERS */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-              {/* Filter by BSP */}
-              <select aria-label="Filter templates by gateway" className={crmStyles.field}
-                value={filterBsp}
-                onChange={(e) => {
-                  setFilterBsp(e.target.value);
-                  setTemplatePage(1);
-                }}
-                style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}
-              >
-                <option value="All">All BSP Gateways</option>
-                {((isClientScoped && assignedBsps.length > 0) ? assignedBsps : enabledProviders).map(pId => (
-                  <option key={pId} value={pId}>{getBspDisplayName(pId)}</option>
-                ))}
-              </select>
+            {/* Filter by BSP */}
+            <select aria-label="Filter templates by gateway" className={crmStyles.field}
+              value={filterBsp}
+              onChange={(e) => {
+                setFilterBsp(e.target.value);
+                setTemplatePage(1);
+              }}
+              style={{ height: '38px', padding: '0 0.65rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer', flexShrink: 0 }}
+            >
+              <option value="All">All BSP Gateways</option>
+              {[...new Set(workspaces.flatMap(o => o.providers))].map(pId => (
+                <option key={pId} value={pId}>{getBspDisplayName(pId)}</option>
+              ))}
+            </select>
 
-              {/* Filter by Branch */}
-              <select aria-label="Filter templates by branch" className={crmStyles.field}
-                value={filterBranch}
-                onChange={(e) => {
-                  setFilterBranch(e.target.value);
-                  setTemplatePage(1);
-                }}
-                style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}
-              >
-                <option value="All">All Offices / Branches</option>
-                <option value="All Branches (Universal)">🏢 All Branches (Universal)</option>
-                {tenantBranchOptions.map(opt => (
-                  <option key={opt.branchName} value={opt.branchName}>
-                    🏢 {opt.label}
-                  </option>
-                ))}
-              </select>
+            <WorkspaceFields filter loading={loading} offices={workspaces} value={filterBranch} onChange={code => {
+              setFilterBranch(code || 'All');
+              setTemplatePage(1);
+              setFilterBsp('All');
+              setSelectedTemplateIds([]);
+            }} />
 
-              {/* Filter by Category / Module */}
-              <select aria-label="Filter templates by module category" className={crmStyles.field}
-                value={filterCategory}
-                onChange={(e) => {
-                  setFilterCategory(e.target.value);
-                  setTemplatePage(1);
-                }}
-                style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}
-              >
-                <option value="All">All Modules / Purposes</option>
-                {WA_TEMPLATE_CATEGORIES.map(cat => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.icon} {cat.label}
-                  </option>
-                ))}
-              </select>
+            {/* Filter by Category / Module */}
+            <select aria-label="Filter templates by module category" className={crmStyles.field}
+              value={filterCategory}
+              onChange={(e) => {
+                setFilterCategory(e.target.value);
+                setTemplatePage(1);
+              }}
+              style={{ height: '38px', padding: '0 0.65rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer', flexShrink: 0 }}
+            >
+              <option value="All">All Modules / Purposes</option>
+              {WA_TEMPLATE_CATEGORIES.map(cat => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.icon} {cat.label}
+                </option>
+              ))}
+            </select>
 
-              {/* PER PAGE SELECTOR */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Show:</span>
+            {/* RIGHT: PER PAGE & VIEW MODE TOGGLE */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, marginLeft: 'auto' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>Show:</span>
                 <select aria-label="Templates per page" className={crmStyles.field}
                   value={templatePerPage}
                   onChange={(e) => {
@@ -3233,13 +3520,12 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                     setTemplatePage(1);
                     try { localStorage.setItem('crm_wa_templates_per_page', String(newLimit)); } catch (_) {}
                   }}
-                  style={{ padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer' }}
+                  style={{ height: '38px', padding: '0 0.6rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer' }}
                 >
                   {templatePageSizes.map(size => <option key={size} value={size}>{size === 100000 ? 'All' : `${size} / page`}</option>)}
                 </select>
               </div>
 
-              {/* VIEW MODE TOGGLE */}
               <CRMViewToggle label="Template layout" value={templateViewMode} onChange={setTemplateViewMode} items={[{ id: 'grid', label: 'Grid', icon: LayoutGrid }, { id: 'table', label: 'Table', icon: List, title: 'Table Selection List View' }]} />
             </div>
           </CRMToolbar>
@@ -3471,59 +3757,22 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       </span>
                     </div>
 
-                    {/* 3. Selected BSP Name */}
-                    <div className="form-group">
-                      <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.45rem', color: 'var(--text-primary)' }}>
-                        <Zap size={15} color="#2563eb" /> Selected BSP Provider
-                      </label>
-                      <select className={crmStyles.field}
-                        value={selectedTemplateBsp} 
-                        onChange={e => setSelectedTemplateBsp(e.target.value)} 
-                        style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontWeight: 600, fontSize: '0.85rem' }}
-                      >
-                        {isClientScoped && assignedBsps.length > 0 ? (
-                          <optgroup label="Assigned BSP Gateways">
-                            {assignedBsps.map(pId => (
-                              <option key={pId} value={pId}>
-                                {getBspDisplayName(pId)}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ) : (
-                          <optgroup label="Active Workspace Gateways">
-                            {enabledProviders.map(pId => (
-                              <option key={pId} value={pId}>
-                                {getBspDisplayName(pId)}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-                      </select>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'block' }}>
-                        Auto-selected to active workspace default ({getBspDisplayName(defaultProvider)}).
-                      </span>
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <WorkspaceFields offices={workspaces} value={selectedTemplateBranch} lockTenant={!!currentTemplate.id}
+                        onChange={code => {
+                          setSelectedTemplateBranch(code);
+                          setSelectedTemplateBsp(officeMap.get(code)?.preferred || '');
+                        }} />
                     </div>
-
-                    {/* 4. Client Main Office & Branch List */}
                     <div className="form-group">
-                      <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.45rem', color: 'var(--text-primary)' }}>
-                        <Building2 size={15} color="#10b981" /> Client Office / Branch List
+                      <label style={{ fontWeight: 600, fontSize: '0.85rem' }}>Selected BSP Provider
+                        <select className={crmStyles.field} value={selectedTemplateBsp}
+                          onChange={e => setSelectedTemplateBsp(e.target.value)}
+                          style={{ width: '100%', padding: '0.65rem', marginTop: 7 }}>
+                          <option value="">{templateProviders.length ? 'Select gateway' : 'No assigned gateway'}</option>
+                          {templateProviders.map(id => <option key={id} value={id}>{getBspDisplayName(id)}</option>)}
+                        </select>
                       </label>
-                      <select className={crmStyles.field}
-                        value={selectedTemplateBranch} 
-                        onChange={e => setSelectedTemplateBranch(e.target.value)} 
-                        style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontWeight: 600, fontSize: '0.85rem' }}
-                      >
-                        <option value="All Branches (Universal)">🏢 All Branches (Universal)</option>
-                        {tenantBranchOptions.map(opt => (
-                          <option key={opt.branchName} value={opt.branchName}>
-                            🏢 {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'block' }}>
-                        Select target branch or All Branches for universal broadcasting.
-                      </span>
                     </div>
 
                     {/* 5. Template Name */}
@@ -3722,7 +3971,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               {(templateSearch.trim() || filterBsp !== 'All' || filterBranch !== 'All' || filterCategory !== 'All') && (
                 <button className={crmStyles.button}
                   type="button"
-                  onClick={() => { setTemplateSearch(''); setFilterBsp('All'); setFilterBranch('All'); setFilterCategory('All'); setTemplatePage(1); }}
+                  onClick={() => { setTemplateSearch(''); setFilterBsp('All'); resetTemplateOffice(); setFilterCategory('All'); }}
                   style={{ marginTop: '1rem', padding: '0.45rem 0.95rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
                 >
                   Reset All Filters
@@ -3856,7 +4105,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                           alignItems: 'center',
                           gap: '0.25rem'
                         }}>
-                          <Building2 size={11} /> {resolveBranchDisplayName(meta.branch)}
+                          <Building2 size={11} /> {officeLabel(tpl.workspaceCode)}
                         </span>
                       </div>
 
@@ -4056,9 +4305,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                             lineHeight: 1.35,
                             wordBreak: 'break-word',
                             maxWidth: '100%'
-                          }} title={resolveBranchDisplayName(meta.branch)}>
+                          }} title={officeLabel(tpl.workspaceCode)}>
                             <Building2 size={12} style={{ flexShrink: 0 }} /> 
-                            <span>{resolveBranchDisplayName(meta.branch)}</span>
+                            <span>{officeLabel(tpl.workspaceCode)}</span>
                           </span>
                         </td>
 
@@ -4149,14 +4398,10 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             const moduleRecipientOpts = getRecipientsForCategory(autoModule);
             const moduleStageOpts = WA_AUTOMATION_MODULE_STAGES[autoModule] || [];
             const modalTemplates = templates.filter(tpl => {
-              if (tpl.id === currentAuto.template_id) return true;
-              const tplMeta = parseTemplateMeta(tpl.company);
-              const selComp = currentAuto.company || 'All';
-              const branchMatch = selComp === 'All' || tpl.company === 'All' || tpl.company === selComp || tplMeta.branch === 'All' || tplMeta.branch === 'New Swan Group (Headquarters)' || tplMeta.branch.toUpperCase() === selComp.toUpperCase() || resolveBranchDisplayName(tplMeta.branch).toUpperCase() === resolveBranchDisplayName(selComp).toUpperCase();
-              const catMatch = showAllCategoryTemplates || tplMeta.category === autoModule;
-              return branchMatch && catMatch;
+              return withinWorkspace(tpl, currentAuto.workspaceCode, officeMap) &&
+                (showAllCategoryTemplates || parseTemplateMeta(tpl.company).category === autoModule);
             });
-            const selectedTemplateObj = templates.find(t => t.id === currentAuto.template_id) || null;
+            const selectedTemplateObj = modalTemplates.find(t => t.id === currentAuto.template_id) || null;
             const selectedTplMeta = selectedTemplateObj ? parseTemplateMeta(selectedTemplateObj.company) : null;
             const selectedTplCatMeta = selectedTplMeta ? getCategoryMeta(selectedTplMeta.category) : null;
             const selectedTplRecMeta = selectedTplMeta ? getRecipientMeta(selectedTplMeta.recipient, selectedTplMeta.category) : null;
@@ -4255,20 +4500,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </div>
 
                   <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.1rem', marginBottom: '1.25rem' }}>
-                    <div className="form-group">
-                      <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.4rem' }}>Company / Branch</label>
-                      <select className={crmStyles.field}
-                        value={currentAuto.company || 'All'} 
-                        onChange={e => setCurrentAuto({...currentAuto, company: e.target.value})}
-                        style={{ width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
-                      >
-                        <option value="All">All Companies</option>
-                        {tenantBranchOptions.map(opt => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <WorkspaceFields offices={workspaces} rule lockTenant={!!currentAuto.id} value={currentAuto.workspaceCode}
+                        onChange={workspaceCode => setCurrentAuto(prev => ({ ...prev, workspaceCode, template_id: '' }))} />
                     </div>
 
                     <div className="form-group">
@@ -4344,7 +4578,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         </label>
                       </div>
                       <select className={crmStyles.field}
-                        value={currentAuto.template_id} 
+                        value={selectedTemplateObj?.id || ''}
                         onChange={e => handleSelectAutoTemplate(e.target.value)}
                         style={{ width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
                       >
@@ -4354,7 +4588,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                           const cMeta = getCategoryMeta(meta.category);
                           return (
                             <option key={tpl.id} value={tpl.id}>
-                              {cMeta.icon} {tpl.template_name} [{cMeta.label} • {meta.bsp.toUpperCase()} • {resolveBranchDisplayName(meta.branch)}]
+                              {cMeta.icon} {tpl.template_name} [{cMeta.label} • {meta.bsp.toUpperCase()} • {officeLabel(tpl.workspaceCode)}]
                             </option>
                           );
                         })}
@@ -4375,7 +4609,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                             )}
                             {selectedTplMeta && (
                               <span style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
-                                {selectedTplMeta.bsp.toUpperCase()} • {resolveBranchDisplayName(selectedTplMeta.branch)}
+                                {selectedTplMeta.bsp.toUpperCase()} • {officeLabel(selectedTemplateObj.workspaceCode)}
                               </span>
                             )}
                           </div>
@@ -4543,11 +4777,11 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           )}
 
           {/* Filter & Search Toolbar */}
-          <CRMToolbar >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', flex: 1 }}>
-              {/* Search input */}
-              <div style={{ position: 'relative', minWidth: '240px', flex: '1 1 240px', maxWidth: '380px' }}>
-                <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+          <CRMToolbar style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '0.65rem', padding: '12px 14px' }}>
+            {/* Row 1: Search & View Controls */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.55rem' }}>
+              <div style={{ position: 'relative', minWidth: '200px', flex: '1 1 260px', maxWidth: '420px' }}>
+                <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', pointerEvents: 'none' }} />
                 <input className={crmStyles.field}
                   type="text"
                   value={autoSearch}
@@ -4558,25 +4792,46 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   placeholder="Search by stage, template, or company..."
                   style={{
                     width: '100%',
-                    padding: '0.45rem 2rem 0.45rem 2.1rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-primary)',
+                    height: '38px',
+                    padding: '0 2rem 0 2.1rem',
                     color: 'var(--text-primary)',
-                    fontSize: '0.85rem'
+                    fontSize: '0.82rem'
                   }}
                 />
                 {autoSearch && (
-                  <button className={crmStyles.button}
+                  <button
                     type="button"
+                    aria-label="Clear rule search"
                     onClick={() => { setAutoSearch(''); setAutoPage(1); }}
-                    style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '2px' }}
+                    style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '2px', display: 'inline-flex', alignItems: 'center' }}
                   >
                     <X size={14} />
                   </button>
                 )}
               </div>
 
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', flexShrink: 0, marginLeft: 'auto' }}>
+                <CRMViewToggle label="Automation layout" value={autoTableView} onChange={setAutoTableView} items={[{ id: 'table', label: 'Table', icon: List }, { id: 'tiles', label: 'Tiles', icon: LayoutGrid }]} />
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  height: '38px',
+                  padding: '0 0.7rem',
+                  borderRadius: '9px',
+                  border: '1px solid var(--border-light)',
+                  backgroundColor: 'var(--bg-primary)',
+                  fontSize: '0.78rem',
+                  color: 'var(--text-secondary)',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap'
+                }}>
+                  {filteredAutomations.length} of {automations.length} rules
+                </span>
+              </div>
+            </div>
+
+            {/* Row 2: Filter Dropdowns */}
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', paddingTop: '0.65rem', borderTop: '1px solid var(--border-light)' }}>
               {/* Module / Category Filter */}
               <select aria-label="Filter automation module" className={crmStyles.field}
                 value={autoModuleFilter}
@@ -4585,13 +4840,13 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   setAutoPage(1);
                 }}
                 style={{
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'var(--bg-primary)',
+                  height: '38px',
+                  padding: '0 0.65rem',
                   color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0
                 }}
               >
                 <option value="ALL">All Modules (10)</option>
@@ -4600,32 +4855,11 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 ))}
               </select>
 
-              {/* Company Filter */}
-              <select aria-label="Filter automation company" className={crmStyles.field}
-                value={autoCompanyFilter}
-                onChange={(e) => {
-                  setAutoCompanyFilter(e.target.value);
-                  setAutoPage(1);
-                }}
-                style={{
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'var(--bg-primary)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
-              >
-                <option value="ALL">All Companies</option>
-                {autoCompanyOptions.map(comp => {
-                  const matchedOpt = tenantBranchOptions.find(o => o.value === comp);
-                  const label = matchedOpt ? matchedOpt.label : comp;
-                  return (
-                    <option key={comp} value={comp}>{label}</option>
-                  );
-                })}
-              </select>
+              <WorkspaceFields filter loading={loading} offices={workspaces} value={autoCompanyFilter} onChange={code => {
+                setAutoCompanyFilter(code || 'ALL');
+                setAutoPage(1);
+                setSelectedAutoIds([]);
+              }} />
 
               {/* Status Filter */}
               <select aria-label="Filter automation status" className={crmStyles.field}
@@ -4635,13 +4869,13 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   setAutoPage(1);
                 }}
                 style={{
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'var(--bg-primary)',
+                  height: '38px',
+                  padding: '0 0.65rem',
                   color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0
                 }}
               >
                 <option value="ALL">All Statuses</option>
@@ -4657,13 +4891,13 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   setAutoPage(1);
                 }}
                 style={{
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'var(--bg-primary)',
+                  height: '38px',
+                  padding: '0 0.65rem',
                   color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0
                 }}
               >
                 <option value="ALL">All Frequencies</option>
@@ -4681,36 +4915,30 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   onClick={() => {
                     setAutoSearch('');
                     setAutoModuleFilter('ALL');
-                    setAutoCompanyFilter('ALL');
+                    resetRuleOffice();
                     setAutoStatusFilter('ALL');
                     setAutoFrequencyFilter('ALL');
                     setAutoPage(1);
                   }}
                   style={{
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.35rem',
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '6px',
+                    height: '38px',
+                    padding: '0 0.75rem',
                     border: '1px dashed var(--border-light)',
                     backgroundColor: 'transparent',
                     color: 'var(--text-secondary)',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer'
+                    fontSize: '0.8rem',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0
                   }}
                   title="Reset all filters"
                 >
                   <RotateCcw size={13} /> Reset
                 </button>
               )}
-            </div>
-
-            {/* Right: TableViewToggle & Results Count */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <CRMViewToggle label="Automation layout" value={autoTableView} onChange={setAutoTableView} items={[{ id: 'table', label: 'Table', icon: List }, { id: 'tiles', label: 'Tiles', icon: LayoutGrid }]} />
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                <span>{filteredAutomations.length} of {automations.length} rules</span>
-              </div>
             </div>
           </CRMToolbar>
 
@@ -4751,7 +4979,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                             onClick={() => {
                               setAutoSearch('');
                               setAutoModuleFilter('ALL');
-                              setAutoCompanyFilter('ALL');
+                              resetRuleOffice();
                               setAutoStatusFilter('ALL');
                               setAutoFrequencyFilter('ALL');
                               setAutoPage(1);
@@ -4793,7 +5021,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                           />
                         </td>
                         <td style={{ padding: '1rem' }}>
-                          <CRMStatusBadge>{resolveBranchDisplayName(auto.company)}</CRMStatusBadge>
+                          <CRMStatusBadge>{officeLabel(auto.workspaceCode)}</CRMStatusBadge>
                         </td>
                         <td style={{ padding: '1rem' }}>
                           {(() => {
@@ -4943,6 +5171,15 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
                   {[
                     {
+                      label: 'API TXT',
+                      name: 'API TXT',
+                      url: 'https://apitxt.com/api/sendWA',
+                      method: 'POST',
+                      authType: 'ApiTxt',
+                      headerName: '',
+                      payload: '{}'
+                    },
+                    {
                       label: 'Gupshup Enterprise',
                       name: 'Gupshup',
                       url: 'https://api.gupshup.io/wa/api/v1/msg',
@@ -4983,10 +5220,16 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       key={preset.label}
                       type="button"
                       onClick={() => {
+                        const apiTxt = preset.authType === 'ApiTxt';
+                        if (customBspForm.id && apiTxt !== (customBspForm.auth_type === 'ApiTxt')) {
+                          notify('Add a separate gateway to switch providers.');
+                          return;
+                        }
                         setCustomBspForm(prev => ({
                           ...prev,
-                          name: prev.name || preset.name,
-                          endpoint_url: prev.endpoint_url || preset.url,
+                          name: apiTxt || prev.auth_type === 'ApiTxt' ? preset.name : prev.name || preset.name,
+                          endpoint_url: apiTxt || prev.auth_type === 'ApiTxt' ? preset.url : prev.endpoint_url || preset.url,
+                          auth_token: apiTxt ? '' : prev.auth_token,
                           method: preset.method,
                           auth_type: preset.authType,
                           auth_header_name: preset.headerName,
@@ -5031,6 +5274,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </label>
                   <select className={crmStyles.field}
                     value={customBspForm.method}
+                    disabled={customBspForm.auth_type === 'ApiTxt'}
                     onChange={e => setCustomBspForm({ ...customBspForm, method: e.target.value })}
                     style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.85rem', fontWeight: 600 }}
                   >
@@ -5048,6 +5292,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 <input className={crmStyles.field}
                   type="text"
                   value={customBspForm.endpoint_url}
+                  readOnly={customBspForm.auth_type === 'ApiTxt'}
                   onChange={e => setCustomBspForm({ ...customBspForm, endpoint_url: e.target.value })}
                   placeholder="https://api.yourprovider.com/v1/messages"
                   style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontFamily: 'monospace', fontSize: '0.82rem' }}
@@ -5062,9 +5307,11 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </label>
                   <select className={crmStyles.field}
                     value={customBspForm.auth_type}
+                    disabled={customBspForm.auth_type === 'ApiTxt'}
                     onChange={e => setCustomBspForm({ ...customBspForm, auth_type: e.target.value })}
                     style={{ width: '100%', padding: '0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.85rem' }}
                   >
+                    {customBspForm.auth_type === 'ApiTxt' && <option value="ApiTxt">JSON Body Authentication (API TXT)</option>}
                     <option value="Bearer">Bearer Token (Authorization: Bearer ...)</option>
                     <option value="HeaderKey">Custom Header Key (e.g. apikey / x-api-key)</option>
                     <option value="Basic">Basic Auth (Authorization: Basic ...)</option>
@@ -5088,7 +5335,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 )}
               </div>
 
-              {customBspForm.auth_type !== 'None' && (
+              {customBspForm.auth_type !== 'None' && customBspForm.auth_type !== 'ApiTxt' && (
                 <div style={{ marginBottom: '1rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
                     <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
@@ -5113,7 +5360,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               )}
 
               {/* Payload Template Format */}
-              <div style={{ marginBottom: '1.25rem' }}>
+              {customBspForm.auth_type === 'ApiTxt' ? (
+                <p style={{ marginBottom: '1.25rem' }}>The server builds each message from the selected template. Assign this gateway in Client Allocation Matrix, then save the project and key in API Credentials &amp; Setup for the selected workspace.</p>
+              ) : <div style={{ marginBottom: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.4rem' }}>
                   <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
                     Dynamic JSON Payload Format <span style={{ color: 'var(--spc-view-danger)' }}>*</span>
@@ -5147,7 +5396,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.25rem', display: 'block' }}>
                   Variables <code>{'{{PHONE}}'}</code>, <code>{'{{NAME}}'}</code>, <code>{'{{TEMPLATE_NAME}}'}</code>, <code>{'{{MESSAGE}}'}</code>, <code>{'{{IMAGE_URL}}'}</code> will be safely substituted when sending messages.
                 </span>
-              </div>
+              </div>}
 
               {/* Action Buttons */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid var(--border-light)', paddingTop: '1rem' }}>

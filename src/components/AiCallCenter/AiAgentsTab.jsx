@@ -309,7 +309,11 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to save AI Agent');
       setEditingId(null);
-      setStatusMsg({ type: 'success', text: isNew ? 'AI voice agent created.' : 'AI voice agent saved.', workspaceKey });
+      setStatusMsg({
+        type: json.warning ? 'error' : 'success',
+        text: json.warning || (isNew ? 'AI voice agent created.' : 'AI voice agent saved.'),
+        workspaceKey,
+      });
       setLoadRevision((revision) => revision + 1);
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message });
@@ -326,7 +330,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
       const res = await fetch(`/api/ai/agents/${agentId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'test_retrieval', query: testQuery }),
+        body: JSON.stringify({ action: 'test_retrieval', query: testQuery, tenantId }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Knowledge retrieval failed.');

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, resolveVoiceActorTenant } from '@/lib/aiVoiceTenantScope';
 import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
 
 const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
@@ -16,31 +16,28 @@ export async function GET(req) {
     );
 
     const { searchParams } = new URL(req.url);
-    const tenant = await resolveAiTenantContext(
+    const tenant = await resolveVoiceActorTenant(
       adminClient,
-      actor.isMaster ? (searchParams.get('tenantId') || searchParams.get('company') || 'TNT00002') : (actor.tenantId || actor.company || 'TNT00002')
+      actor,
+      searchParams.get('tenantId') || searchParams.get('company')
     );
 
-    let { data: campaigns, error } = await adminClient
+    const { data: campaigns, error } = await adminClient
       .from('ai_campaigns')
       .select('*')
+      .eq('tenant_id', tenant.dbTenantId)
       .order('created_at', { ascending: false });
 
     if (error) throw error;
 
-    const scoped = (campaigns || []).filter((c) => {
-      if (actor.isMaster && searchParams.get('all') === '1') return true;
-      if (!c.tenant_id) return tenant.isSwanWorkspace || actor.isMaster;
-      return c.tenant_id === tenant.dbTenantId;
-    });
-
     // Attach agent summary if agents table is present
-    let agentMap = new Map();
-    const agentIds = [...new Set(scoped.map((c) => c.agent_id).filter(Boolean))];
+    const agentMap = new Map();
+    const agentIds = [...new Set((campaigns || []).map((c) => c.agent_id).filter(Boolean))];
     if (agentIds.length > 0) {
       const agRes = await adminClient
         .from('ai_agents')
         .select('id, name, voice_mode, knowledge_mode, tts_provider, stt_provider')
+        .eq('tenant_id', tenant.dbTenantId)
         .in('id', agentIds);
       if (!agRes.error && Array.isArray(agRes.data)) {
         for (const a of agRes.data) agentMap.set(a.id, a);
@@ -49,7 +46,7 @@ export async function GET(req) {
       }
     }
 
-    const enriched = scoped.map((c) => ({
+    const enriched = (campaigns || []).map((c) => ({
       ...c,
       agent: c.agent_id ? agentMap.get(c.agent_id) || null : null,
     }));
@@ -57,6 +54,7 @@ export async function GET(req) {
     return NextResponse.json({ campaigns: enriched }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Fetch Campaigns Error:', error);
     return NextResponse.json({ error: 'Failed to load campaigns' }, { status: 500 });
   }

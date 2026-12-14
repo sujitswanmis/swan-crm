@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
@@ -34,6 +35,15 @@ async function isAuthorizedRequest(request) {
 export async function GET(request) {
   if (!(await isAuthorizedRequest(request))) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+  // Only the scheduled, secret-authenticated GET runs opt-in template pulls.
+  if (process.env.CRON_SECRET && request.headers.get('authorization') === 'Bearer ' + process.env.CRON_SECRET) {
+    after(async () => {
+      try {
+        const { runDueTemplateSync } = await import('@/app/actions/whatsappOfficialOperations');
+        await runAsTrustedServerJob(() => runDueTemplateSync());
+      } catch { console.warn('WhatsApp template sync unavailable.'); }
+    });
   }
   const result = await runAsTrustedServerJob(() => processScheduledWhatsappQueue({ maxPerRun: 40 }));
   return NextResponse.json(result, { status: result.success ? 200 : 500 });

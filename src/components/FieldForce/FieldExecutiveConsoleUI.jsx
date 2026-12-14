@@ -1,6 +1,6 @@
 'use client';
 
-import React, { memo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, ArrowLeft, Building, Building2, Calendar, Camera, Check, CheckCircle2,
   CheckSquare, ChevronRight, Clock, Compass, FileText, Home, Layers, Lock, LogIn,
@@ -9,6 +9,15 @@ import {
 } from 'lucide-react';
 import styles from './FieldExecutiveConsole.module.css';
 import SearchableProductSelect from '@/components/common/SearchableProductSelect';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { getTenantBranches } from '@/app/actions/tenantBranches';
+import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
+import { END_CUSTOMER_COMPANIES, endCustomerDealerCompany, normalizeEndCustomerCompany, partyCode } from '@/utils/endCustomerTransfer';
+import { getPartyList } from '@/app/actions/partyMaster';
+import { getTenantProducts } from '@/app/actions/tenantProducts';
+import SearchablePartySelect from '@/components/common/SearchablePartySelect';
+import { getLocationMasterHierarchyCentral } from '@/app/actions/centralLocationMaster';
+import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
 
 const IST_TIME_FMT = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -321,9 +330,29 @@ const PRIORITY_BADGE_MAP = {
   LOW: { tone: 'healthy', label: '🟢 LOW' },
 };
 
-/**
- * Mobile-First Executive Home Cockpit View (TrackWick / New Swan WorkApp inspired)
- */
+const visitCurrency = new Intl.NumberFormat('en-IN', {
+  style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
+
+function VisitSummaryCard({ title, metrics }) {
+  return (
+    <section className={styles.sectionCard} aria-label={title}>
+      <div className={styles.sectionHeader}>
+        <span className={styles.sectionTitle}>{title}</span>
+        <span style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Today · IST</span>
+      </div>
+      <div className={styles.kpiGrid3}>
+        {metrics.map(([label, value, color]) => (
+          <div key={label} className={styles.kpiTile} style={{ cursor: 'default' }}>
+            <div className={styles.kpiLabel} style={{ whiteSpace: 'normal' }}>{label}</div>
+            <div className={`${styles.kpiValue} ${color}`} style={{ overflowWrap: 'anywhere' }}>{value}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
   userName = 'Field Executive',
   company = 'New Swan Multitech Limited',
@@ -339,11 +368,33 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
   onResumeActiveVisit,
   tasks = [],
   todayCompletedCount = 0,
+  completedVisits = [],
+  currentUserId,
   onNavigateToView,
 }) {
-  const [expensePeriod, setExpensePeriod] = useState('Today');
-
   const todayISTStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const summary = useMemo(() => {
+    const start = Date.parse(`${todayISTStr}T00:00:00+05:30`);
+    const totals = { placed: 0, value: 0, collected: 0, complaints: 0, done: 0, incomplete: 0 };
+    for (const visit of completedVisits) {
+      if (!visit || !currentUserId || visit.field_user_id !== currentUserId || visit.company !== company) continue;
+      const time = Date.parse(visit.created_at);
+      if (!(time >= start && time < start + 86400000)) continue;
+      const data = visit.form_data;
+      // Material receipts share the order pipeline and may carry the default order outcome.
+      if (visit.pipeline_type === 'ORDER_DELIVERY' && data?.visit_type === 'Order Taking' &&
+          data.order_followup_outcome === 'ORDER_PLACED') {
+        totals.placed++;
+        totals.value += Number(visit.order_value) || 0;
+        totals.collected += Number(visit.payment_collected) || 0;
+      } else if (visit.pipeline_type === 'COMPLAINT_SERVICE') {
+        totals.complaints++;
+        if (visit.outcome_status === 'WORK_DONE') totals.done++;
+        if (visit.outcome_status === 'WORK_INCOMPLETE') totals.incomplete++;
+      }
+    }
+    return totals;
+  }, [completedVisits, company, currentUserId, todayISTStr]);
 
   const pendingTodayCount = tasks.filter((t) => {
     if (t.status === 'COMPLETED') return false;
@@ -568,55 +619,16 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
         </div>
       </section>
 
-      {/* 5. Manage Leave */}
-      <section className={styles.sectionCard} aria-label="Manage Leave">
-        <div className={styles.sectionHeader}>
-          <span className={styles.sectionTitle}>Manage Leave</span>
-        </div>
-        <div className={styles.kpiGrid3}>
-          <div className={styles.kpiTile}>
-            <div className={styles.kpiLabel}>Balance</div>
-            <div className={styles.kpiValue}>0.00</div>
-          </div>
-          <div className={styles.kpiTile}>
-            <div className={styles.kpiLabel}>Taken</div>
-            <div className={styles.kpiValue}>0.00</div>
-          </div>
-          <div className={styles.kpiTile}>
-            <div className={styles.kpiLabel}>Pending</div>
-            <div className={styles.kpiValue}>0.00</div>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. Expense */}
-      <section className={styles.sectionCard} aria-label="Expenses">
-        <div className={styles.sectionHeader}>
-          <span className={styles.sectionTitle}>Expense</span>
-          <select
-            value={expensePeriod}
-            onChange={(e) => setExpensePeriod(e.target.value)}
-            style={{ fontSize: 11.5, border: '1px solid var(--spc-view-border)', borderRadius: 6, padding: '2px 6px', background: 'var(--spc-view-surface)', color: 'var(--spc-view-muted)' }}
-          >
-            <option value="Today">Today ▾</option>
-            <option value="Month">This Month ▾</option>
-          </select>
-        </div>
-        <div className={styles.kpiGrid3}>
-          <div className={styles.kpiTile}>
-            <div className={styles.kpiLabel}>Create</div>
-            <div className={styles.kpiValue}>0.0 <small style={{ fontSize: 10, color: 'var(--spc-view-muted)' }}>INR</small></div>
-          </div>
-          <div className={styles.kpiTile}>
-            <div className={styles.kpiLabel}>Approved</div>
-            <div className={`${styles.kpiValue} ${styles.kpiValueGreen}`}>0.0 <small style={{ fontSize: 10, color: 'var(--spc-view-success)' }}>INR</small></div>
-          </div>
-          <div className={styles.kpiTile}>
-            <div className={styles.kpiLabel}>Rejected</div>
-            <div className={`${styles.kpiValue} ${styles.kpiValueRed}`}>0.0 <small style={{ fontSize: 10, color: 'var(--spc-view-danger)' }}>INR</small></div>
-          </div>
-        </div>
-      </section>
+      <VisitSummaryCard title="Orders" metrics={[
+        ['Placed', summary.placed, styles.kpiValueBlue],
+        ['Order Value', visitCurrency.format(summary.value), styles.kpiValueBlue],
+        ['Collected', visitCurrency.format(summary.collected), styles.kpiValueGreen],
+      ]} />
+      <VisitSummaryCard title="Complaints" metrics={[
+        ['Service Visits', summary.complaints, styles.kpiValueBlue],
+        ['Work Done', summary.done, styles.kpiValueGreen],
+        ['Incomplete', summary.incomplete, styles.kpiValueRed],
+      ]} />
     </div>
   );
 });
@@ -652,7 +664,7 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
 
   return (
     <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="checkin-modal-title">
-      <div className={styles.modalBox}>
+      <div className={styles.modalBox} style={{ maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto' }}>
         {/* Header */}
         <div className={styles.modalHeader}>
           <button type="button" className={styles.modalBackBtn} onClick={onClose} aria-label="Close modal">
@@ -745,7 +757,7 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
                       <Building2 size={16} aria-hidden="true" />
                     </div>
                     <div style={{ textAlign: 'left', flex: 1 }}>
-                      <strong style={{ fontSize: 13, color: 'var(--spc-view-text)', display: 'block' }}>🏢 Party Registration</strong>
+                      <strong style={{ fontSize: 13, color: 'var(--spc-view-text)', display: 'block' }}>🏢 Instant Party Registration</strong>
                       <small style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Onboard new Dealer / Distributor into Master</small>
                     </div>
                     <ChevronRight size={15} color="#94a3b8" />
@@ -761,8 +773,8 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
                       <User size={16} aria-hidden="true" />
                     </div>
                     <div style={{ textAlign: 'left', flex: 1 }}>
-                      <strong style={{ fontSize: 13, color: 'var(--spc-view-text)', display: 'block' }}>🚜 Register End Customer</strong>
-                      <small style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Register farmer / machine owner & warranty</small>
+                      <strong style={{ fontSize: 13, color: 'var(--spc-view-text)', display: 'block' }}>🚜 Instant End Customer Registration</strong>
+                      <small style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Register a farmer or machine owner</small>
                     </div>
                     <ChevronRight size={15} color="#94a3b8" />
                   </button>
@@ -846,157 +858,233 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
   );
 });
 
-/**
- * Quick Party Registration Modal (Dealer / Distributor)
- */
-export const QuickPartyRegistrationModal = memo(function QuickPartyRegistrationModal({
-  isOpen,
-  onClose,
-  onSubmit,
-  isSubmitting,
-}) {
-  const [firmName, setFirmName] = useState('');
-  const [partyType, setPartyType] = useState('Dealer');
-  const [contactMobile, setContactMobile] = useState('');
-  const [address, setAddress] = useState('');
-  const [stateName, setStateName] = useState('Punjab');
-  const [districtName, setDistrictName] = useState('');
-  const [gstin, setGstin] = useState('');
+const registrationBox = {
+  display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 32px)', minWidth: 0,
+};
+const registrationLabel = {
+  display: 'grid', gap: 5, minWidth: 0, fontSize: 12.5, fontWeight: 600, color: 'var(--spc-view-text)',
+};
+const registrationGrid = {
+  display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(155px, 100%), 1fr))',
+};
+const registrationAction = { width: '100%', justifyContent: 'center', padding: '12px 16px', fontSize: 14 };
 
+function RegistrationInput({ label, ...props }) {
+  return (
+    <label style={registrationLabel}>
+      {label}{props.required ? ' *' : ''}
+      <input className={styles.textInput} style={{ minWidth: 0 }} {...props} />
+    </label>
+  );
+}
+
+function RegistrationDetails({ title, children, onToggle }) {
+  return (
+    <details onToggle={onToggle} style={{ borderTop: '1px solid var(--spc-view-border)', paddingTop: 12 }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, color: 'var(--spc-view-action)' }}>{title}</summary>
+      <div style={{ display: 'grid', gap: 12, marginTop: 12, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function RegistrationLocation({ party = false, tenantId, branchCode }) {
+  const [hierarchy, setHierarchy] = useState(null);
+  const [state, setState] = useState('');
+  const [district, setDistrict] = useState('');
+  const [selectedLocation, setLocation] = useState(null);
+  const location = selectedLocation?.branchCode === branchCode ? selectedLocation : null;
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    async function loadLocations() {
+      try {
+        const result = await getLocationMasterHierarchyCentral();
+        if (!active) return;
+        if (!result?.states?.length || !result.stateDistrictMap) throw new Error();
+        setHierarchy(result);
+        if (party && result.states.includes('Punjab')) setState('Punjab');
+      } catch {
+        if (active) setHierarchy({ states: [], stateDistrictMap: {} });
+      }
+    }
+    void loadLocations();
+    return () => { active = false; };
+  }, [party, attempt]);
+
+  const states = hierarchy?.states || [];
+  const districts = hierarchy?.stateDistrictMap[state] || [];
+  return (
+    <div style={registrationGrid}>
+      <label style={registrationLabel}>
+        State / UT
+        <select className={styles.formSelect} name="state_name" disabled={!states.length}
+          value={state} onChange={e => {
+            setState(e.target.value);
+            setDistrict('');
+            setLocation(null);
+          }}>
+          <option value="">{hierarchy ? 'Select State' : 'Loading states…'}</option>
+          {states.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      <label style={registrationLabel}>
+        District
+        <select className={styles.formSelect} name="district_name" disabled={!districts.length}
+          value={district} onChange={e => {
+            setDistrict(e.target.value);
+            setLocation(null);
+          }}>
+          <option value="">{!state ? 'Select State first' : districts.length ? 'Select District' : 'No districts found'}</option>
+          {districts.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      {hierarchy && !states.length && (
+        <button type="button" style={{ gridColumn: '1 / -1' }} onClick={() => {
+          setHierarchy(null);
+          setAttempt(value => value + 1);
+        }}>Location Master unavailable. Retry</button>
+      )}
+      {party && (
+        <div style={{ ...registrationLabel, gridColumn: '1 / -1' }}>
+          Location Name
+          {branchCode ? (
+            <LocationNameSelect
+              key={branchCode}
+              name="city_village"
+              tenantId={tenantId}
+              branchCode={branchCode}
+              stateName={state}
+              districtName={district}
+              value={location?.location_name || ''}
+              locationId={location?.sales_target_location_id || ''}
+              placeholder="Search or enter location name"
+              onChange={item => {
+                setLocation({ ...item, branchCode });
+                if (item.sales_target_location_id && states.includes(item.state_name)) {
+                  setState(item.state_name);
+                  setDistrict(hierarchy.stateDistrictMap[item.state_name]?.includes(item.district_name) ? item.district_name : '');
+                }
+              }}
+            />
+          ) : <span>Select a branch first</span>}
+          <input type="hidden" name="sales_target_location_id" value={location?.sales_target_location_id || ''} />
+        </div>
+      )}
+      <RegistrationInput label="PIN Code" name={party ? 'pincode' : 'pin_code'}
+        inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="6 digits" />
+    </div>
+  );
+}
+
+function useRegistrationBranches(tenantId, branchAccess, endCustomer = false) {
+  const [branches, setBranches] = useState(null);
+  const [company, setCompany] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    async function loadBranches() {
+      try {
+        const result = await getTenantBranches(tenantId);
+        if (!result?.success || !Array.isArray(result.branches)) throw new Error();
+        if (active) setBranches(result.branches);
+      } catch {
+        if (active) setError('Could not load branches. Go back and reopen this form to retry.');
+      }
+    }
+    void loadBranches();
+    return () => { active = false; };
+  }, [tenantId]);
+
+  const options = useMemo(() => (branches || []).flatMap(branch => {
+    if (!branch.branch_code || branch.is_active === false) return [];
+    const token = endCustomer
+      ? [branch.custom_code, branch.legacy_code, ...expandCompanyAliases(branch.branch_code)]
+          .map(normalizeEndCustomerCompany).find(code => END_CUSTOMER_COMPANIES.includes(code))
+      : branch.custom_code || branch.legacy_code || branch.branch_code;
+    if (!token) return [];
+    if (branchAccess && !branchAccess.isAllBranches &&
+        !matchesCompanyToken(token, branchAccess.allowedCompanies || []) &&
+        !branchAccess.allowedBranchCodes?.includes(branch.branch_code)) return [];
+    return [{ ...branch, custom_code: token }];
+  }), [branches, branchAccess, endCustomer]);
+
+  const selected = options.some(b => b.custom_code === company) ? company : (options.length === 1 ? options[0].custom_code : '');
+  const status = error || (branches === null ? 'Loading branches…' : 'No permitted branch supports this registration in this workspace.');
+  return { options, selected, setCompany, status };
+}
+
+function RegistrationBranch({ branch, disabled, onChange }) {
+  if (!branch.options.length) return <span role="status">{branch.status}</span>;
+  return (
+    <UniversalBranchSelect label="Company / Branch" required branches={branch.options}
+      value={branch.selected} onChange={onChange || branch.setCompany} disabled={disabled} />
+  );
+}
+
+function registrationValues(form) {
+  return Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, value.trim()]));
+}
+
+export const QuickPartyRegistrationModal = memo(function QuickPartyRegistrationModal({
+  isOpen, onClose, onSubmit, isSubmitting, tenantId, branchAccess,
+}) {
+  const branch = useRegistrationBranches(tenantId, branchAccess);
   if (!isOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!firmName.trim() || !contactMobile.trim()) {
+    if (isSubmitting || !branch.selected) return;
+    const data = registrationValues(e.currentTarget);
+    if (!data.firm_name || !data.primary_mobile) {
       alert('Firm Name and Contact Mobile are mandatory.');
       return;
     }
     onSubmit({
-      firm_name: firmName.trim(),
-      party_type: partyType,
-      primary_mobile: contactMobile.trim(),
-      address: address.trim(),
-      state_name: stateName,
-      district_name: districtName.trim(),
-      gstin: gstin.trim() || null,
+      ...data,
+      our_company: branch.selected,
+      gstin: data.gstin.toUpperCase() || null,
     });
   };
 
   return (
     <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="party-reg-title">
-      <div className={styles.modalBox} style={{ maxWidth: 460 }}>
-        <div className={styles.modalHeader} style={{ background: 'var(--spc-view-success-fill)' }}>
-          <button type="button" className={styles.modalBackBtn} onClick={onClose} aria-label="Close modal">
+      <div className={styles.modalBox} style={{ ...registrationBox, maxWidth: 460 }}>
+        <div className={styles.modalHeader} style={{ background: 'var(--spc-view-success-fill)', flexShrink: 0 }}>
+          <button type="button" className={styles.modalBackBtn} onClick={onClose} disabled={isSubmitting} aria-label="Back to Check In">
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
-          <h2 id="party-reg-title" className={styles.modalTitle}>🏢 Party Registration (Dealer / Distributor)</h2>
+          <h2 id="party-reg-title" className={styles.modalTitle}>🏢 Instant Party Registration</h2>
         </div>
-
-        <form onSubmit={handleSubmit} className={styles.modalBody}>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--spc-view-text)', display: 'block', marginBottom: 4 }}>
-              Firm / Dealership Name *
-            </label>
-            <input
-              type="text"
-              className={styles.textInput}
-              placeholder="e.g. Kisan Agro Agency"
-              value={firmName}
-              onChange={(e) => setFirmName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--spc-view-text)', display: 'block', marginBottom: 4 }}>
-                Party Type
-              </label>
-              <select
-                className={styles.formSelect}
-                value={partyType}
-                onChange={(e) => setPartyType(e.target.value)}
-              >
-                <option value="Dealer">Dealer</option>
+        <form onSubmit={handleSubmit} className={styles.modalBody} style={{ overflowY: 'auto' }}>
+          <RegistrationBranch branch={branch} disabled={isSubmitting} />
+          <RegistrationInput label="Firm / Dealership Name" name="firm_name" placeholder="e.g. Kisan Agro Agency" required />
+          <div style={registrationGrid}>
+            <label style={registrationLabel}>
+              Party Tier
+              <select className={styles.formSelect} name="party_type" defaultValue="Dealer">
                 <option value="Distributor">Distributor</option>
-                <option value="OEM">OEM</option>
-                <option value="Retailer">Retailer</option>
+                <option value="Dealer">Dealer</option>
+                <option value="Sub-Dealer">Sub-Dealer</option>
               </select>
-            </div>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--spc-view-text)', display: 'block', marginBottom: 4 }}>
-                Primary Mobile *
-              </label>
-              <input
-                type="tel"
-                maxLength={10}
-                className={styles.textInput}
-                placeholder="10-digit mobile"
-                value={contactMobile}
-                onChange={(e) => setContactMobile(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--spc-view-text)', display: 'block', marginBottom: 4 }}>
-                State / UT
-              </label>
-              <input
-                type="text"
-                className={styles.textInput}
-                value={stateName}
-                onChange={(e) => setStateName(e.target.value)}
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--spc-view-text)', display: 'block', marginBottom: 4 }}>
-                District
-              </label>
-              <input
-                type="text"
-                className={styles.textInput}
-                placeholder="District"
-                value={districtName}
-                onChange={(e) => setDistrictName(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--spc-view-text)', display: 'block', marginBottom: 4 }}>
-              Business Address
             </label>
-            <input
-              type="text"
-              className={styles.textInput}
-              placeholder="Shop No, Market, Town"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-            />
+            <RegistrationInput label="Primary Mobile" name="primary_mobile" type="tel" inputMode="numeric"
+              maxLength={10} pattern="[0-9]{10}" placeholder="10-digit mobile" required />
           </div>
-
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--spc-view-text)', display: 'block', marginBottom: 4 }}>
-              GSTIN (Optional)
-            </label>
-            <input
-              type="text"
-              className={styles.textInput}
-              placeholder="15-character GSTIN"
-              value={gstin}
-              onChange={(e) => setGstin(e.target.value.toUpperCase())}
-            />
+          <div style={registrationGrid}>
+            <RegistrationInput label="Contact Person" name="contact_person_name_1" />
+            <RegistrationInput label="Contact Person Mobile" name="contact_mobile_1_1" type="tel"
+              inputMode="numeric" maxLength={10} pattern="[0-9]{10}" placeholder="10-digit mobile" />
           </div>
-
-          <button
-            type="submit"
-            className={styles.checkInGreenBtn}
-            style={{ width: '100%', justifyContent: 'center', padding: '12px 16px', fontSize: 14 }}
-            disabled={isSubmitting}
-          >
+          <RegistrationDetails title="Business email, address & GSTIN">
+            <RegistrationInput label="Business Email" name="biz_email_1" type="email" />
+            <RegistrationLocation party tenantId={tenantId} branchCode={branch.selected} />
+            <RegistrationInput label="Business Address" name="address" placeholder="Shop No, Market, Town" />
+            <RegistrationInput label="GSTIN (optional)" name="gstin" placeholder="15-character GSTIN" maxLength={15} />
+          </RegistrationDetails>
+          <button type="submit" className={styles.checkInGreenBtn} style={registrationAction} disabled={isSubmitting || !branch.selected}>
             {isSubmitting ? 'Registering Party...' : 'Save Party & Proceed to Check-In'}
           </button>
         </form>
@@ -1004,6 +1092,194 @@ export const QuickPartyRegistrationModal = memo(function QuickPartyRegistrationM
     </div>
   );
 });
+
+function productWarrantyMonths(product) {
+  if (!product || !/^(warranty|both)$/i.test(product.coverage_type || '')) return null;
+  const period = Number(product.coverage_period);
+  const unit = String(product.coverage_period_unit || 'Months').trim();
+  const months = /^years?$/i.test(unit) ? period * 12 : /^months?$/i.test(unit) ? period : null;
+  return Number.isInteger(months) && months > 0 ? months : null;
+}
+
+export function QuickEndCustomerRegistrationModal({
+  tenantId, branchAccess, onClose, onSubmit, needsGPS, gpsLoading, onRetryGPS,
+}) {
+  const branch = useRegistrationBranches(tenantId, branchAccess, true);
+  const [mobile, setMobile] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [parties, setParties] = useState(null);
+  const [loadingParties, setLoadingParties] = useState(false);
+  const [partyId, setPartyId] = useState('');
+  const [catalog, setCatalog] = useState(null);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+  const [productId, setProductId] = useState('');
+  const eligibleParties = useMemo(() => {
+    const allowed = new Set(branch.options.map(b => b.custom_code));
+    return (parties || []).filter(p => {
+      const code = endCustomerDealerCompany(p);
+      return allowed.has(code) && (!branch.selected || branch.selected === code);
+    });
+  }, [parties, branch.options, branch.selected]);
+  const products = useMemo(() => (catalog || []).filter(p => {
+    if (!p.branch_name || /^all( branches)?$/i.test(p.branch_name)) return true;
+    return branch.options.some(b => (!branch.selected || b.custom_code === branch.selected) &&
+      matchesCompanyToken(p.branch_name, [b.custom_code, b.branch_name, b.branch_code]));
+  }), [catalog, branch.options, branch.selected]);
+  const product = products.find(item => item.id === productId);
+  const warranty = productWarrantyMonths(product);
+
+  async function loadParties() {
+    if (parties || loadingParties) return;
+    setLoadingParties(true);
+    try {
+      const result = await getPartyList(tenantId, { throwOnError: true });
+      const rows = Array.isArray(result) ? result : result?.data;
+      if (!Array.isArray(rows) || result?.error) throw new Error();
+      setParties(rows);
+    } catch {
+      setParties(null);
+    } finally {
+      setLoadingParties(false);
+    }
+  }
+
+  async function loadProducts() {
+    if (catalog || loadingProducts) return;
+    setLoadingProducts(true);
+    try {
+      const result = await getTenantProducts(tenantId, 'ALL');
+      const rows = Array.isArray(result) ? result : result?.products;
+      if (result?.success === false || !Array.isArray(rows)) throw new Error();
+      setCatalog(rows.filter(p => p.is_active !== false).map(p => ({
+        ...p, id: p.id || p.sku || p.name, name: p.name || p.product_name,
+      })));
+    } catch {
+      setCatalog(null);
+    } finally {
+      setLoadingProducts(false);
+    }
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (saving || needsGPS || !branch.selected) return;
+    const fields = registrationValues(event.currentTarget);
+    if (!fields.full_name) return setError('Enter the customer’s name.');
+    if (!/^\d{10}$/.test(mobile)) return setError('Enter a 10-digit mobile number.');
+    const party = eligibleParties.find(item => item.id === partyId);
+    if (partyId && !party) return setError('Select a party from the current branch.');
+    if (productId && !warranty) return setError('Choose a product with a warranty in months or years, or clear the product.');
+    setSaving(true);
+    setError('');
+    try {
+      await onSubmit({
+        ...fields,
+        our_company: branch.selected,
+        mobile_1: mobile,
+        linked_party_id: party?.id || null,
+        linked_party_code: party ? partyCode(party) : '',
+        linked_party_name: party?.firm_name || party?.legal_name || '',
+        dealer_city_district: [party?.city_name || party?.city_village, party?.district_name].filter(Boolean).join(', '),
+        product_id: product?.id || product?.sku || product?.name || '',
+        product_name: product?.name || '',
+        ...(warranty ? { warranty_months: warranty } : {}),
+      });
+    } catch (err) {
+      setError(err?.message || 'Could not save the customer. Please retry.');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="end-customer-reg-title">
+      <div className={styles.modalBox} style={registrationBox}>
+        <div className={styles.modalHeader} style={{ flexShrink: 0 }}>
+          <button type="button" className={styles.modalBackBtn} onClick={onClose} disabled={saving} aria-label="Back to Check In">
+            <ArrowLeft size={18} aria-hidden="true" />
+          </button>
+          <h2 id="end-customer-reg-title" className={styles.modalTitle}>Instant End Customer Registration</h2>
+        </div>
+        <form className={styles.modalBody} style={{ overflowY: 'auto' }} onSubmit={handleSubmit}>
+          <RegistrationBranch branch={branch} disabled={saving} onChange={code => {
+            if (code === branch.selected) return;
+            branch.setCompany(code);
+            setPartyId('');
+            setProductId('');
+            setError('');
+          }} />
+          <RegistrationInput label="Customer Name" name="full_name" placeholder="Full name" required disabled={saving} />
+          <RegistrationInput label="Mobile Number" type="tel" inputMode="numeric" placeholder="10-digit mobile number"
+            value={mobile} onChange={e => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+            required disabled={saving} />
+          <RegistrationInput label="Full Address (City / Village)" name="full_address" placeholder="House, street, city or village" disabled={saving} />
+          <RegistrationDetails title="State, district & PIN">
+            <RegistrationLocation />
+          </RegistrationDetails>
+          <RegistrationDetails title="Party, product & warranty" onToggle={e => {
+            if (e.currentTarget.open) {
+              void loadParties();
+              void loadProducts();
+            }
+          }}>
+            {loadingParties ? <span role="status">Loading Party Master…</span> : !parties ? (
+              <button type="button" onClick={loadParties}>Retry loading Party Master</button>
+            ) : (
+              <SearchablePartySelect key={branch.selected} label="Party Search" parties={eligibleParties}
+                selectedId={partyId} disabled={saving}
+                onChange={id => {
+                  const match = eligibleParties.find(item => item.id === id);
+                  if (match && !branch.selected) branch.setCompany(endCustomerDealerCompany(match));
+                  setPartyId(id);
+                  setError('');
+                }}
+                emptyNotice="No matching party in the permitted branches"
+                placeholder="Search Party Master by name, code or mobile" />
+            )}
+            <div style={registrationLabel}>
+              Product
+              {loadingProducts ? <span role="status">Loading products…</span> : !catalog ? (
+                <button type="button" onClick={loadProducts}>Retry loading products</button>
+              ) : (
+                <SearchableProductSelect products={products} value={product?.id || ''}
+                  onChange={item => { setProductId(item.id); setError(''); }}
+                  disabled={saving || !branch.selected} showPrice={false}
+                  placeholder={branch.selected ? 'Search Product Data' : 'Select a branch or party first'} />
+              )}
+              {productId && <button type="button" disabled={saving} onClick={() => {
+                setProductId('');
+                setError('');
+              }}>Clear product</button>}
+            </div>
+            <RegistrationInput key={'chassis-' + productId} label="Chassis / Serial Number" name="chassis_serial_number" disabled={!product} />
+            <div key={productId} style={registrationGrid}>
+              <RegistrationInput label="Purchase Date" type="date" name="purchase_date" disabled={!product} />
+              <RegistrationInput label="Invoice Number" name="purchase_invoice_no" disabled={!product} />
+            </div>
+            <RegistrationInput label="Warranty (months)" readOnly value={warranty ?? ''}
+              placeholder={product ? 'Not available in months' : 'From Product Data'} />
+            {product && (
+              <span role="status" style={{ fontSize: 12 }}>
+                {[product.coverage_type || 'Coverage not configured', product.coverage_period, product.coverage_period_unit].filter(v => v != null).join(' ')}
+                {!warranty && ' — Cannot save as a monthly warranty. Clear the product to register the customer only.'}
+              </span>
+            )}
+          </RegistrationDetails>
+          {error && <span role="alert" style={{ color: 'var(--spc-view-danger)', fontSize: 13 }}>{error}</span>}
+          {needsGPS && !saving ? (
+            <button type="button" className={styles.checkInGreenBtn} style={registrationAction} disabled={gpsLoading} onClick={onRetryGPS}>
+              {gpsLoading ? 'Fetching GPS coordinates…' : 'Retry GPS for Check-In'}
+            </button>
+          ) : (
+            <button type="submit" className={styles.checkInGreenBtn} style={registrationAction} disabled={saving || !branch.selected}>
+              {saving ? 'Saving…' : 'Save & Proceed to Check-In'}
+            </button>
+          )}
+        </form>
+      </div>
+    </div>
+  );
+}
 
 export const ConsoleAssignedTasksView = memo(function ConsoleAssignedTasksView({
   tasks,

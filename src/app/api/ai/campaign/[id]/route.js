@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, readVoiceAgent, resolveVoiceActorTenant, validateVoiceBranch } from '@/lib/aiVoiceTenantScope';
 import { logAuditAction } from '@/app/actions/audit';
 import {
   LEAD_DETAIL_SELECT_COLUMNS,
@@ -17,26 +17,21 @@ function getAdmin() {
   );
 }
 
-async function loadScopedCampaign(adminClient, id, actor) {
-  const { data: campaign, error: cError } = await adminClient
+async function loadScopedCampaign(adminClient, id, actor, requestedTenant) {
+  const tenant = await resolveVoiceActorTenant(adminClient, actor, requestedTenant);
+  const { data: campaign, error } = await adminClient
     .from('ai_campaigns')
     .select('*')
     .eq('id', id)
-    .single();
+    .eq('tenant_id', tenant.dbTenantId)
+    .maybeSingle();
 
-  if (cError || !campaign) {
-    return { error: NextResponse.json({ error: 'Campaign not found' }, { status: 404 }) };
-  }
-
-  const tenant = await resolveAiTenantContext(adminClient, actor.tenantId || actor.company || 'TNT00002');
-  if (!actor.isMaster && campaign.tenant_id && campaign.tenant_id !== tenant.dbTenantId) {
-    return { error: NextResponse.json({ error: 'Unauthorized campaign scope' }, { status: 403 }) };
-  }
-
+  if (error) throw error;
+  if (!campaign) throw new AiVoiceScopeError(404, 'Campaign not found');
   return { campaign, tenant };
 }
 
-async function fetchAllCampaignContacts(adminClient, campaignId) {
+async function fetchAllCampaignContacts(adminClient, campaignId, tenantId) {
   const allRows = [];
   const PAGE = 1000;
   let offset = 0;
@@ -44,7 +39,7 @@ async function fetchAllCampaignContacts(adminClient, campaignId) {
     const { data, error } = await adminClient
       .from('ai_campaign_contacts')
       .select('*')
-      .eq('campaign_id', campaignId)
+      .eq('campaign_id', campaignId).eq('tenant_id', tenantId)
       .order('created_at', { ascending: false })
       .range(offset, offset + PAGE - 1);
     if (error) throw error;
@@ -56,16 +51,16 @@ async function fetchAllCampaignContacts(adminClient, campaignId) {
   return allRows;
 }
 
-async function syncTotalContacts(adminClient, campaignId) {
+async function syncTotalContacts(adminClient, campaignId, tenantId) {
   const { count } = await adminClient
     .from('ai_campaign_contacts')
     .select('id', { count: 'exact', head: true })
-    .eq('campaign_id', campaignId);
+    .eq('campaign_id', campaignId).eq('tenant_id', tenantId);
   const nextTotal = count || 0;
   await adminClient
     .from('ai_campaigns')
     .update({ total_contacts: nextTotal })
-    .eq('id', campaignId);
+    .eq('id', campaignId).eq('tenant_id', tenantId);
   return nextTotal;
 }
 
@@ -75,11 +70,12 @@ export async function GET(req, { params }) {
     const resolvedParams = await params;
     const { id } = resolvedParams;
 
+    const { searchParams } = new URL(req.url);
     const adminClient = getAdmin();
-    const scoped = await loadScopedCampaign(adminClient, id, actor);
-    if (scoped.error) return scoped.error;
+    const { campaign, tenant } = await loadScopedCampaign(adminClient, id, actor, searchParams.get('tenantId') || searchParams.get('company'));
+    const tenantId = tenant.dbTenantId;
 
-    const rawContacts = await fetchAllCampaignContacts(adminClient, id);
+    const rawContacts = await fetchAllCampaignContacts(adminClient, id, tenantId);
 
     const leadIds = Array.from(
       new Set(rawContacts.map((c) => c.lead_id).filter(Boolean).map(String))
@@ -97,6 +93,7 @@ export async function GET(req, { params }) {
       const { data: leadRows } = await adminClient
         .from('leads')
         .select(LEAD_DETAIL_SELECT_COLUMNS)
+        .eq('tenant_id', tenantId)
         .in('id', slice);
       for (const l of leadRows || []) {
         leadsById.set(String(l.id), l);
@@ -108,6 +105,7 @@ export async function GET(req, { params }) {
       const { data: ccRows } = await adminClient
         .from('call_contacts')
         .select('id, name, mobile, alternate, branch_code, details, scope')
+        .eq('tenant_id', tenantId)
         .in('id', slice);
       for (const cc of ccRows || []) {
         callContactsById.set(String(cc.id), cc);
@@ -116,14 +114,10 @@ export async function GET(req, { params }) {
 
     const contacts = enrichCampaignContacts(rawContacts, leadsById, callContactsById);
 
-    const campaign = {
-      ...scoped.campaign,
-      total_contacts: contacts.length,
-    };
-
-    return NextResponse.json({ campaign, contacts }, { status: 200 });
+    return NextResponse.json({ campaign: { ...campaign, total_contacts: contacts.length }, contacts }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Fetch Campaign Detail Error:', error);
     return NextResponse.json({ error: 'Failed to load campaign details' }, { status: 500 });
   }
@@ -136,9 +130,10 @@ export async function PATCH(req, { params }) {
     const { id } = resolvedParams;
     const body = await req.json().catch(() => ({}));
 
+    const { searchParams } = new URL(req.url);
     const adminClient = getAdmin();
-    const scoped = await loadScopedCampaign(adminClient, id, actor);
-    if (scoped.error) return scoped.error;
+    const { campaign, tenant } = await loadScopedCampaign(adminClient, id, actor, body?.tenantId || searchParams.get('tenantId'));
+    const tenantId = tenant.dbTenantId;
 
     if (body.action === 'reset_status') {
       const ids = Array.isArray(body.contactIds) ? body.contactIds.filter(Boolean) : [];
@@ -151,7 +146,7 @@ export async function PATCH(req, { params }) {
           const { data } = await adminClient
             .from('ai_campaign_contacts')
             .update({ call_status: 'pending', ai_result: null })
-            .eq('campaign_id', id)
+            .eq('campaign_id', id).eq('tenant_id', tenantId)
             .in('id', slice)
             .select('id');
           updatedCount += (data || []).length;
@@ -160,7 +155,7 @@ export async function PATCH(req, { params }) {
         const { data } = await adminClient
           .from('ai_campaign_contacts')
           .update({ call_status: 'pending', ai_result: null })
-          .eq('campaign_id', id)
+          .eq('campaign_id', id).eq('tenant_id', tenantId)
           .eq('call_status', fromStatus)
           .select('id');
         updatedCount = (data || []).length;
@@ -191,6 +186,10 @@ export async function PATCH(req, { params }) {
       updates.voice_mode = body.voice_mode;
     }
     if (body.agent_id !== undefined) {
+      const branch = await validateVoiceBranch(adminClient, tenant, campaign.branch_code);
+      if (body.agent_id && !await readVoiceAgent(adminClient, tenantId, body.agent_id, branch)) {
+        throw new AiVoiceScopeError(403, 'Selected AI Agent is unavailable for this workspace and branch');
+      }
       updates.agent_id = body.agent_id || null;
     }
 
@@ -201,7 +200,7 @@ export async function PATCH(req, { params }) {
     const { data: updated, error: uErr } = await adminClient
       .from('ai_campaigns')
       .update(updates)
-      .eq('id', id)
+      .eq('id', id).eq('tenant_id', tenantId)
       .select('*')
       .single();
     if (uErr) throw uErr;
@@ -209,6 +208,7 @@ export async function PATCH(req, { params }) {
     return NextResponse.json({ success: true, campaign: updated }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Patch Campaign Error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to update campaign' }, { status: 500 });
   }
@@ -223,28 +223,37 @@ export async function DELETE(req, { params }) {
     const body = await req.json().catch(() => ({}));
 
     const adminClient = getAdmin();
-    const scoped = await loadScopedCampaign(adminClient, id, actor);
-    if (scoped.error) return scoped.error;
+    const { campaign, tenant } = await loadScopedCampaign(adminClient, id, actor, body?.tenantId || searchParams.get('tenantId'));
+    const tenantId = tenant.dbTenantId;
 
     const deleteCampaign = body?.deleteCampaign === true || searchParams.get('mode') === 'campaign';
 
     if (deleteCampaign) {
+      // Avoid cascading into records that have missing or conflicting ownership.
+      const ownership = await Promise.all(['ai_call_logs', 'ai_campaign_contacts'].map((table) =>
+        adminClient.from(table).select('id').eq('campaign_id', id)
+          .or(`tenant_id.is.null,tenant_id.neq.${tenantId}`).limit(1)
+      ));
+      for (const { data, error } of ownership) {
+        if (error) throw error;
+        if (data?.length) throw new AiVoiceScopeError(409, 'Campaign has records with unverified ownership');
+      }
       // Unlink historical call logs so billing/transcript records remain preserved cleanly
       await adminClient
         .from('ai_call_logs')
         .update({ campaign_id: null, contact_id: null })
-        .eq('campaign_id', id);
+        .eq('campaign_id', id).eq('tenant_id', tenantId);
 
       const { error: delContactsErr } = await adminClient
         .from('ai_campaign_contacts')
         .delete()
-        .eq('campaign_id', id);
+        .eq('campaign_id', id).eq('tenant_id', tenantId);
       if (delContactsErr) throw delContactsErr;
 
       const { error: delCampaignErr } = await adminClient
         .from('ai_campaigns')
         .delete()
-        .eq('id', id);
+        .eq('id', id).eq('tenant_id', tenantId);
       if (delCampaignErr) throw delCampaignErr;
 
       await logAuditAction({
@@ -252,7 +261,7 @@ export async function DELETE(req, { params }) {
         userEmail: actor.user.email,
         action: 'DELETE_AI_CAMPAIGN',
         module: 'aicallcenter',
-        details: { campaignId: id, name: scoped.campaign.campaign_name },
+        details: { campaignId: id, name: campaign.campaign_name },
       }).catch(() => {});
 
       return NextResponse.json({ success: true, deletedCampaign: true }, { status: 200 });
@@ -276,7 +285,7 @@ export async function DELETE(req, { params }) {
       let query = adminClient
         .from('ai_campaign_contacts')
         .select('id')
-        .eq('campaign_id', id);
+        .eq('campaign_id', id).eq('tenant_id', tenantId);
       if (sourceType) query = query.eq('source_type', sourceType);
       if (callStatus) query = query.eq('call_status', callStatus);
       const { data: matching, error: mErr } = await query;
@@ -288,7 +297,7 @@ export async function DELETE(req, { params }) {
       return NextResponse.json({
         success: true,
         removedCount: 0,
-        totalContacts: scoped.campaign.total_contacts || 0,
+        totalContacts: campaign.total_contacts || 0,
         message: 'No matching contacts found to remove.',
       }, { status: 200 });
     }
@@ -300,19 +309,20 @@ export async function DELETE(req, { params }) {
       await adminClient
         .from('ai_call_logs')
         .update({ contact_id: null })
+        .eq('campaign_id', id).eq('tenant_id', tenantId)
         .in('contact_id', slice);
 
       const { data: deletedRows, error: delErr } = await adminClient
         .from('ai_campaign_contacts')
         .delete()
-        .eq('campaign_id', id)
+        .eq('campaign_id', id).eq('tenant_id', tenantId)
         .in('id', slice)
         .select('id');
       if (delErr) throw delErr;
       removedCount += (deletedRows || []).length;
     }
 
-    const totalContacts = await syncTotalContacts(adminClient, id);
+    const totalContacts = await syncTotalContacts(adminClient, id, tenantId);
 
     await logAuditAction({
       userId: actor.user.id,
@@ -336,6 +346,7 @@ export async function DELETE(req, { params }) {
     }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Delete Campaign / Contacts Error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to remove contacts' }, { status: 500 });
   }

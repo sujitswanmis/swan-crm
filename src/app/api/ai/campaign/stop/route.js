@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, resolveVoiceActorTenant } from '@/lib/aiVoiceTenantScope';
 import { logAuditAction } from '@/app/actions/audit';
 
 const AI_CALL_MODULES = ['aicallcenter', 'aiadmin', 'calladmin'];
@@ -22,25 +22,24 @@ export async function POST(req) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    const { data: campaign } = await adminClient
+    const tenant = await resolveVoiceActorTenant(adminClient, actor, body?.tenantId || body?.company);
+    const { data: campaign, error: lookupError } = await adminClient
       .from('ai_campaigns')
       .select('id, tenant_id')
-      .eq('id', campaign_id)
+      .eq('id', campaign_id).eq('tenant_id', tenant.dbTenantId)
       .maybeSingle();
 
+    if (lookupError) throw lookupError;
     if (!campaign) {
       return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
     }
 
-    const tenant = await resolveAiTenantContext(adminClient, actor.tenantId || actor.company || 'TNT00002');
-    if (!actor.isMaster && campaign.tenant_id && campaign.tenant_id !== tenant.dbTenantId) {
-      return NextResponse.json({ error: 'Unauthorized campaign scope' }, { status: 403 });
-    }
-
-    await adminClient
+    const { error: updateError } = await adminClient
       .from('ai_campaigns')
       .update({ status: 'stopped' })
-      .eq('id', campaign_id);
+      .eq('id', campaign_id).eq('tenant_id', tenant.dbTenantId);
+
+    if (updateError) throw updateError;
 
     await logAuditAction({
       userId: actor.user.id,
@@ -53,6 +52,7 @@ export async function POST(req) {
     return NextResponse.json({ success: true, message: 'Campaign stopped' }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Stop Campaign Error:', error);
     return NextResponse.json({ error: 'Failed to stop campaign' }, { status: 500 });
   }

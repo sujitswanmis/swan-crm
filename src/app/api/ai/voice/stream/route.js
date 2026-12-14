@@ -11,7 +11,8 @@ export async function GET(req) {
   const url = new URL(req.url);
   const token = url.searchParams.get('token') || '';
   const session = verifyVoiceSessionToken(token);
-  if (!session) {
+  if (!session?.tenantId || !session.callLogId || !session.callUuid || session.kind ||
+    (session.testCallEvent && session.testCallEvent !== 'answer')) {
     return NextResponse.json({ error: 'Unauthorized voice stream token' }, { status: 401 });
   }
 

@@ -10,6 +10,7 @@ import {
   matchesLeadPreviewStage,
   getLocalLeads,
   getLocalLeadsPreview,
+  pruneStaleLeadSnapshotsFromLocalStorage,
   saveFastLeadsSnapshot,
   saveLeadsLocally,
   saveLocalLeadsPreview,
@@ -685,4 +686,113 @@ test('in-flight local edits survive preparation; an older local marker does not 
   table.effect();
   table.drain();
   assert.equal(table.data[0].status, 'Cold', 'a prior edit must not override a later authoritative dataset');
+});
+
+function quotaStorage(maxBytes) {
+  const values = new Map();
+  const totalSize = () => [...values.entries()].reduce((sum, [k, v]) => sum + k.length + v.length, 0);
+  return {
+    get length() { return values.size; },
+    key: index => [...values.keys()][index] ?? null,
+    getItem: key => values.get(key) ?? null,
+    removeItem: key => values.delete(key),
+    setItem: (key, value) => {
+      const next = String(value);
+      const prevLen = values.has(key) ? key.length + values.get(key).length : 0;
+      if (totalSize() - prevLen + key.length + next.length > maxBytes) {
+        const err = new Error(`Failed to execute 'setItem' on 'Storage': Setting the value of '${key}' exceeded the quota.`);
+        err.name = 'QuotaExceededError';
+        throw err;
+      }
+      values.set(key, next);
+    }
+  };
+}
+
+test('pruneStaleLeadSnapshotsFromLocalStorage removes old stage/user snapshots while keeping active scope and UI keys', () => {
+  const ls = quotaStorage(100000);
+  globalThis.window = {};
+  globalThis.localStorage = ls;
+  ls.setItem('crmActiveStage', '02 - Contact Stage');
+  ls.setItem('supuja_leads_display_snapshot_user-a', 'active-general');
+  ls.setItem('supuja_leads_display_snapshot_user-a__stage_02%20-%20Contact%20Stage', 'active-stage');
+  ls.setItem('supuja_leads_display_snapshot_user-a__stage_01%20-%20New%20Stage', 'stale-stage');
+  ls.setItem('supuja_leads_display_snapshot_user-b', 'other-user');
+  ls.setItem('supuja_fast_leads_snapshot_user-a', 'legacy-key');
+
+  const removed = pruneStaleLeadSnapshotsFromLocalStorage('user-a', '02 - Contact Stage');
+  assert.equal(removed, 3);
+  assert.equal(ls.getItem('crmActiveStage'), '02 - Contact Stage');
+  assert.equal(ls.getItem('supuja_leads_display_snapshot_user-a'), 'active-general');
+  assert.equal(ls.getItem('supuja_leads_display_snapshot_user-a__stage_02%20-%20Contact%20Stage'), 'active-stage');
+  assert.equal(ls.getItem('supuja_leads_display_snapshot_user-a__stage_01%20-%20New%20Stage'), null);
+  assert.equal(ls.getItem('supuja_leads_display_snapshot_user-b'), null);
+  assert.equal(ls.getItem('supuja_fast_leads_snapshot_user-a'), null);
+});
+
+test('saveFastLeadsSnapshot leaves localStorage headroom for crmActiveStage when quota is tight', () => {
+  const ss = quotaStorage(5_000_000);
+  const ls = quotaStorage(6000);
+  globalThis.window = {};
+  globalThis.sessionStorage = ss;
+  globalThis.localStorage = ls;
+
+  ls.setItem('crm_leads_complete_cache_v1_quota-user', JSON.stringify({ generation: 'g1' }));
+  ls.setItem('supuja_leads_display_snapshot_other-user__stage_old', 'z'.repeat(3500));
+
+  const leads = Array.from({ length: 120 }, (_, i) => ({
+    id: i + 1,
+    status: '2; Contact Stage',
+    name: `Lead ${i + 1}`,
+    company: 'SuPuja Creations',
+    remarks: 'r'.repeat(80)
+  }));
+  saveFastLeadsSnapshot(leads, 'quota-user', {
+    userCompany: 'SuPuja Creations',
+    userRole: 'Admin',
+    stageKey: '02 - Contact Stage',
+    displayFields: true
+  });
+
+  // Stale other-user snapshot was evicted and localStorage still has headroom for crmActiveStage
+  assert.equal(ls.getItem('supuja_leads_display_snapshot_other-user__stage_old'), null);
+  assert.doesNotThrow(() => ls.setItem('crmActiveStage', '02 - Contact Stage'));
+  // Full preview remains available via sessionStorage
+  assert.equal(getFastLeadsSnapshot('quota-user', {
+    userCompany: 'SuPuja Creations',
+    userRole: 'Admin',
+    stageKey: '02 - Contact Stage',
+    displayFields: true
+  }).length, 120);
+});
+
+test('CRMContainer stage persistence and handleStageChange do not crash when localStorage throws QuotaExceededError', () => {
+  const fullStorage = quotaStorage(0);
+  const safeSetNode = crmAst.program.body.flatMap(node => node.declarations || [])
+    .find(node => node.id?.name === 'safeLocalStorageSet').init;
+  const safeRemoveNode = crmAst.program.body.flatMap(node => node.declarations || [])
+    .find(node => node.id?.name === 'safeLocalStorageRemove').init;
+  const stageEffectNode = crmNode.body.body.find(node => node.type === 'ExpressionStatement' &&
+    node.expression.callee?.name === 'useEffect' &&
+    crmSource.slice(node.start, node.end).includes("safeLocalStorageSet('crmActiveStage', leadsFilterStage)")).expression.arguments[0];
+  const handleStageNode = crmNode.body.body.flatMap(node => node.declarations || [])
+    .find(node => node.id?.name === 'handleStageChange').init;
+
+  let currentStage = null;
+  const pushedUrls = [];
+  const dispatched = [];
+  const baseCtx = { window: { location: { pathname: '/leads', search: '' }, history: { pushState: (_s, _t, u) => pushedUrls.push(u) }, dispatchEvent: e => dispatched.push(e.type) }, localStorage: fullStorage, URLSearchParams, Event: class { constructor(type) { this.type = type; } } };
+  baseCtx.safeLocalStorageSet = vm.runInNewContext(`(${crmSource.slice(safeSetNode.start, safeSetNode.end)})`, baseCtx);
+  baseCtx.safeLocalStorageRemove = vm.runInNewContext(`(${crmSource.slice(safeRemoveNode.start, safeRemoveNode.end)})`, baseCtx);
+  baseCtx.setLeadsFilterStage = stage => { currentStage = stage; };
+  baseCtx.leadsFilterStage = '02 - Contact Stage';
+
+  const runStageEffect = vm.runInNewContext(`(${crmSource.slice(stageEffectNode.start, stageEffectNode.end)})`, baseCtx);
+  const handleStageChange = vm.runInNewContext(`(${crmSource.slice(handleStageNode.start, handleStageNode.end)})`, baseCtx);
+
+  assert.doesNotThrow(() => runStageEffect());
+  assert.doesNotThrow(() => handleStageChange('04 - Follow Up Stage'));
+  assert.equal(currentStage, '04 - Follow Up Stage');
+  assert.equal(pushedUrls.at(-1), '/leads?stage=04+-+Follow+Up+Stage');
+  assert.deepEqual(dispatched, ['storage', 'popstate']);
 });

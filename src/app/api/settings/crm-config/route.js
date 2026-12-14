@@ -228,6 +228,10 @@ export async function GET(request) {
     }
 
     const config = {
+      ...(searchParams.get('fieldForceRegistration') === '1' ? {
+        businessTypes: Array.isArray(raw.businessTypes) && raw.businessTypes.length
+          ? raw.businessTypes : DEFAULT_BUSINESS_TYPES,
+      } : {}),
       sources: Array.isArray(raw.sources) && raw.sources.length > 0 ? raw.sources : DEFAULT_CRM_CONFIG.sources,
       stages,
       clientStatuses: Array.isArray(raw.clientStatuses) && raw.clientStatuses.length > 0 ? raw.clientStatuses : DEFAULT_CRM_CONFIG.clientStatuses,

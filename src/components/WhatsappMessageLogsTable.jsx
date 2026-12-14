@@ -70,9 +70,9 @@ export function TemplateTags({ values = [], label = 'Sent templates', phone = fa
 }
 
 export function StatusBadge({ status }) {
-  const sent = status === 'sent', failed = status === 'failed';
+  const sent = ['sent','delivered','read'].includes(status), failed = status === 'failed';
   return <span className={`wa:inline-flex wa:items-center wa:gap-1.5 wa:rounded-full wa:border wa:px-2.5 wa:py-0.5 wa:text-[10px] wa:font-semibold ${sent ? 'wa:border-[var(--spc-view-success-border)] wa:bg-[var(--spc-view-success-bg)] wa:text-[color:var(--spc-view-success)]' : failed ? 'wa:border-[var(--spc-view-danger-border)] wa:bg-[var(--spc-view-danger-bg)] wa:text-[color:var(--spc-view-danger)]' : 'wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-raised)] wa:text-[color:var(--spc-view-text)]'}`}>
-    <span className={`wa:h-1.5 wa:w-1.5 wa:rounded-full ${sent ? 'wa:bg-[var(--spc-view-success)] wa:animate-pulse wa:shadow-[0_0_6px_#10b98155]' : failed ? 'wa:bg-[var(--spc-view-danger)] wa:animate-pulse wa:shadow-[0_0_6px_#f43f5e55]' : 'wa:bg-[var(--spc-view-muted)]'}`} />{sent ? 'Sent' : failed ? 'Failed' : 'Other'}
+    <span className={`wa:h-1.5 wa:w-1.5 wa:rounded-full ${sent ? 'wa:bg-[var(--spc-view-success)] wa:animate-pulse wa:shadow-[0_0_6px_#10b98155]' : failed ? 'wa:bg-[var(--spc-view-danger)] wa:animate-pulse wa:shadow-[0_0_6px_#f43f5e55]' : 'wa:bg-[var(--spc-view-muted)]'}`} />{{ sent:'Sent', delivered:'Delivered', read:'Read', accepted:'Accepted', unconfirmed:'Unconfirmed', failed:'Failed' }[status] || 'Other'}
   </span>;
 }
 

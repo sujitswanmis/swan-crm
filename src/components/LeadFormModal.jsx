@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { INDIAN_STATES, getDistrictsForState } from '@/constants/indianLocations';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
+import { getLocationMasterHierarchyCentral } from '@/app/actions/centralLocationMaster';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
 
@@ -229,6 +230,7 @@ export default function LeadFormModal({
   userName = '',
   userId = '',
   userCompany = '',
+  fieldForceTenantId = '',
   teamMembers = [],
   onLeadAdded = null
 }) {
@@ -309,6 +311,17 @@ export default function LeadFormModal({
     return '';
   }, [teamMembers, userId, activeUserName]);
 
+  const [fieldLocations, setFieldLocations] = useState(null);
+  const [fieldBusinessTypes, setFieldBusinessTypes] = useState(null);
+  useEffect(() => {
+    if (!isOpen || !fieldForceTenantId) return;
+    let active = true;
+    getLocationMasterHierarchyCentral()
+      .then(result => { if (active) setFieldLocations(result); })
+      .catch(() => { if (active) setFieldLocations({ states: [], stateDistrictMap: {} }); });
+    return () => { active = false; };
+  }, [isOpen, fieldForceTenantId]);
+
   const [sources, setSources] = useState([
     'Website', 'Facebook', 'Google Ads', 'IndiaMART', 'TradeIndia', 
     'WhatsApp', 'Phone Call', 'Field Visit', 'Dealer Reference', 
@@ -331,6 +344,9 @@ export default function LeadFormModal({
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
+          if (fieldForceTenantId && parsed.company === userCompany && Array.isArray(parsed.businessTypes) && parsed.businessTypes.length) {
+            setFieldBusinessTypes(parsed.businessTypes);
+          }
           if (parsed.sources && Array.isArray(parsed.sources)) setSources(parsed.sources);
           if (parsed.priorities && Array.isArray(parsed.priorities)) setPriorities(parsed.priorities);
           if (parsed.stages && parsed.stages.length > 0 && typeof parsed.stages[0] === 'object' && parsed.stages[0].substages) {
@@ -343,12 +359,17 @@ export default function LeadFormModal({
     if (isOpen) {
       loadConfig();
       // Tenant-aware background sync so all new lead sources display immediately
-      const crmUrl = `/api/settings/crm-config${userCompany ? `?company=${encodeURIComponent(userCompany)}` : ''}`;
+      const crmUrl = fieldForceTenantId
+        ? '/api/settings/crm-config?' + new URLSearchParams({ company: userCompany, tenantId: fieldForceTenantId, fieldForceRegistration: '1' })
+        : `/api/settings/crm-config${userCompany ? `?company=${encodeURIComponent(userCompany)}` : ''}`;
       fetch(crmUrl)
         .then(res => res.json())
         .then(data => {
           if (!isMounted || !data?.config) return;
           const cfg = data.config;
+          if (fieldForceTenantId && Array.isArray(cfg.businessTypes) && cfg.businessTypes.length) {
+            setFieldBusinessTypes(cfg.businessTypes);
+          }
           if (Array.isArray(cfg.sources) && cfg.sources.length > 0) setSources(cfg.sources);
           if (Array.isArray(cfg.priorities) && cfg.priorities.length > 0) setPriorities(cfg.priorities);
           if (Array.isArray(cfg.stages) && cfg.stages.length > 0) setStages(cfg.stages);
@@ -361,7 +382,7 @@ export default function LeadFormModal({
       isMounted = false;
       window.removeEventListener('crm_config_updated', loadConfig);
     };
-  }, [isOpen, userCompany]);
+  }, [isOpen, userCompany, fieldForceTenantId]);
 
   const [formData, setFormData] = useState({
     // Organization & Scope
@@ -497,10 +518,12 @@ export default function LeadFormModal({
     return () => clearTimeout(timer);
   }, [isOpen, formData.phone, formData.business_contact_1, supabase]);
 
+  const stateOptions = fieldForceTenantId ? (fieldLocations?.states || []) : INDIAN_STATES;
   const districtsList = useMemo(() => {
     if (!formData.state_name) return [];
+    if (fieldForceTenantId) return fieldLocations?.stateDistrictMap?.[formData.state_name] || [];
     return getDistrictsForState(formData.state_name) || [];
-  }, [formData.state_name]);
+  }, [formData.state_name, fieldForceTenantId, fieldLocations]);
 
   if (!isOpen) return null;
 
@@ -1212,6 +1235,9 @@ export default function LeadFormModal({
                     <label style={labelStyle}>Business Type</label>
                     <select name="business_type" value={formData.business_type} onChange={handleChange} style={inputStyle}>
                       <option value="">Select Business Type</option>
+                      {fieldForceTenantId ? fieldBusinessTypes?.map(type => (
+                        <option key={type} value={type}>{type}</option>
+                      )) : <>
                       <option value="Dealer">Dealer</option>
                       <option value="Distributor">Distributor</option>
                       <option value="Retailer">Retailer</option>
@@ -1220,6 +1246,7 @@ export default function LeadFormModal({
                       <option value="Manufacturer">Manufacturer</option>
                       <option value="Service Provider">Service Provider</option>
                       <option value="Other">Other</option>
+                      </>}
                     </select>
                   </div>
 
@@ -1273,12 +1300,13 @@ export default function LeadFormModal({
                       value={formData.state_name || ''} 
                       onChange={(e) => {
                         const newSt = e.target.value;
-                        setFormData(prev => ({ ...prev, state_name: newSt, district_name: '' }));
+                        setFormData(prev => ({ ...prev, state_name: newSt, district_name: '',
+                          ...(fieldForceTenantId ? { city_name: '', sales_target_location_id: '' } : {}) }));
                       }}
                       style={inputStyle}
                     >
-                      <option value="">Select State / UT ({INDIAN_STATES.length})</option>
-                      {INDIAN_STATES.map(st => (
+                      <option value="">Select State / UT ({stateOptions.length})</option>
+                      {stateOptions.map(st => (
                         <option key={st} value={st}>{st}</option>
                       ))}
                     </select>
@@ -1289,7 +1317,10 @@ export default function LeadFormModal({
                     <select 
                       name="district_name" 
                       value={formData.district_name || ''} 
-                      onChange={handleChange} 
+                      onChange={fieldForceTenantId ? e => {
+                        const district = e.target.value;
+                        setFormData(prev => ({ ...prev, district_name: district, city_name: '', sales_target_location_id: '' }));
+                      } : handleChange}
                       disabled={!formData.state_name}
                       style={{
                         ...inputStyle,
@@ -1313,6 +1344,7 @@ export default function LeadFormModal({
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                     <label style={labelStyle}>Location Name</label>
                     <LocationNameSelect
+                      {...(fieldForceTenantId ? { tenantId: fieldForceTenantId } : {})}
                       value={formData.city_name || ''}
                       locationId={formData.sales_target_location_id || ''}
                       stateName={formData.state_name || ''}

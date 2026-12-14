@@ -1,4 +1,5 @@
 import { normalizeIndianPhoneNumber } from '../app/api/plivo/phone-number.js';
+import { AiVoiceScopeError, readVoiceAgent, resolveVoiceTenant, validateVoiceBranch } from './aiVoiceTenantScope.js';
 
 const IST_OFFSET_MS = 330 * 60 * 1000;
 
@@ -113,6 +114,44 @@ export function normalizeAiCallbackData(payload) {
   };
 }
 
+export async function readAiCallbackLog(adminClient, {
+  tenantId = null, callLogId = null, contactId = null, callUuid = null, campaignId = null, direction = null, dialingOnly = false,
+} = {}) {
+  if (!callLogId && !contactId && !callUuid) {
+    throw new AiVoiceScopeError(400, 'Missing verified call identity');
+  }
+  function scopedLookup() {
+    let query = adminClient.from('ai_call_logs')
+      .select('id, tenant_id, branch_code, agent_id, campaign_id, contact_id, plivo_call_uuid, caller_number, receiver_number, call_direction, call_status, call_result, created_at, lead_id');
+    if (tenantId) query = query.eq('tenant_id', tenantId);
+    if (direction) query = query.eq('call_direction', direction);
+    return dialingOnly ? query.eq('call_status', 'dialing') : query;
+  }
+
+  async function readUnique(query) {
+    const { data, error } = await query.limit(2);
+    if (error) throw error;
+    if (data?.length > 1) throw new AiVoiceScopeError(409, 'Call identity is ambiguous');
+    return data?.[0] || null;
+  }
+
+  let log = null;
+  if (callLogId) log = await readUnique(scopedLookup().eq('id', callLogId));
+  else if (callUuid) log = await readUnique(scopedLookup().eq('plivo_call_uuid', callUuid));
+  if (!log && !callLogId && contactId) {
+    let pending = scopedLookup().eq('contact_id', contactId).eq('call_status', 'dialing');
+    if (callUuid) pending = pending.is('plivo_call_uuid', null);
+    log = await readUnique(pending);
+  }
+  if (!log?.tenant_id) throw new AiVoiceScopeError(404, 'Call not found');
+  if ((contactId && String(log.contact_id) !== String(contactId)) ||
+    (campaignId && String(log.campaign_id) !== String(campaignId)) ||
+    (callUuid && log.plivo_call_uuid && String(log.plivo_call_uuid) !== String(callUuid))) {
+    throw new AiVoiceScopeError(403, 'Call identity does not match the registered call');
+  }
+  return log;
+}
+
 export function normalizeAiOutcome(value) {
   const text = String(value || '').trim().toLowerCase();
   if (text === 'interested') return 'Interested';
@@ -172,13 +211,13 @@ export function clampCampaignConcurrency(value = 1) {
   return Math.min(10, num);
 }
 
-async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenantId, agentId, baseUrl, concurrencyOverride = null }) {
+async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenant, agentId, baseUrl, concurrencyOverride = null }) {
   const { getWorkspaceTelephonyConfig } = await import('../utils/telephonyConfig.js');
   const { signVoiceSessionToken } = await import('./aiVoicePipeline.js');
   const plivoMod = await import('plivo');
   const plivo = plivoMod.default || plivoMod;
 
-  const tel = await getWorkspaceTelephonyConfig('', tenantId || null);
+  const tel = await getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId);
   if (!tel.authId || !tel.authToken || !tel.fromNumber) {
     throw new Error('Plivo credentials or caller ID missing for this workspace.');
   }
@@ -190,7 +229,8 @@ async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenan
     callLogId,
     campaignId: campaign.id,
     agentId: agentId || campaign.agent_id || null,
-    tenantId: tenantId || campaign.tenant_id || '00000000-0000-0000-0000-000000000001',
+    tenantId: tenant.dbTenantId,
+    branchCode: campaign.branch_code || 'all',
     direction: 'outgoing',
     channel: 'ai_calling_campaigns',
     ...(campaign?.language ? { language: campaign.language } : {}),
@@ -210,16 +250,23 @@ async function triggerNativePlivoVoiceCall({ contact, campaign, callLogId, tenan
 }
 
 async function claimAndDialSingleContact(adminClient, campaign, contact, { baseUrl = '', concurrencyOverride = null } = {}) {
+  const tenant = await resolveVoiceTenant(adminClient, campaign.tenant_id);
+  const branchCode = await validateVoiceBranch(adminClient, tenant, campaign.branch_code);
+  if (campaign.agent_id && !await readVoiceAgent(adminClient, tenant.dbTenantId, campaign.agent_id, branchCode)) {
+    throw new AiVoiceScopeError(403, 'Campaign agent is unavailable for this workspace and branch');
+  }
+  const contactScope = (query) => query.eq('id', contact.id).eq('campaign_id', campaign.id).eq('tenant_id', tenant.dbTenantId);
+  const logScope = (query, id) => query.eq('id', id).eq('campaign_id', campaign.id).eq('tenant_id', tenant.dbTenantId);
   const to = normalizeAiNumber(contact.mobile);
   if (!to) {
-    await adminClient.from('ai_campaign_contacts').update({ call_status: 'failed', ai_result: 'Invalid phone number' })
-      .eq('id', contact.id).eq('call_status', 'pending');
+    await contactScope(adminClient.from('ai_campaign_contacts')
+      .update({ call_status: 'failed', ai_result: 'Invalid phone number' })).eq('call_status', 'pending');
     return { dialed: 0, message: 'Invalid contact number skipped' };
   }
 
-  const { data: claimed, error: claimError } = await adminClient.from('ai_campaign_contacts')
-    .update({ call_status: 'dialing', call_attempts: (contact.call_attempts || 0) + 1, last_call_at: istNow() })
-    .eq('id', contact.id).eq('call_status', 'pending').select('id').maybeSingle();
+  const { data: claimed, error: claimError } = await contactScope(adminClient.from('ai_campaign_contacts')
+    .update({ call_status: 'dialing', call_attempts: (contact.call_attempts || 0) + 1, last_call_at: istNow() }))
+    .eq('call_status', 'pending').select('id').maybeSingle();
   if (claimError) throw claimError;
   if (!claimed) return { dialed: 0, message: 'Contact already claimed' };
 
@@ -231,20 +278,18 @@ async function claimAndDialSingleContact(adminClient, campaign, contact, { baseU
     receiver_number: to,
     call_status: 'dialing',
   };
-  let logRes = await adminClient.from('ai_call_logs').insert({
+  const logRes = await adminClient.from('ai_call_logs').insert({
     ...logBase,
-    tenant_id: campaign.tenant_id || null,
-    branch_code: campaign.branch_code || 'all',
+    tenant_id: tenant.dbTenantId,
+    branch_code: branchCode,
     agent_id: campaign.agent_id || null,
     voice_mode: campaign.voice_mode || 'xml_turn',
   }).select('id').single();
 
-  if (logRes.error && /column|schema/i.test(logRes.error.message || '')) {
-    logRes = await adminClient.from('ai_call_logs').insert(logBase).select('id').single();
-  }
   const log = logRes.data;
   if (logRes.error || !log) {
-    await adminClient.from('ai_campaign_contacts').update({ call_status: 'failed', ai_result: 'Call log could not be created' }).eq('id', contact.id);
+    await contactScope(adminClient.from('ai_campaign_contacts')
+      .update({ call_status: 'failed', ai_result: 'Call log could not be created' })).eq('call_status', 'dialing');
     throw logRes.error || new Error('Call log could not be created');
   }
 
@@ -253,9 +298,9 @@ async function claimAndDialSingleContact(adminClient, campaign, contact, { baseU
     const trigger = useNativeVoice
       ? await triggerNativePlivoVoiceCall({
           contact: { ...contact, mobile: to },
-          campaign,
+          campaign: { ...campaign, branch_code: branchCode },
           callLogId: log.id,
-          tenantId: campaign.tenant_id,
+          tenant,
           agentId: campaign.agent_id,
           baseUrl,
           concurrencyOverride,
@@ -264,23 +309,32 @@ async function claimAndDialSingleContact(adminClient, campaign, contact, { baseU
 
     const requestUuid = trigger.request_uuid || trigger.requestUuid || trigger.call_uuid || null;
     if (requestUuid) {
-      await adminClient.from('ai_call_logs').update({
+      await logScope(adminClient.from('ai_call_logs').update({
         plivo_request_uuid: requestUuid,
         ...(trigger.fromNumber ? { caller_number: trigger.fromNumber } : {}),
-      }).eq('id', log.id);
+      }), log.id);
     }
     return { dialed: 1, contact_id: contact.id, call_log_id: log.id };
   } catch (error) {
-    await adminClient.from('ai_call_logs').update({ call_status: 'failed', ai_summary: error.message }).eq('id', log.id);
-    await adminClient.from('ai_campaign_contacts').update({ call_status: 'failed', ai_result: error.message }).eq('id', contact.id);
+    await logScope(adminClient.from('ai_call_logs').update({ call_status: 'failed', ai_summary: error.message }), log.id)
+      .eq('call_status', 'dialing');
+    await contactScope(adminClient.from('ai_campaign_contacts').update({ call_status: 'failed', ai_result: error.message }))
+      .eq('call_status', 'dialing');
     throw error;
   }
 }
 
-export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '', concurrencyOverride = null } = {}) {
-  const { data: campaign, error: campaignError } = await adminClient.from('ai_campaigns')
-    .select('*').eq('id', campaignId).single();
-  if (campaignError || !campaign || campaign.status !== 'running') throw new Error('Campaign is not running');
+async function loadJobCampaign(adminClient, campaignId, tenantId) {
+  let query = adminClient.from('ai_campaigns').select('*').eq('id', campaignId);
+  if (tenantId) query = query.eq('tenant_id', tenantId);
+  const { data, error } = await query.single();
+  if (error && error.code !== 'PGRST116') throw error;
+  return data?.tenant_id ? data : null;
+}
+
+export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '', concurrencyOverride = null, tenantId = null } = {}) {
+  const campaign = await loadJobCampaign(adminClient, campaignId, tenantId);
+  if (!campaign || campaign.status !== 'running') throw new Error('Campaign is not running');
 
   const useNativeVoice = campaign.voice_mode !== 'plivo_agent';
   if (!useNativeVoice) {
@@ -288,16 +342,23 @@ export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '',
     if (!readiness.outgoingReady) throw new Error(`AI setup incomplete: ${readiness.missing.join(', ')}`);
   }
 
+  const { count: activeCount, error: activeError } = await adminClient.from('ai_campaign_contacts')
+    .select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId)
+    .eq('tenant_id', campaign.tenant_id).eq('call_status', 'dialing');
+  if (activeError) throw activeError;
+  if ((activeCount || 0) >= clampCampaignConcurrency(concurrencyOverride ?? campaign.max_concurrent_calls)) {
+    return { dialed: 0, message: 'Waiting for active calls' };
+  }
+
   const { data: pending, error: pendingError } = await adminClient.from('ai_campaign_contacts')
     .select('id,mobile,name,company_name,product_interest,call_attempts')
-    .eq('campaign_id', campaignId).eq('call_status', 'pending')
+    .eq('campaign_id', campaignId).eq('tenant_id', campaign.tenant_id).eq('call_status', 'pending')
     .order('created_at', { ascending: true }).limit(1);
   if (pendingError) throw pendingError;
   if (!pending?.length) {
-    const { count } = await adminClient.from('ai_campaign_contacts')
-      .select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('call_status', 'dialing');
-    if (!count) await adminClient.from('ai_campaigns').update({ status: 'completed' }).eq('id', campaignId).eq('status', 'running');
-    return { dialed: 0, message: count ? 'Waiting for active calls' : 'No more pending contacts' };
+    if (!activeCount) await adminClient.from('ai_campaigns').update({ status: 'completed' }).eq('id', campaignId)
+      .eq('tenant_id', campaign.tenant_id).eq('status', 'running');
+    return { dialed: 0, message: activeCount ? 'Waiting for active calls' : 'No more pending contacts' };
   }
 
   return claimAndDialSingleContact(adminClient, campaign, pending[0], { baseUrl, concurrencyOverride });
@@ -306,10 +367,9 @@ export async function dialNextAiContact(adminClient, campaignId, { baseUrl = '',
 /**
  * Launches up to `slotsAvailable` simultaneous campaign calls respecting `max_concurrent_calls` (1..10).
  */
-export async function dialCampaignBatch(adminClient, campaignId, { baseUrl = '', concurrency = null } = {}) {
-  const { data: campaign, error: campaignError } = await adminClient.from('ai_campaigns')
-    .select('*').eq('id', campaignId).single();
-  if (campaignError || !campaign || campaign.status !== 'running') {
+export async function dialCampaignBatch(adminClient, campaignId, { baseUrl = '', concurrency = null, tenantId = null } = {}) {
+  const campaign = await loadJobCampaign(adminClient, campaignId, tenantId);
+  if (!campaign || campaign.status !== 'running') {
     return { dialed: 0, activeDialing: 0, targetConcurrency: 1, message: 'Campaign is not running', results: [] };
   }
 
@@ -320,10 +380,12 @@ export async function dialCampaignBatch(adminClient, campaignId, { baseUrl = '',
   }
 
   const targetConcurrency = clampCampaignConcurrency(concurrency ?? campaign.max_concurrent_calls ?? 1);
-  const { count: activeDialingCount } = await adminClient.from('ai_campaign_contacts')
+  const { count: activeDialingCount, error: activeError } = await adminClient.from('ai_campaign_contacts')
     .select('id', { count: 'exact', head: true })
     .eq('campaign_id', campaignId)
+    .eq('tenant_id', campaign.tenant_id)
     .eq('call_status', 'dialing');
+  if (activeError) throw activeError;
 
   const slotsAvailable = Math.max(0, targetConcurrency - (activeDialingCount || 0));
   if (slotsAvailable === 0) {
@@ -339,6 +401,7 @@ export async function dialCampaignBatch(adminClient, campaignId, { baseUrl = '',
   const { data: pending, error: pendingError } = await adminClient.from('ai_campaign_contacts')
     .select('id,mobile,name,company_name,product_interest,call_attempts')
     .eq('campaign_id', campaignId)
+    .eq('tenant_id', campaign.tenant_id)
     .eq('call_status', 'pending')
     .order('created_at', { ascending: true })
     .limit(slotsAvailable);
@@ -346,7 +409,8 @@ export async function dialCampaignBatch(adminClient, campaignId, { baseUrl = '',
 
   if (!pending?.length) {
     if (!activeDialingCount) {
-      await adminClient.from('ai_campaigns').update({ status: 'completed' }).eq('id', campaignId).eq('status', 'running');
+      await adminClient.from('ai_campaigns').update({ status: 'completed' }).eq('id', campaignId)
+        .eq('tenant_id', campaign.tenant_id).eq('status', 'running');
     }
     return {
       dialed: 0,
@@ -385,7 +449,8 @@ export async function dialCampaignBatch(adminClient, campaignId, { baseUrl = '',
  * using verified production `leads` columns (`requirement`, `follow_up_date`, `state_name`, `district_name`).
  */
 export async function syncAiCallOutcomeToCrmLead(adminClient, {
-  tenantId = '00000000-0000-0000-0000-000000000001',
+  tenantId,
+  branchCode = 'all',
   phone,
   name = '',
   companyName = '',
@@ -399,16 +464,18 @@ export async function syncAiCallOutcomeToCrmLead(adminClient, {
 } = {}) {
   try {
     const normalized = normalizeAiNumber(phone);
-    if (!normalized || !['Interested', 'Callback'].includes(outcome)) return null;
+    if (!tenantId || !normalized || !['Interested', 'Callback'].includes(outcome)) return null;
     const digits = normalized.slice(-10);
     const istDateStr = istNow().slice(0, 10);
     const noteLine = `[AI Call ${istDateStr}] ${outcome}${summary ? ` — ${summary}` : ''}`;
 
-    const { data: existingLeads } = await adminClient
+    const { data: existingLeads, error: leadLookupError } = await adminClient
       .from('leads')
       .select('id, status, requirement, follow_up_date, state_name, district_name')
+      .eq('tenant_id', tenantId)
       .or(`phone.ilike.%${digits}%,business_contact_1.ilike.%${digits}%`)
       .limit(1);
+    if (leadLookupError) return null;
 
     if (existingLeads && existingLeads.length > 0) {
       const lead = existingLeads[0];
@@ -417,23 +484,24 @@ export async function syncAiCallOutcomeToCrmLead(adminClient, {
         .filter((v, idx, arr) => arr.indexOf(v) === idx)
         .join(' | ')
         .slice(0, 1200);
-      await adminClient.from('leads').update({
+      const { error } = await adminClient.from('leads').update({
         ...(callbackDatetime ? { follow_up_date: callbackDatetime } : {}),
         ...(stateName && !lead.state_name ? { state_name: stateName } : {}),
         ...(districtName && !lead.district_name ? { district_name: districtName } : {}),
         requirement: nextRequirement,
-      }).eq('id', lead.id);
+      }).eq('id', lead.id).eq('tenant_id', tenantId);
+      if (error) return null;
       if (callLogId) {
-        await adminClient.from('ai_call_logs').update({ lead_id: String(lead.id) }).eq('id', callLogId).catch(() => {});
+        await adminClient.from('ai_call_logs').update({ lead_id: String(lead.id) }).eq('id', callLogId)
+          .eq('tenant_id', tenantId);
       }
       return String(lead.id);
     }
 
     const leadRefId = `${istDateStr.replace(/-/g, '')}${String(Date.now()).slice(-7)}`;
-    const defaultCompanyCode = tenantId === '00000000-0000-0000-0000-000000000001' ? 'NSMLR' : 'Default';
     const { data: created } = await adminClient.from('leads').insert({
       tenant_id: tenantId,
-      our_company: defaultCompanyCode,
+      ...(branchCode !== 'all' ? { our_company: branchCode } : {}),
       lead_ref_id: leadRefId,
       lead_date: istDateStr,
       name: name || `AI Caller ${digits}`,
@@ -450,7 +518,8 @@ export async function syncAiCallOutcomeToCrmLead(adminClient, {
     }).select('id').maybeSingle();
 
     if (created?.id && callLogId) {
-      await adminClient.from('ai_call_logs').update({ lead_id: String(created.id) }).eq('id', callLogId).catch(() => {});
+      await adminClient.from('ai_call_logs').update({ lead_id: String(created.id) }).eq('id', callLogId)
+        .eq('tenant_id', tenantId);
     }
     return created?.id ? String(created.id) : null;
   } catch (_) {

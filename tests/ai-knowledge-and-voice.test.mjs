@@ -12,6 +12,7 @@ import {
   classifyVoiceIntent,
   signVoiceSessionToken,
   verifyVoiceSessionToken,
+  readVoiceSessionCall,
   buildPlivoStreamAnswerXml,
   buildPlivoTurnXml,
   buildVoiceSystemPrompt,
@@ -589,6 +590,7 @@ test('Parallel campaign concurrency clamp & dialCampaignBatch slot enforcement',
   assert.equal(clampCampaignConcurrency(4), 4);
   assert.equal(clampCampaignConcurrency(99), 10);
 
+  const tenantId = '40000000-0000-4000-8000-000000000001';
   let updatedCampaignStatus = null;
   const makeMockSupabase = ({ status = 'running', maxConcurrent = 3, dialingCount = 3, pending = [] } = {}) => ({
     from(table) {
@@ -609,13 +611,18 @@ test('Parallel campaign concurrency clamp & dialCampaignBatch slot enforcement',
         },
         order() { return this; },
         limit() {
-          if (table === 'ai_campaign_contacts') return Promise.resolve({ data: pending, error: null });
+          if (table === 'ai_campaign_contacts') {
+            assert.equal(filters.tenant_id, tenantId);
+            return Promise.resolve({ data: pending, error: null });
+          }
           return Promise.resolve({ data: [], error: null });
         },
         single() {
           if (table === 'ai_campaigns') {
             return Promise.resolve({
-              data: { id: 'camp-1', status, voice_mode: 'xml_turn', max_concurrent_calls: maxConcurrent },
+              data: filters.tenant_id === tenantId
+                ? { id: 'camp-1', tenant_id: tenantId, status, voice_mode: 'xml_turn', max_concurrent_calls: maxConcurrent }
+                : null,
               error: null,
             });
           }
@@ -623,10 +630,12 @@ test('Parallel campaign concurrency clamp & dialCampaignBatch slot enforcement',
         },
         then(resolve, reject) {
           if (this._update && table === 'ai_campaigns') {
+            assert.equal(filters.tenant_id, tenantId);
             updatedCampaignStatus = this._update.status || null;
             return Promise.resolve({ data: null, error: null }).then(resolve, reject);
           }
           if (this._headCount && table === 'ai_campaign_contacts' && filters.call_status === 'dialing') {
+            assert.equal(filters.tenant_id, tenantId);
             return Promise.resolve({ count: dialingCount, error: null }).then(resolve, reject);
           }
           return Promise.resolve({ data: [], error: null }).then(resolve, reject);
@@ -639,7 +648,8 @@ test('Parallel campaign concurrency clamp & dialCampaignBatch slot enforcement',
   // When 3 calls are already active and limit is 3, batch must NOT dial more
   const fullRes = await dialCampaignBatch(
     makeMockSupabase({ status: 'running', maxConcurrent: 3, dialingCount: 3 }),
-    'camp-1'
+    'camp-1',
+    { tenantId }
   );
   assert.equal(fullRes.dialed, 0);
   assert.equal(fullRes.targetConcurrency, 3);
@@ -648,10 +658,17 @@ test('Parallel campaign concurrency clamp & dialCampaignBatch slot enforcement',
   // When campaign has 0 active & 0 pending contacts, batch marks campaign completed
   const doneRes = await dialCampaignBatch(
     makeMockSupabase({ status: 'running', maxConcurrent: 5, dialingCount: 0, pending: [] }),
-    'camp-1'
+    'camp-1',
+    { tenantId }
   );
   assert.equal(doneRes.dialed, 0);
   assert.equal(updatedCampaignStatus, 'completed');
+
+  const foreignRes = await dialCampaignBatch(makeMockSupabase(), 'camp-1', {
+    tenantId: '40000000-0000-4000-8000-000000000002',
+  });
+  assert.equal(foreignRes.dialed, 0);
+  assert.match(foreignRes.message, /not running/);
 });
 
 test('Realtime WS captures Plivo start streamId & media frames before async DB init resolves + phonetic ASR hints', async () => {
@@ -858,4 +875,247 @@ test('Voice prompt enforces gender-neutral ji until caller gender is clear & ada
     customer: { name: 'Priya', gender: 'female' },
   });
   assert.match(femalePrompt, /Confirmed Caller Gender:\s*Female/);
+});
+
+test('voice continuation binds the signed call, workspace and branch to the stored record', async () => {
+  const branchCode = 'TNT00001-B0002';
+  const call = {
+    id: 'test-call-log',
+    tenant_id: OTHER_TENANT.dbTenantId,
+    plivo_call_uuid: 'provider-call-id',
+    branch_code: branchCode,
+    call_direction: 'incoming',
+    agent_id: null,
+  };
+  const rowsByTable = {
+    tenants: [{ id: OTHER_TENANT.dbTenantId, tenant_code: 'TNT00001', name: 'Voice Fixture' }],
+    ai_call_logs: [call],
+    tenant_branches: [{ tenant_id: OTHER_TENANT.dbTenantId, branch_code: branchCode, is_active: true }],
+  };
+  const supabase = {
+    from(table) {
+      let rows = rowsByTable[table];
+      return {
+        select() { return this; },
+        eq(key, value) { rows = rows.filter((row) => row[key] === value); return this; },
+        limit(n) { return Promise.resolve({ data: rows.slice(0, n) }); },
+        maybeSingle() { return Promise.resolve({ data: rows[0] || null }); },
+      };
+    },
+  };
+  const session = { tenantId: OTHER_TENANT.dbTenantId, branchCode, direction: 'incoming', callLogId: call.id, callUuid: call.plivo_call_uuid };
+  assert.equal((await readVoiceSessionCall(supabase, session)).branchCode, branchCode);
+  await assert.rejects(readVoiceSessionCall(supabase, session, 'foreign-provider-call'), { status: 403 });
+  await assert.rejects(readVoiceSessionCall(supabase, { ...session, agentId: 'foreign-agent' }), { status: 403 });
+  await assert.rejects(readVoiceSessionCall(supabase, { ...session, branchCode: 'all' }), { status: 403 });
+});
+
+test('Test Call dials once after tracking, distinguishes rejection and an unconfirmed send', async (t) => {
+  const fixtureKey = '__voiceTestDialFixture';
+  const fixture = {
+    tenant: OTHER_TENANT,
+    branch: 'all',
+    logId: 'test-call-fixture',
+    insertError: false,
+    canWrite: true,
+    simulationChannels: [],
+    writes: [],
+  };
+  globalThis[fixtureKey] = fixture;
+  t.after(() => { delete globalThis[fixtureKey]; });
+  const f = `globalThis[${JSON.stringify(fixtureKey)}]`;
+  const aliases = {
+    'next/server': 'export const NextResponse = Response;',
+    '@supabase/supabase-js': `export function createClient() { return ${f}.supabase; }`,
+    '@/lib/serverAuthGuard': `
+      export class AuthGuardError extends Error {}
+      export async function requireAdminUser({ requireWrite }) {
+        if (requireWrite && !${f}.canWrite) throw new AuthGuardError();
+        return {};
+      }
+      export const authErrorResponse = () => new Response(null, {status:403});
+    `,
+    '@/utils/telephonyConfig': 'export const getWorkspaceTelephonyConfig = async () => ({ authId:"fixture", authToken:"fixture", fromNumber:"+911111111111" });',
+    '@/app/api/plivo/utils': 'export const getPlivoWebhookBaseUrl = () => "https://voice.example.test";',
+    '@/app/api/plivo/phone-number': 'export const normalizeIndianPhoneNumber = value => value;',
+    '@/app/actions/audit': 'export const logAuditAction = async () => {};',
+    '@/lib/aiVoiceTenantScope': `
+      export class AiVoiceScopeError extends Error {}
+      export const readVoiceAgent = async () => null;
+      export const resolveVoiceActorTenant = async () => ${f}.tenant;
+      export const validateVoiceBranch = async () => ${f}.branch;
+    `,
+    '@/lib/aiKnowledgeEngine': 'export const EXTERNAL_VOICE_CHANNELS = new Set(["ai_incoming_calls", "ai_outgoing_calls", "ai_calling_campaigns"]);',
+    '@/lib/aiVoicePipeline': `
+      export async function processVoiceTurn({ channel }) {
+        ${f}.simulationChannels.push(channel);
+        return {};
+      }
+      export const signVoiceSessionToken = claims => Buffer.from(JSON.stringify(claims)).toString("base64url");
+    `,
+  };
+  const hook = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const source = aliases[specifier];
+      if (source) return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(source)}` };
+      return nextResolve(specifier, context);
+    },
+  });
+  t.after(() => hook.deregister());
+  fixture.supabase = {
+    from(table) {
+      assert.equal(table, 'ai_call_logs');
+      return {
+        insert(row) {
+          assert.equal(row.tenant_id, fixture.tenant.dbTenantId);
+        assert.equal(row.branch_code, fixture.branch);
+          assert.equal(row.call_status, 'dialing');
+          return { select: () => ({ single: async () => fixture.insertError
+            ? { error: new Error('fixture tracking unavailable') }
+            : { data: { id: fixture.logId } } }) };
+        },
+        update(fields) {
+          const write = { fields, predicates: [] };
+          fixture.writes.push(write);
+          return {
+            eq(key, value) { write.predicates.push([key, value]); return this; },
+            is(key, value) { return this.eq(key, value); },
+            then(resolve) { return Promise.resolve({ error: null }).then(resolve); },
+          };
+        },
+      };
+    },
+  };
+  const { POST } = await import('../src/app/api/ai/voice/test-call/route.js');
+  let outcome = 'accepted';
+  const provider = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.plivo.com/v1/Account/fixture/Call/');
+    const body = JSON.parse(options.body);
+    for (const type of ['answer', 'ring', 'hangup']) {
+      const token = new URL(body[`${type}_url`]).searchParams.get('token');
+      const claims = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
+      assert.equal(claims.testCallEvent, type);
+      assert.equal(claims.callLogId, fixture.logId);
+    }
+    if (outcome === 'unconfirmed') throw new DOMException('Fixture timeout', 'TimeoutError');
+    if (outcome === 'rejected') return new Response(null, { status: 400 });
+    return Response.json({ request_uuid: 'provider-fixture-request' }, { status: 202 });
+  });
+  const send = () => POST(new Request('https://voice.example.test/api/ai/voice/test-call', {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'live_call', phoneNumber: '+912222222222' }),
+  }));
+
+  fixture.canWrite = false;
+  assert.equal((await send()).status, 403);
+  assert.equal(provider.mock.callCount(), 0);
+  const simulation = await POST(new Request('https://voice.example.test/api/ai/voice/test-call', {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'simulate', utterance: 'Namaste', channel: 'ai_assistant_chat' }),
+  }));
+  assert.equal(simulation.status, 200);
+  assert.deepEqual(fixture.simulationChannels, ['ai_incoming_calls']);
+  fixture.canWrite = true;
+
+  fixture.insertError = true;
+  assert.equal((await send()).status, 503);
+  assert.equal(provider.mock.callCount(), 0);
+  fixture.insertError = false;
+  assert.equal((await (await send()).json()).dialStatus, 'accepted');
+  assert.equal(provider.mock.callCount(), 1);
+  outcome = 'rejected';
+  const rejected = await send();
+  assert.equal(rejected.status, 502);
+  assert.equal((await rejected.json()).dialStatus, 'rejected');
+  assert.equal(fixture.writes.at(-1).fields.call_status, 'failed');
+  assert.ok(fixture.writes.at(-1).predicates.some(([key, value]) => key === 'call_status' && value === 'dialing'));
+  outcome = 'unconfirmed';
+  const uncertain = await send();
+  assert.equal(uncertain.status, 504);
+  const body = await uncertain.json();
+  assert.equal(body.callLogId, fixture.logId);
+  assert.match(body.error, /check call history/i);
+  assert.equal(fixture.writes.at(-1).fields.call_status, undefined);
+  assert.equal(provider.mock.callCount(), 3);
+});
+
+test('recording backfill accepts only media for the tracked provider call and writes within its tenant', async (t) => {
+  const { backfillPlivoRecordingUrl } = await import('../src/lib/aiVoicePipeline.js');
+  const callLog = { id: 'fixture-log', tenant_id: OTHER_TENANT.dbTenantId, plivo_call_uuid: 'fixture-call' };
+  const plivoConfig = { authId: 'fixture', authToken: 'fixture' };
+  const write = { where: {} };
+  const supabase = {
+    from(table) {
+      assert.equal(table, 'ai_call_logs');
+      return {
+        update(fields) { write.fields = fields; return this; },
+        eq(key, value) { write.where[key] = value; return this; },
+        then(resolve) { return Promise.resolve({ error: null }).then(resolve); },
+      };
+    },
+  };
+  const provider = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).searchParams.get('call_uuid'), callLog.plivo_call_uuid);
+    assert.equal(options.redirect, 'error');
+    return Response.json({ objects: [
+      { call_uuid: 'other-call', recording_url: 'https://recordings.example.test/other.mp3', recording_duration_ms: 999 },
+      { call_uuid: callLog.plivo_call_uuid, recording_url: 'https://recordings.example.test/owned.mp3', recording_duration_ms: 20 },
+    ] });
+  });
+  assert.equal(await backfillPlivoRecordingUrl({ supabase, callLog: { ...callLog, tenant_id: null }, plivoConfig }), '');
+  assert.equal(provider.mock.callCount(), 0);
+  assert.equal(await backfillPlivoRecordingUrl({ supabase, callLog, plivoConfig }), 'https://recordings.example.test/owned.mp3');
+  assert.deepEqual(write, {
+    where: { id: callLog.id, tenant_id: callLog.tenant_id, plivo_call_uuid: callLog.plivo_call_uuid },
+    fields: { recording_url: 'https://recordings.example.test/owned.mp3' },
+  });
+});
+
+test('voice audio rejects malformed files and checks playback availability before emitting Play', async (t) => {
+  const { synthesizeAndHostVoiceAudio } = await import('../src/lib/aiVoicePipeline.js');
+  const previous = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://storage.example.test';
+  t.after(() => {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = previous;
+  });
+  let media = Buffer.from('<html>provider returned an error page</html>');
+  let published = false;
+  const paths = [];
+  const provider = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (options.method === 'HEAD') {
+      assert.equal(new URL(url).origin, 'https://storage.example.test');
+      return new Response(null, {
+        status: published ? 200 : 404,
+        headers: { 'content-type': 'audio/mpeg', 'content-length': String(media.length) },
+      });
+    }
+    return new Response(media, { headers: { 'content-type': 'audio/mpeg' } });
+  });
+  const settings = {
+    tenantId: SWAN_TENANT.dbTenantId,
+    aiConfig: { openai: { api_key: 'fixture' } },
+    ttsProvider: 'openai_tts',
+    text: 'Fixture voice sentence',
+    skipHeadCheck: true,
+    supabase: {
+      storage: {
+        from: () => ({
+          upload: async (path) => { paths.push(path); return { error: null }; },
+          getPublicUrl: (path) => ({ data: { publicUrl: `https://storage.example.test/${path}` } }),
+        }),
+      },
+    },
+  };
+  const invalid = await synthesizeAndHostVoiceAudio(settings);
+  assert.equal(invalid, '');
+  assert.equal(paths.length, 0);
+  assert.doesNotMatch(buildPlivoTurnXml({ speakText: settings.text, playAudioUrl: invalid }), /<Play>/);
+  media = Buffer.concat([Buffer.from([0xff, 0xfb]), Buffer.alloc(24)]);
+  assert.equal(await synthesizeAndHostVoiceAudio(settings), '');
+  published = true;
+  assert.match(await synthesizeAndHostVoiceAudio(settings), /^https:\/\/storage\.example\.test\/v3\/.+\.mp3$/);
+  await synthesizeAndHostVoiceAudio({ ...settings, tenantId: OTHER_TENANT.dbTenantId });
+  assert.notEqual(paths[1], paths[2]);
+  assert.ok(provider.mock.calls.some((call) => call.arguments[1].method === 'HEAD'));
 });

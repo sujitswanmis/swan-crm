@@ -669,6 +669,65 @@ export async function saveLocalLeadsPreview(leads, generation, userCompany, user
   }
 }
 
+const FAST_SNAPSHOT_PREFIXES = ['supuja_leads_display_snapshot', 'supuja_fast_leads_snapshot'];
+const LOCAL_STORAGE_HEADROOM_PROBE_KEY = '__spc_ls_quota_probe__';
+const LOCAL_STORAGE_HEADROOM_BYTES = 2048;
+const LOCAL_STORAGE_DISPLAY_MAX_ROWS = 50;
+
+function isFastLeadSnapshotStorageKey(storageKey) {
+  return typeof storageKey === 'string' && FAST_SNAPSHOT_PREFIXES.some(prefix => storageKey.startsWith(prefix));
+}
+
+function listStorageKeys(storage) {
+  if (!storage || typeof storage.length !== 'number' || typeof storage.key !== 'function') return [];
+  const keys = [];
+  for (let i = 0; i < storage.length; i++) {
+    try {
+      const k = storage.key(i);
+      if (typeof k === 'string') keys.push(k);
+    } catch (_e) {}
+  }
+  return keys;
+}
+
+function hasLocalStorageHeadroom(storage) {
+  try {
+    storage.setItem(LOCAL_STORAGE_HEADROOM_PROBE_KEY, 'x'.repeat(LOCAL_STORAGE_HEADROOM_BYTES));
+    storage.removeItem(LOCAL_STORAGE_HEADROOM_PROBE_KEY);
+    return true;
+  } catch (_e) {
+    try { storage.removeItem(LOCAL_STORAGE_HEADROOM_PROBE_KEY); } catch (__e) {}
+    return false;
+  }
+}
+
+/**
+ * Evicts stale/other-user/other-stage lead preview snapshots from localStorage so
+ * small critical UI keys (e.g. crmActiveStage, crm_config) never hit QuotaExceededError.
+ */
+export function pruneStaleLeadSnapshotsFromLocalStorage(userId, keepStageKey = null, { preserveKeys = [] } = {}) {
+  if (typeof window === 'undefined') return 0;
+  let storage;
+  try { storage = globalThis.localStorage; } catch (_e) { return 0; }
+  if (!storage || typeof storage.removeItem !== 'function') return 0;
+
+  const keepSet = new Set(preserveKeys.filter(Boolean));
+  if (userId) {
+    keepSet.add(fastSnapshotKey(userId, undefined, true));
+    if (normalizePreviewStage(keepStageKey)) keepSet.add(fastSnapshotKey(userId, keepStageKey, true));
+  }
+
+  let removed = 0;
+  for (const k of listStorageKeys(storage)) {
+    if (!isFastLeadSnapshotStorageKey(k) || keepSet.has(k)) continue;
+    try {
+      storage.removeItem(k);
+      removed++;
+    } catch (_e) {}
+  }
+  return removed;
+}
+
 function getLeadPreviewStorages() {
   const storages = [];
   for (const key of ['sessionStorage', 'localStorage']) {
@@ -739,6 +798,16 @@ export function getFastLeadsSnapshot(userId, context) {
 export function saveFastLeadsSnapshot(leads, userId, context) {
   if (typeof window === 'undefined' || !Array.isArray(leads) || leads.length === 0) return;
   const key = fastSnapshotKey(userId, context?.stageKey, context?.displayFields);
+  let localRef = null;
+  try { localRef = globalThis.localStorage; } catch (_e) {}
+  const tryWriteWithHeadroom = (storage, serialized) => {
+    storage.setItem(key, serialized);
+    if (storage === localRef && !hasLocalStorageHeadroom(storage)) {
+      try { storage.removeItem(key); } catch (_e) {}
+      return false;
+    }
+    return true;
+  };
   try {
     if (context?.displayFields) {
       const generation = getLeadCacheGeneration(userId);
@@ -746,17 +815,24 @@ export function saveFastLeadsSnapshot(leads, userId, context) {
       const previous = context.employeeNames ? [] : readLeadDisplaySnapshot(key, context, generation, storages);
       const rows = projectLeadDisplayRows(leads, context.stageKey, context.employeeNames, previous);
       if (rows.length === 0) return;
-      const lengths = [...new Set([rows.length, 100, 25, 10, 1].map(limit => Math.min(limit, rows.length)))];
+      const sessionLengths = [...new Set([rows.length, 100, 25, 10, 1].map(limit => Math.min(limit, rows.length)))];
+      const localLengths = [...new Set([Math.min(LOCAL_STORAGE_DISPLAY_MAX_ROWS, rows.length), 25, 10, 1].map(limit => Math.min(limit, rows.length)))];
       const payloads = new Map();
       for (const storage of storages) {
+        const isLocal = storage === localRef;
+        if (isLocal) {
+          pruneStaleLeadSnapshotsFromLocalStorage(userId, context.stageKey, {
+            preserveKeys: [key, fastSnapshotKey(userId, undefined, true)]
+          });
+        }
+        const lengths = isLocal ? localLengths : sessionLengths;
         for (const length of lengths) {
           try {
             if (!payloads.has(length)) payloads.set(length, JSON.stringify({
               previewFormat: LEAD_DISPLAY_PREVIEW_FORMAT,
               userCompany: context.userCompany || '', userRole: context.userRole, generation, leads: rows.slice(0, length)
             }));
-            storage.setItem(key, payloads.get(length));
-            break;
+            if (tryWriteWithHeadroom(storage, payloads.get(length))) break;
           } catch (e) {}
         }
       }
@@ -779,15 +855,24 @@ export function saveFastLeadsSnapshot(leads, userId, context) {
     // setItem can fail when an older snapshot has filled the storage quota.
     // Retry each storage with smaller payloads so refresh still has a preview.
     for (const storage of [sessionStorage, localStorage]) {
-      for (const candidate of [subset, subset.slice(0, 100), compact, compact.slice(0, 25), compact.slice(0, 10), compact.slice(0, 1)]) {
+      const isLocal = storage === localRef;
+      if (isLocal) {
+        pruneStaleLeadSnapshotsFromLocalStorage(userId, context?.stageKey, {
+          preserveKeys: [key, fastSnapshotKey(userId, undefined, false)]
+        });
+      }
+      const candidates = isLocal
+        ? [compact.slice(0, LOCAL_STORAGE_DISPLAY_MAX_ROWS), compact.slice(0, 25), compact.slice(0, 10), compact.slice(0, 1)]
+        : [subset, subset.slice(0, 100), compact, compact.slice(0, 25), compact.slice(0, 10), compact.slice(0, 1)];
+      for (const candidate of candidates) {
         try {
-          storage.setItem(key, JSON.stringify(context ? {
+          const serialized = JSON.stringify(context ? {
             userCompany: context.userCompany || '',
             userRole: context.userRole,
             generation: getLeadCacheGeneration(userId),
             leads: candidate
-          } : candidate));
-          break;
+          } : candidate);
+          if (tryWriteWithHeadroom(storage, serialized)) break;
         } catch (e) {}
       }
     }

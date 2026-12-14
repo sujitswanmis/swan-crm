@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, readVoiceAgent, resolveVoiceActorTenant, validateVoiceBranch } from '@/lib/aiVoiceTenantScope';
 import { logAuditAction } from '@/app/actions/audit';
 import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
 import { clampCampaignConcurrency } from '@/lib/aiCallCenter';
@@ -21,7 +21,7 @@ export async function POST(req) {
       agent_id = null,
       voice_mode = 'xml_turn',
       max_concurrent_calls = 1,
-      branch_code = 'all',
+      branch_code = null,
       tenantId = null,
     } = body || {};
 
@@ -34,26 +34,21 @@ export async function POST(req) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    const tenant = await resolveAiTenantContext(
-      adminClient,
-      actor.isMaster ? (tenantId || actor.tenantId || 'TNT00002') : (actor.tenantId || actor.company || 'TNT00002')
-    );
+    const tenant = await resolveVoiceActorTenant(adminClient, actor, tenantId || body?.company);
+    const agent = agent_id ? await readVoiceAgent(adminClient, tenant.dbTenantId, agent_id) : null;
+    const branchCode = await validateVoiceBranch(adminClient, tenant, branch_code || agent?.branch_code);
 
     let effectiveScript = String(script || '').trim();
     let effectiveLang = language || 'Hindi';
     const safeVoiceMode = ALLOWED_VOICE_MODES.includes(voice_mode) ? voice_mode : 'xml_turn';
 
     if (agent_id) {
-      const agRes = await adminClient.from('ai_agents').select('*').eq('id', agent_id).maybeSingle();
-      if (agRes.data) {
-        if (!actor.isMaster && agRes.data.tenant_id && agRes.data.tenant_id !== tenant.dbTenantId) {
-          return NextResponse.json({ error: 'Selected AI Agent belongs to another organization' }, { status: 403 });
-        }
-        if (!effectiveScript) {
-          effectiveScript = agRes.data.greeting_message || agRes.data.system_prompt || `Hello! Calling from ${agRes.data.name}.`;
-        }
-        if (!language && agRes.data.language) effectiveLang = agRes.data.language;
+      const agentBranch = agent ? await validateVoiceBranch(adminClient, tenant, agent.branch_code) : null;
+      if (!agent || (agentBranch !== 'all' && agentBranch !== branchCode)) {
+        return NextResponse.json({ error: 'Selected AI Agent is unavailable for this workspace and branch' }, { status: 403 });
       }
+      if (!effectiveScript) effectiveScript = agent.greeting_message || agent.system_prompt || `Hello! Calling from ${agent.name}.`;
+      if (!language && agent.language) effectiveLang = agent.language;
     }
 
     const baseRow = {
@@ -61,40 +56,27 @@ export async function POST(req) {
       language: effectiveLang,
       script: effectiveScript.slice(0, 12000),
       created_by: actor.user.id,
+      tenant_id: tenant.dbTenantId,
+      branch_code: branchCode,
+      agent_id: agent_id || null,
+      voice_mode: safeVoiceMode,
     };
 
     let res = await adminClient
       .from('ai_campaigns')
       .insert({
         ...baseRow,
-        tenant_id: tenant.dbTenantId,
-        branch_code: branch_code || 'all',
-        agent_id: agent_id || null,
-        voice_mode: safeVoiceMode,
         max_concurrent_calls: clampCampaignConcurrency(max_concurrent_calls),
       })
       .select()
       .single();
 
-    if (res.error && isMissingSchemaError(res.error)) {
+    if (res.error && isMissingSchemaError(res.error) && /max_concurrent_calls/i.test(res.error.message || '')) {
       res = await adminClient
         .from('ai_campaigns')
-        .insert({
-          ...baseRow,
-          tenant_id: tenant.dbTenantId,
-          branch_code: branch_code || 'all',
-          agent_id: agent_id || null,
-          voice_mode: safeVoiceMode,
-        })
+        .insert(baseRow)
         .select()
         .single();
-      if (res.error && isMissingSchemaError(res.error)) {
-        res = await adminClient
-          .from('ai_campaigns')
-          .insert(baseRow)
-          .select()
-          .single();
-      }
     }
 
     if (res.error) throw res.error;
@@ -110,6 +92,7 @@ export async function POST(req) {
     return NextResponse.json({ success: true, campaign: res.data }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Create Campaign Error:', error);
     return NextResponse.json({ error: 'Failed to create campaign' }, { status: 500 });
   }

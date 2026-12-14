@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, resolveVoiceActorTenant, validateVoiceBranch, validateVoiceDocumentIds } from '@/lib/aiVoiceTenantScope';
 import { logAuditAction } from '@/app/actions/audit';
 import { fetchAuthorizedDocumentsMeta, isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
 
@@ -27,12 +27,9 @@ export async function GET(req) {
     const actor = await requireAdminUser({ allowModuleKeys: AI_CALL_MODULES });
     const supabase = getAdmin();
     const { searchParams } = new URL(req.url);
-    const tenant = await resolveAiTenantContext(
-      supabase,
-      actor.isMaster ? (searchParams.get('tenantId') || searchParams.get('company') || 'TNT00002') : (actor.tenantId || actor.company || 'TNT00002')
-    );
+    const tenant = await resolveVoiceActorTenant(supabase, actor, searchParams.get('tenantId') || searchParams.get('company'));
 
-    let agentsRes = await supabase
+    const agentsRes = await supabase
       .from('ai_agents')
       .select('*')
       .eq('tenant_id', tenant.dbTenantId)
@@ -55,6 +52,7 @@ export async function GET(req) {
           const { data: links } = await supabase
             .from('ai_agent_knowledge_links')
             .select('document_id')
+            .eq('tenant_id', tenant.dbTenantId)
             .eq('agent_id', ag.id);
           approvedIds = (links || []).map((l) => l.document_id);
         }
@@ -89,6 +87,7 @@ export async function GET(req) {
     return NextResponse.json({ agents: enriched, migrationPending: false });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('GET /api/ai/agents Error:', error);
     return NextResponse.json({ error: 'Failed to load AI agents' }, { status: 500 });
   }
@@ -102,16 +101,18 @@ export async function POST(req) {
     if (!name) return NextResponse.json({ error: 'Agent name is required' }, { status: 400 });
 
     const supabase = getAdmin();
-    const tenant = await resolveAiTenantContext(
-      supabase,
-      actor.isMaster ? (body?.tenantId || body?.company || 'TNT00002') : (actor.tenantId || actor.company || 'TNT00002')
-    );
+    const tenant = await resolveVoiceActorTenant(supabase, actor, body?.tenantId || body?.company);
+    const [branchCode, selectedDocIds, linkDocIds] = await Promise.all([
+      validateVoiceBranch(supabase, tenant, body?.branch_code),
+      validateVoiceDocumentIds(supabase, tenant, body?.selected_document_ids),
+      validateVoiceDocumentIds(supabase, tenant, body?.agent_approved_document_ids),
+    ]);
 
     const knowledgeMode = KNOWLEDGE_MODES.includes(body?.knowledge_mode) ? body.knowledge_mode : 'none';
     const insertPayload = {
       tenant_id: tenant.dbTenantId,
       company: tenant.companyName,
-      branch_code: String(body?.branch_code || 'all').trim() || 'all',
+      branch_code: branchCode,
       name: name.slice(0, 120),
       description: String(body?.description || '').slice(0, 500),
       direction: ['inbound', 'outbound', 'both'].includes(body?.direction) ? body.direction : 'both',
@@ -127,7 +128,7 @@ export async function POST(req) {
       voice_mode: ['stream_ws', 'xml_turn', 'plivo_agent'].includes(body?.voice_mode) ? body.voice_mode : 'xml_turn',
       knowledge_mode: knowledgeMode,
       selected_categories: Array.isArray(body?.selected_categories) ? body.selected_categories.map(String) : [],
-      selected_document_ids: Array.isArray(body?.selected_document_ids) ? body.selected_document_ids.map(String) : [],
+      selected_document_ids: selectedDocIds,
       selected_product_ids: Array.isArray(body?.selected_product_ids) ? body.selected_product_ids.map(String) : [],
       escalation_mode: ['transfer', 'callback', 'hangup'].includes(body?.escalation_mode) ? body.escalation_mode : 'transfer',
       escalation_number: body?.escalation_number ? String(body.escalation_number).trim() : null,
@@ -149,17 +150,16 @@ export async function POST(req) {
       throw error;
     }
 
-    const linkDocIds = Array.isArray(body?.agent_approved_document_ids) ? body.agent_approved_document_ids : [];
+    let linkError;
     if (linkDocIds.length > 0) {
-      await supabase.from('ai_agent_knowledge_links').upsert(
+      ({ error: linkError } = await supabase.from('ai_agent_knowledge_links').insert(
         linkDocIds.map((docId) => ({
           tenant_id: tenant.dbTenantId,
           agent_id: agent.id,
           document_id: docId,
           approved_by: actor.user.id,
-        })),
-        { onConflict: 'agent_id,document_id' }
-      );
+        }))
+      ));
     }
 
     logAuditAction({
@@ -169,10 +169,16 @@ export async function POST(req) {
       details: { agentId: agent.id, knowledgeMode, voiceMode: agent.voice_mode },
     }).catch(() => {});
 
-    return NextResponse.json({ success: true, agent });
+    if (linkError) console.error('AI voice agent link creation failed:', linkError);
+    return NextResponse.json({
+      success: true,
+      agent,
+      ...(linkError ? { warning: 'Agent saved. Its knowledge links could not be created.' } : {}),
+    });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('POST /api/ai/agents Error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to create AI agent' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to create AI agent' }, { status: 500 });
   }
 }

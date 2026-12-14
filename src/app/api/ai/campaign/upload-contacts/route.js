@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, resolveVoiceActorTenant, validateVoiceBranch } from '@/lib/aiVoiceTenantScope';
 import { contactsContext, CallContactsError } from '@/lib/callCenterContacts';
 import { logAuditAction } from '@/app/actions/audit';
 import { INDIAN_STATES, INDIAN_DISTRICTS_MAP } from '@/constants/indianLocations';
@@ -86,11 +86,11 @@ function sanitizeSearchToken(val) {
     .trim();
 }
 
-async function loadExistingCampaignKeys(adminClient, campaignId) {
+async function loadExistingCampaignKeys(adminClient, campaignId, tenantId) {
   const { data } = await adminClient
     .from('ai_campaign_contacts')
     .select('mobile, lead_id, source_contact_id')
-    .eq('campaign_id', campaignId);
+    .eq('campaign_id', campaignId).eq('tenant_id', tenantId);
   const existingPhones = new Set();
   const existingLeadIds = new Set();
   const existingSourceContactIds = new Set();
@@ -103,16 +103,16 @@ async function loadExistingCampaignKeys(adminClient, campaignId) {
   return { existingPhones, existingLeadIds, existingSourceContactIds };
 }
 
-async function loadLeadFilterCatalog(adminClient, tenantDbId, extraItems = []) {
+async function loadLeadFilterCatalog(adminClient, tenant, extraItems = []) {
   const [permRes, branchRes] = await Promise.all([
-    adminClient
+    tenant.isSwanWorkspace ? adminClient
       .from('global_role_permissions')
       .select('id, permissions')
-      .in('id', ['crm_config_new_swan_group', 'crm_main_config']),
+      .in('id', ['crm_config_new_swan_group', 'crm_main_config']) : { data: [] },
     adminClient
       .from('tenant_branches')
       .select('custom_code, legacy_code, branch_name')
-      .eq('tenant_id', tenantDbId)
+      .eq('tenant_id', tenant.dbTenantId)
       .eq('is_active', true),
   ]);
 
@@ -258,17 +258,66 @@ function buildLeadsFilterQuery(adminClient, tenantDbId, filters, { countOnly = f
   return query;
 }
 
-async function syncCampaignContactTotal(adminClient, campaignId) {
+async function syncCampaignContactTotal(adminClient, campaignId, tenantId) {
   const { count } = await adminClient
     .from('ai_campaign_contacts')
     .select('id', { count: 'exact', head: true })
-    .eq('campaign_id', campaignId);
+    .eq('campaign_id', campaignId).eq('tenant_id', tenantId);
   const nextTotal = count || 0;
   await adminClient
     .from('ai_campaigns')
     .update({ total_contacts: nextTotal })
-    .eq('id', campaignId);
+    .eq('id', campaignId).eq('tenant_id', tenantId);
   return nextTotal;
+}
+
+async function resolveContactImportAccess(adminClient, actor, tenant, rawBranch) {
+  const branch = await validateVoiceBranch(adminClient, tenant, rawBranch);
+  try {
+    const access = await contactsContext(adminClient, actor.user.id, {
+      tenantId: tenant.dbTenantId,
+      branch: branch !== 'all' ? branch : undefined,
+    });
+    return {
+      branch,
+      includes: (row) => row.branch_code
+        ? access.visible.some((allowed) => allowed.branch_code === row.branch_code)
+        : !access.selected,
+    };
+  } catch (error) {
+    if (!(error instanceof CallContactsError) || !actor.isMaster) throw error;
+    return { branch, includes: (row) => branch === 'all' || row.branch_code === branch };
+  }
+}
+
+async function readSelectedImportRows(adminClient, submitted, source, actor, tenant, access) {
+  const isLeads = source === 'leads';
+  const ids = [...new Set(submitted.map((entry) => {
+    const item = mapCsvOrSubmittedContact(entry, source);
+    return isLeads ? item?.lead_id : item?.source_contact_id;
+  }).filter(Boolean).map(String))];
+  const rowsById = new Map();
+
+  for (let i = 0; i < ids.length; i += 200) {
+    const batch = ids.slice(i, i + 200);
+    const query = adminClient.from(isLeads ? 'leads' : 'call_contacts')
+      .select(isLeads ? LEAD_DETAIL_SELECT_COLUMNS : 'id, name, mobile, alternate, branch_code, details, scope, owner_user_id')
+      .eq('tenant_id', tenant.dbTenantId).in('id', batch);
+    if (isLeads) {
+      query.is('registration_deleted_at', null);
+    } else {
+      query.is('archived_at', null).or(`scope.eq.shared,owner_user_id.eq.${actor.user.id}`);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    for (const row of data || []) {
+      if (isLeads || access.includes(row)) rowsById.set(String(row.id), row);
+    }
+  }
+
+  return ids.map((id) => rowsById.get(id)).filter(Boolean).map((row) =>
+    isLeads ? mapLeadRow(row) : mapCallContactRow(row)
+  );
 }
 
 export async function GET(req) {
@@ -287,39 +336,25 @@ export async function GET(req) {
     }
 
     const adminClient = getAdmin();
+    const tenant = await resolveVoiceActorTenant(adminClient, actor, searchParams.get('tenantId'));
     const { data: campaign, error: cErr } = await adminClient
       .from('ai_campaigns')
       .select('id, tenant_id, branch_code')
-      .eq('id', campaignId)
-      .single();
+      .eq('id', campaignId).eq('tenant_id', tenant.dbTenantId)
+      .maybeSingle();
 
-    if (cErr || !campaign) {
+    if (cErr) throw cErr;
+    if (!campaign) {
       return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
     }
 
-    const tenant = await resolveAiTenantContext(adminClient, actor.tenantId || actor.company || 'TNT00002');
-    if (!actor.isMaster && campaign.tenant_id && campaign.tenant_id !== tenant.dbTenantId) {
-      return NextResponse.json({ error: 'Unauthorized campaign scope' }, { status: 403 });
-    }
-
-    const { existingPhones, existingLeadIds } = await loadExistingCampaignKeys(adminClient, campaignId);
+    const { existingPhones, existingLeadIds } = await loadExistingCampaignKeys(adminClient, campaignId, tenant.dbTenantId);
 
     if (source === 'contact_list') {
       const contactScope = searchParams.get('contactScope') || 'all';
       const groupId = searchParams.get('groupId') || '';
-      const branch = searchParams.get('branch') || 'all';
+      const access = await resolveContactImportAccess(adminClient, actor, tenant, searchParams.get('branch'));
       const searchLower = search.toLowerCase();
-
-      try {
-        await contactsContext(adminClient, actor.user.id, {
-          tenantId: tenant.dbTenantId,
-          branch: branch !== 'all' ? branch : undefined,
-        });
-      } catch (err) {
-        if (err instanceof CallContactsError && !actor.isMaster) {
-          return NextResponse.json({ error: err.message }, { status: err.status || 403 });
-        }
-      }
 
       const [groupsRes, linksRes, contactsRes] = await Promise.all([
         adminClient
@@ -337,6 +372,7 @@ export async function GET(req) {
           .select('id, name, mobile, alternate, branch_code, details, scope, owner_user_id')
           .eq('tenant_id', tenant.dbTenantId)
           .is('archived_at', null)
+          .or(`scope.eq.shared,owner_user_id.eq.${actor.user.id}`)
           .order('name', { ascending: true })
           .limit(5000),
       ]);
@@ -344,7 +380,7 @@ export async function GET(req) {
       if (contactsRes.error) throw contactsRes.error;
 
       const visibleGroups = (groupsRes.data || []).filter(
-        (g) => g.scope === 'shared' || g.owner_user_id === actor.user.id
+        (g) => access.includes(g) && (g.scope === 'shared' || g.owner_user_id === actor.user.id)
       );
       const groupNameById = new Map(visibleGroups.map((g) => [String(g.id), g.name]));
       const groupNamesByContact = new Map();
@@ -366,7 +402,7 @@ export async function GET(req) {
           if (r.scope === 'private' && r.owner_user_id !== actor.user.id) return false;
           if (contactScope === 'shared' && r.scope !== 'shared') return false;
           if (contactScope === 'private' && r.scope !== 'private') return false;
-          if (branch && branch !== 'all' && r.branch_code !== branch) return false;
+          if (!access.includes(r)) return false;
           if (groupId && !contactIdsInSelectedGroup.has(String(r.id))) return false;
           return true;
         })
@@ -374,7 +410,7 @@ export async function GET(req) {
         .filter((item) => Boolean(item.mobile));
 
       const branches = Array.from(
-        new Set((contactsRes.data || []).map((r) => r.branch_code).filter(Boolean))
+        new Set((contactsRes.data || []).filter(access.includes).map((r) => r.branch_code).filter(Boolean))
       ).sort();
 
       const filtered = searchLower
@@ -449,7 +485,7 @@ export async function GET(req) {
     const alreadyAddedCount = mappedPage.filter((i) => i.alreadyInCampaign).length;
     const noValidPhoneCount = mappedPage.filter((i) => !i.hasValidMobile).length;
 
-    const catalogFilters = await loadLeadFilterCatalog(adminClient, tenant.dbTenantId, mappedPage);
+    const catalogFilters = await loadLeadFilterCatalog(adminClient, tenant, mappedPage);
 
     return NextResponse.json({
       success: true,
@@ -468,6 +504,7 @@ export async function GET(req) {
     });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError || error instanceof CallContactsError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('GET Upload Contacts Preview Error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to preview contacts' }, { status: 500 });
   }
@@ -493,25 +530,28 @@ export async function POST(req) {
     if (!campaign_id) {
       return NextResponse.json({ error: 'Missing campaign_id' }, { status: 400 });
     }
+    if (!['csv', 'contact_list', 'leads'].includes(source)) {
+      return NextResponse.json({ error: 'Invalid contact source' }, { status: 400 });
+    }
 
     const adminClient = getAdmin();
+    const tenant = await resolveVoiceActorTenant(adminClient, actor, body?.tenantId);
     const { data: campaign, error: cErr } = await adminClient
       .from('ai_campaigns')
       .select('id, tenant_id, total_contacts, branch_code')
-      .eq('id', campaign_id)
-      .single();
+      .eq('id', campaign_id).eq('tenant_id', tenant.dbTenantId)
+      .maybeSingle();
 
-    if (cErr || !campaign) {
+    if (cErr) throw cErr;
+    if (!campaign) {
       return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
     }
 
-    const tenant = await resolveAiTenantContext(adminClient, actor.tenantId || actor.company || 'TNT00002');
-    if (!actor.isMaster && campaign.tenant_id && campaign.tenant_id !== tenant.dbTenantId) {
-      return NextResponse.json({ error: 'Unauthorized campaign scope' }, { status: 403 });
-    }
-
-    const { existingPhones, existingLeadIds } = await loadExistingCampaignKeys(adminClient, campaign_id);
+    const { existingPhones, existingLeadIds } = await loadExistingCampaignKeys(adminClient, campaign_id, tenant.dbTenantId);
     let rawList = Array.isArray(contacts) ? contacts : [];
+    const contactAccess = source === 'contact_list'
+      ? await resolveContactImportAccess(adminClient, actor, tenant, branch)
+      : null;
 
     // Bulk import all matched CRM leads with active filters (safely capped at 5000 per operation)
     if (source === 'leads' && importAllMatched === true) {
@@ -551,20 +591,18 @@ export async function POST(req) {
         offset += CHUNK_SIZE;
       }
       rawList = collected;
+    } else if (rawList.length > 0 && source !== 'csv') {
+      rawList = await readSelectedImportRows(adminClient, rawList, source, actor, tenant, contactAccess);
     } else if (rawList.length === 0 && source === 'contact_list') {
-      try {
-        await contactsContext(adminClient, actor.user.id, {
-          tenantId: tenant.dbTenantId,
-          branch: branch !== 'all' ? branch : undefined,
-        });
-      } catch (err) {
-        if (err instanceof CallContactsError && !actor.isMaster) {
-          return NextResponse.json({ error: err.message }, { status: err.status || 403 });
-        }
-      }
-
       const safeLimit = Math.min(1000, Math.max(1, Number(limit) || 100));
       if (groupId && contactScope === 'shared') {
+        const { data: group, error: groupError } = await adminClient
+          .from('call_contact_groups').select('id, branch_code')
+          .eq('tenant_id', tenant.dbTenantId).eq('id', groupId).is('archived_at', null)
+          .or(`scope.eq.shared,owner_user_id.eq.${actor.user.id}`).maybeSingle();
+        if (groupError) throw groupError;
+        if (!group || !contactAccess.includes(group)) throw new AiVoiceScopeError(404, 'Contact group not found');
+
         const { data: rows, error } = await adminClient
           .from('call_contacts')
           .select('id, name, mobile, alternate, branch_code, details, scope, call_contact_group_links!inner(group_id)')
@@ -575,7 +613,7 @@ export async function POST(req) {
           .eq('call_contact_group_links.group_id', groupId)
           .limit(safeLimit);
         if (error) throw error;
-        rawList = (rows || []).map((r) => mapCallContactRow(r, new Map(), existingPhones));
+        rawList = (rows || []).filter(contactAccess.includes).map((r) => mapCallContactRow(r, new Map(), existingPhones));
       } else {
         let query = adminClient
           .from('call_contacts')
@@ -589,12 +627,12 @@ export async function POST(req) {
         } else {
           query = query.eq('scope', 'shared');
         }
-        if (branch && branch !== 'all') {
-          query = query.eq('branch_code', branch);
+        if (contactAccess.branch !== 'all') {
+          query = query.eq('branch_code', contactAccess.branch);
         }
         const { data: rows, error } = await query;
         if (error) throw error;
-        rawList = (rows || []).map((r) => mapCallContactRow(r, new Map(), existingPhones));
+        rawList = (rows || []).filter(contactAccess.includes).map((r) => mapCallContactRow(r, new Map(), existingPhones));
       }
     } else if (rawList.length === 0 && source === 'leads') {
       const safeLimit = Math.min(500, Math.max(1, Number(limit) || 100));
@@ -631,8 +669,11 @@ export async function POST(req) {
 
       validContacts.push({
         campaign_id,
-        tenant_id: campaign.tenant_id || tenant.dbTenantId,
+        tenant_id: tenant.dbTenantId,
         ...mapped,
+        source_type: source,
+        lead_id: source === 'leads' ? mapped.lead_id : null,
+        source_contact_id: source === 'contact_list' ? mapped.source_contact_id : null,
         call_status: 'pending',
       });
     }
@@ -666,7 +707,7 @@ export async function POST(req) {
       if (insertError) throw insertError;
     }
 
-    const newTotal = await syncCampaignContactTotal(adminClient, campaign_id);
+    const newTotal = await syncCampaignContactTotal(adminClient, campaign_id, tenant.dbTenantId);
 
     await logAuditAction({
       userId: actor.user.id,
@@ -693,6 +734,7 @@ export async function POST(req) {
     }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError || error instanceof CallContactsError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Upload Contacts Error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to upload contacts' }, { status: 500 });
   }

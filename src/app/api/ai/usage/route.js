@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, resolveVoiceActorTenant } from '@/lib/aiVoiceTenantScope';
 import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
 import { calculateVoiceTurnCostParts, normalizeVoiceCostBreakdown } from '@/lib/aiVoiceHelpers';
 
@@ -15,10 +15,7 @@ export async function GET(req) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
     const { searchParams } = new URL(req.url);
-    const tenant = await resolveAiTenantContext(
-      supabase,
-      actor.isMaster ? (searchParams.get('tenantId') || searchParams.get('company') || 'TNT00002') : (actor.tenantId || actor.company || 'TNT00002')
-    );
+    const tenant = await resolveVoiceActorTenant(supabase, actor, searchParams.get('tenantId') || searchParams.get('company'));
 
     const [usageRes, callsRes] = await Promise.all([
       supabase
@@ -30,6 +27,7 @@ export async function GET(req) {
       supabase
         .from('ai_call_logs')
         .select('id, tenant_id, agent_id, plivo_call_uuid, plivo_request_uuid, call_direction, caller_number, receiver_number, call_status, call_result, duration_seconds, voice_mode, stt_provider, tts_provider, estimated_cost_usd, raw_payload, transcript, created_at')
+        .eq('tenant_id', tenant.dbTenantId)
         .order('created_at', { ascending: false })
         .limit(250),
     ]);
@@ -57,11 +55,9 @@ export async function GET(req) {
       throw usageRes.error;
     }
 
-    const usageRows = usageRes.data || [];
-    const scopedCalls = (callsRes.data || []).filter((c) => {
-      if (!c.tenant_id) return tenant.isSwanWorkspace || actor.isMaster;
-      return c.tenant_id === tenant.dbTenantId;
-    });
+    if (callsRes.error) throw callsRes.error;
+    const scopedCalls = callsRes.data || [];
+    const rawUsageRows = usageRes.data || [];
 
     const callMap = new Map();
     for (const c of scopedCalls) {
@@ -69,16 +65,19 @@ export async function GET(req) {
     }
 
     // Backfill metadata for usage rows pointing to calls outside the top 250 window
-    const missingCallIds = [...new Set(usageRows.map((r) => r.call_log_id).filter((id) => id && !callMap.has(String(id))))];
+    const missingCallIds = [...new Set(rawUsageRows.map((r) => r.call_log_id).filter((id) => id && !callMap.has(String(id))))];
     if (missingCallIds.length > 0) {
-      const { data: extraCalls } = await supabase
+      const { data: extraCalls, error: relatedError } = await supabase
         .from('ai_call_logs')
         .select('id, tenant_id, agent_id, plivo_call_uuid, plivo_request_uuid, call_direction, caller_number, receiver_number, call_status, call_result, duration_seconds, voice_mode, stt_provider, tts_provider, estimated_cost_usd, raw_payload, transcript, created_at')
+        .eq('tenant_id', tenant.dbTenantId)
         .in('id', missingCallIds);
+      if (relatedError) throw relatedError;
       for (const c of extraCalls || []) {
         callMap.set(String(c.id), c);
       }
     }
+    const usageRows = rawUsageRows.filter((row) => !row.call_log_id || callMap.has(String(row.call_log_id)));
 
     // Resolve AI agent display names
     const agentIds = [
@@ -93,7 +92,9 @@ export async function GET(req) {
     ];
     const agentMap = new Map();
     if (agentIds.length > 0) {
-      const { data: agents } = await supabase.from('ai_agents').select('id, name').in('id', agentIds);
+      const { data: agents, error: agentsError } = await supabase.from('ai_agents').select('id, name')
+        .eq('tenant_id', tenant.dbTenantId).in('id', agentIds);
+      if (agentsError && !isMissingSchemaError(agentsError)) throw agentsError;
       for (const a of agents || []) {
         agentMap.set(String(a.id), a.name || '');
       }
@@ -266,6 +267,7 @@ export async function GET(req) {
     });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: 'Failed to load usage metrics' }, { status: 500 });
   }
 }

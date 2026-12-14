@@ -2259,11 +2259,14 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
         .map(a => ({ agent: a.agent, calls: a.calls, talk_time: formatDuration(a.talk_seconds) }));
 
       let aiVoiceData = null;
-      if (args.include_ai_voice_campaigns !== false) {
+      const voiceTenantId = ctx.tenant?.dbTenantId;
+      if (args.include_ai_voice_campaigns !== false && voiceTenantId) {
         try {
           const [campRes, aiLogsRes] = await Promise.all([
-            supabase.from('ai_campaigns').select('name, status, language, total_contacts, completed_contacts, created_at').order('created_at', { ascending: false }).limit(20),
-            supabase.from('ai_call_logs').select('ai_result, duration_seconds, created_at').gte('created_at', startUtc).lte('created_at', endUtc).limit(500)
+            supabase.from('ai_campaigns').select('name, status, language, total_contacts, completed_contacts, created_at')
+              .eq('tenant_id', voiceTenantId).order('created_at', { ascending: false }).limit(20),
+            supabase.from('ai_call_logs').select('ai_result, duration_seconds, created_at')
+              .eq('tenant_id', voiceTenantId).gte('created_at', startUtc).lte('created_at', endUtc).limit(500)
           ]);
           const outcomeCounts = {};
           (aiLogsRes.data || []).forEach(l => {

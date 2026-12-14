@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { waitUntil } from '@vercel/functions';
 import { verifyVoiceSessionToken, saveInterimVoiceSpeech } from '@/lib/aiVoicePipeline';
+import { AiVoiceScopeError } from '@/lib/aiVoiceTenantScope';
+import { readVoiceSessionCall } from '@/lib/aiVoiceHelpers';
 
 export const preferredRegion = ['bom1'];
 export const maxDuration = 15;
@@ -42,24 +44,25 @@ export async function POST(req) {
 
     if (speech) {
       const supabase = getAdmin();
-      const saveJob = saveInterimVoiceSpeech({
+      if (!supabase) return NextResponse.json({ ok: false }, { status: 503 });
+      const { tenant, call } = await readVoiceSessionCall(supabase, session, callUuid);
+      waitUntil(saveInterimVoiceSpeech({
         supabase,
-        callUuid,
-        callLogId: session.callLogId,
+        tenantId: tenant.dbTenantId,
+        callUuid: call.plivo_call_uuid,
+        callLogId: call.id,
         turnIndex,
         speech,
         stability,
-      });
-      if (supabase && session.callLogId) {
-        waitUntil(saveJob);
-      } else {
-        await saveJob;
-      }
+      }));
     }
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.warn('AI Voice Interim warning:', err?.message || err);
+    if (err instanceof AiVoiceScopeError) {
+      return NextResponse.json({ ok: false }, { status: err.status });
+    }
+    console.warn('AI Voice interim callback failed', { type: err?.name || 'Error' });
     return NextResponse.json({ ok: true });
   }
 }

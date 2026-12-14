@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { aiWebhookAuthorized, parseAiWebhook, normalizeAiNumber } from '@/lib/aiCallCenter';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { aiWebhookAuthorized, parseAiWebhook, normalizeAiNumber, readAiCallbackLog } from '@/lib/aiCallCenter';
+import { AiVoiceScopeError, readVoiceAgent, resolveVoiceTenant, validateVoiceBranch } from '@/lib/aiVoiceTenantScope';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
 import { retrieveAuthorizedKnowledge } from '@/lib/aiKnowledgeEngine';
 
@@ -15,49 +15,42 @@ export async function POST(req) {
 
     const data = await parseAiWebhook(req);
     const customerNumber = normalizeAiNumber(data.To || data.to || data.customer_number);
-    const contactId = data.contact_id;
-
-    if (!customerNumber && !contactId) {
-      return NextResponse.json({ error: 'Missing contact identity' }, { status: 400 });
+    const callLog = await readAiCallbackLog(adminClient, {
+      callLogId: data.call_log_id,
+      contactId: data.contact_id,
+      campaignId: data.campaign_id,
+      callUuid: data.CallUUID || data.call_uuid,
+      direction: 'outgoing',
+      dialingOnly: true,
+    });
+    if (!callLog.contact_id || !callLog.campaign_id ||
+      (customerNumber && customerNumber !== normalizeAiNumber(callLog.receiver_number))) {
+      throw new AiVoiceScopeError(404, 'No active context found for this call');
     }
-
-    let query = adminClient
-      .from('ai_call_logs')
-      .select('id, contact_id, campaign_id, tenant_id, agent_id')
-      .eq('call_direction', 'outgoing')
-      .eq('call_status', 'dialing');
-    query = contactId ? query.eq('contact_id', contactId) : query.eq('receiver_number', customerNumber);
-    const { data: callLog } = await query.order('created_at', { ascending: false }).limit(1).maybeSingle();
-
-    if (!callLog || !callLog.contact_id) {
-      return NextResponse.json({ error: 'No active context found for this number' }, { status: 404 });
-    }
-
-    const { data: campaign } = await adminClient
-      .from('ai_campaigns')
-      .select('*')
-      .eq('id', callLog.campaign_id)
-      .single();
-
-    const { data: contact } = await adminClient
-      .from('ai_campaign_contacts')
-      .select('*')
-      .eq('id', callLog.contact_id)
-      .single();
-
-    const tenant = await resolveAiTenantContext(
-      adminClient,
-      callLog.tenant_id || campaign?.tenant_id || 'TNT00002'
-    );
+    const tenant = await resolveVoiceTenant(adminClient, callLog.tenant_id);
+    const tenantId = tenant.dbTenantId;
+    const [campaignResult, contactResult] = await Promise.all([
+      adminClient.from('ai_campaigns').select('id,script,language,branch_code,agent_id')
+        .eq('id', callLog.campaign_id).eq('tenant_id', tenantId).maybeSingle(),
+      adminClient.from('ai_campaign_contacts').select('name,company_name,product_interest,custom_1,custom_2')
+        .eq('id', callLog.contact_id).eq('campaign_id', callLog.campaign_id).eq('tenant_id', tenantId).maybeSingle(),
+    ]);
+    if (campaignResult.error || contactResult.error) throw campaignResult.error || contactResult.error;
+    const { data: campaign } = campaignResult;
+    const { data: contact } = contactResult;
+    if (!campaign || !contact) throw new AiVoiceScopeError(404, 'No active context found for this call');
+    const branch = await validateVoiceBranch(adminClient, tenant, callLog.branch_code || campaign.branch_code);
 
     let agent = null;
     let approvedIds = [];
     const targetAgentId = callLog.agent_id || campaign?.agent_id || null;
     if (targetAgentId) {
-      const { data: ag } = await adminClient.from('ai_agents').select('*').eq('id', targetAgentId).maybeSingle();
-      agent = ag || null;
+      agent = await readVoiceAgent(adminClient, tenantId, targetAgentId, branch);
+      if (!agent) throw new AiVoiceScopeError(404, 'Voice agent is unavailable for this call');
       if (agent?.knowledge_mode === 'agent_specific') {
-        const { data: links } = await adminClient.from('ai_agent_knowledge_links').select('document_id').eq('agent_id', agent.id);
+        const { data: links, error } = await adminClient.from('ai_agent_knowledge_links').select('document_id')
+          .eq('agent_id', agent.id).eq('tenant_id', tenantId);
+        if (error) throw error;
         approvedIds = (links || []).map((l) => l.document_id);
       }
     }
@@ -70,7 +63,7 @@ export async function POST(req) {
         supabase: adminClient,
         query: contact.product_interest,
         tenant,
-        branch: agent.branch_code || campaign?.branch_code || 'all',
+        branch,
         channel: 'ai_calling_campaigns',
         openAiEmbeddingKey: openAiKey,
         agentConfig: agent,
@@ -95,6 +88,7 @@ export async function POST(req) {
       },
     }, { status: 200 });
   } catch (error) {
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Agent Context Error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

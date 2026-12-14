@@ -225,6 +225,22 @@ export function getThemeConfigPermissions(moduleAccess, userRole, platformKey = 
   return { view: allowed, add: false, edit: allowed, delete: false };
 }
 
+// Sensitive WhatsApp tabs require explicit grants outside the admin presets.
+const officialActions = { live_chat:'add', template_sync:'edit', campaign_costs:'view' };
+export function officialAction(moduleId, id) {
+  return moduleId === 'whatsapp_official' && Object.hasOwn(officialActions,id) ? officialActions[id] : null;
+}
+
+export function withOfficialAdminDefaults(access, role) {
+  const parent = access?.whatsapp_official;
+  if (!parent || parent.view === false || !['admin','masteradmin','master_admin'].includes(String(role || '').toLowerCase())) return access;
+  const sub_items = { ...parent.sub_items };
+  for (const [id, action] of Object.entries(officialActions)) {
+    if (sub_items[id] === undefined) sub_items[id] = { view:true, add:action === 'add', edit:action === 'edit', delete:false };
+  }
+  return { ...access, whatsapp_official:{ ...(parent === true ? {view:true} : parent), sub_items } };
+}
+
 export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemId, platformKey = null) {
   if (moduleId === 'settings' && subItemId === THEME_CONFIG_ID) {
     return getThemeConfigPermissions(moduleAccess, userRole, platformKey);
@@ -251,6 +267,13 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
     return { view: false, add: false, edit: false, delete: false };
   }
 
+  if (officialAction(moduleId,subItemId)) {
+    const admin = isMaster || String(userRole || '').trim().toLowerCase() === 'admin';
+    const view = isMaster || (subRaw === undefined ? admin : subRaw?.view === true);
+    const add = view && subItemId === 'live_chat' && (isMaster || (subRaw === undefined ? admin : subRaw?.add === true));
+    const edit = view && subItemId === 'template_sync' && (isMaster || (subRaw === undefined ? admin : subRaw?.edit === true));
+    return { view, read:view, add, write:add, edit, delete:false, download:view && subItemId === 'live_chat' };
+  }
   const isAdmin = checkIsAdminRole(userRole);
   if (isAdmin) {
     return { view: true, add: true, edit: true, delete: true };

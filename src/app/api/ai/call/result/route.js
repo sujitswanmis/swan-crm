@@ -1,12 +1,21 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { aiWebhookAuthorized, parseAiWebhook, normalizeAiCallbackData, normalizeAiOutcome, normalizeIstDeadline, syncAiCallOutcomeToCrmLead } from '@/lib/aiCallCenter';
+import {
+  aiWebhookAuthorized, parseAiWebhook, normalizeAiCallbackData, normalizeAiOutcome,
+  normalizeIstDeadline, readAiCallbackLog, syncAiCallOutcomeToCrmLead,
+} from '@/lib/aiCallCenter';
 import { verifyVoiceSessionToken } from '@/lib/aiVoiceHelpers';
+import { AiVoiceScopeError, resolveVoiceTenant, validateVoiceBranch } from '@/lib/aiVoiceTenantScope';
 
 export async function POST(req) {
   const tokenParam = new URL(req.url).searchParams.get('token') || '';
   const signedVoiceSession = tokenParam ? verifyVoiceSessionToken(tokenParam) : null;
-  if (!aiWebhookAuthorized(req) && !signedVoiceSession) {
+  const isRecording = signedVoiceSession?.kind === 'record'
+    && signedVoiceSession.tenantId && signedVoiceSession.callLogId && signedVoiceSession.callUuid;
+  // A configured legacy query secret remains valid on its own. A Bearer header
+  // cannot take precedence over a failed signed callback token.
+  const legacyAuthorized = !signedVoiceSession && aiWebhookAuthorized(tokenParam ? new Request(req.url) : req);
+  if (!isRecording && !legacyAuthorized) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
@@ -15,34 +24,51 @@ export async function POST(req) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    const parsed = normalizeAiCallbackData(await parseAiWebhook(req));
-    const data = {
-      ...parsed,
-      call_log_id: parsed.call_log_id || signedVoiceSession?.callLogId || null,
-      call_uuid: parsed.call_uuid || signedVoiceSession?.callUuid || null,
-    };
-    if (!data.call_log_id && !data.contact_id && !data.call_uuid) {
-      return NextResponse.json({ error: 'Missing call identity' }, { status: 400 });
+    const data = normalizeAiCallbackData(await parseAiWebhook(req));
+    if (isRecording &&
+      ((data.call_log_id && String(data.call_log_id) !== String(signedVoiceSession.callLogId)) ||
+       (data.call_uuid && String(data.call_uuid) !== String(signedVoiceSession.callUuid)))) {
+      throw new AiVoiceScopeError(403, 'Recording callback identity does not match this call');
     }
-    let query = adminClient.from('ai_call_logs')
-      .select('id,contact_id,campaign_id,call_status,call_result,receiver_number,tenant_id');
-    if (data.call_log_id) query = query.eq('id', data.call_log_id);
-    else if (data.contact_id) query = query.eq('contact_id', data.contact_id);
-    else query = query.eq('plivo_call_uuid', data.call_uuid);
+    const signedTenant = isRecording ? await resolveVoiceTenant(adminClient, signedVoiceSession.tenantId) : null;
+    const callUuid = isRecording ? signedVoiceSession.callUuid : data.call_uuid;
+    const callLog = await readAiCallbackLog(adminClient, {
+      tenantId: signedTenant?.dbTenantId,
+      callLogId: isRecording ? signedVoiceSession.callLogId : data.call_log_id,
+      contactId: data.contact_id,
+      campaignId: isRecording ? signedVoiceSession.campaignId : data.campaign_id,
+      callUuid,
+      direction: isRecording ? null : 'outgoing',
+    });
+    const tenant = signedTenant || await resolveVoiceTenant(adminClient, callLog.tenant_id);
+    const tenantId = tenant.dbTenantId;
+    const scopedLog = (query) => query.eq('id', callLog.id).eq('tenant_id', tenantId).eq('call_direction', callLog.call_direction);
+    if (isRecording) {
+      if (String(callLog.plivo_call_uuid) !== String(callUuid)) {
+        throw new AiVoiceScopeError(403, 'Recording callback identity does not match this call');
+      }
+      if (!data.recording_url) return NextResponse.json({ error: 'Missing recording' }, { status: 400 });
+      const { error } = await scopedLog(adminClient.from('ai_call_logs').update({ recording_url: data.recording_url }))
+        .eq('plivo_call_uuid', callUuid);
+      if (error) throw error;
+      return NextResponse.json({ success: true, enrichment_only: true });
+    }
 
-    const { data: callLog, error: lookupError } = await query.order('created_at', { ascending: false }).limit(1).maybeSingle();
-    if (lookupError) throw lookupError;
-    if (!callLog) return NextResponse.json({ error: 'Call not found' }, { status: 404 });
+    const updateCallLog = (patch) => {
+      const updateQuery = scopedLog(adminClient.from('ai_call_logs').update(patch));
+      return callLog.plivo_call_uuid ? updateQuery.eq('plivo_call_uuid', callLog.plivo_call_uuid)
+        : updateQuery.is('plivo_call_uuid', null);
+    };
 
     if (!data.ai_result) {
       const extras = {};
-      if (data.call_uuid) extras.plivo_call_uuid = data.call_uuid;
+      if (callUuid) extras.plivo_call_uuid = callUuid;
       if (data.recording_url) extras.recording_url = data.recording_url;
       if (data.transcript) extras.transcript = data.transcript;
       if (data.ai_summary) extras.ai_summary = data.ai_summary;
       if (data.event_name !== 'hangup') {
         if (!Object.keys(extras).length) return NextResponse.json({ error: 'Missing call result' }, { status: 400 });
-        const { error } = await adminClient.from('ai_call_logs').update(extras).eq('id', callLog.id);
+        const { error } = await updateCallLog(extras);
         if (error) throw error;
         return NextResponse.json({ success: true, enrichment_only: true });
       }
@@ -58,37 +84,48 @@ export async function POST(req) {
       duration_seconds: Number.parseInt(data.duration_seconds, 10) || 0,
       callback_datetime: deadline,
     };
-    if (data.call_uuid) update.plivo_call_uuid = data.call_uuid;
+    if (callUuid) update.plivo_call_uuid = callUuid;
     if (data.ai_summary) update.ai_summary = data.ai_summary;
     if (data.transcript) update.transcript = data.transcript;
     if (data.recording_url) update.recording_url = data.recording_url;
 
-    const { data: completed, error: updateError } = await adminClient.from('ai_call_logs')
-      .update(update).eq('id', callLog.id).neq('call_status', 'completed').select('id').maybeSingle();
+    const { data: completed, error: updateError } = await updateCallLog(update)
+      .neq('call_status', 'completed').select('id').maybeSingle();
     if (updateError) throw updateError;
     if (!completed) {
       const extras = {};
-      if (data.call_uuid) extras.plivo_call_uuid = data.call_uuid;
       if (data.recording_url) extras.recording_url = data.recording_url;
       if (data.transcript) extras.transcript = data.transcript;
       if (data.ai_summary) extras.ai_summary = data.ai_summary;
-      if (Object.keys(extras).length) await adminClient.from('ai_call_logs').update(extras).eq('id', callLog.id);
+      if (Object.keys(extras).length) {
+        const { error } = await updateCallLog(extras).eq('call_status', 'completed');
+        if (error) throw error;
+      }
     }
 
     let contactRow = null;
-    if (callLog.contact_id) {
-      const { data: cData } = await adminClient.from('ai_campaign_contacts').select('name,company_name,mobile').eq('id', callLog.contact_id).maybeSingle();
+    if (callLog.contact_id && callLog.campaign_id) {
+      const { data: cData, error: lookupError } = await adminClient.from('ai_campaign_contacts')
+        .select('name,company_name,mobile').eq('id', callLog.contact_id)
+        .eq('campaign_id', callLog.campaign_id).eq('tenant_id', tenantId).maybeSingle();
+      if (lookupError) throw lookupError;
       contactRow = cData;
-      const { error: contactError } = await adminClient.from('ai_campaign_contacts').update({
-        call_status: 'completed', ai_result: outcome, callback_datetime: deadline,
-      }).eq('id', callLog.contact_id).eq('call_status', 'dialing');
-      if (contactError) throw contactError;
+      if (contactRow && (completed || callLog.created_at)) {
+        let contactUpdate = adminClient.from('ai_campaign_contacts').update({
+          call_status: 'completed', ai_result: outcome, callback_datetime: deadline,
+        }).eq('id', callLog.contact_id).eq('campaign_id', callLog.campaign_id)
+          .eq('tenant_id', tenantId).eq('call_status', 'dialing');
+        if (callLog.created_at) contactUpdate = contactUpdate.lte('last_call_at', callLog.created_at);
+        const { error: contactError } = await contactUpdate;
+        if (contactError) throw contactError;
+      }
     }
 
-    if (['Interested', 'Callback'].includes(outcome)) {
+    if (!callLog.lead_id && ['Interested', 'Callback'].includes(outcome)) {
       await syncAiCallOutcomeToCrmLead(adminClient, {
-        tenantId: callLog.tenant_id || '00000000-0000-0000-0000-000000000001',
-        phone: contactRow?.mobile || callLog.receiver_number,
+        tenantId,
+        branchCode: await validateVoiceBranch(adminClient, tenant, callLog.branch_code),
+        phone: callLog.receiver_number || contactRow?.mobile,
         name: contactRow?.name || '',
         companyName: contactRow?.company_name || '',
         outcome,
@@ -100,7 +137,8 @@ export async function POST(req) {
 
     if (callLog.campaign_id) {
       const counts = await Promise.all(['completed', 'Interested', 'Callback', 'Not Interested'].map(async (status) => {
-        let countQuery = adminClient.from('ai_campaign_contacts').select('id', { count: 'exact', head: true }).eq('campaign_id', callLog.campaign_id);
+        let countQuery = adminClient.from('ai_campaign_contacts').select('id', { count: 'exact', head: true })
+          .eq('campaign_id', callLog.campaign_id).eq('tenant_id', tenantId);
         countQuery = status === 'completed' ? countQuery.eq('call_status', status) : countQuery.eq('ai_result', status);
         const { count, error } = await countQuery;
         if (error) throw error;
@@ -108,15 +146,17 @@ export async function POST(req) {
       }));
       const { error: campaignError } = await adminClient.from('ai_campaigns').update({
         completed_calls: counts[0], interested_count: counts[1], callback_count: counts[2], not_interested_count: counts[3],
-      }).eq('id', callLog.campaign_id);
+      }).eq('id', callLog.campaign_id).eq('tenant_id', tenantId);
       if (campaignError) throw campaignError;
-      const { count: pending } = await adminClient.from('ai_campaign_contacts').select('id', { count: 'exact', head: true })
-        .eq('campaign_id', callLog.campaign_id).in('call_status', ['pending', 'dialing']);
+      const { count: pending, error: pendingError } = await adminClient.from('ai_campaign_contacts').select('id', { count: 'exact', head: true })
+        .eq('campaign_id', callLog.campaign_id).eq('tenant_id', tenantId).in('call_status', ['pending', 'dialing']);
+      if (pendingError) throw pendingError;
       if (!pending) await adminClient.from('ai_campaigns').update({ status: 'completed' })
-        .eq('id', callLog.campaign_id).eq('status', 'running');
+        .eq('id', callLog.campaign_id).eq('tenant_id', tenantId).eq('status', 'running');
     }
     return NextResponse.json({ success: true, duplicate: !completed });
   } catch (error) {
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Call Result Error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

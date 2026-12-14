@@ -118,14 +118,27 @@ test('Plivo Record callback payload normalizes RecordUrl and CallUUID', () => {
 
 test('syncAiCallOutcomeToCrmLead writes only verified leads columns (requirement, follow_up_date, state_name, district_name)', async () => {
   const insertedPayloads = [];
+  const tenantId = '00000000-0000-0000-0000-000000000001';
+  const visitedScopes = [];
+  const foreignLead = { id: 'other-tenant-lead', tenant_id: '40000000-0000-4000-8000-000000000002' };
   const fakeAdmin = {
     from(table) {
       if (table === 'leads') {
         return {
           select() {
+            let selectedTenant;
             return {
+              eq(column, value) {
+                visitedScopes.push(['leads', column, value]);
+                if (column === 'tenant_id') selectedTenant = value;
+                return this;
+              },
               or() {
-                return { limit: async () => ({ data: [] }) };
+                return {
+                  limit: async () => ({
+                    data: !selectedTenant || selectedTenant === foreignLead.tenant_id ? [foreignLead] : [],
+                  }),
+                };
               },
             };
           },
@@ -141,14 +154,19 @@ test('syncAiCallOutcomeToCrmLead writes only verified leads columns (requirement
       }
       return {
         update() {
-          return { eq: async () => ({ data: null }) };
+          return {
+            eq(column, value) {
+              visitedScopes.push([table, column, value]);
+              return this;
+            },
+          };
         },
       };
     },
   };
 
   const leadId = await syncAiCallOutcomeToCrmLead(fakeAdmin, {
-    tenantId: '00000000-0000-0000-0000-000000000001',
+    tenantId,
     phone: '9876543210',
     name: 'Rajesh Sharma',
     companyName: 'Kisan Agro',
@@ -163,6 +181,12 @@ test('syncAiCallOutcomeToCrmLead writes only verified leads columns (requirement
 
   assert.equal(leadId, 'lead-101');
   assert.equal(insertedPayloads.length, 1);
+  assert.equal(insertedPayloads[0].tenant_id, tenantId);
+  assert.deepEqual(visitedScopes, [
+    ['leads', 'tenant_id', tenantId],
+    ['ai_call_logs', 'id', 'call-1'],
+    ['ai_call_logs', 'tenant_id', tenantId],
+  ]);
   assert.equal(insertedPayloads[0].state_name, 'Punjab');
   assert.equal(insertedPayloads[0].district_name, 'Ludhiana');
   assert.equal(insertedPayloads[0].follow_up_date, '2026-12-10T11:00:00.000+05:30');

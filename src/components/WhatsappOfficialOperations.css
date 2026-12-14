@@ -1,0 +1,58 @@
+.wao {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 24px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wao h2 { font-size: 1.24rem; margin: 0 0 16px; }
+.wao p, .wao details { margin: 12px 0; font-size: .9rem; line-height: 1.55; }
+.wao small { display: block; font-size: .76rem; color: var(--text-secondary); margin-top: 5px; }
+.wao [role=alert] { color: var(--spc-view-danger); }
+.wao-tools,.wao-compose { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.wao-tools label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .84rem; min-width: 0; }
+.wao :is(input:not([type=checkbox]),select,button,textarea) {
+  background: var(--bg-surface);
+  color: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  font: inherit;
+  font-size: .87rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.wao button, .wao summary { cursor: pointer; }
+.wao button:hover { border-color: var(--accent-color); }
+.wao button:disabled { cursor: default; opacity: .55; }
+.wao button.wao-primary { color: white; background: var(--accent-color,#2563eb); font-weight: 600; }
+.wao-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); gap: 12px; margin: 16px 0; }
+.wao-grid article,.wao-chat { border: 1px solid var(--border-light); padding: 16px; border-radius: 12px; }
+.wao-grid article p { white-space: pre-wrap; max-height: 12rem; overflow: auto; }
+.wao-metrics { grid-template-columns: repeat(auto-fit,minmax(min(100%,120px),1fr)); }
+.wao-metrics small { margin-top: 0; text-transform: capitalize; }
+.wao-metrics strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.wao-chat { display: grid; grid-template-columns: minmax(190px,26%) minmax(0,1fr); gap: 16px; }
+.wao-chat nav { max-height: 60vh; overflow: auto; }
+.wao-chat nav button { width: 100%; margin-bottom: 6px; text-align: left; }
+.wao-chat nav span { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.wao-chat nav button[aria-pressed=true],.wao-history article[data-direction=out] {
+  background: color-mix(in srgb,var(--accent-color,#2563eb) 10%,var(--bg-surface));
+  border-color: var(--accent-color);
+}
+.wao-history { height: clamp(230px,44vh,580px); display: flex; flex-direction: column-reverse; overflow: auto;
+  background: var(--bg-primary); border-radius: 10px; margin: 12px 0; padding: 12px; gap: 10px; }
+.wao-history article { align-self: flex-start; max-width: 85%; background: var(--bg-surface); padding: 10px 14px;
+  font-size: .88rem; white-space: pre-wrap; border: 1px solid var(--border-light); border-radius: 12px; }
+.wao-history article[data-direction=out] { align-self: flex-end; }
+.wao-history a { text-decoration: underline; }
+.wao-compose textarea { flex: 1 1 180px; resize: vertical; }
+.wao-compose small { flex-basis: 100%; }
+@media (max-width: 700px) {
+  .wao-chat { grid-template-columns: minmax(0,1fr); padding: 10px; }
+  .wao-chat nav { display: flex; gap: 6px; }
+  .wao-chat nav button { flex: 0 0 170px; }
+  .wao-tools label { width: 100%; }
+}

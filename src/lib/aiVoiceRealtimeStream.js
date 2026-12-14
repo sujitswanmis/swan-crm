@@ -1,9 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import WebSocket from 'ws';
-import { getRawTenantAiConfig } from './aiConfigInternal.js';
 import { retrieveAuthorizedKnowledge, prewarmVoiceKnowledgeCache } from './aiKnowledgeEngine.js';
-import { getWorkspaceTelephonyConfig } from '../utils/telephonyConfig.js';
 import {
+  getCachedVoiceRuntimeContext,
   processVoiceTurn,
   synthesizeVoiceAudio,
   finalizeVoiceCallOutcome,
@@ -18,6 +17,8 @@ import {
   boostMulawBase64,
   calculateRealtimeUsageCostUsd,
   calculateVoiceTurnCostParts,
+  getVoiceCallTraceId,
+  readVoiceSessionCall,
 } from './aiVoiceHelpers.js';
 
 export { resolveRealtimeVoiceName, boostMulawBase64 };
@@ -28,61 +29,6 @@ function getAdmin() {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
-}
-
-const STREAM_TENANT_UUID_MAP = {
-  TNT00001: '0a37b8e8-1c28-4e19-8891-951fc3f8f8af',
-  TNT00002: '00000000-0000-0000-0000-000000000001',
-  TNT00003: '922d3e72-6588-457f-a562-4f1bdbf10d98',
-};
-const STREAM_UUID_TO_TENANT_CODE = {
-  '0a37b8e8-1c28-4e19-8891-951fc3f8f8af': 'TNT00001',
-  '00000000-0000-0000-0000-000000000001': 'TNT00002',
-  '922d3e72-6588-457f-a562-4f1bdbf10d98': 'TNT00003',
-};
-
-async function resolveStreamTenantContext(supabase, rawTenantId, rawCompany = '') {
-  const candidates = [rawTenantId, rawCompany].map((v) => String(v || '').trim()).filter(Boolean);
-  for (const raw of candidates) {
-    const upper = raw.toUpperCase();
-    const lower = raw.toLowerCase();
-    if (STREAM_TENANT_UUID_MAP[upper]) {
-      const dbTenantId = STREAM_TENANT_UUID_MAP[upper];
-      return {
-        dbTenantId,
-        tenantCode: upper,
-        companyName: rawCompany || (upper === 'TNT00001' ? 'SuPuja Creations' : upper === 'TNT00003' ? 'Testing New Swan Group' : 'New Swan Group'),
-        isSwanWorkspace: upper === 'TNT00002',
-      };
-    }
-    if (STREAM_UUID_TO_TENANT_CODE[lower]) {
-      const code = STREAM_UUID_TO_TENANT_CODE[lower];
-      return {
-        dbTenantId: lower,
-        tenantCode: code,
-        companyName: rawCompany || (code === 'TNT00001' ? 'SuPuja Creations' : code === 'TNT00003' ? 'Testing New Swan Group' : 'New Swan Group'),
-        isSwanWorkspace: code === 'TNT00002',
-      };
-    }
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) {
-      let tenantCode = '';
-      let companyName = rawCompany || raw;
-      try {
-        const { data } = await supabase.from('tenants').select('id, tenant_code, name').eq('id', raw).maybeSingle();
-        if (data) {
-          tenantCode = data.tenant_code || '';
-          companyName = data.name || companyName;
-        }
-      } catch {}
-      return { dbTenantId: raw, tenantCode, companyName, isSwanWorkspace: tenantCode === 'TNT00002' };
-    }
-  }
-  return {
-    dbTenantId: STREAM_TENANT_UUID_MAP.TNT00002,
-    tenantCode: 'TNT00002',
-    companyName: rawCompany || 'New Swan Group',
-    isSwanWorkspace: true,
-  };
 }
 
 function wrapMulawAsWav(mulawBuffer, sampleRate = 8000) {
@@ -229,12 +175,24 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
   const preInitEvents = [];
   let dispatchPlivoMessage = null;
   let finalizeOnClose = null;
+  let providerCallVerified = typeof loadContext === 'function';
+  let resolveProviderStart;
+  const providerStart = new Promise((resolve) => { resolveProviderStart = resolve; });
 
   // Register WebSocket listeners SYNCHRONOUSLY before any async DB/API awaits
   // so Plivo's immediate `start` (streamId) and initial `media` packets are never dropped.
   ws.on('message', (raw) => {
     try {
       const msg = JSON.parse(raw.toString());
+      if (msg.event === 'start' && typeof loadContext !== 'function') {
+        if (msg.start?.callId !== session.callUuid) {
+          ws.close(1008, 'Invalid call scope');
+          return;
+        }
+        providerCallVerified = true;
+        resolveProviderStart(true);
+      }
+      if (!providerCallVerified) return;
       const incomingStreamId = msg?.start?.streamId || msg?.streamId || '';
       if (incomingStreamId && !streamId) {
         streamId = incomingStreamId;
@@ -250,28 +208,64 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
 
   ws.on('close', async () => {
     closed = true;
+    resolveProviderStart(false);
     gracefulClose = true;
     if (typeof finalizeOnClose === 'function') {
       await finalizeOnClose();
     }
   });
 
-  const ctx = typeof loadContext === 'function'
-    ? await loadContext()
-    : await (async () => {
-        const sb = getAdmin();
-        const tnt = await resolveStreamTenantContext(sb, session.tenantId, session.company);
-        const [cfg, telephony, agentRes] = await Promise.all([
-          getRawTenantAiConfig(tnt.tenantCode || tnt.dbTenantId),
-          getWorkspaceTelephonyConfig(tnt.companyName, tnt.dbTenantId),
-          session.agentId
-            ? sb.from('ai_agents').select('*').eq('id', session.agentId).maybeSingle()
-            : Promise.resolve({ data: null }),
-        ]);
-        return { supabase: sb, tenant: tnt, aiConfig: cfg, tel: telephony, agent: agentRes?.data || {} };
-      })();
+  let ctx;
+  try {
+    if (typeof loadContext === 'function') {
+      ctx = await loadContext();
+    } else {
+      const supabase = getAdmin();
+      const { tenant, branchCode } = await readVoiceSessionCall(supabase, session);
+      const runtime = await getCachedVoiceRuntimeContext({ supabase, tenant, branchCode, agentId: session.agentId });
+      ctx = { ...runtime, supabase, tenant, branchCode };
+    }
+  } catch {
+    ws.close(1008, 'Invalid call scope');
+    return;
+  }
+  if (closed) return;
+  if (!providerCallVerified) {
+    let timer;
+    const verified = await Promise.race([
+      providerStart,
+      new Promise((resolve) => { timer = setTimeout(() => resolve(false), 4000); }),
+    ]);
+    clearTimeout(timer);
+    if (!verified || closed) {
+      if (!closed) ws.close(1008, 'Missing call scope');
+      return;
+    }
+  }
 
-  const { supabase, tenant, aiConfig, tel, agent } = ctx;
+  const { supabase, tenant, aiConfig, tel, agent: scopedAgent, settings } = ctx;
+  const branchCode = ctx.branchCode || scopedAgent.branch_code || 'all';
+  const agent = scopedAgent.id ? scopedAgent : {
+    ...scopedAgent,
+    language: scopedAgent.language || settings?.default_language,
+    system_prompt: scopedAgent.system_prompt || settings?.incoming_agent_prompt,
+    escalation_number: scopedAgent.escalation_number || settings?.human_transfer_number,
+  };
+  const transferNumber = agent.escalation_number || settings?.human_transfer_number;
+  const traceId = getVoiceCallTraceId(session.callLogId);
+  let speechEndedAt = null;
+
+  function reportFirstAudio() {
+    if (speechEndedAt === null) return;
+    console.info('AI Voice stream reply timing', {
+      traceId,
+      speechEndToAudioQueuedMs: Math.round(performance.now() - speechEndedAt),
+    });
+    speechEndedAt = null;
+  }
+
+  const scopedCallWrite = (fields) => supabase.from('ai_call_logs').update(fields)
+    .eq('id', session.callLogId).eq('tenant_id', tenant.dbTenantId).eq('plivo_call_uuid', session.callUuid);
 
   const voiceCfg = aiConfig?.voice_config || {};
   const sttProvider = String(agent.stt_provider || voiceCfg.stt_provider || 'openai_realtime').toLowerCase();
@@ -328,9 +322,9 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     if (fallbackTriggered || closed || gracefulClose) return;
     fallbackTriggered = true;
     gracefulClose = true;
-    console.warn('AI Voice stream fallback to xml_turn:', { callLogId: session.callLogId, reason });
+    console.warn('AI Voice stream fallback to xml_turn', { traceId, reason });
     try {
-      if (tel?.authId && tel?.authToken && session.callUuid && urlOrigin) {
+      if (providerCallVerified && tel?.authId && tel?.authToken && session.callUuid && urlOrigin) {
         const b64 = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
         await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/Call/${session.callUuid}/`, {
           method: 'POST',
@@ -354,7 +348,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     if (elapsedSec >= 740) {
       clearInterval(durationGuard);
       try {
-        if (tel.authId && tel.authToken && session.callUuid && agent.escalation_number) {
+        if (providerCallVerified && tel.authId && tel.authToken && session.callUuid && transferNumber) {
           const b64 = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
           await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/Call/${session.callUuid}/`, {
             method: 'POST',
@@ -371,15 +365,12 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     if (!session.callLogId || !transcriptDirty || !supabase) return;
     transcriptDirty = false;
     await safeDbWrite(
-      supabase
-        .from('ai_call_logs')
-        .update({
+      scopedCallWrite({
           transcript: transcriptLines.join('\n'),
           duration_seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
           ...(realtimeCostUsd > 0 ? { estimated_cost_usd: Number(realtimeCostUsd.toFixed(6)) } : {}),
           ...(callResultOverride ? { call_result: callResultOverride } : {}),
         })
-        .eq('id', session.callLogId)
     );
   }
 
@@ -390,13 +381,15 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         const { data: links } = await supabase
           .from('ai_agent_knowledge_links')
           .select('document_id')
-          .eq('agent_id', agent.id);
+          .eq('agent_id', agent.id)
+          .eq('tenant_id', tenant.dbTenantId);
         agentApprovedDocIds = (links || []).map((l) => l.document_id);
       } catch (_) {}
     }
     void prewarmVoiceKnowledgeCache({
       supabase,
       tenant,
+      branch: branchCode,
       channel: session.channel || 'ai_incoming_calls',
       agentConfig: agent,
     }).catch(() => {});
@@ -469,6 +462,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
                 },
               })
             );
+            reportFirstAudio();
           } catch {}
         })
         .catch(() => {});
@@ -595,6 +589,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
 
       if (evt.type === 'input_audio_buffer.speech_started') {
         lastSpeechAt = Date.now();
+        speechEndedAt = null;
         speechGenerationId += 1;
         sentenceBuffer = '';
         koyalEnqueuedForResponse = false;
@@ -603,6 +598,11 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
             ws.send(JSON.stringify({ event: 'clearAudio', streamId }));
           } catch (_) {}
         }
+        return;
+      }
+
+      if (evt.type === 'input_audio_buffer.speech_stopped') {
+        speechEndedAt = performance.now();
         return;
       }
 
@@ -619,6 +619,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
                 },
               })
             );
+            reportFirstAudio();
           } catch (_) {}
         }
         return;
@@ -712,6 +713,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
             supabase,
             query: qText,
             tenant,
+            branch: branchCode,
             channel: session.channel || 'ai_incoming_calls',
             openAiEmbeddingKey: openAiKey,
             agentConfig: agent,
@@ -725,6 +727,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
               supabase,
               query: qText,
               tenant,
+              branch: branchCode,
               channel: session.channel || 'ai_incoming_calls',
               openAiEmbeddingKey: openAiKey,
               agentConfig: agent,
@@ -763,7 +766,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
           await persistTranscriptProgress();
           outputPayload = { status: 'scheduled', action: args.action };
 
-          if (args.action === 'transfer' && agent.escalation_number && tel.authId && tel.authToken && session.callUuid) {
+          if (args.action === 'transfer' && transferNumber && tel.authId && tel.authToken && session.callUuid) {
             gracefulClose = true;
             setTimeout(async () => {
               try {
@@ -845,6 +848,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
     if (combined.length < 1600) return;
 
     processing = true;
+    speechEndedAt = performance.now();
     try {
       const text = await transcribeMulawChunk(combined, sttProvider, sttKey, openAiKey, voiceCfg.stt_language || 'hi-IN');
       if (!text) {
@@ -859,6 +863,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         callLogId: session.callLogId,
         campaignId: session.campaignId,
         channel: session.channel || 'ai_incoming_calls',
+        branchCode,
         utterance: text,
         history,
         turnIndex: ++turnIndex,
@@ -904,16 +909,14 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
             payload: audio.base64,
           },
         }));
+        reportFirstAudio();
       }
 
       if (session.callLogId) {
-        await supabase
-          .from('ai_call_logs')
-          .update({
+        await scopedCallWrite({
             transcript: transcriptLines.join('\n'),
             duration_seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
-          })
-          .eq('id', session.callLogId);
+        });
       }
 
       if (result.hangup) {
@@ -1005,7 +1008,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         oaiWs.close(1000, 'Caller disconnected');
       }
     } catch (_) {}
-    if (!fallbackTriggered && session.callLogId && supabase) {
+    if (providerCallVerified && !fallbackTriggered && session.callLogId && supabase) {
       const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
       let mergedPayload = undefined;
       if (useOpenAiRealtime) {
@@ -1013,6 +1016,8 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
           .from('ai_call_logs')
           .select('raw_payload')
           .eq('id', session.callLogId)
+          .eq('tenant_id', tenant.dbTenantId)
+          .eq('plivo_call_uuid', session.callUuid)
           .maybeSingle()
           .catch(() => ({ data: null }));
         const prevRaw = existingCall?.raw_payload && typeof existingCall.raw_payload === 'object' ? existingCall.raw_payload : {};
@@ -1033,9 +1038,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
         };
       }
       await safeDbWrite(
-        supabase
-          .from('ai_call_logs')
-          .update({
+        scopedCallWrite({
             call_status: 'completed',
             duration_seconds: durationSec,
             ...(transcriptLines.length ? { transcript: transcriptLines.join('\n') } : {}),
@@ -1043,12 +1046,11 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
             ...(mergedPayload ? { raw_payload: mergedPayload } : {}),
             ...(callResultOverride ? { call_result: callResultOverride } : {}),
           })
-          .eq('id', session.callLogId)
       );
       if (useOpenAiRealtime) {
         await safeDbWrite(
           supabase.from('ai_voice_usage_logs').insert({
-            tenant_id: tenant?.dbTenantId || session.tenantId || null,
+            tenant_id: tenant.dbTenantId,
             agent_id: agent?.id || session.agentId || null,
             campaign_id: session.campaignId || null,
             call_log_id: session.callLogId,
@@ -1066,6 +1068,7 @@ export async function handleVoiceStreamConnection(ws, { session, token, urlOrigi
       }
       await finalizeVoiceCallOutcome({
         supabase,
+        tenantId: tenant.dbTenantId,
         callLogId: session.callLogId,
         durationSeconds: durationSec,
         customerFallback: session.customer || {},

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import plivo from 'plivo';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, resolveVoiceActorTenant } from '@/lib/aiVoiceTenantScope';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
 import { logAuditAction } from '@/app/actions/audit';
 import { isMissingSchemaError } from '@/lib/aiKnowledgeEngine';
@@ -23,29 +23,25 @@ export async function GET(req) {
     const supabase = getAdmin();
     const { searchParams } = new URL(req.url);
     const mode = searchParams.get('mode') === 'live' ? 'live' : 'history';
-    const tenant = await resolveAiTenantContext(
-      supabase,
-      actor.isMaster ? (searchParams.get('tenantId') || searchParams.get('company') || 'TNT00002') : (actor.tenantId || actor.company || 'TNT00002')
-    );
+    const callLogId = searchParams.get('callLogId');
+    const tenant = await resolveVoiceActorTenant(supabase, actor, searchParams.get('tenantId') || searchParams.get('company'));
 
     let query = supabase
       .from('ai_call_logs')
       .select('*')
+      .eq('tenant_id', tenant.dbTenantId)
       .order('created_at', { ascending: false })
-      .limit(mode === 'live' ? 50 : 100);
+      .limit(callLogId ? 1 : mode === 'live' ? 50 : 100);
+
+    if (callLogId) query = query.eq('id', callLogId);
 
     if (mode === 'live') {
       query = query.in('call_status', ['dialing', 'in-progress', 'ringing']);
     }
 
-    let { data: calls, error } = await query;
+    const { data, error } = await query;
     if (error) throw error;
-
-    // Tenant scoping (include legacy rows without tenant_id only for primary Swan workspace)
-    calls = (calls || []).filter((c) => {
-      if (!c.tenant_id) return tenant.isSwanWorkspace || actor.isMaster;
-      return actor.isMaster && searchParams.get('all') === '1' ? true : c.tenant_id === tenant.dbTenantId;
-    });
+    const calls = data || [];
 
     // Attach source audits, AI agent names & aggregated usage breakdown when available
     const callIds = calls.map((c) => String(c.id)).filter(Boolean);
@@ -59,6 +55,7 @@ export async function GET(req) {
         ? supabase
             .from('ai_call_knowledge_audits')
             .select('*')
+            .eq('tenant_id', tenant.dbTenantId)
             .in('call_log_id', callIds)
             .order('turn_index', { ascending: true })
         : Promise.resolve({ data: [] }),
@@ -66,10 +63,11 @@ export async function GET(req) {
         ? supabase
             .from('ai_voice_usage_logs')
             .select('call_log_id, llm_provider, llm_model, llm_tokens, stt_provider, tts_provider, tts_chars, plivo_seconds, estimated_cost_usd')
+            .eq('tenant_id', tenant.dbTenantId)
             .in('call_log_id', callIds)
         : Promise.resolve({ data: [] }),
       agentIds.length > 0
-        ? supabase.from('ai_agents').select('id, name').in('id', agentIds)
+        ? supabase.from('ai_agents').select('id, name').eq('tenant_id', tenant.dbTenantId).in('id', agentIds)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -123,6 +121,7 @@ export async function GET(req) {
     return NextResponse.json({ calls: enriched });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('GET /api/ai/calls Error:', error);
     return NextResponse.json({ error: 'Failed to load AI calls' }, { status: 500 });
   }
@@ -139,13 +138,11 @@ export async function POST(req) {
     }
 
     const supabase = getAdmin();
-    const { data: callRow } = await supabase.from('ai_call_logs').select('*').eq('id', callLogId).maybeSingle();
+    const tenant = await resolveVoiceActorTenant(supabase, actor, body?.tenantId || body?.company);
+    const { data: callRow, error: lookupError } = await supabase.from('ai_call_logs').select('*')
+      .eq('tenant_id', tenant.dbTenantId).eq('id', callLogId).maybeSingle();
+    if (lookupError) throw lookupError;
     if (!callRow) return NextResponse.json({ error: 'Call not found' }, { status: 404 });
-
-    const tenant = await resolveAiTenantContext(supabase, actor.tenantId || actor.company || callRow.tenant_id || 'TNT00002');
-    if (!actor.isMaster && callRow.tenant_id && callRow.tenant_id !== tenant.dbTenantId) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    }
     const tel = await getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId);
 
     if (action === 'hangup' && callRow.plivo_call_uuid && tel.authId && tel.authToken) {
@@ -153,13 +150,14 @@ export async function POST(req) {
       await client.calls.hangup(callRow.plivo_call_uuid).catch(() => {});
     }
 
-    await supabase
+    const { error: updateError } = await supabase
       .from('ai_call_logs')
       .update({
         call_status: action === 'hangup' ? 'completed' : 'transferred',
         ...(action === 'transfer' ? { transfer_required: true } : {}),
       })
-      .eq('id', callLogId);
+      .eq('tenant_id', tenant.dbTenantId).eq('id', callLogId);
+    if (updateError) throw updateError;
 
     await logAuditAction({
       userId: actor.user.id,
@@ -172,6 +170,8 @@ export async function POST(req) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
+    console.error('POST /api/ai/calls Error:', error);
+    return NextResponse.json({ error: 'Failed to update AI call' }, { status: 500 });
   }
 }

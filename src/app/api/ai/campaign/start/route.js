@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { aiReadiness, dialCampaignBatch, clampCampaignConcurrency } from '@/lib/aiCallCenter';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, resolveVoiceActorTenant } from '@/lib/aiVoiceTenantScope';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
 import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
@@ -26,23 +26,20 @@ export async function POST(req) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    const { data: campaign, error: cErr } = await adminClient
+    const tenant = await resolveVoiceActorTenant(adminClient, actor, body?.tenantId || body?.company);
+    const { data: campaign, error: lookupError } = await adminClient
       .from('ai_campaigns')
       .select('*')
-      .eq('id', campaign_id)
-      .single();
-    if (cErr || !campaign) {
+      .eq('id', campaign_id).eq('tenant_id', tenant.dbTenantId)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!campaign) {
       return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
     }
 
-    const tenant = await resolveAiTenantContext(adminClient, actor.tenantId || actor.company || 'TNT00002');
-    if (!actor.isMaster && campaign.tenant_id && campaign.tenant_id !== tenant.dbTenantId) {
-      return NextResponse.json({ error: 'Unauthorized campaign scope' }, { status: 403 });
-    }
-
     const [telephony, aiConfig] = await Promise.all([
-      getWorkspaceTelephonyConfig(actor.company || '', campaign.tenant_id || tenant.dbTenantId),
-      getRawTenantAiConfig(campaign.tenant_id || tenant.dbTenantId).catch(() => null),
+      getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId),
+      getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId).catch(() => null),
     ]);
 
     const readiness = aiReadiness(process.env, { telephony, aiConfig });
@@ -64,19 +61,19 @@ export async function POST(req) {
         status: 'running',
         ...(concurrency != null ? { max_concurrent_calls: targetConcurrency } : {}),
       })
-      .eq('id', campaign_id);
-    if (error && /column|schema/i.test(error.message || '')) {
+      .eq('id', campaign_id).eq('tenant_id', tenant.dbTenantId);
+    if (error && /max_concurrent_calls/i.test(error.message || '')) {
       const retry = await adminClient
         .from('ai_campaigns')
         .update({ status: 'running' })
-        .eq('id', campaign_id);
+        .eq('id', campaign_id).eq('tenant_id', tenant.dbTenantId);
       error = retry.error;
     }
     if (error) throw error;
 
     const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
     const batchResult = auto_dial !== false
-      ? await dialCampaignBatch(adminClient, campaign_id, { baseUrl, concurrency: targetConcurrency }).catch((e) => ({ dialed: 0, error: e.message }))
+      ? await dialCampaignBatch(adminClient, campaign_id, { baseUrl, concurrency: targetConcurrency, tenantId: tenant.dbTenantId }).catch((e) => ({ dialed: 0, error: e.message }))
       : { dialed: 0, message: 'Auto-dial skipped' };
 
     await logAuditAction({
@@ -98,6 +95,7 @@ export async function POST(req) {
     }, { status: 200 });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Start Campaign Error:', error);
     return NextResponse.json({ error: 'Failed to start campaign' }, { status: 500 });
   }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readVoiceAgent, readVoiceSettings } from './aiVoiceTenantScope.js';
+import { readVoiceAgent, readVoiceSettings, resolveVoiceTenant } from './aiVoiceTenantScope.js';
 import { getRawTenantAiConfig, DEFAULT_VOICE_CONFIG } from './aiConfigInternal.js';
 import { retrieveAuthorizedKnowledge, prewarmVoiceKnowledgeCache, isMissingSchemaError } from './aiKnowledgeEngine.js';
 import { runVoiceConversationalReply } from './aiChatProviders.js';
@@ -57,24 +57,25 @@ export async function getCachedVoiceRuntimeContext({
   supabase,
   tenant,
   agentId = null,
+  branchCode = null,
 }) {
   const tenantId = tenant?.dbTenantId;
   if (!tenantId) throw new Error('Voice runtime requires a verified tenant');
 
-  const cacheKey = JSON.stringify([tenantId, agentId]);
+  const cacheKey = JSON.stringify([tenantId, agentId, branchCode]);
   const cached = voiceRuntimeCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
   }
 
-  const agentLookup = agentId ? readVoiceAgent(supabase, tenantId, agentId) : Promise.resolve(null);
+  const agentLookup = agentId ? readVoiceAgent(supabase, tenantId, agentId, branchCode) : Promise.resolve(null);
   const [aiConfig, tel, agent, settings] = await Promise.all([
     getRawTenantAiConfig(tenant.tenantCode || tenantId),
     getWorkspaceTelephonyConfig(tenant.companyName || '', tenantId),
     agentLookup,
     agentLookup.then((scopedAgent) => {
       if (agentId && !scopedAgent) throw new Error('Voice agent is unavailable in this scope');
-      return readVoiceSettings(supabase, tenantId, scopedAgent?.branch_code || 'all');
+      return readVoiceSettings(supabase, tenantId, branchCode || scopedAgent?.branch_code || 'all');
     }),
   ]);
 
@@ -190,13 +191,15 @@ export async function recordVoiceAuditAndUsage({
     }
   } catch (_) {}
 
-  if (callLogId) {
+  if (callLogId && tenantId) {
     try {
       const { data: existing } = await supabase
         .from('ai_call_logs')
         .select('knowledge_sources_used, estimated_cost_usd')
         .eq('id', callLogId)
+        .eq('tenant_id', tenantId)
         .maybeSingle();
+      if (!existing) return;
 
       const updateFields = {};
       if (citations.length > 0) {
@@ -219,7 +222,8 @@ export async function recordVoiceAuditAndUsage({
         await supabase
           .from('ai_call_logs')
           .update(updateFields)
-          .eq('id', callLogId);
+          .eq('id', callLogId)
+          .eq('tenant_id', tenantId);
       }
     } catch (_) {}
   }
@@ -232,6 +236,7 @@ export async function processVoiceTurn({
   callLogId = null,
   campaignId = null,
   channel = 'ai_incoming_calls',
+  branchCode = null,
   utterance = '',
   history = [],
   turnIndex = 0,
@@ -345,7 +350,8 @@ export async function processVoiceTurn({
         const { data: links } = await supabase
           .from('ai_agent_knowledge_links')
           .select('document_id')
-          .eq('agent_id', agent.id);
+          .eq('agent_id', agent.id)
+          .eq('tenant_id', tenant.dbTenantId);
         agentApprovedDocIds = (links || []).map((l) => l.document_id);
       } catch (_) {}
     }
@@ -354,7 +360,7 @@ export async function processVoiceTurn({
       supabase,
       query: utterance,
       tenant,
-      branch: agent?.branch_code || 'all',
+      branch: branchCode || agent?.branch_code || 'all',
       channel,
       openAiEmbeddingKey: creds.openAiEmbeddingKey,
       agentConfig: agent?.id ? agent : null,
@@ -369,7 +375,7 @@ export async function processVoiceTurn({
         supabase,
         query: utterance,
         tenant,
-        branch: agent?.branch_code || 'all',
+        branch: branchCode || agent?.branch_code || 'all',
         channel,
         openAiEmbeddingKey: creds.openAiEmbeddingKey,
         agentConfig: agent?.id ? agent : null,
@@ -532,13 +538,51 @@ export async function synthesizeVoiceAudio({ text, voiceConfig = {}, plivoConfig
 }
 
 let voiceBucketEnsured = false;
+const VOICE_MEDIA_TTL_MS = 3 * 60_000;
 
-/**
- * Synthesizes loud telephony audio (Plivo Koyal 16kHz soft-limited WAV or Sarvam/ElevenLabs/OpenAI)
- * and hosts on Supabase Storage CDN (`.../v2/<hash>.wav|mp3`) for reliable Plivo `<Play>`.
- */
-export async function synthesizeAndHostVoiceAudio({
+function isVoiceAudioBuffer(buffer, extension) {
+  if (!buffer || buffer.length < 16) return false;
+  if (extension === 'wav') {
+    return buffer.length > 44 && buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WAVE';
+  }
+  return buffer.toString('ascii', 0, 3) === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0);
+}
+
+async function verifyVoiceMediaUrl(value, signal) {
+  try {
+    const url = new URL(value);
+    const storageOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
+    if (url.protocol !== 'https:' || url.origin !== storageOrigin) return false;
+    const response = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'error',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(850)]),
+    });
+    const type = (response.headers.get('content-type') || '').toLowerCase();
+    return response.ok && type.startsWith('audio/') && Number(response.headers.get('content-length')) > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function synthesizeAndHostVoiceAudio(options = {}) {
+  const signal = AbortSignal.timeout(4500);
+  let timeout;
+  const deadline = new Promise((resolve) => {
+    timeout = () => resolve('');
+    signal.addEventListener('abort', timeout, { once: true });
+  });
+  try {
+    return await Promise.race([hostVoiceAudio(options, signal), deadline]);
+  } finally {
+    signal.removeEventListener('abort', timeout);
+  }
+}
+
+async function hostVoiceAudio({
   supabase,
+  tenantId = '',
   tel,
   aiConfig = null,
   text = '',
@@ -546,10 +590,10 @@ export async function synthesizeAndHostVoiceAudio({
   voiceId = '',
   language = 'Hindi',
   skipHeadCheck = false,
-} = {}) {
+}, signal) {
   try {
     const cleanText = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
-    if (!cleanText || !supabase) return '';
+    if (!cleanText || !supabase || !tenantId) return '';
 
     const effectiveProvider = ttsProvider || 'plivo_koyal';
     const resolvedVoice =
@@ -565,32 +609,30 @@ export async function synthesizeAndHostVoiceAudio({
     let contentType = ext === 'mp3' ? 'audio/mpeg' : 'audio/wav';
 
     const hash = createHash('sha256')
-      .update(`${effectiveProvider}|${resolvedVoice}|${resolvedLang}|${pace}|v2vol${volume}|${cleanText}`)
+      .update(`${tenantId}|${effectiveProvider}|${resolvedVoice}|${resolvedLang}|${pace}|v3vol${volume}|${cleanText}`)
       .digest('hex')
       .slice(0, 20);
 
     const memHit = hostedAudioUrlCache.get(hash);
-    if (memHit) return memHit;
+    if (memHit?.expiresAt > Date.now() && await verifyVoiceMediaUrl(memHit.url, signal)) return memHit.url;
 
-    const cacheUrl = (finalUrl) => {
-      if (!finalUrl) return '';
+    const cacheUrl = async (finalUrl) => {
+      if (!finalUrl || !await verifyVoiceMediaUrl(finalUrl, signal)) return '';
       if (hostedAudioUrlCache.size >= MAX_HOSTED_AUDIO_CACHE) {
         const firstKey = hostedAudioUrlCache.keys().next().value;
         if (firstKey !== undefined) hostedAudioUrlCache.delete(firstKey);
       }
-      hostedAudioUrlCache.set(hash, finalUrl);
+      hostedAudioUrlCache.set(hash, { url: finalUrl, expiresAt: Date.now() + VOICE_MEDIA_TTL_MS });
       return finalUrl;
     };
 
     const supabaseUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
-    let objectPath = `v2/${hash}.${ext}`;
+    let objectPath = `v3/${hash}.${ext}`;
 
     if (supabaseUrl && !skipHeadCheck) {
       const candidateUrl = `${supabaseUrl}/storage/v1/object/public/ai_voice_audio/${objectPath}`;
-      try {
-        const head = await fetch(candidateUrl, { method: 'HEAD', signal: AbortSignal.timeout(1200) });
-        if (head.ok) return cacheUrl(candidateUrl);
-      } catch (_) {}
+      const existingUrl = await cacheUrl(candidateUrl);
+      if (existingUrl) return existingUrl;
     }
 
     let buffer = null;
@@ -608,7 +650,7 @@ export async function synthesizeAndHostVoiceAudio({
             speaker: resolvedVoice || 'meera',
             model: 'bulbul:v2',
           }),
-          signal: AbortSignal.timeout(9000),
+          signal,
         });
         if (res.ok) {
           const json = await res.json().catch(() => null);
@@ -624,7 +666,7 @@ export async function synthesizeAndHostVoiceAudio({
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'xi-api-key': key },
           body: JSON.stringify({ text: cleanText, model_id: 'eleven_flash_v2_5' }),
-          signal: AbortSignal.timeout(9000),
+          signal,
         });
         if (res.ok) buffer = Buffer.from(await res.arrayBuffer());
       }
@@ -640,14 +682,15 @@ export async function synthesizeAndHostVoiceAudio({
             input: cleanText,
             response_format: 'mp3',
           }),
-          signal: AbortSignal.timeout(9000),
+          signal,
         });
         if (res.ok) buffer = Buffer.from(await res.arrayBuffer());
       }
     }
 
     // Default or fallback: Plivo Koyal 16kHz PCM -> loud normalized WAV, with MP3 volume=2.0 fallback
-    if (!buffer && tel?.authId && tel?.authToken) {
+    if (!isVoiceAudioBuffer(buffer, ext)) buffer = null;
+    if (!buffer && !signal.aborted && tel?.authId && tel?.authToken) {
       const basic = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
       const pcmRes = await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/TTS/`, {
         method: 'POST',
@@ -662,20 +705,21 @@ export async function synthesizeAndHostVoiceAudio({
           text_normalization: true,
           output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 16000 },
         }),
-        signal: AbortSignal.timeout(7000),
+        signal,
       }).catch(() => null);
 
-      if (pcmRes?.ok) {
+      const pcmType = (pcmRes?.headers.get('content-type') || '').toLowerCase();
+      if (pcmRes?.ok && (pcmType.startsWith('audio/') || pcmType.startsWith('application/octet-stream'))) {
         const rawPcm = Buffer.from(await pcmRes.arrayBuffer());
-        if (rawPcm.length >= 64) {
+        if (rawPcm.length >= 64 && rawPcm.length % 2 === 0) {
           buffer = boostPcm16ToLoudWav(rawPcm, 16000, 1.75);
           ext = 'wav';
           contentType = 'audio/wav';
-          objectPath = `v2/${hash}.wav`;
+          objectPath = `v3/${hash}.wav`;
         }
       }
 
-      if (!buffer) {
+      if (!buffer && !signal.aborted) {
         const mp3Res = await fetch(`https://api.plivo.com/v1/Account/${tel.authId}/TTS/`, {
           method: 'POST',
           headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/json' },
@@ -689,24 +733,23 @@ export async function synthesizeAndHostVoiceAudio({
             text_normalization: true,
             output_format: { container: 'mp3', encoding: 'mp3', sample_rate: 24000 },
           }),
-          signal: AbortSignal.timeout(7000),
+          signal,
         });
         if (mp3Res.ok) {
           const arr = Buffer.from(await mp3Res.arrayBuffer());
-          if (arr.length > 0) {
+          if (isVoiceAudioBuffer(arr, 'mp3')) {
             buffer = arr;
             ext = 'mp3';
             contentType = 'audio/mpeg';
-            objectPath = `v2/${hash}.mp3`;
+            objectPath = `v3/${hash}.mp3`;
           }
         } else {
-          const errTxt = await mp3Res.text().catch(() => '');
-          console.warn('Plivo Koyal TTS non-200:', mp3Res.status, errTxt.slice(0, 120));
+          console.warn('Plivo Koyal TTS rejected audio generation', { status: mp3Res.status });
         }
       }
     }
 
-    if (!buffer || buffer.length === 0) return '';
+    if (signal.aborted || !isVoiceAudioBuffer(buffer, ext)) return '';
 
     let up = await supabase.storage
       .from('ai_voice_audio')
@@ -725,7 +768,7 @@ export async function synthesizeAndHostVoiceAudio({
       const { data: pub } = supabase.storage.from('ai_voice_audio').getPublicUrl(objectPath);
       if (pub?.publicUrl) return cacheUrl(pub.publicUrl);
     } else {
-      console.warn('ai_voice_audio upload fallback to whatsapp_media:', up.error.message);
+      console.warn('AI voice media upload fallback');
       const fbPath = `ai-voice/${objectPath}`;
       const fbUp = await supabase.storage
         .from('whatsapp_media')
@@ -738,7 +781,7 @@ export async function synthesizeAndHostVoiceAudio({
 
     return '';
   } catch (err) {
-    console.error('synthesizeAndHostVoiceAudio failed:', err?.message || err);
+    if (!signal.aborted) console.warn('AI voice audio preparation failed', { type: err?.name || 'Error' });
     return '';
   }
 }
@@ -748,30 +791,20 @@ export async function synthesizeAndHostVoiceAudio({
  */
 export async function backfillPlivoRecordingUrl({ supabase, callLog, plivoConfig = null } = {}) {
   try {
+    if (!callLog?.tenant_id) return '';
     if (callLog?.recording_url) return String(callLog.recording_url).trim();
     const callUuid = String(callLog?.plivo_call_uuid || '').trim();
     if (!callUuid) return '';
 
-    let companyName = '';
-    if (supabase && callLog?.tenant_id) {
-      const { data: tenantRow } = await supabase
-        .from('crm_tenants')
-        .select('company_name')
-        .or(`id.eq.${callLog.tenant_id},tenant_code.eq.${callLog.tenant_id}`)
-        .limit(1)
-        .maybeSingle()
-        .catch(() => ({ data: null }));
-      companyName = tenantRow?.company_name || '';
-    }
-
-    const tel = plivoConfig || (await getWorkspaceTelephonyConfig(companyName, callLog?.tenant_id || '00000000-0000-0000-0000-000000000001'));
+    const tel = plivoConfig || await resolveCallTelephonyConfig(supabase, callLog.tenant_id);
     if (!tel?.authId || !tel?.authToken) return '';
 
     const basic = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
     const res = await fetch(
-      `https://api.plivo.com/v1/Account/${tel.authId}/Recording/?call_uuid=${encodeURIComponent(callUuid)}&limit=5`,
+      `https://api.plivo.com/v1/Account/${encodeURIComponent(tel.authId)}/Recording/?call_uuid=${encodeURIComponent(callUuid)}&limit=5`,
       {
         headers: { Authorization: `Basic ${basic}` },
+        redirect: 'error',
         signal: AbortSignal.timeout(4000),
       }
     );
@@ -779,54 +812,52 @@ export async function backfillPlivoRecordingUrl({ supabase, callLog, plivoConfig
     const json = await res.json().catch(() => null);
     const recordings = Array.isArray(json?.objects) ? json.objects : [];
     const best = recordings
-      .filter((r) => r?.recording_url)
+      .filter((r) => r?.recording_url && r.call_uuid === callUuid)
       .sort((a, b) => (Number(b.recording_duration_ms) || 0) - (Number(a.recording_duration_ms) || 0))[0];
     const recUrl = String(best?.recording_url || '').trim();
     if (!recUrl) return '';
 
     if (supabase && callLog?.id) {
-      await supabase
+      await Promise.resolve(supabase
         .from('ai_call_logs')
         .update({ recording_url: recUrl })
         .eq('id', callLog.id)
-        .catch(() => {});
+        .eq('tenant_id', callLog.tenant_id)
+        .eq('plivo_call_uuid', callUuid)).catch(() => {});
     }
     return recUrl;
   } catch (err) {
-    console.warn('backfillPlivoRecordingUrl warning:', err?.message || err);
+    console.warn('AI voice recording lookup failed', { type: err?.name || 'Error' });
     return '';
   }
+}
+
+async function resolveCallTelephonyConfig(supabase, tenantId) {
+  if (!supabase || !tenantId) return null;
+  const tenant = await resolveVoiceTenant(supabase, tenantId);
+  return getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId);
 }
 
 async function fetchPlivoCallBilling({ supabase, callLog, plivoConfig = null } = {}) {
   try {
     const callUuid = String(callLog?.plivo_call_uuid || '').trim();
-    if (!callUuid) return { totalAmount: 0, billDuration: 0 };
+    if (!callUuid || !callLog?.tenant_id) return { totalAmount: 0, billDuration: 0 };
 
-    let companyName = '';
-    if (supabase && callLog?.tenant_id) {
-      const { data: tenantRow } = await supabase
-        .from('tenants')
-        .select('company_name')
-        .eq('id', callLog.tenant_id)
-        .maybeSingle()
-        .catch(() => ({ data: null }));
-      companyName = tenantRow?.company_name || '';
-    }
-
-    const tel = plivoConfig || (await getWorkspaceTelephonyConfig(companyName, callLog?.tenant_id || '00000000-0000-0000-0000-000000000001'));
+    const tel = plivoConfig || await resolveCallTelephonyConfig(supabase, callLog.tenant_id);
     if (!tel?.authId || !tel?.authToken) return { totalAmount: 0, billDuration: 0 };
 
     const basic = Buffer.from(`${tel.authId}:${tel.authToken}`).toString('base64');
     const res = await fetch(
-      `https://api.plivo.com/v1/Account/${tel.authId}/Call/${encodeURIComponent(callUuid)}/`,
+      `https://api.plivo.com/v1/Account/${encodeURIComponent(tel.authId)}/Call/${encodeURIComponent(callUuid)}/`,
       {
         headers: { Authorization: `Basic ${basic}` },
+        redirect: 'error',
         signal: AbortSignal.timeout(2500),
       }
     );
     if (!res.ok) return { totalAmount: 0, billDuration: 0 };
     const json = await res.json().catch(() => null);
+    if (json?.call_uuid !== callUuid) return { totalAmount: 0, billDuration: 0 };
     return {
       totalAmount: Math.max(0, Number(json?.total_amount) || 0),
       billDuration: Math.max(0, Number(json?.bill_duration) || 0),
@@ -841,6 +872,7 @@ async function fetchPlivoCallBilling({ supabase, callLog, plivoConfig = null } =
  */
 export async function finalizeVoiceCallOutcome({
   supabase,
+  tenantId,
   callLogId,
   durationSeconds = 0,
   hangupCause = '',
@@ -848,12 +880,13 @@ export async function finalizeVoiceCallOutcome({
   campaignConcurrency = null,
   baseUrl = '',
 } = {}) {
-  if (!supabase || !callLogId) return null;
+  if (!supabase || !tenantId || !callLogId) return null;
   try {
     const { data: callLog } = await supabase
       .from('ai_call_logs')
-      .select('id, tenant_id, agent_id, campaign_id, contact_id, call_direction, caller_number, receiver_number, plivo_call_uuid, recording_url, call_result, transcript, ai_summary, estimated_cost_usd, customer_intent, lead_id, voice_mode, stt_provider, tts_provider, raw_payload')
+      .select('id, tenant_id, branch_code, agent_id, campaign_id, contact_id, call_direction, caller_number, receiver_number, plivo_call_uuid, recording_url, call_result, transcript, ai_summary, estimated_cost_usd, customer_intent, lead_id, voice_mode, stt_provider, tts_provider, raw_payload')
       .eq('id', callLogId)
+      .eq('tenant_id', tenantId)
       .maybeSingle();
 
     if (!callLog) return null;
@@ -867,6 +900,7 @@ export async function finalizeVoiceCallOutcome({
         .from('ai_voice_usage_logs')
         .select('id, llm_tokens, tts_chars, llm_model, tts_provider, plivo_seconds, estimated_cost_usd')
         .eq('call_log_id', callLogId)
+        .eq('tenant_id', tenantId)
         .order('created_at', { ascending: false }),
     ]);
 
@@ -940,17 +974,18 @@ export async function finalizeVoiceCallOutcome({
         // Attach Plivo seconds to the primary usage row only so SUM(plivo_seconds) is exact
         const primaryRow = usageRows[0];
         if ((Number(primaryRow.plivo_seconds) || 0) !== effectiveBillSec) {
-          await supabase
+          await Promise.resolve(supabase
             .from('ai_voice_usage_logs')
             .update({ plivo_seconds: effectiveBillSec })
             .eq('id', primaryRow.id)
-            .catch(() => {});
+            .eq('tenant_id', tenantId)
+            .eq('call_log_id', callLogId)).catch(() => {});
         }
       } else {
-        await supabase
+        await Promise.resolve(supabase
           .from('ai_voice_usage_logs')
           .insert({
-            tenant_id: callLog.tenant_id || null,
+            tenant_id: tenantId,
             agent_id: callLog.agent_id || null,
             campaign_id: callLog.campaign_id || null,
             call_log_id: callLogId,
@@ -963,8 +998,7 @@ export async function finalizeVoiceCallOutcome({
             tts_chars: 0,
             plivo_seconds: effectiveBillSec,
             estimated_cost_usd: finalPlivoUsd,
-          })
-          .catch(() => {});
+          })).catch(() => {});
       }
     }
 
@@ -998,7 +1032,7 @@ export async function finalizeVoiceCallOutcome({
         }
       }
 
-      const aiConfig = await getRawTenantAiConfig(callLog.tenant_id || '00000000-0000-0000-0000-000000000001').catch(() => null);
+      const aiConfig = await getRawTenantAiConfig(tenantId).catch(() => null);
       const openAiKey = aiConfig?.openai?.api_key || process.env.OPENAI_API_KEY || '';
       if (openAiKey) {
         try {
@@ -1064,10 +1098,10 @@ export async function finalizeVoiceCallOutcome({
       ...(extracted.callback_datetime ? { callback_datetime: extracted.callback_datetime } : {}),
     };
 
-    await supabase.from('ai_call_logs').update(callUpdate).eq('id', callLogId);
+    await supabase.from('ai_call_logs').update(callUpdate).eq('id', callLogId).eq('tenant_id', tenantId);
 
-    if (callLog.contact_id) {
-      await supabase
+    if (callLog.contact_id && callLog.campaign_id) {
+      await Promise.resolve(supabase
         .from('ai_campaign_contacts')
         .update({
           call_status: 'completed',
@@ -1076,7 +1110,8 @@ export async function finalizeVoiceCallOutcome({
           ...(extracted.callback_datetime ? { callback_datetime: extracted.callback_datetime } : {}),
         })
         .eq('id', callLog.contact_id)
-        .catch(() => {});
+        .eq('campaign_id', callLog.campaign_id)
+        .eq('tenant_id', tenantId)).catch(() => {});
     }
 
     if (callLog.campaign_id) {
@@ -1084,12 +1119,14 @@ export async function finalizeVoiceCallOutcome({
         .from('ai_campaigns')
         .select('id, status, max_concurrent_calls, auto_dial')
         .eq('id', callLog.campaign_id)
+        .eq('tenant_id', tenantId)
         .maybeSingle();
       if (campRes.error && /column|schema/i.test(campRes.error.message || '')) {
         campRes = await supabase
           .from('ai_campaigns')
           .select('id, status')
           .eq('id', callLog.campaign_id)
+          .eq('tenant_id', tenantId)
           .maybeSingle();
       }
       const campRow = campRes.data || null;
@@ -1098,17 +1135,20 @@ export async function finalizeVoiceCallOutcome({
         .from('ai_campaign_contacts')
         .select('id', { count: 'exact', head: true })
         .eq('campaign_id', callLog.campaign_id)
+        .eq('tenant_id', tenantId)
         .in('call_status', ['pending', 'dialing']);
-      if (!count) {
-        await supabase
+      if (campRow && count === 0) {
+        await Promise.resolve(supabase
           .from('ai_campaigns')
           .update({ status: 'completed' })
           .eq('id', callLog.campaign_id)
+          .eq('tenant_id', tenantId)
           .eq('status', 'running')
-          .catch(() => {});
+        ).catch(() => {});
       } else if (campRow?.status === 'running' && campRow?.auto_dial !== false) {
         await dialCampaignBatch(supabase, callLog.campaign_id, {
           baseUrl,
+          tenantId,
           concurrency: campaignConcurrency ?? campRow?.max_concurrent_calls ?? null,
         }).catch(() => {});
       }
@@ -1117,7 +1157,8 @@ export async function finalizeVoiceCallOutcome({
     const customerPhone = callLog.call_direction === 'incoming' ? callLog.caller_number : callLog.receiver_number;
     if (customerPhone && ['Interested', 'Callback'].includes(extracted.outcome)) {
       await syncAiCallOutcomeToCrmLead(supabase, {
-        tenantId: callLog.tenant_id || '00000000-0000-0000-0000-000000000001',
+        tenantId,
+        branchCode: callLog.branch_code || 'all',
         phone: customerPhone,
         name: extracted.customer_name,
         companyName: extracted.company_name,

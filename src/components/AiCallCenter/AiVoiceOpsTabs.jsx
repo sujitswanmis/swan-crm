@@ -35,10 +35,13 @@ import {
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { fitCRMColumnWidths } from '@/components/common/CRMDesignSystem';
-import { supabase } from '@/lib/supabase';
 
 const USD_TO_INR_RATE = 92.7;
 const ACTIVE_CALL_STATUSES = new Set(['dialing', 'ringing', 'in-progress', 'initiated']);
+
+function tenantQueryPart(tenantId) {
+  return tenantId ? `&tenantId=${encodeURIComponent(tenantId)}` : '';
+}
 
 function resolveDisplayCallUuid(call) {
   return String(call?.plivo_call_uuid || call?.plivo_request_uuid || call?.call_log_id || call?.id || '').trim();
@@ -482,7 +485,7 @@ function formatAudioSeconds(sec) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function CallRecordingPlayer({ call, activePlayingId, onActivatePlay, onRecordingResolved }) {
+function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, onRecordingResolved }) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -492,8 +495,8 @@ function CallRecordingPlayer({ call, activePlayingId, onActivatePlay, onRecordin
 
   const hasKnownRecording = Boolean(call.recording_url);
   const canProbeRecording = !hasKnownRecording && Boolean(call.plivo_call_uuid) && Number(call.duration_seconds) > 0;
-  const proxySrc = `/api/ai/voice/recording?id=${encodeURIComponent(call.id)}`;
-  const downloadHref = `/api/ai/voice/recording?id=${encodeURIComponent(call.id)}&download=1`;
+  const proxySrc = `/api/ai/voice/recording?id=${encodeURIComponent(call.id)}${tenantQueryPart(tenantId)}`;
+  const downloadHref = `${proxySrc}&download=1`;
 
   useEffect(() => {
     if (activePlayingId && activePlayingId !== call.id && playing && audioRef.current) {
@@ -702,10 +705,12 @@ export function TestCallTab({ tenantId }) {
     if (!liveCallLogId) return undefined;
     let active = true;
     let postCompletePolls = 0;
+    const controller = new AbortController();
+    const statusUrl = `/api/ai/calls?mode=history&callLogId=${encodeURIComponent(liveCallLogId)}${tenantQueryPart(tenantId)}`;
 
     const pullCallState = async () => {
       try {
-        const res = await fetch('/api/ai/calls?mode=history');
+        const res = await fetch(statusUrl, { signal: controller.signal });
         if (!res.ok) return;
         const json = await res.json();
         const found = (json.calls || []).find((c) => c.id === liveCallLogId);
@@ -725,37 +730,12 @@ export function TestCallTab({ tenantId }) {
 
     pullCallState();
     const timer = setInterval(pullCallState, 1500);
-
-    let channel = null;
-    try {
-      if (supabase && typeof supabase.channel === 'function') {
-        channel = supabase
-          .channel(`ai-test-call-${liveCallLogId}`)
-          .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'ai_call_logs', filter: `id=eq.${liveCallLogId}` },
-            (payload) => {
-              if (payload?.new && active) {
-                setLiveCallRow((prev) => ({ ...(prev || {}), ...payload.new }));
-              }
-            }
-          )
-          .subscribe();
-      }
-    } catch {
-      // Polling fallback remains active even if Realtime is disabled
-    }
-
     return () => {
       active = false;
+      controller.abort();
       clearInterval(timer);
-      if (channel && supabase?.removeChannel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch {}
-      }
     };
-  }, [liveCallLogId]);
+  }, [liveCallLogId, tenantId]);
 
   const runSimulation = async () => {
     const question = utterance.trim();
@@ -769,6 +749,7 @@ export function TestCallTab({ tenantId }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'simulate',
+          tenantId,
           agentId: agentId || null,
           utterance: question,
           history,
@@ -813,22 +794,23 @@ export function TestCallTab({ tenantId }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'live_call',
+          tenantId,
           agentId: agentId || null,
           phoneNumber,
           ...(voiceModeOverride ? { voiceMode: voiceModeOverride } : {}),
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to place live test call');
       setLiveCallLogId(json.callLogId || null);
       if (json.callLogId) {
         setLiveCallRow({
           id: json.callLogId,
-          call_status: 'dialing',
+          call_status: json.dialStatus === 'rejected' ? 'failed' : 'dialing',
           voice_mode: json.voiceMode || 'xml_turn',
           transcript: '',
         });
       }
+      if (!res.ok) throw new Error(json.error || 'Failed to place live test call');
       setCallStatusMsg({
         type: 'info',
         text: json.callLogId ? 'Dial request accepted.' : 'Dial request accepted. Call tracking is unavailable.',
@@ -1021,7 +1003,7 @@ export function TestCallTab({ tenantId }) {
 }
 
 // ── Live Calls Monitor ───────────────────────────────────────────────────
-export function LiveCallsTab() {
+export function LiveCallsTab({ tenantId }) {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState(null);
@@ -1030,7 +1012,7 @@ export function LiveCallsTab() {
 
   const loadLive = useCallback(async (silent = false) => {
     try {
-      const res = await fetch('/api/ai/calls?mode=live');
+      const res = await fetch(`/api/ai/calls?mode=live${tenantQueryPart(tenantId)}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Could not load live calls.');
       setCalls(json.calls || []);
@@ -1040,34 +1022,15 @@ export function LiveCallsTab() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [tenantId]);
 
   useEffect(() => {
     const initial = setTimeout(() => loadLive(false), 0);
     const timer = setInterval(() => loadLive(true), 1500);
 
-    let channel = null;
-    try {
-      if (supabase && typeof supabase.channel === 'function') {
-        channel = supabase
-          .channel('ai-live-calls-tab')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_call_logs' }, () => {
-            loadLive(true);
-          })
-          .subscribe();
-      }
-    } catch {
-      // Polling fallback handles updates cleanly
-    }
-
     return () => {
       clearTimeout(initial);
       clearInterval(timer);
-      if (channel && supabase?.removeChannel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch {}
-      }
     };
   }, [loadLive]);
 
@@ -1078,7 +1041,7 @@ export function LiveCallsTab() {
       const response = await fetch('/api/ai/calls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ callLogId, action }),
+        body: JSON.stringify({ callLogId, action, tenantId }),
       });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
@@ -1167,7 +1130,7 @@ export function LiveCallsTab() {
 }
 
 // ── Call History & Knowledge Audit Trail ─────────────────────────────────
-export function CallHistoryTab() {
+export function CallHistoryTab({ tenantId }) {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -1191,7 +1154,7 @@ export function CallHistoryTab() {
 
   const loadHistory = useCallback(async (silent = false) => {
     try {
-      const res = await fetch('/api/ai/calls?mode=history');
+      const res = await fetch(`/api/ai/calls?mode=history${tenantQueryPart(tenantId)}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Could not load call history.');
       setCalls(json.calls || []);
@@ -1201,7 +1164,7 @@ export function CallHistoryTab() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [tenantId]);
 
   useEffect(() => {
     const initial = setTimeout(() => loadHistory(false), 0);
@@ -1214,33 +1177,8 @@ export function CallHistoryTab() {
     const shouldPoll = hasActiveCalls || Boolean(expandedId);
     const timer = shouldPoll ? setInterval(() => loadHistory(true), 2000) : null;
 
-    let debounceTimer = null;
-    const scheduleSilentRefresh = () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => loadHistory(true), 250);
-    };
-
-    let channel = null;
-    try {
-      if (supabase && typeof supabase.channel === 'function') {
-        channel = supabase
-          .channel('ai-history-live')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_call_logs' }, scheduleSilentRefresh)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'ai_call_knowledge_audits' }, scheduleSilentRefresh)
-          .subscribe();
-      }
-    } catch {
-      // Silent polling fallback handles updates cleanly
-    }
-
     return () => {
       if (timer) clearInterval(timer);
-      if (debounceTimer) clearTimeout(debounceTimer);
-      if (channel && supabase?.removeChannel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch {}
-      }
     };
   }, [hasActiveCalls, expandedId, loadHistory]);
 
@@ -1563,6 +1501,7 @@ export function CallHistoryTab() {
                       <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
                         <CallRecordingPlayer
                           call={c}
+                          tenantId={tenantId}
                           activePlayingId={activePlayingId}
                           onActivatePlay={setActivePlayingId}
                           onRecordingResolved={handleRecordingResolved}
@@ -1685,6 +1624,7 @@ export function CallHistoryTab() {
                   <div className="flex flex-wrap items-center gap-2">
                     <CallRecordingPlayer
                       call={c}
+                      tenantId={tenantId}
                       activePlayingId={activePlayingId}
                       onActivatePlay={setActivePlayingId}
                       onRecordingResolved={handleRecordingResolved}

@@ -130,6 +130,20 @@ export async function readVoiceAgent(supabase, tenantId, agentId, branchCode = n
   return branch?.branch_code.toLowerCase() === branchCode.toLowerCase() ? agent : null;
 }
 
+export async function validateVoiceDocumentIds(supabase, tenant, values) {
+  if (!Array.isArray(values) || values.length === 0) return [];
+  const ids = [...new Set(values.map((value) => String(value).trim().toLowerCase()))];
+  if (ids.length > 250 || ids.some((id) => !UUID.test(id))) {
+    throw new AiVoiceScopeError(400, 'Select valid documents from the current voice workspace.');
+  }
+  const { data, error } = await supabase.from('company_documents').select('id').in('id', ids)
+    .in('tenant_id', [tenant.dbTenantId, tenant.tenantCode]);
+  if (error) throw new AiVoiceScopeError(503, 'Voice documents could not be verified.', { cause: error });
+  const owned = new Set((data || []).map(({ id }) => id));
+  if (ids.some((id) => !owned.has(id))) throw new AiVoiceScopeError(400, 'Select documents from the current voice workspace.');
+  return ids;
+}
+
 export function normalizeVoiceDid(value) {
   const input = String(value ?? '').trim().replace(/[\s().-]/g, '');
   if (!/^\+?\d+$/.test(input)) return '';

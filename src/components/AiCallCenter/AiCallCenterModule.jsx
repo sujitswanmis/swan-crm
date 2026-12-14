@@ -46,7 +46,6 @@ import {
 import Papa from 'papaparse';
 import { INDIAN_DISTRICTS_MAP } from '@/constants/indianLocations';
 import { formatLeadStage, mapCsvOrSubmittedContact } from '@/lib/aiCampaignContacts';
-import { filterVisibleSubTabs } from '@/utils/permissionUtils';
 import AiAgentsTab, { VOICE_LANGUAGE_OPTIONS } from './AiAgentsTab';
 import {
   TestCallTab,
@@ -56,65 +55,17 @@ import {
   DiagnosticsTab,
 } from './AiVoiceOpsTabs';
 
-const ALL_AICALL_TABS = [
-  { id: 'dashboard', slug: 'dashboard', label: 'Dashboard', icon: <Megaphone size={17} /> },
-  { id: 'agents', slug: 'agents', label: 'AI Agents', icon: <Bot size={17} /> },
-  { id: 'test_call', slug: 'test-call', label: 'Test Call', icon: <PhoneCall size={17} /> },
-  { id: 'campaigns', slug: 'campaigns', label: 'Campaigns', icon: <PhoneOutgoing size={17} /> },
-  { id: 'settings', slug: 'incoming-settings', label: 'Incoming Settings', icon: <Settings2 size={17} /> },
-  { id: 'live_calls', slug: 'live-calls', label: 'Live Calls', icon: <Activity size={17} /> },
-  { id: 'call_history', slug: 'call-history', label: 'Call History', icon: <History size={17} /> },
-  { id: 'usage_cost', slug: 'usage-cost', label: 'Usage & Cost', icon: <Coins size={17} /> },
-  { id: 'diagnostics', slug: 'diagnostics', label: 'Settings & Diagnostics', icon: <Wrench size={17} /> },
-];
-
-const AICALL_TAB_SLUG_MAP = Object.fromEntries(ALL_AICALL_TABS.map((t) => [t.id, t.slug]));
-
-function resolveAiCallTabFromLocation(visibleTabs = []) {
-  const allowedIds = new Set(visibleTabs.map((t) => t.id));
-  const fallback = visibleTabs[0]?.id || 'dashboard';
-  if (typeof window === 'undefined') return { tabId: fallback, campaignId: null };
-  try {
-    const cleanPath = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
-    const params = new URLSearchParams(window.location.search);
-    const campaignIdParam = params.get('id') || null;
-    let rawToken = '';
-    if (cleanPath.startsWith('aicallcenter/')) {
-      rawToken = cleanPath.slice('aicallcenter/'.length).split('/')[0];
-    } else if (cleanPath === 'aicallcenter') {
-      rawToken = (params.get('tab') || params.get('subtab') || '').toLowerCase().trim();
-    }
-    if (!rawToken) return { tabId: fallback, campaignId: null };
-    const aliasMap = {
-      dashboard: 'dashboard',
-      agents: 'agents',
-      'ai-agents': 'agents',
-      'test-call': 'test_call',
-      test_call: 'test_call',
-      testcall: 'test_call',
-      campaigns: 'campaigns',
-      'incoming-settings': 'settings',
-      incoming_settings: 'settings',
-      settings: 'settings',
-      'live-calls': 'live_calls',
-      live_calls: 'live_calls',
-      livecalls: 'live_calls',
-      'call-history': 'call_history',
-      call_history: 'call_history',
-      callhistory: 'call_history',
-      history: 'call_history',
-      'usage-cost': 'usage_cost',
-      usage_cost: 'usage_cost',
-      usage: 'usage_cost',
-      diagnostics: 'diagnostics',
-    };
-    const resolved = aliasMap[rawToken] || fallback;
-    const finalTab = allowedIds.has(resolved) ? resolved : fallback;
-    return { tabId: finalTab, campaignId: finalTab === 'campaigns' ? campaignIdParam : null };
-  } catch {
-    return { tabId: fallback, campaignId: null };
-  }
-}
+const AI_VOICE_TAB_ICONS = {
+  dashboard: <Megaphone size={17} />,
+  agents: <Bot size={17} />,
+  test_call: <PhoneCall size={17} />,
+  campaigns: <PhoneOutgoing size={17} />,
+  settings: <Settings2 size={17} />,
+  live_calls: <Activity size={17} />,
+  call_history: <History size={17} />,
+  usage_cost: <Coins size={17} />,
+  diagnostics: <Wrench size={17} />,
+};
 
 const AI_CAMPAIGN_WIDTHS = [240, 130, 140, 120, 175];
 const AI_CONTACT_WIDTHS = [42, 200, 165, 195, 165, 195, 105, 130, 115];
@@ -141,60 +92,43 @@ async function readAiCallResponse(url, errorMessage) {
   return response.json();
 }
 
+function campaignResource(id, tenantId, mode) {
+  const params = new URLSearchParams();
+  if (tenantId) params.set('tenantId', tenantId);
+  if (mode) params.set('mode', mode);
+  return `/api/ai/campaign/${encodeURIComponent(id)}${params.size ? `?${params}` : ''}`;
+}
+
 export default function AiCallCenterModule({
-  moduleAccess = {},
-  userRole = '',
+  subpages = [],
+  route = null,
   tenantId = null,
   userCompany = '',
   onNavigateTab = null,
 }) {
-  const visibleTabs = filterVisibleSubTabs(moduleAccess, userRole, 'aicallcenter', ALL_AICALL_TABS);
-  const allowedTabs = new Set(visibleTabs.map(({ id }) => id));
+  const allowedTabs = new Set(subpages.map(({ id }) => id));
+  const [lastRoute, setLastRoute] = useState(route);
+  // Keep the selected subpage mounted while the CRM shell hides this workspace.
+  if (route && (route.tabId !== lastRoute?.tabId || route.campaignId !== lastRoute?.campaignId)) {
+    setLastRoute(route);
+  }
+  const selectedRoute = route || lastRoute;
+  const currentTab = allowedTabs.has(selectedRoute?.tabId) ? selectedRoute.tabId : subpages[0]?.id;
+  const activeCampaignId = selectedRoute?.tabId === 'campaigns' ? selectedRoute.campaignId : null;
 
-  const [activeTab, setActiveTab] = useState(() => resolveAiCallTabFromLocation(visibleTabs).tabId);
-  const currentTab = visibleTabs.some((t) => t.id === activeTab) ? activeTab : visibleTabs[0]?.id;
-  const [activeCampaignId, setActiveCampaignId] = useState(() => resolveAiCallTabFromLocation(visibleTabs).campaignId);
-
-  const pushSubRouteUrl = useCallback((nextTabId, campaignId = null) => {
-    if (typeof window === 'undefined') return;
-    try {
-      const slug = AICALL_TAB_SLUG_MAP[nextTabId] || 'dashboard';
-      const targetUrl = campaignId && nextTabId === 'campaigns'
-        ? `/aicallcenter/${slug}?id=${encodeURIComponent(campaignId)}`
-        : `/aicallcenter/${slug}`;
-      if (window.location.pathname + window.location.search !== targetUrl) {
-        window.history.pushState(null, '', targetUrl);
-      }
-    } catch {}
-  }, []);
-
-  const handleSelectSubTab = useCallback((nextTabId) => {
-    setActiveCampaignId(null);
-    setActiveTab(nextTabId);
-    pushSubRouteUrl(nextTabId, null);
-  }, [pushSubRouteUrl]);
-
-  const handleOpenCampaign = useCallback((campaignId) => {
-    setActiveTab('campaigns');
-    setActiveCampaignId(campaignId || null);
-    pushSubRouteUrl('campaigns', campaignId || null);
-  }, [pushSubRouteUrl]);
-
-  useEffect(() => {
-    const syncFromBrowser = () => {
-      if (typeof window === 'undefined') return;
-      const p = window.location.pathname.toLowerCase();
-      if (!p.startsWith('/aicallcenter')) return;
-      const { tabId, campaignId } = resolveAiCallTabFromLocation(visibleTabs);
-      setActiveTab(tabId);
-      setActiveCampaignId(campaignId);
-    };
-    window.addEventListener('popstate', syncFromBrowser);
-    return () => window.removeEventListener('popstate', syncFromBrowser);
-  }, [visibleTabs]);
+  const handleSelectSubTab = (nextTabId, campaignId = null) => {
+    const tab = subpages.find(({ id }) => id === nextTabId);
+    if (!tab) return;
+    const path = `/aicallcenter/${tab.slug}`;
+    const targetUrl = campaignId && nextTabId === 'campaigns' ? `${path}?id=${encodeURIComponent(campaignId)}` : path;
+    if (window.location.pathname + window.location.search !== targetUrl) {
+      window.history.pushState(null, '', targetUrl);
+    }
+  };
+  const handleOpenCampaign = (campaignId) => handleSelectSubTab('campaigns', campaignId);
 
   const renderTab = () => {
-    if (visibleTabs.length === 0) {
+    if (!subpages.length) {
       return (
         <div className="bg-surface border border-line rounded-xl p-8 sm:p-12 text-center text-muted">
           <h3 style={{ color: 'var(--spc-view-danger)' }} className="text-base font-bold mb-2">Access Denied</h3>
@@ -204,7 +138,7 @@ export default function AiCallCenterModule({
     }
 
     if (currentTab === 'campaigns' && activeCampaignId) {
-      return <CampaignDetail key={activeCampaignId} id={activeCampaignId} onBack={() => handleOpenCampaign(null)} />;
+      return <CampaignDetail key={`${tenantId || ''}:${activeCampaignId}`} id={activeCampaignId} tenantId={tenantId} onBack={() => handleOpenCampaign(null)} />;
     }
 
     switch (currentTab) {
@@ -213,15 +147,15 @@ export default function AiCallCenterModule({
       case 'agents':
         return <AiAgentsTab tenantId={tenantId} userCompany={userCompany} onNavigateTab={onNavigateTab} />;
       case 'test_call':
-        return <TestCallTab tenantId={tenantId} />;
+        return <TestCallTab key={tenantId || userCompany} tenantId={tenantId} />;
       case 'campaigns':
         return <CampaignsTab key={tenantId} tenantId={tenantId} onSelectCampaign={handleOpenCampaign} />;
       case 'settings':
         return <SettingsTab key={tenantId || userCompany} tenantId={tenantId} userCompany={userCompany} />;
       case 'live_calls':
-        return <LiveCallsTab />;
+        return <LiveCallsTab key={tenantId || userCompany} tenantId={tenantId} />;
       case 'call_history':
-        return <CallHistoryTab />;
+        return <CallHistoryTab key={tenantId || userCompany} tenantId={tenantId} />;
       case 'usage_cost':
         return <UsageCostTab tenantId={tenantId} onNavigateTab={onNavigateTab} />;
       case 'diagnostics':
@@ -264,9 +198,9 @@ export default function AiCallCenterModule({
         )}
       </div>
 
-      {visibleTabs.length > 0 && (
+      {subpages.length > 0 && (
         <nav aria-label="AI Voice Call Center" style={{ borderColor: 'var(--spc-view-border)' }} className="mb-5 flex max-w-full flex-wrap gap-1.5 border-b pb-3">
-          {visibleTabs.map((t) => (
+          {subpages.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -278,7 +212,7 @@ export default function AiCallCenterModule({
               }}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer sm:gap-2 sm:px-3.5 sm:text-sm"
             >
-              {t.icon} <span>{t.label}</span>
+              {AI_VOICE_TAB_ICONS[t.id]} <span>{t.label}</span>
             </button>
           ))}
         </nav>
@@ -505,33 +439,63 @@ function ResizableHeader({ label, index, width, defaultWidth, onWidth, stickyLef
 
 // ── Incoming Settings ────────────────────────────────────────────────────
 function SettingsTab({ tenantId, userCompany = '' }) {
-  const [settings, setSettings] = useState({});
-  const [readiness, setReadiness] = useState(null);
   const [agents, setAgents] = useState([]);
   const [branches, setBranches] = useState([]);
-  const [tenantCode, setTenantCode] = useState('');
-  const [loadState, setLoadState] = useState('loading');
+  const [workspace, setWorkspace] = useState(null);
+  const [branchScope, setBranchScope] = useState('all');
+  const [loadVersion, setLoadVersion] = useState(0);
+  const [loaded, setLoaded] = useState(null);
   const [saveStatus, setSaveStatus] = useState(null);
   const [saving, setSaving] = useState(false);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [inboundAnswerUrl, setInboundAnswerUrl] = useState('');
-  const branchScope = settings.branch_code || 'all';
-  const workspaceName = userCompany && !/^[a-f\d-]{36}$/i.test(userCompany) ? userCompany : '';
+  const tenantCode = workspace?.tenantCode || '';
+  const candidateWorkspaceName = workspace?.companyName || (tenantId ? '' : userCompany);
+  const workspaceName = /^[a-f\d-]{36}$/i.test(candidateWorkspaceName || '') ? '' : candidateWorkspaceName;
+  const scopeParams = new URLSearchParams({ branchCode: branchScope });
+  if (tenantId) scopeParams.set('tenantId', tenantId);
+  const settingsQuery = scopeParams.toString();
+  const requestKey = `${settingsQuery}:${loadVersion}`;
+  const current = loaded?.requestKey === requestKey ? loaded : null;
+  const settings = current?.settings || {};
+  const readiness = loaded?.readiness;
+  const branchOptions = branches
+    .filter((branch) => branch.is_active !== false && /^TNT\d+-B\d+$/i.test(branch.branch_code || '') &&
+      (!tenantCode || branch.branch_code.toUpperCase().startsWith(`${tenantCode.toUpperCase()}-B`)))
+    .map((branch) => ({ ...branch, custom_code: null, legacy_code: null }));
+  const selectedBranch = branches.find(({ branch_code }) => branch_code?.toUpperCase() === branchScope);
+  const eligibleAgentScopes = new Set(['all', branchScope.toLowerCase(), ...[selectedBranch?.custom_code, selectedBranch?.legacy_code]
+    .filter(Boolean).map((code) => code.toLowerCase())]);
+  const eligibleAgents = agents.filter((agent) => eligibleAgentScopes.has(String(agent.branch_code || 'all').trim().toLowerCase()));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadSettings() {
+      try {
+        const response = await fetch(`/api/ai/settings?${settingsQuery}`, { signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not load incoming settings.');
+        if (String(data.settings?.loaded_branch_code || '').toUpperCase() !== branchScope.toUpperCase()) {
+          throw new Error('The settings response belongs to a different branch. Reload to try again.');
+        }
+        if (!controller.signal.aborted) {
+          setLoaded({ requestKey, settings: data.settings, readiness: data.readiness });
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoaded({ requestKey, error: error.message || 'Could not load incoming settings.' });
+        }
+      } finally {
+        if (!controller.signal.aborted) setInboundAnswerUrl(`${window.location.origin}/api/ai/voice/answer`);
+      }
+    }
+    loadSettings();
+    return () => controller.abort();
+  }, [branchScope, requestKey, settingsQuery]);
 
   useEffect(() => {
     let active = true;
     const q = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
-    readAiCallResponse(`/api/ai/settings${q}`, 'Could not load incoming settings')
-      .then((d) => {
-        if (!active) return;
-        setSettings(d.settings || {});
-        setReadiness(d.readiness || null);
-        setLoadState('ready');
-      })
-      .catch(() => { if (active) setLoadState('error'); })
-      .finally(() => {
-        if (active) setInboundAnswerUrl(`${window.location.origin}/api/ai/voice/answer`);
-      });
     readAiCallResponse(`/api/ai/agents${q}`, 'Could not load AI agents')
       .then((d) => { if (active) setAgents(d.agents || []); })
       .catch(() => {});
@@ -540,7 +504,10 @@ function SettingsTab({ tenantId, userCompany = '' }) {
       getTenantBranches(workspaceKey)
         .then((res) => {
           if (!active || !res?.success) return;
-          setTenantCode(res.tenant?.tenantCode || '');
+          const returnedWorkspace = res.tenant;
+          if (tenantId && /^[a-f\d-]{36}$/i.test(tenantId) && returnedWorkspace?.tenantId?.toLowerCase() !== tenantId.toLowerCase()) return;
+          if (tenantId && /^TNT\d+$/i.test(tenantId) && returnedWorkspace?.tenantCode?.toUpperCase() !== tenantId.toUpperCase()) return;
+          setWorkspace(returnedWorkspace || null);
           setBranches(Array.isArray(res.branches) ? res.branches : []);
         })
         .catch(() => {});
@@ -549,13 +516,15 @@ function SettingsTab({ tenantId, userCompany = '' }) {
   }, [tenantId, userCompany]);
 
   const updateField = (field, value) => {
-    setSettings((current) => ({ ...current, [field]: value }));
+    setLoaded((previous) => previous?.requestKey === requestKey
+      ? { ...previous, settings: { ...previous.settings, [field]: value } }
+      : previous);
     setSaveStatus(null);
   };
 
   const handleSave = async (event) => {
     event.preventDefault();
-    if (saving || loadState !== 'ready') return;
+    if (saving || !current?.settings) return;
     setSaving(true);
     setSaveStatus(null);
     try {
@@ -565,18 +534,19 @@ function SettingsTab({ tenantId, userCompany = '' }) {
         body: JSON.stringify({ ...settings, tenantId }),
       });
       const data = await response.json();
-      setSaveStatus(response.ok
-        ? { message: 'Incoming settings saved.' }
-        : { error: true, message: data.error || 'Could not save incoming settings.' });
-    } catch { setSaveStatus({ error: true, message: 'Could not save incoming settings.' }); }
+      if (!response.ok) throw new Error(data.error || 'Could not save incoming settings.');
+      if (String(data.settings?.loaded_branch_code || '').toUpperCase() !== branchScope.toUpperCase()) {
+        throw new Error('The save could not be verified for this branch. Reload to check it.');
+      }
+      setLoaded((previous) => previous?.requestKey === requestKey ? { ...previous, settings: data.settings } : previous);
+      setSaveStatus({ message: 'Incoming settings saved.' });
+    } catch (error) { setSaveStatus({ error: true, message: error.message || 'Could not save incoming settings.' }); }
     finally { setSaving(false); }
   };
 
   return (
     <form onSubmit={handleSave} style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="max-w-5xl rounded-xl border p-4 sm:p-6">
       <h2 style={{ color: 'var(--spc-view-text)' }} className="mb-4 mt-0 text-lg font-bold">Incoming Settings</h2>
-      {loadState === 'loading' && <p role="status" className="text-sm text-muted">Loading incoming settings…</p>}
-      {loadState === 'error' && <p role="alert" className="text-sm" style={{ color: 'var(--spc-view-danger)' }}>Could not load incoming settings.</p>}
 
       {readiness && (
         <div
@@ -594,8 +564,7 @@ function SettingsTab({ tenantId, userCompany = '' }) {
         </div>
       )}
 
-      <fieldset disabled={loadState !== 'ready' || saving} className="m-0 min-w-0 space-y-5 border-0 p-0">
-        <section className="space-y-3">
+        <section className="mb-5 space-y-3">
           <h3 className="m-0 text-sm font-semibold">Workspace and branch</h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="min-w-0">
@@ -606,17 +575,24 @@ function SettingsTab({ tenantId, userCompany = '' }) {
             </div>
             <div className="min-w-0">
               <span className="mb-1.5 block text-xs font-semibold">Branch Scope</span>
-              {branches.length > 0 ? (
+              {branchOptions.length > 0 ? (
                 <UniversalBranchSelect
-                  branches={branches}
+                  branches={branchOptions}
                   allowAll
                   allValue="all"
                   allLabel="All Branches"
                   title="Branch Scope"
                   placeholder="All Branches"
                   value={branchScope}
-                  onChange={(val) => updateField('branch_code', val || 'all')}
-                  disabled={loadState !== 'ready' || saving}
+                  onChange={(value) => {
+                    if (saving) return;
+                    const code = !value || value === 'all' ? 'all' : value.toUpperCase();
+                    if (code === branchScope) return;
+                    setBranchScope(code);
+                    setLoadVersion((version) => version + 1);
+                    setSaveStatus(null);
+                  }}
+                  disabled={saving}
                 />
               ) : (
                 <div className="min-h-10 rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-muted">
@@ -627,6 +603,15 @@ function SettingsTab({ tenantId, userCompany = '' }) {
           </div>
         </section>
 
+      {!current && <p role="status" className="text-sm text-muted">Loading incoming settings…</p>}
+      {current?.error && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <p role="alert" className="m-0 text-sm" style={{ color: 'var(--spc-view-danger)' }}>{current.error}</p>
+          <button type="button" className="rounded-lg border border-line bg-canvas px-3 py-1 text-xs font-semibold"
+            onClick={() => setLoadVersion((version) => version + 1)}>Retry</button>
+        </div>
+      )}
+      <fieldset disabled={!current?.settings || saving} aria-busy={!current} className="m-0 min-w-0 space-y-5 border-0 p-0">
         <section className="space-y-4 border-t border-line pt-4">
           <h3 className="m-0 text-sm font-semibold">Call routing</h3>
           <label style={{ color: 'var(--spc-view-text)' }} className="flex items-center gap-2 font-semibold text-sm cursor-pointer">
@@ -649,10 +634,10 @@ function SettingsTab({ tenantId, userCompany = '' }) {
                 className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
               >
                 <option value="">Workspace Default Inbound Prompt (Public Voice RAG)</option>
-                {settings.default_agent_id && !agents.some((agent) => agent.id === settings.default_agent_id) && (
+                {settings.default_agent_id && !eligibleAgents.some((agent) => agent.id === settings.default_agent_id) && (
                   <option value={settings.default_agent_id}>Saved inbound agent</option>
                 )}
-                {agents.map((a) => (
+                {eligibleAgents.map((a) => (
                   <option key={a.id} value={a.id}>{a.name} ({a.language} • {a.knowledge_mode})</option>
                 ))}
               </select>
@@ -760,7 +745,7 @@ function SettingsTab({ tenantId, userCompany = '' }) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={saving || loadState !== 'ready'}
+          disabled={saving || !current?.settings}
           style={{ background: 'var(--spc-view-action)' }}
           className="px-5 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition disabled:opacity-60"
         >
@@ -889,7 +874,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
     if (!ok) return;
     setDeletingId(campaign.id);
     try {
-      const r = await fetch(`/api/ai/campaign/${campaign.id}?mode=campaign`, {
+      const r = await fetch(campaignResource(campaign.id, tenantId, 'campaign'), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deleteCampaign: true }),
@@ -1334,7 +1319,7 @@ function ContactLeadDetailModal({ item, onClose }) {
   );
 }
 
-function CampaignImportModal({ campaignId, source, onClose, onImported }) {
+function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported }) {
   const isLeads = source === 'leads';
   const [previewWidths, setPreviewWidths] = useTableWidths('ai-campaign-import-preview-widths', IMPORT_PREVIEW_WIDTHS);
   const changePreviewWidth = (index, width) => setPreviewWidths((current) => current.map((item, i) => i === index ? width : item));
@@ -1371,6 +1356,7 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
         page: String(page),
         limit,
       });
+      if (tenantId) qs.set('tenantId', tenantId);
       if (search.trim()) qs.set('search', search.trim());
       if (hideAdded) qs.set('hideAdded', '1');
       if (isLeads) {
@@ -1402,6 +1388,7 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
     }
   }, [
     campaignId,
+    tenantId,
     source,
     page,
     limit,
@@ -1476,6 +1463,7 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           campaign_id: campaignId,
+          tenantId,
           source,
           contacts: selectedContacts,
         }),
@@ -1511,6 +1499,7 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           campaign_id: campaignId,
+          tenantId,
           source: 'leads',
           importAllMatched: true,
           filters: {
@@ -1902,7 +1891,7 @@ function CampaignImportModal({ campaignId, source, onClose, onImported }) {
 }
 
 // ── Campaign Detail ────────────────────────────────────────────────
-function CampaignDetail({ id, onBack }) {
+function CampaignDetail({ id, tenantId, onBack }) {
   const [data, setData] = useState(null);
   const [dialing, setDialing] = useState(false);
   const [batchConcurrency, setBatchConcurrency] = useState(null);
@@ -1932,20 +1921,20 @@ function CampaignDetail({ id, onBack }) {
   const { viewport, columnWidths, tableWidth } = useCampaignTableFit(widths, CONTACT_FLEX_COLUMNS, isTable && Boolean(data?.campaign));
 
   const fetchDetail = useCallback(async () => {
-    const res = await fetch(`/api/ai/campaign/${id}`);
+    const res = await fetch(campaignResource(id, tenantId));
     const json = await res.json();
     if (!res.ok || !json.campaign) throw new Error(json.error || 'Could not refresh campaign.');
     setData(json);
     setSelectedContactIds(new Set());
     return json.campaign;
-  }, [id]);
+  }, [id, tenantId]);
 
   useEffect(() => {
-    fetch(`/api/ai/campaign/${id}`)
+    fetch(campaignResource(id, tenantId))
       .then((response) => response.json())
       .then(setData)
       .catch(() => setData({ error: 'Could not load campaign' }));
-  }, [id]);
+  }, [id, tenantId]);
 
   const handleUpload = (e) => {
     const file = e.target.files[0];
@@ -1977,7 +1966,7 @@ function CampaignDetail({ id, onBack }) {
       const r = await fetch('/api/ai/campaign/upload-contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: id, source: 'csv', contacts: csvPreview.rawRows }),
+        body: JSON.stringify({ campaign_id: id, tenantId, source: 'csv', contacts: csvPreview.rawRows }),
       });
       const d = await r.json();
       if (d.success) {
@@ -2004,7 +1993,7 @@ function CampaignDetail({ id, onBack }) {
       const response = await fetch('/api/ai/campaign/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: id, concurrency: effectiveConcurrency }),
+        body: JSON.stringify({ campaign_id: id, tenantId, concurrency: effectiveConcurrency }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not start campaign.');
@@ -2024,7 +2013,7 @@ function CampaignDetail({ id, onBack }) {
       const response = await fetch('/api/ai/campaign/stop', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: id }),
+        body: JSON.stringify({ campaign_id: id, tenantId }),
       });
       if (!response.ok) throw new Error();
       const latestCampaign = await fetchDetail();
@@ -2044,7 +2033,7 @@ function CampaignDetail({ id, onBack }) {
       const r = await fetch('/api/ai/campaign/dial-next', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campaign_id: id, concurrency: effectiveConcurrency }),
+        body: JSON.stringify({ campaign_id: id, tenantId, concurrency: effectiveConcurrency }),
       });
       const d = await r.json();
       if (!r.ok || !d.success) throw new Error(d.error || 'The dial request failed.');
@@ -2061,7 +2050,7 @@ function CampaignDetail({ id, onBack }) {
     if (confirmMsg && !window.confirm(confirmMsg)) return;
     setBusyAction(true);
     try {
-      const r = await fetch(`/api/ai/campaign/${id}`, {
+      const r = await fetch(campaignResource(id, tenantId), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -2082,7 +2071,7 @@ function CampaignDetail({ id, onBack }) {
   const handleResetDialing = async (contactIds = null) => {
     setBusyAction(true);
     try {
-      const r = await fetch(`/api/ai/campaign/${id}`, {
+      const r = await fetch(campaignResource(id, tenantId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2111,7 +2100,7 @@ function CampaignDetail({ id, onBack }) {
     if (!ok) return;
     setBusyAction(true);
     try {
-      const r = await fetch(`/api/ai/campaign/${id}?mode=campaign`, {
+      const r = await fetch(campaignResource(id, tenantId, 'campaign'), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deleteCampaign: true }),
@@ -2257,6 +2246,7 @@ function CampaignDetail({ id, onBack }) {
       {importModalSource && (
         <CampaignImportModal
           campaignId={id}
+          tenantId={tenantId}
           source={importModalSource}
           onClose={() => setImportModalSource(null)}
           onImported={fetchDetail}

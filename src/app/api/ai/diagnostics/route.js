@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { requireAdminUser, authErrorResponse, AuthGuardError } from '@/lib/serverAuthGuard';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, resolveVoiceActorTenant } from '@/lib/aiVoiceTenantScope';
 import { getRawTenantAiConfig, evaluateIndiaRegionCompliance } from '@/lib/aiConfigInternal';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
 import { aiReadiness } from '@/lib/aiCallCenter';
@@ -17,10 +17,7 @@ export async function GET(req) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
     const { searchParams } = new URL(req.url);
-    const tenant = await resolveAiTenantContext(
-      supabase,
-      actor.isMaster ? (searchParams.get('tenantId') || searchParams.get('company') || 'TNT00002') : (actor.tenantId || actor.company || 'TNT00002')
-    );
+    const tenant = await resolveVoiceActorTenant(supabase, actor, searchParams.get('tenantId') || searchParams.get('company'));
 
     const [aiConfig, tel] = await Promise.all([
       getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId),
@@ -31,7 +28,7 @@ export async function GET(req) {
     const readiness = aiReadiness(process.env, { telephony: tel, aiConfig });
 
     let migration69Applied = true;
-    const probe = await supabase.from('ai_agents').select('id').limit(1);
+    const probe = await supabase.from('ai_agents').select('id').eq('tenant_id', tenant.dbTenantId).limit(1);
     if (probe.error && isMissingSchemaError(probe.error)) {
       migration69Applied = false;
     }
@@ -77,6 +74,7 @@ export async function GET(req) {
     });
   } catch (error) {
     if (error instanceof AuthGuardError) return authErrorResponse(error);
+    if (error instanceof AiVoiceScopeError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: 'Diagnostics failed' }, { status: 500 });
   }
 }

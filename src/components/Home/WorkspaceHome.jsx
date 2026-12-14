@@ -60,6 +60,26 @@ function formatISTDisplayTime(timeVal) {
   return str;
 }
 
+/** Resolve greeting phrase strictly in Indian Standard Time (Asia/Kolkata). */
+function getISTGreeting(date = new Date()) {
+  try {
+    const hour = parseInt(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Kolkata',
+        hour: 'numeric',
+        hourCycle: 'h23'
+      }).format(date),
+      10
+    );
+    if (Number.isNaN(hour)) return 'Hello';
+    if (hour >= 5 && hour < 12) return 'Good Morning';
+    if (hour >= 12 && hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  } catch (_e) {
+    return 'Hello';
+  }
+}
+
 const ALL_ORDER_PIPELINE_STAGES = [
   { id: 'S01', label: 'S01 - Order Confirmation' },
   { id: 'S02', label: 'S02 - PI Generation' },
@@ -456,8 +476,9 @@ export default function WorkspaceHome({
     }
   };
 
-  // Current IST Date/Time
+  // Current IST Date/Time & Greeting
   const [istTimeStr, setIstTimeStr] = useState('');
+  const [istGreeting, setIstGreeting] = useState('Hello');
   useEffect(() => {
     const updateTime = () => {
       try {
@@ -477,6 +498,7 @@ export default function WorkspaceHome({
           hour12: true
         });
         setIstTimeStr(`${datePart} • ${timePart} IST`);
+        setIstGreeting(getISTGreeting(now));
       } catch (_e) {}
     };
     updateTime();
@@ -634,7 +656,7 @@ export default function WorkspaceHome({
               color: 'var(--spc-home-text)',
               whiteSpace: 'nowrap'
             }}>
-              Namaste, {userName || 'Colleague'}!
+              {istGreeting}, {userName || 'Colleague'}!
             </h1>
           </div>
           <div className="spc-home-meta" style={{

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import {
@@ -73,7 +74,10 @@ function makeFixture(extra = {}) {
       { id: BETA_AGENT, tenant_id: BETA.id, branch_code: 'all', name: 'Beta generic' },
     ],
     ai_call_logs: [],
+    ai_call_knowledge_audits: [],
+    ai_voice_usage_logs: [],
     ai_agent_knowledge_links: [],
+    company_documents: [],
     ...extra,
   };
   const data = structuredClone(tables);
@@ -84,10 +88,16 @@ function makeFixture(extra = {}) {
       assert.ok(table in data, `Unexpected table ${table}`);
       const predicates = [];
       let maxRows = Infinity;
+      let ordering = null;
       let update = null;
       let insertion = null;
       const run = () => {
-        let rows = data[table].filter((row) => predicates.every((predicate) => predicate(row))).slice(0, maxRows);
+        const matching = data[table].filter((row) => predicates.every((predicate) => predicate(row)));
+        if (ordering) {
+          const { column, ascending } = ordering;
+          matching.sort((a, b) => String(a[column] ?? '').localeCompare(String(b[column] ?? '')) * (ascending ? 1 : -1));
+        }
+        let rows = matching.slice(0, maxRows);
         if (update) {
           writes.push({ table, action: 'update', ids: rows.map((row) => row.id) });
           rows.forEach((row) => Object.assign(row, update));
@@ -131,6 +141,7 @@ function makeFixture(extra = {}) {
           return this;
         },
         limit(count) { maxRows = count; return this; },
+        order(column, { ascending = true } = {}) { ordering = { column, ascending }; return this; },
         insert(record) { insertion = record; return this; },
         update(record) { update = record; return this; },
         maybeSingle() { return single(true); },
@@ -243,15 +254,165 @@ test('a tenant-wide agent is reusable within its tenant, while a branch agent is
   assert.equal(await readVoiceAgent(supabase, BETA.id, ALPHA_AGENT), null);
 });
 
+test('Call History filters before the row limit and ignores foreign enrichment and controls', async () => {
+  const alphaCall = { id: 'alpha-log', tenant_id: ALPHA.id, agent_id: BETA_AGENT, call_status: 'ringing' };
+  const fixture = makeFixture({
+    ai_call_logs: [
+      ...Array.from({ length: 110 }, (_, i) => ({ id: `beta-log-${i}`, tenant_id: BETA.id, created_at: '2026-12-12T14:00:00+05:30' })),
+      alphaCall,
+    ],
+    ai_call_knowledge_audits: [{ tenant_id: BETA.id, call_log_id: alphaCall.id, user_utterance: 'Beta fixture content' }],
+  });
+  await withRouteFixture(fixture, async ({ writes }) => {
+    const { GET, POST } = await import('../src/app/api/ai/calls/route.js');
+    const response = await GET(new Request('https://fixture.invalid/api/ai/calls?mode=history'));
+    assert.equal(response.status, 200);
+    const { calls } = await response.json();
+    assert.deepEqual(calls.map(({ id }) => id), [alphaCall.id]);
+    assert.equal(calls[0].agent_name, null);
+    assert.deepEqual(calls[0].knowledge_audits, []);
+    const control = await POST(new Request('https://fixture.invalid/api/ai/calls', {
+      method: 'POST', body: JSON.stringify({ action: 'transfer', callLogId: 'beta-log-0' }),
+    }));
+    assert.equal(control.status, 404);
+    assert.deepEqual(writes, []);
+  });
+});
+
+test('Usage hides another tenant even if a matching usage row supplies that tenant\'s call ID', async () => {
+  const fixture = makeFixture({
+    ai_call_logs: [{ id: 'beta-details', tenant_id: BETA.id, caller_number: BETA_DID, duration_seconds: 30 }],
+    ai_voice_usage_logs: [
+      { id: 'alpha-simulation', tenant_id: ALPHA.id },
+      { id: 'foreign-parent', tenant_id: ALPHA.id, call_log_id: 'beta-details' },
+      { id: 'beta-turn', tenant_id: BETA.id, call_log_id: 'beta-details' },
+    ],
+  });
+  await withRouteFixture(fixture, async () => {
+    const { GET } = await import('../src/app/api/ai/usage/route.js');
+    const response = await GET(new Request('https://fixture.invalid/api/ai/usage'));
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.deepEqual(data.logs.map(({ id }) => id), ['alpha-simulation']);
+    assert.equal(data.summary.totalCalls, 1);
+    assert.ok(!JSON.stringify(data).includes(BETA_DID));
+  });
+});
+
+test('Agent details and link edits require the selected workspace and a document it owns', async () => {
+  const betaDocument = '40000000-0000-4000-8000-000000000222';
+  const fixture = makeFixture({ company_documents: [{ id: betaDocument, tenant_id: BETA.id }] });
+  await withRouteFixture(fixture, async ({ actor, writes }) => {
+    const { GET, PATCH } = await import('../src/app/api/ai/agents/[id]/route.js');
+    const betaParams = { params: Promise.resolve({ id: BETA_AGENT }) };
+    assert.equal((await GET(new Request('https://fixture.invalid/agent'), betaParams)).status, 404);
+    assert.equal((await PATCH(new Request('https://fixture.invalid/agent', {
+      method: 'PATCH', body: JSON.stringify({ selected_document_ids: [betaDocument] }),
+    }), { params: Promise.resolve({ id: ALPHA_AGENT }) })).status, 400);
+    assert.deepEqual(writes, []);
+    actor.isMaster = true;
+    const selected = await GET(new Request(`https://fixture.invalid/agent?tenantId=${BETA.tenant_code}`), betaParams);
+    assert.equal(selected.status, 200);
+    assert.equal((await selected.json()).agent.id, BETA_AGENT);
+  });
+});
+
+test('Campaign listing and detail lookup require the selected workspace before reading child records', async () => {
+  const alphaCampaign = '40000000-0000-4000-8000-000000000141';
+  const betaCampaign = '40000000-0000-4000-8000-000000000142';
+  const fixture = makeFixture({
+    ai_campaigns: [
+      { id: alphaCampaign, tenant_id: ALPHA.id, agent_id: BETA_AGENT, name: 'Alpha fixture campaign' },
+      { id: betaCampaign, tenant_id: BETA.id, agent_id: BETA_AGENT, name: 'Beta fixture campaign' },
+    ],
+  });
+  await withRouteFixture(fixture, async () => {
+    const { GET } = await import('../src/app/api/ai/campaigns/route.js');
+    const response = await GET(new Request('https://fixture.invalid/api/ai/campaigns'));
+    assert.equal(response.status, 200);
+    const { campaigns } = await response.json();
+    assert.deepEqual(campaigns.map(({ id }) => id), [alphaCampaign]);
+    assert.equal(campaigns[0].agent, null);
+    const { GET: detail } = await import('../src/app/api/ai/campaign/[id]/route.js');
+    const denied = await detail(new Request('https://fixture.invalid/api/ai/campaign/fixture'), {
+      params: Promise.resolve({ id: betaCampaign }),
+    });
+    assert.equal(denied.status, 404);
+  });
+});
+
+test('Recording access checks the call owner before fetch and rejects unapproved redirects', async () => {
+  const mediaUrl = 'https://media.plivo.com/v1/Account/fixture-auth-id/Recording/recording.mp3';
+  const fixture = makeFixture({
+    ai_call_logs: [
+      { id: 'alpha-recording', tenant_id: ALPHA.id, recording_url: mediaUrl },
+      { id: 'beta-recording', tenant_id: BETA.id, recording_url: mediaUrl },
+    ],
+  });
+  await withRouteFixture(fixture, async () => {
+    const { GET } = await import('../src/app/api/ai/voice/recording/route.js');
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    globalThis.fetch = async (url) => {
+      requests.push(String(url));
+      return new Response(null, { status: 302, headers: { Location: 'https://unapproved.invalid/recording.mp3' } });
+    };
+    try {
+      const denied = await GET(new Request('https://fixture.invalid/api/ai/voice/recording?id=beta-recording'));
+      assert.equal(denied.status, 404);
+      assert.deepEqual(requests, []);
+      const available = await GET(new Request('https://fixture.invalid/api/ai/voice/recording?id=alpha-recording&check=1'));
+      assert.equal(available.status, 200, await available.clone().text());
+      assert.match((await available.json()).proxyUrl, /tenantId=TNT00041/);
+      const blocked = await GET(new Request('https://fixture.invalid/api/ai/voice/recording?id=alpha-recording'));
+      assert.equal(blocked.status, 502);
+      assert.deepEqual(requests, [mediaUrl]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test('A signed recording callback can only enrich its own tenant call and never apply an outcome', async () => {
+  const alphaCall = { id: 'record-callback-alpha', tenant_id: ALPHA.id, plivo_call_uuid: 'provider-alpha', call_direction: 'incoming', call_status: 'in-progress' };
+  const betaCall = { id: 'record-callback-beta', tenant_id: BETA.id, plivo_call_uuid: 'provider-beta', call_direction: 'incoming', call_status: 'in-progress' };
+  await withRouteFixture(makeFixture({ ai_call_logs: [alphaCall, betaCall] }), async (fixture) => {
+    const { POST } = await import('../src/app/api/ai/call/result/route.js');
+    const callback = (body) => POST(new Request('https://fixture.invalid/api/ai/call/result?token=fixture', {
+      method: 'POST', body: JSON.stringify(body),
+    }));
+    const recordingUrl = 'https://media.plivo.com/v1/Account/fixture-auth-id/Recording/recording.mp3';
+    fixture.voiceSession = {
+      kind: 'record', tenantId: ALPHA.id, callLogId: alphaCall.id, callUuid: alphaCall.plivo_call_uuid,
+    };
+    assert.equal((await callback({ call_log_id: betaCall.id, recording_url: recordingUrl })).status, 403);
+    fixture.voiceSession = { ...fixture.voiceSession, callLogId: betaCall.id, callUuid: betaCall.plivo_call_uuid };
+    assert.equal((await callback({ recording_url: recordingUrl })).status, 404);
+    assert.deepEqual(fixture.writes, []);
+    fixture.voiceSession = { ...fixture.voiceSession, callLogId: alphaCall.id, callUuid: alphaCall.plivo_call_uuid };
+    const enrichment = await callback({ recording_url: recordingUrl, ai_result: 'Interested' });
+    assert.equal(enrichment.status, 200);
+    assert.equal((await enrichment.json()).enrichment_only, true);
+    assert.deepEqual(fixture.data.ai_call_logs, [{ ...alphaCall, recording_url: recordingUrl }, betaCall]);
+  });
+});
+
 const fixtureKey = 'crmAiVoiceScopeRouteFixture';
 const scopeUrl = new URL('../src/lib/aiVoiceTenantScope.js', import.meta.url).href;
 const pipelineUrl = new URL('../src/lib/aiVoicePipeline.js', import.meta.url).href;
+const callCenterUrl = new URL('../src/lib/aiCallCenter.js', import.meta.url).href;
 const routeStubs = {
   'next/server': 'export const NextResponse = Response;',
   '@supabase/supabase-js': `export const createClient = () => globalThis.${fixtureKey}.supabase;`,
   '@vercel/functions': 'export const waitUntil = () => {};',
   '@/app/api/plivo/utils': 'export const getPlivoWebhookBaseUrl = () => "https://fixture.invalid";',
+  '@/app/actions/audit': 'export const logAuditAction = async () => {};',
+  '@/lib/aiCampaignContacts': `
+    export const LEAD_DETAIL_SELECT_COLUMNS = 'id';
+    export const enrichCampaignContacts = () => { throw new Error('Campaign ownership must be checked first'); };
+  `,
   '@/lib/aiCallCenter': `
+    export { normalizeAiCallbackData, normalizeAiOutcome, normalizeIstDeadline, readAiCallbackLog, syncAiCallOutcomeToCrmLead } from ${JSON.stringify(callCenterUrl)};
     export const aiReadiness = () => ({ configured: true });
     export const aiWebhookAuthorized = () => true;
     export const parseAiWebhook = (request) => request.json();
@@ -263,17 +424,22 @@ const routeStubs = {
   `,
   '@/lib/aiConfigInternal': 'export const DEFAULT_VOICE_CONFIG = {}; export const getRawTenantAiConfig = async () => ({});',
   '@/utils/telephonyConfig': `
-    export function getWorkspaceTelephonyConfig(company, tenantId) {
+    export async function getWorkspaceTelephonyConfig(company, tenantId) {
       globalThis.${fixtureKey}.telephony.push({ company, tenantId });
-      return { authToken: "fixture-auth-token" };
+      return { authId: "fixture-auth-id", authToken: "fixture-auth-token" };
     }
   `,
   '@/lib/aiKnowledgeEngine': `
     export const retrieveAuthorizedKnowledge = async () => ({ contextPrompt: "" });
+    export const fetchAuthorizedDocumentsMeta = async () => [];
+    export const isMissingSchemaError = () => false;
   `,
   '@/lib/aiVoiceHelpers': `
     export const VOICE_LANGUAGE_CATALOG = [{ id: "Hindi" }];
     export const resolveVoiceLanguageMeta = () => ({ id: "Hindi" });
+    export const calculateVoiceTurnCostParts = () => ({ totalUsd: 1 });
+    export const normalizeVoiceCostBreakdown = () => ({ totalUsd: 1 });
+    export const verifyVoiceSessionToken = () => globalThis.${fixtureKey}.voiceSession;
   `,
   '@/lib/aiVoicePipeline': `
     export const signVoiceSessionToken = (claims) => {
@@ -285,6 +451,7 @@ const routeStubs = {
     export const synthesizeAndHostVoiceAudio = () => "";
     export const prewarmVoiceKnowledgeCache = async () => {};
     export const finalizeVoiceCallOutcome = async () => {};
+    export const backfillPlivoRecordingUrl = async () => '';
     export const buildPlivoStreamAnswerXml = () => "<Response/>";
     export const buildPlivoTurnXml = ({ transferNumber, hangup }) =>
       "<Response>" + (hangup ? "<Hangup/>" : "<Dial>" + transferNumber + "</Dial>") + "</Response>";
@@ -319,6 +486,19 @@ async function withRouteFixture(fixture, callback) {
 }
 
 const settingsUrl = 'https://fixture.invalid/api/ai/settings';
+const nativeAnswerUrl = 'https://fixture.invalid/api/ai/voice/answer';
+
+function providerVoiceRequest(form, { authToken = 'fixture-auth-token' } = {}) {
+  const nonce = 'fixture-nonce';
+  const postParameters = Object.keys(form).sort().map((key) => key + form[key]).join('');
+  const signature = createHmac('sha256', authToken).update(`${nativeAnswerUrl}?${postParameters}.${nonce}`).digest('base64');
+  return new Request(nativeAnswerUrl, {
+    method: 'POST',
+    headers: { 'x-plivo-signature-v3': signature, 'x-plivo-signature-v3-nonce': nonce },
+    body: new URLSearchParams(form),
+  });
+}
+
 const postSettings = (POST, payload) => POST(new Request(settingsUrl, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -466,16 +646,31 @@ test('disabled inbound branch uses its own handoff and a different signed tenant
     }));
     assert.equal((await legacyResponse.json()).transfer_number, ALPHA_HANDOFF);
 
-    const nativeResponse = (url) => native(new Request(url, {
+    const handoff = await native(providerVoiceRequest(inboundNumber));
+    assert.ok((await handoff.text()).includes(`<Dial>${ALPHA_HANDOFF}</Dial>`));
+    fixture.voiceSession = { tenantId: BETA.id, direction: 'incoming' };
+    const refused = await native(new Request(`${nativeAnswerUrl}?token=fixture`, {
       method: 'POST',
       body: new URLSearchParams(inboundNumber),
     }));
-    const handoff = await nativeResponse('https://fixture.invalid/api/ai/voice/answer');
-    assert.ok((await handoff.text()).includes(`<Dial>${ALPHA_HANDOFF}</Dial>`));
-    fixture.voiceSession = { tenantId: BETA.id, direction: 'incoming' };
-    const refused = await nativeResponse('https://fixture.invalid/api/ai/voice/answer?token=fixture');
     assert.match(await refused.text(), /<Hangup\s*\/>/);
     assert.deepEqual(fixture.writes, []);
+  });
+});
+
+test('mapped native calls require the owning workspace provider signature before any handoff or writes', async () => {
+  await withRouteFixture(makeFixture(), async ({ writes, signedClaims }) => {
+    const { POST } = await import('../src/app/api/ai/voice/answer/route.js');
+    const mapped = { To: ALPHA_BRANCH_DID, CallUUID: 'mapped-inbound' };
+    const unsigned = await POST(new Request(nativeAnswerUrl, {
+      method: 'POST', body: new URLSearchParams(mapped),
+    }));
+    assert.equal(unsigned.status, 403);
+    const wrongWorkspace = await POST(providerVoiceRequest(mapped, { authToken: 'wrong-fixture-token' }));
+    assert.equal(wrongWorkspace.status, 403);
+    assert.doesNotMatch(await wrongWorkspace.text(), /<Dial>/);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(signedClaims, []);
   });
 });
 
@@ -495,10 +690,7 @@ test('enabled native and legacy inbound calls keep their verified tenant, branch
     assert.equal(legacyBody.context, 'Alpha branch script');
     assert.equal(legacyBody.transfer_number, ALPHA_HANDOFF);
 
-    const nativeResponse = await native(new Request('https://fixture.invalid/api/ai/voice/answer', {
-      method: 'POST',
-      body: new URLSearchParams({ To: ALPHA_BRANCH_DID, CallUUID: 'native-fixture' }),
-    }));
+    const nativeResponse = await native(providerVoiceRequest({ To: ALPHA_BRANCH_DID, CallUUID: 'native-fixture' }));
     assert.equal(nativeResponse.status, 200);
     assert.doesNotMatch(await nativeResponse.text(), /<Hangup/);
     const session = signedClaims.find((claims) => !claims.kind);
@@ -541,10 +733,7 @@ test('enabled inbound routing rejects a stale branch log or an agent owned by an
       assert.equal(legacyBody.enabled, false);
       assert.equal(legacyBody.call_log_id, undefined);
 
-      const nativeResponse = await native(new Request('https://fixture.invalid/api/ai/voice/answer', {
-        method: 'POST',
-        body: new URLSearchParams(form),
-      }));
+      const nativeResponse = await native(providerVoiceRequest(form));
       assert.match(await nativeResponse.text(), /<Hangup\s*\/>/);
     };
     await checkRejected('stale-branch-call');
@@ -573,10 +762,7 @@ test('native hangup updates only the matching tenant and branch call log', async
   });
   await withRouteFixture(fixture, async ({ data, writes }) => {
     const { POST: native } = await import('../src/app/api/ai/voice/answer/route.js');
-    const hangup = (callUuid) => native(new Request('https://fixture.invalid/api/ai/voice/answer', {
-      method: 'POST',
-      body: new URLSearchParams({ Event: 'hangup', To: ALPHA_DID, CallUUID: callUuid, Duration: '10' }),
-    }));
+    const hangup = (callUuid) => native(providerVoiceRequest({ Event: 'hangup', To: ALPHA_DID, CallUUID: callUuid, Duration: '10' }));
     await hangup('beta-call-id');
     await hangup('alpha-branch-call-id');
     assert.deepEqual(writes, []);

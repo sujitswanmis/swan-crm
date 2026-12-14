@@ -3,6 +3,7 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { getTenantBranches } from './tenantBranches';
 import { dispatchWhatsappTemplateDirect } from './whatsapp';
+import { allowCampaignRetry, writeDeliveryLog } from '@/lib/whatsappBspEngine';
 import { logAuditAction } from './audit';
 import {
   requireAuthenticatedUser,
@@ -1098,6 +1099,11 @@ function buildBroadcastLogTag(audienceType, rec) {
   return `[MOD:${audienceType}|REC:${rec.id || ''}|CO:${safeComp}|NAME:${safeName}] `;
 }
 
+function campaignReceipt(result,title) {
+  if (!result?.tracking?.workspace) return result;
+  return { tracking:{ ...result.tracking, source:'campaign', campaign:String(title || 'Campaign').slice(0,160) } };
+}
+
 async function executeAudienceBatchDispatch({
   supabase,
   campaignTitle,
@@ -1160,23 +1166,23 @@ async function executeAudienceBatchDispatch({
 
         sentCount++;
 
-        await supabase.from('whatsapp_message_logs').insert({
+        await writeDeliveryLog(supabase, {
           lead_id: safeLeadId,
           template_id: template.id,
           sent_at: new Date().toISOString(),
           status: `[${campaignTitle}] ${modTag}sent to ${res.phone} (${rec.name})`
-        });
+        }, campaignReceipt(res,campaignTitle));
       } catch (dispatchErr) {
         failedCount++;
         failures.push({ name: rec.name, phone, error: dispatchErr.message });
         console.error(`Failed to dispatch to ${phone}:`, dispatchErr.message);
 
-        await supabase.from('whatsapp_message_logs').insert({
+        await writeDeliveryLog(supabase, {
           lead_id: safeLeadId,
           template_id: template.id,
           sent_at: new Date().toISOString(),
-          status: `[${campaignTitle}] [RETRY_PENDING_1] ${modTag}Failed send to ${phone} (${rec.name}) - Attempt 1/3 - Error: ${dispatchErr.message || 'Dispatch error'}`
-        });
+          status: `[${campaignTitle}] ${allowCampaignRetry(dispatchErr.message) ? '[RETRY_PENDING_1]' : '[RETRY_EXHAUSTED_1]'} ${modTag}Failed send to ${phone} (${rec.name}) - Attempt 1/3 - Error: ${dispatchErr.message || 'Dispatch error'}`
+        }, campaignReceipt(dispatchErr,campaignTitle));
       }
     }
   }
@@ -1234,7 +1240,7 @@ export async function launchWhatsappBroadcastCampaign({
       if (cleanTest.length < 10) return { success: false, error: 'Invalid 10-digit test phone number' };
 
       const testName = 'Test Partner (Shiva Auto Parts)';
-      await dispatchWhatsappTemplateDirect({
+      const receipt = await dispatchWhatsappTemplateDirect({
         phone: cleanTest,
         template,
         settings,
@@ -1243,11 +1249,13 @@ export async function launchWhatsappBroadcastCampaign({
         recipientName: testName
       });
 
+      await writeDeliveryLog(supabase, { lead_id:null, template_id:template.id, sent_at:new Date().toISOString(),
+        status:'[MOD:general|REC:test|CO:' + (receipt.tracking?.workspace || branchTag) + '|NAME:Campaign test] sent to ' + receipt.phone }, receipt);
       return {
-        success: true,
+        success: receipt.success,
         isTest: true,
-        sentCount: 1,
-        message: `Test WhatsApp message sent successfully to +91 ${cleanTest} for "${campaignTitle}"!`
+        sentCount: receipt.success ? 1 : 0,
+        message: receipt.message || 'Test submitted. Check delivery in the provider report.'
       };
     }
 
@@ -1498,7 +1506,7 @@ export async function processScheduledWhatsappQueue({ maxPerRun = 40 } = {}) {
 
         const attemptMatch = rRow.status.match(/\[RETRY_PENDING_(\d+)\]/);
         const currentAttempt = attemptMatch ? parseInt(attemptMatch[1], 10) : 1;
-        if (currentAttempt >= 3) continue;
+        if (currentAttempt >= 3 || !allowCampaignRetry(rRow.status)) continue;
 
         const phoneMatch = rRow.status.match(/Failed send to\s+(\+?[\d]+)/i);
         const modMatch = rRow.status.match(/\[MOD:([^|\]]+)\|REC:([^|\]]*)\|CO:([^|\]]*)\|NAME:([^\]]*)\]/i);
@@ -1522,14 +1530,14 @@ export async function processScheduledWhatsappQueue({ maxPerRun = 40 } = {}) {
             recipientName: recName
           });
 
-          await supabase.from('whatsapp_message_logs').update({
+          await writeDeliveryLog(supabase, {
             sent_at: new Date().toISOString(),
             status: rRow.status.replace(/\[RETRY_PENDING_\d+\].*$/, `${modTag}sent to ${res.phone} (${recName}) [Retry #${currentAttempt + 1}]`)
-          }).eq('id', rRow.id);
+          }, campaignReceipt(res,rRow.status.match(/^\[([^\]]+)\]/)?.[1]), rRow.id);
           stats.retriesResolved++;
         } catch (retryErr) {
           const nextAttempt = currentAttempt + 1;
-          const nextTag = nextAttempt >= 3 ? '[RETRY_EXHAUSTED_3]' : `[RETRY_PENDING_${nextAttempt}]`;
+          const nextTag = nextAttempt >= 3 || !allowCampaignRetry(retryErr.message) ? '[RETRY_EXHAUSTED_3]' : `[RETRY_PENDING_${nextAttempt}]`;
           await supabase.from('whatsapp_message_logs').update({
             sent_at: new Date().toISOString(),
             status: rRow.status
@@ -1626,12 +1634,12 @@ export async function processScheduledWhatsappQueue({ maxPerRun = 40 } = {}) {
             });
 
             const modTag = buildBroadcastLogTag(modId, rec);
-            await supabase.from('whatsapp_message_logs').insert({
+            await writeDeliveryLog(supabase, {
               lead_id: modId === 'leads' ? rec.id : null,
               template_id: template.id,
               sent_at: new Date().toISOString(),
               status: `[AUTO:${rule.frequency}] ${modTag}sent to ${res.phone}`
-            });
+            }, campaignReceipt(res,'Recurring · ' + rule.frequency));
             recentlySentPhones.add(clean10);
             stats.recurringSent++;
           } catch (recErr) {

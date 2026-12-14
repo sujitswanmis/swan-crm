@@ -18,7 +18,7 @@ import { canPerformOfflineAction, enqueueOfflineAction, showSyncToast } from '@/
 import { burnWatermarkOnPhoto } from '@/utils/cameraWatermark';
 import { queueOfflineAction, getPendingQueue, syncOfflineQueue, isOnline } from '@/utils/offlineLocationVault';
 import LeadFormModal from '@/components/LeadFormModal';
-import RegisterEndCustomerModal from '@/components/Orders/modals/RegisterEndCustomerModal';
+import { createEndCustomer } from '@/app/actions/endCustomers';
 import { createPartyMaster } from '@/app/actions/partyMaster';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { getTenantProducts } from '@/app/actions/tenantProducts';
@@ -32,6 +32,7 @@ import {
   ConsoleHeader,
   ConsoleHomeCockpitView,
   InstantCheckInModal,
+  QuickEndCustomerRegistrationModal,
   QuickPartyRegistrationModal,
   getTaskInstructions,
   getTaskStageInfo,
@@ -179,9 +180,7 @@ export default function FieldMobileDashboard({
 
   const [mainView, setMainView] = useState('HOME'); // 'HOME' | 'ASSIGNED_TASKS' | 'CHECK_IN' | 'COMPLETED_VISITS'
   const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
-  const [showLeadModal, setShowLeadModal] = useState(false);
-  const [showPartyModal, setShowPartyModal] = useState(false);
-  const [showEndCustomerModal, setShowEndCustomerModal] = useState(false);
+  const [registrationType, setRegistrationType] = useState(null);
   const [isPartySubmitting, setIsPartySubmitting] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -1437,7 +1436,7 @@ export default function FieldMobileDashboard({
     setLeadId(newLead.id);
     setSelectedTask(null);
     setActivePipeline('LEAD_DATA');
-    setShowLeadModal(false);
+    setRegistrationType(null);
     setIsCheckInModalOpen(false);
 
     // Auto-proceed to check-in and visit type screen
@@ -1451,8 +1450,12 @@ export default function FieldMobileDashboard({
   }, [handleStartCheckIn]);
 
   // Handler 2: Register End Customer Success
-  const handleEndCustomerRegistered = useCallback(async (createdCustomer) => {
-    if (!createdCustomer) return;
+  const handleEndCustomerRegistered = useCallback(async (formData) => {
+    const result = await createEndCustomer(formData, tenantId || company);
+    if (!result?.success || !result.customer?.id) {
+      throw new Error(result?.error || 'Unable to register customer. Please retry.');
+    }
+    const createdCustomer = result.customer;
     const name = createdCustomer.full_name || 'End Customer';
     const phone = createdCustomer.mobile_1 || '';
     const addr = [createdCustomer.full_address, createdCustomer.district_name, createdCustomer.state_name].filter(Boolean).join(', ');
@@ -1462,18 +1465,22 @@ export default function FieldMobileDashboard({
     setLeadId(null);
     setSelectedTask(null);
     setActivePipeline('ORDER_DELIVERY');
-    setShowEndCustomerModal(false);
+    setRegistrationType(null);
     setIsCheckInModalOpen(false);
 
-    // Auto-proceed to check-in and visit type screen
-    await handleStartCheckIn({
-      partyName: name,
-      partyPhone: phone,
-      partyAddress: addr,
-      customerId: createdCustomer.id,
-      pipelineType: 'ORDER_DELIVERY',
-    });
-  }, [handleStartCheckIn]);
+    try {
+      await handleStartCheckIn({
+        partyName: name,
+        partyPhone: phone,
+        partyAddress: addr,
+        leadId: null,
+        customerId: createdCustomer.id,
+        pipelineType: 'ORDER_DELIVERY',
+      });
+    } catch {
+      alert('Customer saved. Check-in could not be confirmed. Check your active visit before retrying.');
+    }
+  }, [company, tenantId, handleStartCheckIn]);
 
   // Handler 3: Party Registration (Dealer / Distributor) Success
   const handlePartyRegistered = useCallback(async (formData) => {
@@ -1481,13 +1488,12 @@ export default function FieldMobileDashboard({
     try {
       const createdParty = await createPartyMaster({
         ...formData,
-        our_company: company,
         created_by: currentUserId,
       }, tenantId || company, userName);
 
       const name = createdParty?.firm_name || createdParty?.legal_name || formData.firm_name;
       const phone = createdParty?.primary_mobile || formData.primary_mobile;
-      const addr = [formData.address, formData.district_name, formData.state_name].filter(Boolean).join(', ');
+      const addr = [formData.address, formData.city_village, formData.district_name, formData.state_name, formData.pincode].filter(Boolean).join(', ');
 
       setPartyName(name);
       setPartyPhone(phone);
@@ -1495,7 +1501,7 @@ export default function FieldMobileDashboard({
       setLeadId(null);
       setSelectedTask(null);
       setActivePipeline('ORDER_DELIVERY');
-      setShowPartyModal(false);
+      setRegistrationType(null);
       setIsCheckInModalOpen(false);
 
       // Auto-proceed to check-in and visit type screen
@@ -1503,6 +1509,8 @@ export default function FieldMobileDashboard({
         partyName: name,
         partyPhone: phone,
         partyAddress: addr,
+        leadId: null,
+        customerId: null,
         pipelineType: 'ORDER_DELIVERY',
       });
     } catch (err) {
@@ -1925,6 +1933,8 @@ export default function FieldMobileDashboard({
               onResumeActiveVisit={() => setActiveTab('ACTIVE_VISIT')}
               tasks={tasks}
               todayCompletedCount={todayCompletedVisits.length}
+              completedVisits={todayCompletedVisits}
+              currentUserId={currentUserId}
               onNavigateToView={(view) => setMainView(view)}
             />
           )}
@@ -2071,7 +2081,7 @@ export default function FieldMobileDashboard({
 
       {/* Instant Check-In Modal Popup (Matching Screen 5) */}
       <InstantCheckInModal
-        isOpen={isCheckInModalOpen}
+        isOpen={isCheckInModalOpen && !registrationType}
         onClose={() => setIsCheckInModalOpen(false)}
         searchQuery={searchQuery}
         onSearchChange={(q) => {
@@ -2099,16 +2109,18 @@ export default function FieldMobileDashboard({
         gpsLoading={gpsLoading}
         userLat={userLat}
         userLng={userLng}
-        onOpenLeadRegistration={() => setShowLeadModal(true)}
-        onOpenPartyRegistration={() => setShowPartyModal(true)}
-        onOpenEndCustomerRegistration={() => setShowEndCustomerModal(true)}
+        onOpenLeadRegistration={() => setRegistrationType('lead')}
+        onOpenPartyRegistration={() => setRegistrationType('party')}
+        onOpenEndCustomerRegistration={() => setRegistrationType('endCustomer')}
       />
 
       {/* 1. Instant Lead Registration Modal */}
-      {showLeadModal && (
+      {registrationType === 'lead' && (
         <LeadFormModal
+          key={tenantId || company}
+          fieldForceTenantId={tenantId || company}
           isOpen={true}
-          onClose={() => setShowLeadModal(false)}
+          onClose={() => setRegistrationType(null)}
           userName={userName}
           userId={currentUserId}
           userCompany={company}
@@ -2117,22 +2129,29 @@ export default function FieldMobileDashboard({
       )}
 
       {/* 2. Party Registration (Dealer / Distributor) Modal */}
-      <QuickPartyRegistrationModal
-        isOpen={showPartyModal}
-        onClose={() => setShowPartyModal(false)}
-        onSubmit={handlePartyRegistered}
-        isSubmitting={isPartySubmitting}
-      />
+      {registrationType === 'party' && (
+        <QuickPartyRegistrationModal
+          key={tenantId || company}
+          isOpen={true}
+          tenantId={tenantId || company}
+          branchAccess={branchAccess}
+          onClose={() => setRegistrationType(null)}
+          onSubmit={handlePartyRegistered}
+          isSubmitting={isPartySubmitting}
+        />
+      )}
 
       {/* 3. Register End Customer Modal */}
-      {showEndCustomerModal && (
-        <RegisterEndCustomerModal
-          isOpen={true}
-          onClose={() => setShowEndCustomerModal(false)}
-          onSuccess={handleEndCustomerRegistered}
+      {registrationType === 'endCustomer' && (
+        <QuickEndCustomerRegistrationModal
+          key={tenantId || company}
+          onClose={() => setRegistrationType(null)}
+          onSubmit={handleEndCustomerRegistered}
           tenantId={tenantId || company}
-          userCompany={company}
-          userName={userName}
+          branchAccess={branchAccess}
+          needsGPS={connectivityMode === 'PHYSICAL_VISIT' && !userLat}
+          gpsLoading={gpsLoading}
+          onRetryGPS={fetchLiveGPS}
         />
       )}
     </div>

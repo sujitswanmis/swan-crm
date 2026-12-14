@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { waitUntil } from '@vercel/functions';
+import { validateV3Signature } from 'plivo';
 import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
 import { getWorkspaceTelephonyConfig } from '@/utils/telephonyConfig';
@@ -27,6 +29,7 @@ export const maxDuration = 60;
 
 const HANGUP_XML = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>';
 const EMPTY_XML = '<?xml version="1.0" encoding="UTF-8"?><Response/>';
+const TEST_CALL_ACTIVE_STATUSES = ['dialing', 'ringing', 'in-progress'];
 
 function xmlResponse(xml, status = 200) {
   return new NextResponse(xml, {
@@ -43,7 +46,23 @@ function getAdmin() {
   );
 }
 
+async function verifyInboundProvider(req, url, baseUrl, tenant, form) {
+  const nonce = req.headers.get('x-plivo-signature-v3-nonce');
+  const signatures = [
+    req.headers.get('x-plivo-signature-v3'),
+    req.headers.get('x-plivo-signature-ma-v3'),
+  ].filter(Boolean);
+  if (!nonce || signatures.length === 0) return null;
+  const tel = await getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId);
+  if (!tel?.authToken) return null;
+  const publicUrl = `${new URL(baseUrl).origin}${url.pathname}${url.search}`;
+  return signatures.some((signature) =>
+    validateV3Signature('POST', publicUrl, nonce, tel.authToken, signature, form)
+  ) ? tel : null;
+}
+
 export async function POST(req) {
+  const startedAt = performance.now();
   try {
     const url = new URL(req.url);
     const rawBody = await req.text().catch(() => '');
@@ -57,7 +76,11 @@ export async function POST(req) {
 
     const eventName = String(form.Event || form.event || '').toLowerCase();
     const callStatusParam = String(form.CallStatus || form.call_status || '').toLowerCase();
-    const isHangup = eventName === 'hangup' || callStatusParam === 'completed';
+    const testEvent = tokenData?.testCall ? tokenData.testCallEvent : null;
+    if (testEvent && (!tokenData.callLogId || tokenData.direction !== 'outgoing')) {
+      return xmlResponse(HANGUP_XML, 403);
+    }
+    const isHangup = testEvent === 'hangup' || eventName === 'hangup' || callStatusParam === 'completed';
     const supabase = getAdmin();
     const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
     const callUuid = form.CallUUID || form.call_uuid || '';
@@ -80,6 +103,8 @@ export async function POST(req) {
       : null;
     const tenant = direction === 'outgoing' || trackedHangup ? signedTenant : inbound?.tenant;
     if (!tenant) return xmlResponse(isHangup ? EMPTY_XML : HANGUP_XML);
+    const inboundTelephony = tokenData ? null : await verifyInboundProvider(req, url, baseUrl, tenant, form);
+    if (!tokenData && !inboundTelephony) return xmlResponse(HANGUP_XML, 403);
     if (tokenData?.callUuid && callUuid && tokenData.callUuid !== callUuid) {
       return xmlResponse(HANGUP_XML, 403);
     }
@@ -114,22 +139,45 @@ export async function POST(req) {
       if (logBranch !== branchCode) return xmlResponse(HANGUP_XML, 403);
     }
 
+    if (testEvent === 'ring') {
+      if (callUuid && callLog?.call_status === 'dialing') {
+        const update = supabase.from('ai_call_logs')
+          .update({ call_status: 'ringing', plivo_call_uuid: callUuid })
+          .eq('id', callLog.id).eq('tenant_id', tenant.dbTenantId).eq('call_direction', 'outgoing')
+          .eq('call_status', 'dialing');
+        const { error } = await (callLog.plivo_call_uuid
+          ? update.eq('plivo_call_uuid', callUuid)
+          : update.is('plivo_call_uuid', null));
+        if (error) throw error;
+      }
+      return xmlResponse(EMPTY_XML);
+    }
+
     if (isHangup) {
       if (callLog) {
         const durationSec = Number.parseInt(form.Duration || form.BillDuration || '0', 10) || 0;
+        const unansweredTest = testEvent === 'hangup' && callLog.call_status !== 'in-progress' &&
+          callLog.call_status !== 'completed' && durationSec <= 0;
+        const terminalStatus = unansweredTest
+          ? (['failed', 'rejected', 'canceled', 'cancelled'].includes(callStatusParam) ? 'failed' : 'no-answer')
+          : 'completed';
         let update = supabase.from('ai_call_logs').update({
-          call_status: 'completed',
+          call_status: terminalStatus,
           ...(durationSec > 0 ? { duration_seconds: durationSec } : {}),
+          ...(unansweredTest ? { call_result: 'No Answer' } : {}),
+          ...(testEvent && callUuid ? { plivo_call_uuid: callUuid } : {}),
           raw_payload: form,
         }).eq('id', callLog.id).eq('tenant_id', tenant.dbTenantId).eq('call_direction', direction);
+        if (testEvent) update = update.in('call_status', TEST_CALL_ACTIVE_STATUSES);
         update = callLog.plivo_call_uuid
           ? update.eq('plivo_call_uuid', callLog.plivo_call_uuid)
           : update.is('plivo_call_uuid', null);
         const { data: updated, error } = await update.select('id').maybeSingle();
         if (error) throw error;
-        if (updated) {
+        if (updated && !unansweredTest) {
           waitUntil(finalizeVoiceCallOutcome({
             supabase,
+            tenantId: tenant.dbTenantId,
             callLogId: updated.id,
             durationSeconds: durationSec,
             hangupCause: form.HangupCauseName || form.HangupCause || '',
@@ -142,11 +190,14 @@ export async function POST(req) {
       return xmlResponse(EMPTY_XML);
     }
 
-    if (!callUuid || callLog?.call_status === 'completed') return xmlResponse(HANGUP_XML);
+    if (!callUuid || callLog?.call_status === 'completed' ||
+      (testEvent && callLog && !TEST_CALL_ACTIVE_STATUSES.includes(callLog.call_status))) {
+      return xmlResponse(HANGUP_XML);
+    }
     const agentId = direction === 'incoming' ? settings.default_agent_id : tokenData?.agentId;
     const [aiConfig, tel, selectedAgent] = await Promise.all([
       getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId),
-      getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId),
+      inboundTelephony || getWorkspaceTelephonyConfig(tenant.companyName, tenant.dbTenantId),
       agentId ? readVoiceAgent(supabase, tenant.dbTenantId, agentId, inbound?.branchCode) : null,
     ]);
     if (agentId && !selectedAgent) return xmlResponse(HANGUP_XML);
@@ -175,7 +226,13 @@ export async function POST(req) {
     const wsBaseUrl = String(process.env.VOICE_STREAM_WS_URL || '').trim().replace(/\/+$/, '');
     const wsRuntimeReady = Boolean(process.env.VERCEL || wsBaseUrl);
     const useStream = (requestedVoiceMode === 'stream_ws') && hasStreamKey && wsRuntimeReady;
-    const activeVoiceMode = useStream ? 'stream_ws' : (requestedVoiceMode === 'stream_ws' ? 'xml_turn' : requestedVoiceMode);
+    const activeVoiceMode = useStream ? 'stream_ws' : 'xml_turn';
+    let transportFallback = null;
+    if (requestedVoiceMode !== activeVoiceMode) {
+      transportFallback = requestedVoiceMode === 'stream_ws'
+        ? (hasStreamKey ? 'stream_endpoint_unavailable' : 'stream_credentials_unavailable')
+        : 'native_xml_answer';
+    }
 
     const language = tokenData?.language || agent?.language || settings?.default_language || 'Hindi';
     const effectiveTtsProvider = agent?.tts_provider || aiConfig?.voice_config?.tts_provider || 'plivo_koyal';
@@ -222,6 +279,7 @@ export async function POST(req) {
       })
         .eq('id', callLogId).eq('tenant_id', tenant.dbTenantId).eq('call_direction', direction)
         .neq('call_status', 'completed');
+      if (testEvent) update = update.in('call_status', TEST_CALL_ACTIVE_STATUSES);
       update = callLog.plivo_call_uuid
         ? update.eq('plivo_call_uuid', callUuid)
         : update.is('plivo_call_uuid', null);
@@ -268,12 +326,14 @@ export async function POST(req) {
 
     const hostOpts = {
       supabase,
+      tenantId: tenant.dbTenantId,
       tel,
       aiConfig,
       ttsProvider: effectiveTtsProvider,
       voiceId: effectiveVoiceId,
       language,
     };
+    const audioStartedAt = performance.now();
     const [playAudioUrl, repromptPlayUrl] = useNeuralAudio && !isOpenAiRealtimeVoice
       ? await Promise.all([
           synthesizeAndHostVoiceAudio({ ...hostOpts, text: greeting }),
@@ -282,6 +342,15 @@ export async function POST(req) {
             : synthesizeAndHostVoiceAudio({ ...hostOpts, text: 'क्या आप लाइन पर हैं? कृपया बोलें।' }),
         ])
       : ['', ''];
+    console.info('AI Voice answer timing', {
+      traceId: createHash('sha256').update(String(callLogId)).digest('hex').slice(0, 12),
+      requestedVoiceMode,
+      activeVoiceMode,
+      fallback: transportFallback,
+      greetingAudio: isOpenAiRealtimeVoice ? 'stream' : playAudioUrl ? 'hosted' : 'native',
+      greetingAudioMs: Math.round(performance.now() - audioStartedAt),
+      totalMs: Math.round(performance.now() - startedAt),
+    });
 
     const recordToken = signVoiceSessionToken({
       kind: 'record',
@@ -322,7 +391,7 @@ export async function POST(req) {
     return xmlResponse(xml);
   } catch (error) {
     if (error instanceof AiVoiceScopeError && error.status < 500) return xmlResponse(HANGUP_XML);
-    console.error('AI Voice Answer Error:', error);
+    console.error('AI Voice Answer Error', { type: error?.name || 'Error' });
     return xmlResponse(HANGUP_XML, 500);
   }
 }

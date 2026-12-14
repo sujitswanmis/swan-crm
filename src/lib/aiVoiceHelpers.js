@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { AiVoiceScopeError, resolveVoiceTenant, validateVoiceBranch } from './aiVoiceTenantScope.js';
 
 export function escapeXml(value = '') {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -51,6 +52,34 @@ export function verifyVoiceSessionToken(token = '', explicitSecret = null) {
   } catch {
     return null;
   }
+}
+
+export function getVoiceCallTraceId(callLogId) {
+  return callLogId ? createHash('sha256').update(String(callLogId)).digest('hex').slice(0, 12) : '';
+}
+
+export async function readVoiceSessionCall(supabase, session, providerCallUuid = '') {
+  if (!session?.tenantId || !session.callLogId || !session.callUuid || session.kind ||
+    (session.testCallEvent && session.testCallEvent !== 'answer') ||
+    (providerCallUuid && providerCallUuid !== session.callUuid)) {
+    throw new AiVoiceScopeError(403, 'Invalid voice call scope.');
+  }
+  const tenant = await resolveVoiceTenant(supabase, session.tenantId);
+  const { data: call, error } = await supabase.from('ai_call_logs')
+    .select('id, plivo_call_uuid, branch_code, call_direction, agent_id, raw_payload, transcript')
+    .eq('id', session.callLogId).eq('tenant_id', tenant.dbTenantId)
+    .eq('plivo_call_uuid', session.callUuid).maybeSingle();
+  if (error) throw new AiVoiceScopeError(503, 'Voice call information is unavailable.', { cause: error });
+  if (!call || (session.direction && call.call_direction !== session.direction) ||
+    (session.agentId || null) !== (call.agent_id || null)) {
+    throw new AiVoiceScopeError(403, 'Invalid voice call scope.');
+  }
+  const branchCode = await validateVoiceBranch(supabase, tenant, call.branch_code);
+  if (session.branchCode && session.branchCode !== branchCode &&
+    await validateVoiceBranch(supabase, tenant, session.branchCode) !== branchCode) {
+    throw new AiVoiceScopeError(403, 'Invalid voice branch scope.');
+  }
+  return { tenant, branchCode, call };
 }
 
 /**
@@ -639,6 +668,7 @@ const INTERIM_TTL_MS = 45_000;
 
 export async function saveInterimVoiceSpeech({
   supabase = null,
+  tenantId = '',
   callUuid = '',
   callLogId = null,
   turnIndex = 1,
@@ -650,8 +680,8 @@ export async function saveInterimVoiceSpeech({
 
   const entry = { speech: cleanSpeech, stability: Number(stability) || 0, ts: Date.now(), turn: turnIndex };
   const keys = [];
-  if (callUuid) keys.push(`${callUuid}:${turnIndex}`);
-  if (callLogId) keys.push(`${callLogId}:${turnIndex}`);
+  if (callUuid) keys.push(`${tenantId}:${callUuid}:${turnIndex}`);
+  if (callLogId) keys.push(`${tenantId}:${callLogId}:${turnIndex}`);
   for (const k of keys) {
     if (interimSpeechCache.size >= MAX_INTERIM_CACHE) {
       const firstKey = interimSpeechCache.keys().next().value;
@@ -660,26 +690,29 @@ export async function saveInterimVoiceSpeech({
     interimSpeechCache.set(k, entry);
   }
 
-  const dbThrottleKey = callLogId ? `${callLogId}:${turnIndex}` : '';
+  const dbThrottleKey = callLogId ? `${tenantId}:${callLogId}:${turnIndex}` : '';
   const lastWrite = dbThrottleKey ? (interimDbPersistAt.get(dbThrottleKey) || 0) : 0;
   if (supabase && callLogId && cleanSpeech.length >= 2 && Date.now() - lastWrite >= 750) {
     interimDbPersistAt.set(dbThrottleKey, Date.now());
     try {
-      const { data: row } = await supabase
+      const read = supabase
         .from('ai_call_logs')
         .select('raw_payload, call_status')
-        .eq('id', callLogId)
-        .maybeSingle();
+        .eq('id', callLogId);
+      if (tenantId) read.eq('tenant_id', tenantId).eq('plivo_call_uuid', callUuid);
+      const { data: row } = await read.maybeSingle();
       if (row && row.call_status === 'in-progress') {
         const nextRaw = {
           ...(row.raw_payload && typeof row.raw_payload === 'object' ? row.raw_payload : {}),
           _interim: { turn: turnIndex, text: cleanSpeech.slice(0, 400), stability: entry.stability, ts: entry.ts },
         };
-        await supabase
+        const write = supabase
           .from('ai_call_logs')
           .update({ raw_payload: nextRaw })
           .eq('id', callLogId)
           .eq('call_status', 'in-progress');
+        if (tenantId) write.eq('tenant_id', tenantId).eq('plivo_call_uuid', callUuid);
+        await write;
       }
     } catch (_) {}
   }
@@ -687,6 +720,7 @@ export async function saveInterimVoiceSpeech({
 
 export async function consumeInterimVoiceSpeech({
   supabase = null,
+  tenantId = '',
   callUuid = '',
   callLogId = null,
   turnIndex = 1,
@@ -694,8 +728,8 @@ export async function consumeInterimVoiceSpeech({
 } = {}) {
   const now = Date.now();
   const keys = [
-    callUuid ? `${callUuid}:${turnIndex}` : '',
-    callLogId ? `${callLogId}:${turnIndex}` : '',
+    callUuid ? `${tenantId}:${callUuid}:${turnIndex}` : '',
+    callLogId ? `${tenantId}:${callLogId}:${turnIndex}` : '',
   ].filter(Boolean);
 
   for (const k of keys) {
@@ -709,11 +743,12 @@ export async function consumeInterimVoiceSpeech({
   let payload = rawPayload;
   if (!payload && supabase && callLogId) {
     try {
-      const { data: row } = await supabase
+      const read = supabase
         .from('ai_call_logs')
         .select('raw_payload')
-        .eq('id', callLogId)
-        .maybeSingle();
+        .eq('id', callLogId);
+      if (tenantId) read.eq('tenant_id', tenantId).eq('plivo_call_uuid', callUuid);
+      const { data: row } = await read.maybeSingle();
       payload = row?.raw_payload || null;
     } catch (_) {}
   }

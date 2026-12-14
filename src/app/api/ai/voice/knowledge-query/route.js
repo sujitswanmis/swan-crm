@@ -1,18 +1,20 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { aiWebhookAuthorized } from '@/lib/aiCallCenter';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError, readVoiceAgent, resolveVoiceTenant, validateVoiceBranch } from '@/lib/aiVoiceTenantScope';
 import { getRawTenantAiConfig } from '@/lib/aiConfigInternal';
 import { retrieveAuthorizedKnowledge } from '@/lib/aiKnowledgeEngine';
 import { verifyVoiceSessionToken } from '@/lib/aiVoicePipeline';
+import { readVoiceSessionCall } from '@/lib/aiVoiceHelpers';
 
 export const preferredRegion = ['bom1'];
+const VOICE_CHANNELS = new Set(['ai_incoming_calls', 'ai_outgoing_calls', 'ai_calling_campaigns']);
 
 export async function POST(req) {
   const url = new URL(req.url);
   const bearerOrQuery = url.searchParams.get('session_token') || '';
   const sessionValid = bearerOrQuery ? verifyVoiceSessionToken(bearerOrQuery) : null;
-  if (!aiWebhookAuthorized(req) && !sessionValid) {
+  if (bearerOrQuery ? !sessionValid : !aiWebhookAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -28,19 +30,18 @@ export async function POST(req) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    const tenant = await resolveAiTenantContext(
-      supabase,
-      sessionValid?.tenantId || body.tenantId || body.company || 'TNT00002'
-    );
+    const scope = sessionValid ? await readVoiceSessionCall(supabase, sessionValid) : null;
+    const tenant = scope?.tenant || await resolveVoiceTenant(supabase, body.tenantId || body.company);
+    const requestedBranch = scope?.branchCode || (body.branch ? await validateVoiceBranch(supabase, tenant, body.branch) : null);
     const aiConfig = await getRawTenantAiConfig(tenant.tenantCode || tenant.dbTenantId);
     const openAiEmbeddingKey = aiConfig?.openai?.api_key || process.env.OPENAI_API_KEY || '';
 
-    const agentId = sessionValid?.agentId || body.agentId || null;
+    const agentId = sessionValid ? sessionValid.agentId : body.agentId;
     let agent = null;
     let agentApprovedDocIds = [];
     if (agentId) {
-      const { data } = await supabase.from('ai_agents').select('*').eq('id', agentId).maybeSingle();
-      agent = data || null;
+      agent = await readVoiceAgent(supabase, tenant.dbTenantId, agentId, requestedBranch);
+      if (!agent) return NextResponse.json({ error: 'AI Agent not found' }, { status: 404 });
       if (agent?.knowledge_mode === 'agent_specific') {
         const { data: links } = await supabase
           .from('ai_agent_knowledge_links')
@@ -50,12 +51,13 @@ export async function POST(req) {
       }
     }
 
-    const channel = sessionValid?.channel || body.channel || 'ai_incoming_calls';
+    const channel = sessionValid ? (sessionValid.channel || 'ai_incoming_calls') : (body.channel || 'ai_incoming_calls');
+    if (!VOICE_CHANNELS.has(channel)) return NextResponse.json({ error: 'Invalid voice channel' }, { status: 400 });
     const rag = await retrieveAuthorizedKnowledge({
       supabase,
       query,
       tenant,
-      branch: agent?.branch_code || body.branch || 'all',
+      branch: requestedBranch || await validateVoiceBranch(supabase, tenant, agent?.branch_code),
       channel,
       openAiEmbeddingKey,
       agentConfig: agent,
@@ -75,7 +77,10 @@ export async function POST(req) {
       knowledgeContext: rag.contextPrompt,
     });
   } catch (error) {
-    console.error('Voice Knowledge Query Error:', error);
+    if (error instanceof AiVoiceScopeError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error('Voice Knowledge Query Error', { type: error?.name || 'Error' });
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

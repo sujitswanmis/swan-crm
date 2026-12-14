@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { waitUntil } from '@vercel/functions';
 import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
-import { resolveAiTenantContext } from '@/lib/aiChatContext';
+import { AiVoiceScopeError } from '@/lib/aiVoiceTenantScope';
+import { getVoiceCallTraceId, readVoiceSessionCall } from '@/lib/aiVoiceHelpers';
 import {
   verifyVoiceSessionToken,
   signVoiceSessionToken,
@@ -30,6 +31,8 @@ export async function POST(req) {
   const startedAt = performance.now();
   const timings = {};
   let turnIndex;
+  let traceId = '';
+  let inputState = '';
 
   async function measure(stage, operation) {
     const stageStartedAt = performance.now();
@@ -60,35 +63,34 @@ export async function POST(req) {
     const retryCount = Math.max(0, Number.parseInt(url.searchParams.get('retry') || '0', 10) || 0);
     const forceTransfer = url.searchParams.get('forceTransfer') === '1';
     const noInputRedirect = url.searchParams.get('noinput') === '1';
+    traceId = getVoiceCallTraceId(session.callLogId);
 
     const supabase = getAdmin();
-    const tenant = await measure('tenantMs', () =>
-      resolveAiTenantContext(supabase, session.tenantId || session.company || 'TNT00002')
+    const { tenant, branchCode, call } = await measure('scopeMs', () =>
+      readVoiceSessionCall(supabase, session, form.CallUUID || form.call_uuid)
     );
-    const [runtimeCtx, transcriptResult] = await measure('lookupMs', () => Promise.all([
-      getCachedVoiceRuntimeContext({
-        supabase,
-        tenant,
-        agentId: session.agentId || null,
-      }),
-      !forceTransfer && session.callLogId
-        ? supabase.from('ai_call_logs').select('transcript, raw_payload').eq('id', session.callLogId).maybeSingle()
-        : null,
-    ]));
-    const { aiConfig, tel, agent, settings } = runtimeCtx;
+    const { aiConfig, tel, agent: scopedAgent, settings } = await measure('lookupMs', () =>
+      getCachedVoiceRuntimeContext({ supabase, tenant, branchCode, agentId: session.agentId || null })
+    );
+    const agent = scopedAgent.id ? scopedAgent : {
+      language: settings?.default_language,
+      system_prompt: settings?.incoming_agent_prompt,
+      escalation_number: settings?.human_transfer_number,
+    };
 
     let speech = rawSpeech;
+    inputState = forceTransfer ? 'handoff' : speech ? 'speech' : noInputRedirect ? 'no_input_redirect' : 'empty_speech';
     if (!speech && !forceTransfer) {
       speech = await consumeInterimVoiceSpeech({
         supabase,
-        callUuid: form.CallUUID || session.callUuid || '',
+        tenantId: tenant.dbTenantId,
+        callUuid: session.callUuid,
         callLogId: session.callLogId,
         turnIndex,
-        rawPayload: transcriptResult?.data?.raw_payload || null,
+        rawPayload: call.raw_payload || null,
       });
       if (speech) {
-        timings.recoveredInterim = 1;
-        console.info('AI Voice recovered interim speech', { turn: turnIndex, callLogId: session.callLogId, speech });
+        inputState = 'interim_recovered';
       }
     }
 
@@ -105,6 +107,7 @@ export async function POST(req) {
     const baseUrl = getPlivoWebhookBaseUrl(req).replace(/\/$/, '');
     const hostOpts = {
       supabase,
+      tenantId: tenant.dbTenantId,
       tel,
       aiConfig,
       ttsProvider: effectiveTtsProvider,
@@ -131,15 +134,6 @@ export async function POST(req) {
     }
 
     if (!speech) {
-      console.warn('AI Voice empty speech webhook', {
-        turn: turnIndex,
-        retryCount,
-        callLogId: session.callLogId,
-        noInputRedirect,
-        inputType: form.InputType || null,
-        confidence: form.SpeechConfidenceScore || null,
-        formKeys: Object.keys(form),
-      });
       if (retryCount >= 2) {
         const endMsg = 'कोई आवाज़ नहीं मिली। धन्यवाद, हम बाद में संपर्क करेंगे।';
         const endAudioUrl = await synthesizeAudio(endMsg, false);
@@ -147,6 +141,7 @@ export async function POST(req) {
           waitUntil(
             finalizeVoiceCallOutcome({
               supabase,
+              tenantId: tenant.dbTenantId,
               callLogId: session.callLogId,
               customerFallback: session.customer || {},
               campaignConcurrency: session?.campaignConcurrency || null,
@@ -187,7 +182,7 @@ export async function POST(req) {
       return new NextResponse(xml, { headers: { 'Content-Type': 'application/xml' } });
     }
 
-    const existingTranscript = transcriptResult?.data?.transcript || '';
+    const existingTranscript = call.transcript || '';
     const history = existingTranscript
       .split('\n')
       .filter(Boolean)
@@ -208,6 +203,7 @@ export async function POST(req) {
         callLogId: session.callLogId,
         campaignId: session.campaignId,
         channel: session.channel || 'ai_incoming_calls',
+        branchCode,
         utterance: speech,
         history,
         turnIndex,
@@ -248,11 +244,13 @@ export async function POST(req) {
                 ...(result.escalated ? { transfer_required: true, escalated: true } : {}),
                 ...(result.hangup ? { call_status: 'completed' } : {}),
               })
-              .eq('id', session.callLogId);
+              .eq('id', session.callLogId).eq('tenant_id', tenant.dbTenantId)
+              .eq('plivo_call_uuid', session.callUuid);
             if (result.hangup || turnIndex >= 25) {
               waitUntil(
                 finalizeVoiceCallOutcome({
                   supabase,
+                  tenantId: tenant.dbTenantId,
                   callLogId: session.callLogId,
                   customerFallback: session.customer || {},
                   campaignConcurrency: session?.campaignConcurrency || null,
@@ -288,14 +286,17 @@ export async function POST(req) {
       headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'no-store' },
     });
   } catch (error) {
-    console.error('AI Voice Turn Error:', error);
+    const status = error instanceof AiVoiceScopeError ? error.status : 500;
+    console.error('AI Voice Turn Error', { status, type: error?.name || 'Error', traceId });
     return new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>', {
-      status: 500,
+      status,
       headers: { 'Content-Type': 'application/xml' },
     });
   } finally {
     if (turnIndex !== undefined) {
       console.info('AI Voice Turn Timing', {
+        traceId,
+        input: inputState,
         turn: turnIndex,
         ...timings,
         totalMs: Math.round(performance.now() - startedAt),
