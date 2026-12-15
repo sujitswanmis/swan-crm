@@ -246,8 +246,8 @@ export async function fetchCashfreePayments(orderId) {
 }
 
 /**
- * Cashfree PG API 2025-01-01 Webhook signature check.
- * signedPayload = `${timestamp}.${rawBody}`
+ * Cashfree PG API 2026-01-01 Webhook signature check (matches cashfree-pg PGVerifyWebhookSignature).
+ * signedPayload = `${timestamp}${rawBody}` (NO dot separator!)
  * HMAC-SHA256 using CASHFREE_SECRET_KEY, base64 encoded.
  * NEVER parse/re-serialize rawBody before calling this function.
  */
@@ -261,7 +261,7 @@ export function verifyCashfreeWebhookSignature({ rawBody, timestamp, signature }
   if (!ts || !sig || typeof rawBody !== 'string' || rawBody.length === 0) {
     return { valid: false, reason: 'Missing webhook signature headers or body.' };
   }
-  const signedPayload = `${ts}.${rawBody}`;
+  const signedPayload = `${ts}${rawBody}`;
   const computed = createHmac('sha256', secretKey).update(signedPayload).digest('base64');
   const bufA = Buffer.from(computed, 'utf8');
   const bufB = Buffer.from(sig, 'utf8');
