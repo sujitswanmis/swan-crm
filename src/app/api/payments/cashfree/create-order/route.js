@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireSaasTenant, SAAS_UUID } from '@/lib/saasAccess';
-import { saasInvoiceTotals, saasDateKey } from '@/lib/saasBilling';
+import { saasInvoiceTotals } from '@/lib/saasBilling';
 import { requestOwnRenewalProforma } from '@/app/actions/saasSubscription';
 import {
   createCashfreeOrder,
@@ -21,6 +21,27 @@ function getAdminClient() {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
+}
+
+function formatISTIso8601(value = new Date()) {
+  const d = new Date(value);
+  const safe = Number.isNaN(d.getTime()) ? new Date() : d;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(safe)
+      .filter(p => p.type !== 'literal')
+      .map(p => [p.type, p.value])
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}+05:30`;
 }
 
 export async function POST(request) {
@@ -251,7 +272,7 @@ export async function POST(request) {
       orderTags: {
         tenant_code: String(tenantRow?.tenant_code || '').slice(0, 32),
         invoice_number: String(sourceInvoiceNumber).slice(0, 64),
-        invoice_date: saasDateKey(source.invoice?.created_at || new Date()),
+        invoice_date: formatISTIso8601(source.invoice?.created_at || new Date()),
         purpose: String(source.operation).slice(0, 32),
       },
     });
