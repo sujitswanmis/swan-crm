@@ -34,6 +34,26 @@ import AssetHandoverModal from './AssetHandoverModal';
 import AssetCustodyHistoryModal from './AssetCustodyHistoryModal';
 import ComplianceExcelImportModal from './ComplianceExcelImportModal';
 import { exportComplianceAndAssetsExcel, exportAuditTrailExcel } from './ComplianceAssetsExcelExport';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
+
+const AUDIT_DEFAULT_WIDTHS = {
+  idx: 52,
+  ts: 175,
+  action: 165,
+  actor: 175,
+  entity: 140,
+  summary: 320,
+};
+const AUDIT_MIN_WIDTHS = {
+  idx: 45,
+  ts: 130,
+  action: 115,
+  actor: 120,
+  entity: 100,
+  summary: 180,
+};
 
 const TABS = [
   { id: 'dashboard', label: '🛡️ Dashboard', icon: ShieldCheck },
@@ -100,6 +120,28 @@ export default function ComplianceAssetsModule({
   useEffect(() => {
     onSubTabChangeRef.current = onSubTabChange;
   }, [onSubTabChange]);
+
+  const filteredAuditLogs = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    return (workspace.auditLogs || []).filter((log) => {
+      if (auditActionFilter !== 'ALL' && log.action !== auditActionFilter) return false;
+      if (!q) return true;
+      return (
+        String(log.summary || '').toLowerCase().includes(q) ||
+        String(log.actor_name || '').toLowerCase().includes(q) ||
+        String(log.action || '').toLowerCase().includes(q) ||
+        String(log.entity_type || '').toLowerCase().includes(q)
+      );
+    });
+  }, [workspace.auditLogs, auditSearch, auditActionFilter]);
+
+  const auditPag = useComplianceTablePagination(filteredAuditLogs, `audit|${auditSearch}|${auditActionFilter}`);
+  const auditResize = useTableColumnResize(
+    'crm_comp_audit_widths',
+    AUDIT_DEFAULT_WIDTHS,
+    AUDIT_MIN_WIDTHS
+  );
+  const auditTotalMinWidth = Object.values(auditResize.colWidths).reduce((sum, w) => sum + (Number(w) || 120), 0);
 
   const handleChangeTab = useCallback((nextId) => {
     setSubTab(nextId);
@@ -580,18 +622,6 @@ export default function ComplianceAssetsModule({
                 </div>
 
                 {(() => {
-                  const q = auditSearch.trim().toLowerCase();
-                  const filteredLogs = (workspace.auditLogs || []).filter((log) => {
-                    if (auditActionFilter !== 'ALL' && log.action !== auditActionFilter) return false;
-                    if (!q) return true;
-                    return (
-                      String(log.summary || '').toLowerCase().includes(q) ||
-                      String(log.actor_name || '').toLowerCase().includes(q) ||
-                      String(log.action || '').toLowerCase().includes(q) ||
-                      String(log.entity_type || '').toLowerCase().includes(q)
-                    );
-                  });
-
                   const actionBadgeStyle = (act = '') => {
                     const a = String(act).toUpperCase();
                     if (a.includes('RETURN') || a.includes('RETIRE')) return { bg: '#fef2f2', color: '#b91c1c' };
@@ -600,12 +630,13 @@ export default function ComplianceAssetsModule({
                     if (a.includes('IMPORT')) return { bg: '#eef2ff', color: '#3730a3' };
                     return { bg: '#eff6ff', color: '#1d4ed8' };
                   };
+                  const pageStartIdx = (auditPag.currentPage - 1) * (auditPag.pageSize === 100000 ? 0 : auditPag.pageSize);
 
                   return (
                     <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                         <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
-                          Immutable Governance Audit Trail ({filteredLogs.length}{(auditSearch || auditActionFilter !== 'ALL') ? ` / ${workspace.auditLogs.length}` : ''})
+                          Immutable Governance Audit Trail ({filteredAuditLogs.length}{(auditSearch || auditActionFilter !== 'ALL') ? ` / ${workspace.auditLogs.length}` : ''})
                         </h3>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                           <input
@@ -629,8 +660,8 @@ export default function ComplianceAssetsModule({
                             <button
                               type="button"
                               onClick={async () => {
-                                await exportAuditTrailExcel({ auditLogs: filteredLogs });
-                                showToast(`Downloaded ${filteredLogs.length} Governance Audit Trail row(s).`, 'success');
+                                await exportAuditTrailExcel({ auditLogs: filteredAuditLogs });
+                                showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
                               }}
                               style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
                             >
@@ -640,59 +671,86 @@ export default function ComplianceAssetsModule({
                         </div>
                       </div>
 
-                      {filteredLogs.length === 0 ? (
+                      {filteredAuditLogs.length === 0 ? (
                         <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: '#64748b' }}>
                           No matching audit entries recorded yet.
                         </div>
                       ) : (
-                        <div style={{ overflowX: 'auto', maxHeight: 460, overflowY: 'auto', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10 }}>
-                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                            <thead>
-                              <tr style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--spc-view-bg, #f8fafc)', borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
-                                <th style={{ padding: '8px 10px', width: 42 }}>#</th>
-                                <th style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>Timestamp (IST)</th>
-                                <th style={{ padding: '8px 10px' }}>Action</th>
-                                <th style={{ padding: '8px 10px' }}>Actor &amp; Role</th>
-                                <th style={{ padding: '8px 10px' }}>Entity</th>
-                                <th style={{ padding: '8px 10px' }}>Summary / Details</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {filteredLogs.map((log, idx) => {
-                                const badge = actionBadgeStyle(log.action);
-                                const displaySummary =
-                                  log.action === 'ADD_CUSTOM_CATEGORY'
-                                    ? `Added custom category: "${log.summary || ''}"`
-                                    : (log.summary || log.action);
-                                const displayEntity = String(log.entity_type || '—')
-                                  .replace(/^custom_category_/, 'category:')
-                                  .replace(/_/g, ' ');
-                                return (
-                                  <tr key={log.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                                    <td style={{ padding: '8px 10px', color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
-                                    <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', fontSize: 11, color: '#475569' }}>
-                                      {formatISTDateTime(log.created_at)}
-                                    </td>
-                                    <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                                      <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: badge.bg, color: badge.color }}>
-                                        {log.action}
-                                      </span>
-                                    </td>
-                                    <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                                      <div style={{ fontWeight: 700 }}>{log.actor_name || 'System'}</div>
-                                      <div style={{ fontSize: 10, color: '#64748b' }}>{log.actor_role || '—'}</div>
-                                    </td>
-                                    <td style={{ padding: '8px 10px', fontSize: 11, color: '#475569', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>
-                                      {displayEntity}
-                                    </td>
-                                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>
-                                      {displaySummary}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
+                        <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+                          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: 200 }}>
+                            <table data-column-resize-managed="true" style={{ width: '100%', minWidth: auditTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                              <thead>
+                                <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
+                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.idx, minWidth: AUDIT_MIN_WIDTHS.idx }}>
+                                    #
+                                    <ColumnResizer colKey="idx" isResizing={auditResize.resizingCol === 'idx'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
+                                  </th>
+                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', whiteSpace: 'nowrap', width: auditResize.colWidths.ts, minWidth: AUDIT_MIN_WIDTHS.ts }}>
+                                    Timestamp (IST)
+                                    <ColumnResizer colKey="ts" isResizing={auditResize.resizingCol === 'ts'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
+                                  </th>
+                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.action, minWidth: AUDIT_MIN_WIDTHS.action }}>
+                                    Action
+                                    <ColumnResizer colKey="action" isResizing={auditResize.resizingCol === 'action'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
+                                  </th>
+                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.actor, minWidth: AUDIT_MIN_WIDTHS.actor }}>
+                                    Actor &amp; Role
+                                    <ColumnResizer colKey="actor" isResizing={auditResize.resizingCol === 'actor'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
+                                  </th>
+                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.entity, minWidth: AUDIT_MIN_WIDTHS.entity }}>
+                                    Entity
+                                    <ColumnResizer colKey="entity" isResizing={auditResize.resizingCol === 'entity'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
+                                  </th>
+                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.summary, minWidth: AUDIT_MIN_WIDTHS.summary }}>
+                                    Summary / Details
+                                    <ColumnResizer colKey="summary" isResizing={auditResize.resizingCol === 'summary'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {auditPag.visibleRows.map((log, idx) => {
+                                  const badge = actionBadgeStyle(log.action);
+                                  const displaySummary =
+                                    log.action === 'ADD_CUSTOM_CATEGORY'
+                                      ? `Added custom category: "${log.summary || ''}"`
+                                      : (log.summary || log.action);
+                                  const displayEntity = String(log.entity_type || '—')
+                                    .replace(/^custom_category_/, 'category:')
+                                    .replace(/_/g, ' ');
+                                  return (
+                                    <tr key={log.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
+                                      <td style={{ padding: '8px 10px', color: '#64748b', fontWeight: 600 }}>{pageStartIdx + idx + 1}</td>
+                                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', fontSize: 11, color: '#475569' }}>
+                                        {formatISTDateTime(log.created_at)}
+                                      </td>
+                                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                                        <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: badge.bg, color: badge.color }}>
+                                          {log.action}
+                                        </span>
+                                      </td>
+                                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                                        <div style={{ fontWeight: 700 }}>{log.actor_name || 'System'}</div>
+                                        <div style={{ fontSize: 10, color: '#64748b' }}>{log.actor_role || '—'}</div>
+                                      </td>
+                                      <td style={{ padding: '8px 10px', fontSize: 11, color: '#475569', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>
+                                        {displayEntity}
+                                      </td>
+                                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>
+                                        {displaySummary}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                          <StandardTablePagination
+                            currentPage={auditPag.currentPage}
+                            totalRecords={auditPag.totalRecords}
+                            pageSize={auditPag.pageSize}
+                            onPageChange={auditPag.onPageChange}
+                            onPageSizeChange={auditPag.onPageSizeChange}
+                          />
                         </div>
                       )}
                     </div>

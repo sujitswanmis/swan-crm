@@ -15,7 +15,7 @@ export async function updateSession(request) {
   // and attempts a broken forward to /[[...route]] which returns empty JSON {}.
   // Rewriting Server Action requests targeting catch-all CRM subpaths to '/' lets Next.js resolve
   // directly to app/[[...route]]/page without forwarding, returning valid text/x-component Flight responses.
-  const isApplyRoute = pathname.startsWith('/apply') || pathname.startsWith('/workspace-signup');
+  const isApplyRoute = pathname.startsWith('/apply') || pathname.startsWith('/workspace-signup') || pathname.startsWith('/sign-handover');
   const isCatchAllCrmRoute = !isApiRoute && !isAuthPage && !isSaasStudio && !isApplyRoute && pathname !== '/';
   const rewriteUrl = request.nextUrl.clone();
   if (isServerAction && isCatchAllCrmRoute) {
@@ -53,6 +53,7 @@ export async function updateSession(request) {
     pathname === '/chat' || 
     pathname.startsWith('/apply') || 
     pathname.startsWith('/workspace-signup') ||
+    pathname.startsWith('/sign-handover') ||
     pathname === '/manifest.json' || 
     pathname === '/sw.js' || 
     pathname.startsWith('/icon') ||

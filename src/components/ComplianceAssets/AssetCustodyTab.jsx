@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { UserCheck, ArrowRightLeft, RotateCcw, CheckCircle2, QrCode, X, Users, Printer, ChevronDown, ChevronRight, AlertTriangle, Download, Upload, Plus, History } from 'lucide-react';
 import { exportAssetCustodyExcel } from './ComplianceAssetsExcelExport';
-import { formatINR, formatISTDate, formatISTDateTime, getISTTodayISO, getPrioritizedAccessories } from '@/lib/complianceAssets';
+import { ASSET_STATUS_OPTIONS, formatINR, formatISTDate, formatISTDateTime, getAssetStatusMeta, getISTTodayISO, getPrioritizedAccessories } from '@/lib/complianceAssets';
 import {
   acknowledgeAssetReceipt,
   acknowledgeMultipleAssets,
@@ -12,6 +12,39 @@ import {
   returnMultipleAssets,
 } from '@/app/actions/complianceAssets';
 import EmployeeSearchPicker from './EmployeeSearchPicker';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
+
+const CUSTODY_MANAGE_DEFAULT_WIDTHS = {
+  asset: 230,
+  status: 120,
+  emp: 215,
+  issued: 165,
+  actions: 220,
+};
+const CUSTODY_MANAGE_MIN_WIDTHS = {
+  asset: 150,
+  status: 90,
+  emp: 140,
+  issued: 120,
+  actions: 160,
+};
+
+const CUSTODY_INNER_DEFAULT_WIDTHS = {
+  tag: 210,
+  cat: 185,
+  acc: 150,
+  issued: 165,
+  actions: 195,
+};
+const CUSTODY_INNER_MIN_WIDTHS = {
+  tag: 140,
+  cat: 120,
+  acc: 100,
+  issued: 120,
+  actions: 145,
+};
 
 const inputStyle = {
   width: '100%',
@@ -133,7 +166,7 @@ export default function AssetCustodyTab({
   const filteredAllocationAssets = useMemo(() => {
     const q = search.trim().toLowerCase();
     return assets
-      .filter((a) => a.status !== 'RETIRED')
+      .filter((a) => a.status !== 'RETIRED' && a.status !== 'DEREGISTERED')
       .filter((a) => {
         if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
         if (!q) return true;
@@ -146,6 +179,21 @@ export default function AssetCustodyTab({
         );
       });
   }, [assets, search, statusFilter]);
+
+  const holderPag = useComplianceTablePagination(holderGroups, `by_user|${userSearch}`);
+  const managePag = useComplianceTablePagination(filteredAllocationAssets, `manage|${search}|${statusFilter}`);
+  const manageResize = useTableColumnResize(
+    'crm_comp_custody_manage_widths',
+    CUSTODY_MANAGE_DEFAULT_WIDTHS,
+    CUSTODY_MANAGE_MIN_WIDTHS
+  );
+  const innerResize = useTableColumnResize(
+    'crm_comp_custody_inner_widths',
+    CUSTODY_INNER_DEFAULT_WIDTHS,
+    CUSTODY_INNER_MIN_WIDTHS
+  );
+  const manageTotalMinWidth = Object.values(manageResize.colWidths).reduce((sum, w) => sum + (Number(w) || 120), 0);
+  const innerTotalMinWidth = Object.values(innerResize.colWidths).reduce((sum, w) => sum + (Number(w) || 120), 0);
 
   const openBulkIssueModal = () => {
     setSelectedEmp(null);
@@ -160,7 +208,7 @@ export default function AssetCustodyTab({
   const bulkEligibleAssets = useMemo(() => {
     const q = bulkAssetSearch.trim().toLowerCase();
     return (assets || [])
-      .filter((a) => a.status !== 'RETIRED' && a.status !== 'LOST')
+      .filter((a) => !['RETIRED', 'LOST', 'DEREGISTERED'].includes(a.status))
       .filter((a) => {
         if (!q) return true;
         return (
@@ -344,7 +392,7 @@ export default function AssetCustodyTab({
               onClick={() => setViewMode('manage')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 8, border: viewMode === 'manage' ? '1px solid #0f766e' : '1px solid var(--spc-view-border, #cbd5e1)', background: viewMode === 'manage' ? '#f0fdfa' : 'transparent', color: viewMode === 'manage' ? '#0f766e' : 'var(--spc-view-ink, #334155)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
             >
-              <ArrowRightLeft size={14} /> Asset-Wise Desk ({assets.filter((a) => a.status !== 'RETIRED').length})
+              <ArrowRightLeft size={14} /> Asset-Wise Desk ({assets.filter((a) => a.status !== 'RETIRED' && a.status !== 'DEREGISTERED').length})
             </button>
           </>
         )}
@@ -487,8 +535,8 @@ export default function AssetCustodyTab({
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {holderGroups.map((g) => {
-                const defaultExpanded = holderGroups.length <= 5;
+              {holderPag.visibleRows.map((g) => {
+                const defaultExpanded = holderPag.visibleRows.length <= 5;
                 const isExpanded = Object.prototype.hasOwnProperty.call(expandOverrides, g.key)
                   ? expandOverrides[g.key]
                   : defaultExpanded;
@@ -571,15 +619,30 @@ export default function AssetCustodyTab({
                     </div>
 
                     {isExpanded && (
-                      <div style={{ overflowX: 'auto', background: 'var(--spc-view-surface, #fff)' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                      <div style={{ overflow: 'auto', maxHeight: 360, background: 'var(--spc-view-surface, #fff)' }}>
+                        <table data-column-resize-managed="true" style={{ width: '100%', minWidth: innerTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
                           <thead>
-                            <tr style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
-                              <th style={{ padding: '7px 12px' }}>Asset Tag &amp; Name</th>
-                              <th style={{ padding: '7px 12px' }}>Category / Serial / SIM</th>
-                              <th style={{ padding: '7px 12px' }}>Accessories</th>
-                              <th style={{ padding: '7px 12px' }}>Issued &amp; Ack (IST)</th>
-                              <th style={{ padding: '7px 12px', textAlign: 'right' }}>Item Actions</th>
+                            <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
+                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', width: innerResize.colWidths.tag, minWidth: CUSTODY_INNER_MIN_WIDTHS.tag }}>
+                                Asset Tag &amp; Name
+                                <ColumnResizer colKey="tag" isResizing={innerResize.resizingCol === 'tag'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
+                              </th>
+                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', width: innerResize.colWidths.cat, minWidth: CUSTODY_INNER_MIN_WIDTHS.cat }}>
+                                Category / Serial / SIM
+                                <ColumnResizer colKey="cat" isResizing={innerResize.resizingCol === 'cat'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
+                              </th>
+                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', width: innerResize.colWidths.acc, minWidth: CUSTODY_INNER_MIN_WIDTHS.acc }}>
+                                Accessories
+                                <ColumnResizer colKey="acc" isResizing={innerResize.resizingCol === 'acc'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
+                              </th>
+                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', width: innerResize.colWidths.issued, minWidth: CUSTODY_INNER_MIN_WIDTHS.issued }}>
+                                Issued &amp; Ack (IST)
+                                <ColumnResizer colKey="issued" isResizing={innerResize.resizingCol === 'issued'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
+                              </th>
+                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', textAlign: 'right', width: innerResize.colWidths.actions, minWidth: CUSTODY_INNER_MIN_WIDTHS.actions }}>
+                                Item Actions
+                                <ColumnResizer colKey="actions" isResizing={innerResize.resizingCol === 'actions'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
+                              </th>
                             </tr>
                           </thead>
                           <tbody>
@@ -633,6 +696,17 @@ export default function AssetCustodyTab({
               })}
             </div>
           )}
+          {holderGroups.length > 0 && (
+            <div style={{ marginTop: 12, border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+              <StandardTablePagination
+                currentPage={holderPag.currentPage}
+                totalRecords={holderPag.totalRecords}
+                pageSize={holderPag.pageSize}
+                onPageChange={holderPag.onPageChange}
+                onPageSizeChange={holderPag.onPageSizeChange}
+              />
+            </div>
+          )}
         </div>
       ) : (
         <>
@@ -647,33 +721,49 @@ export default function AssetCustodyTab({
                   placeholder="Search asset tag, name, employee..."
                   style={{ ...inputStyle, width: 210 }}
                 />
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 140 }}>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 150 }}>
                   <option value="ALL">All Statuses</option>
-                  <option value="AVAILABLE">Available</option>
-                  <option value="ASSIGNED">Assigned</option>
-                  <option value="IN_REPAIR">In Repair</option>
+                  {ASSET_STATUS_OPTIONS.filter((opt) => !['RETIRED', 'DEREGISTERED'].includes(opt.value)).map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </div>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                <thead>
-                  <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                    <th style={{ padding: '8px 10px' }}>Asset</th>
-                    <th style={{ padding: '8px 10px' }}>Status</th>
-                    <th style={{ padding: '8px 10px' }}>Assigned Employee</th>
-                    <th style={{ padding: '8px 10px' }}>Issued Date / Ack</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>Custody Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredAllocationAssets.map((a) => (
+            <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+              <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+                <table data-column-resize-managed="true" style={{ width: '100%', minWidth: manageTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
+                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: manageResize.colWidths.asset, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.asset }}>
+                        Asset
+                        <ColumnResizer colKey="asset" isResizing={manageResize.resizingCol === 'asset'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
+                      </th>
+                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: manageResize.colWidths.status, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.status }}>
+                        Status
+                        <ColumnResizer colKey="status" isResizing={manageResize.resizingCol === 'status'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
+                      </th>
+                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: manageResize.colWidths.emp, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.emp }}>
+                        Assigned Employee
+                        <ColumnResizer colKey="emp" isResizing={manageResize.resizingCol === 'emp'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
+                      </th>
+                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: manageResize.colWidths.issued, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.issued }}>
+                        Issued Date / Ack
+                        <ColumnResizer colKey="issued" isResizing={manageResize.resizingCol === 'issued'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
+                      </th>
+                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: manageResize.colWidths.actions, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.actions }}>
+                        Custody Action
+                        <ColumnResizer colKey="actions" isResizing={manageResize.resizingCol === 'actions'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {managePag.visibleRows.map((a) => (
                     <tr key={a.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
                       <td style={{ padding: '9px 10px' }}>
                         <div style={{ fontWeight: 700 }}>{a.asset_tag} · {a.asset_name}</div>
                         <div style={{ fontSize: 11, color: '#64748b' }}>{a.asset_category} · {a.branch_name}</div>
                       </td>
-                      <td style={{ padding: '9px 10px', fontWeight: 700 }}>{a.status}</td>
+                      <td style={{ padding: '9px 10px', fontWeight: 700 }}>{getAssetStatusMeta(a.status).shortLabel}</td>
                       <td style={{ padding: '9px 10px' }}>
                         <div>{a.assigned_emp_name ? `${a.assigned_emp_name} (${a.assigned_department || 'Staff'})` : 'Available in Pool'}</div>
                         {Array.isArray(a.accessories_json) && a.accessories_json.length > 0 && (
@@ -701,7 +791,7 @@ export default function AssetCustodyTab({
                             <History size={12} />
                           </button>
                         )}
-                        {canWrite && a.status === 'AVAILABLE' && (
+                        {canWrite && ['AVAILABLE', 'ACTIVE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY'].includes(a.status) && (
                           <button type="button" onClick={() => openCustodyModal(a, 'ISSUE')} style={{ padding: '5px 11px', borderRadius: 7, border: 'none', background: '#0f766e', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 6 }}>
                             Issue to Employee
                           </button>
@@ -716,7 +806,7 @@ export default function AssetCustodyTab({
                             </button>
                           </>
                         )}
-                        {canWrite && (a.status === 'AVAILABLE' || a.status === 'IN_REPAIR') && (
+                        {canWrite && ['AVAILABLE', 'ACTIVE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY', 'IN_REPAIR'].includes(a.status) && (
                           <button type="button" onClick={() => openCustodyModal(a, 'RETIRE')} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #64748b', background: '#f1f5f9', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
                             Retire
                           </button>
@@ -724,8 +814,16 @@ export default function AssetCustodyTab({
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
+              <StandardTablePagination
+                currentPage={managePag.currentPage}
+                totalRecords={managePag.totalRecords}
+                pageSize={managePag.pageSize}
+                onPageChange={managePag.onPageChange}
+                onPageSizeChange={managePag.onPageSizeChange}
+              />
             </div>
           </div>
 
@@ -835,7 +933,11 @@ export default function AssetCustodyTab({
                   <label style={{ fontSize: 11, fontWeight: 700 }}>Post-Return Status</label>
                   <select value={returnStatus} onChange={(e) => setReturnStatus(e.target.value)} style={inputStyle}>
                     <option value="AVAILABLE">Available (Ready for Re-Issue)</option>
+                    <option value="SAFE_CUSTODY">Safe Custody (SIM / Vault Custody)</option>
+                    <option value="HOLD">Hold</option>
+                    <option value="INACTIVE">InActive</option>
                     <option value="IN_REPAIR">Send to Repair / Maintenance</option>
+                    <option value="DEREGISTERED">DeRegistered (SIM Closed)</option>
                   </select>
                 </div>
               ) : (

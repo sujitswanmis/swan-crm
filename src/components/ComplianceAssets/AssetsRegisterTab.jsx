@@ -10,10 +10,12 @@ import {
 } from '@/utils/complianceAssetsLocalDb';
 import {
   ASSET_CATEGORIES,
+  ASSET_STATUS_OPTIONS,
   formatINR,
   formatISTDate,
   formatISTDateTime,
   getAssetCategoryFormProfile,
+  getAssetStatusMeta,
   getISTTodayISO,
   getPrioritizedAccessories,
   mergeCategoryLists,
@@ -26,6 +28,32 @@ import {
   saveCompanyAsset,
   uploadComplianceAssetDocument,
 } from '@/app/actions/complianceAssets';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
+
+const ASSET_DEFAULT_WIDTHS = {
+  tag_name: 220,
+  serial: 145,
+  branch: 185,
+  cost: 115,
+  warranty: 135,
+  holder: 195,
+  updated: 165,
+  status: 110,
+  actions: 115,
+};
+const ASSET_MIN_WIDTHS = {
+  tag_name: 150,
+  serial: 100,
+  branch: 110,
+  cost: 90,
+  warranty: 100,
+  holder: 130,
+  updated: 120,
+  status: 85,
+  actions: 95,
+};
 
 const inputStyle = {
   width: '100%',
@@ -38,14 +66,7 @@ const inputStyle = {
 };
 
 const statusPill = (st) => {
-  const map = {
-    AVAILABLE: { bg: '#dcfce7', color: '#15803d' },
-    ASSIGNED: { bg: '#dbeafe', color: '#1d4ed8' },
-    IN_REPAIR: { bg: '#fef3c7', color: '#b45309' },
-    RETIRED: { bg: '#f1f5f9', color: '#475569' },
-    LOST: { bg: '#fee2e2', color: '#b91c1c' },
-  };
-  const c = map[st] || map.AVAILABLE;
+  const c = getAssetStatusMeta(st);
   return { padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: c.bg, color: c.color };
 };
 
@@ -169,6 +190,24 @@ export default function AssetsRegisterTab({
       );
     });
   }, [assets, search, statusFilter, categoryFilter, branchFilter]);
+
+  const {
+    currentPage,
+    pageSize,
+    totalRecords,
+    visibleRows: pagedAssets,
+    onPageChange,
+    onPageSizeChange,
+  } = useComplianceTablePagination(
+    filtered,
+    `${search}|${statusFilter}|${categoryFilter}|${branchFilter}`
+  );
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
+    'crm_comp_assets_register_widths',
+    ASSET_DEFAULT_WIDTHS,
+    ASSET_MIN_WIDTHS
+  );
+  const totalTableMinWidth = Object.values(colWidths).reduce((sum, w) => sum + (Number(w) || 120), 0);
 
   const openNew = () => {
     setCustomBranchMode(false);
@@ -358,13 +397,11 @@ export default function AssetsRegisterTab({
               <option value="ALL">All Branches</option>
               {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 130 }}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 150 }}>
               <option value="ALL">All Statuses</option>
-              <option value="AVAILABLE">Available</option>
-              <option value="ASSIGNED">Assigned</option>
-              <option value="IN_REPAIR">In Repair</option>
-              <option value="RETIRED">Retired</option>
-              <option value="LOST">Lost</option>
+              {ASSET_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
             </select>
             {canExport && (
               <button
@@ -409,23 +446,51 @@ export default function AssetsRegisterTab({
             No company assets registered yet.
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
-                <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                  <th style={{ padding: '8px 10px' }}>Asset Tag & Name</th>
-                  <th style={{ padding: '8px 10px' }}>Serial / IMEI / Reg</th>
-                  <th style={{ padding: '8px 10px' }}>Branch</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Cost / Value</th>
-                  <th style={{ padding: '8px 10px' }}>Warranty / Due</th>
-                  <th style={{ padding: '8px 10px' }}>Current Holder</th>
-                  <th style={{ padding: '8px 10px' }}>Updated By &amp; Time (IST)</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'center' }}>Status</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((a) => {
+          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.tag_name, minWidth: ASSET_MIN_WIDTHS.tag_name }}>
+                      Asset Tag &amp; Name
+                      <ColumnResizer colKey="tag_name" isResizing={resizingCol === 'tag_name'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.serial, minWidth: ASSET_MIN_WIDTHS.serial }}>
+                      Serial / IMEI / Reg
+                      <ColumnResizer colKey="serial" isResizing={resizingCol === 'serial'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.branch, minWidth: ASSET_MIN_WIDTHS.branch }}>
+                      Branch
+                      <ColumnResizer colKey="branch" isResizing={resizingCol === 'branch'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.cost, minWidth: ASSET_MIN_WIDTHS.cost }}>
+                      Cost / Value
+                      <ColumnResizer colKey="cost" isResizing={resizingCol === 'cost'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.warranty, minWidth: ASSET_MIN_WIDTHS.warranty }}>
+                      Warranty / Due
+                      <ColumnResizer colKey="warranty" isResizing={resizingCol === 'warranty'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.holder, minWidth: ASSET_MIN_WIDTHS.holder }}>
+                      Current Holder
+                      <ColumnResizer colKey="holder" isResizing={resizingCol === 'holder'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.updated, minWidth: ASSET_MIN_WIDTHS.updated }}>
+                      Updated By &amp; Time (IST)
+                      <ColumnResizer colKey="updated" isResizing={resizingCol === 'updated'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'center', width: colWidths.status, minWidth: ASSET_MIN_WIDTHS.status }}>
+                      Status
+                      <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.actions, minWidth: ASSET_MIN_WIDTHS.actions }}>
+                      Actions
+                      <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedAssets.map((a) => {
                   const catProf = getAssetCategoryFormProfile(a.asset_category);
                   const hasAnyDate = Boolean(a.warranty_expiry || a.insurance_expiry || a.next_service_due);
                   return (
@@ -498,7 +563,7 @@ export default function AssetsRegisterTab({
                       <div style={{ fontSize: 10, color: '#64748b', whiteSpace: 'nowrap' }}>{formatISTDateTime(a.updated_at || a.created_at)}</div>
                     </td>
                     <td style={{ padding: '9px 10px', textAlign: 'center' }}>
-                      <span style={statusPill(a.status)}>{a.status}</span>
+                      <span style={statusPill(a.status)}>{getAssetStatusMeta(a.status).shortLabel}</span>
                     </td>
                     <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {a.invoice_doc_path && (
@@ -535,8 +600,16 @@ export default function AssetsRegisterTab({
                   </tr>
                   );
                 })}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
+            <StandardTablePagination
+              currentPage={currentPage}
+              totalRecords={totalRecords}
+              pageSize={pageSize}
+              onPageChange={onPageChange}
+              onPageSizeChange={onPageSizeChange}
+            />
           </div>
         )}
       </div>
@@ -692,19 +765,26 @@ export default function AssetsRegisterTab({
                   value={modalAsset.status || 'AVAILABLE'}
                   onChange={(e) => {
                     const nextSt = e.target.value;
+                    const clearsAssignee = ['AVAILABLE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY', 'DEREGISTERED', 'RETIRED', 'LOST'].includes(nextSt);
                     setModalAsset((p) => (
-                      nextSt === 'AVAILABLE' || nextSt === 'RETIRED' || nextSt === 'LOST'
+                      clearsAssignee
                         ? { ...p, status: nextSt, assigned_user_id: null, assigned_email: '', assigned_emp_name: '', assigned_emp_code: '', assigned_department: '', assigned_at: '', accessories_json: [] }
                         : { ...p, status: nextSt }
                     ));
                   }}
                   style={inputStyle}
                 >
-                  <option value="AVAILABLE">Available (In Pool)</option>
-                  {Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.status === 'ASSIGNED') && <option value="ASSIGNED">Assigned</option>}
-                  <option value="IN_REPAIR">In Repair</option>
-                  <option value="RETIRED">Retired</option>
-                  <option value="LOST">Lost</option>
+                  {ASSET_STATUS_OPTIONS.filter((opt) => {
+                    if (opt.value === 'ASSIGNED') {
+                      return Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.status === 'ASSIGNED');
+                    }
+                    if (opt.simOnly) {
+                      return Boolean(formProfile.isSim || modalAsset.status === opt.value);
+                    }
+                    return true;
+                  }).map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.assigned_emp_name) ? '1fr 190px' : '1fr', gap: 10, alignItems: 'end' }}>

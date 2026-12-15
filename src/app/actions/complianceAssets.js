@@ -1,6 +1,7 @@
 'use server';
 
 import {
+  getGuardAdminClient,
   getOptionalAuthenticatedUser,
   resolveUserTenantId,
   UUID_RE,
@@ -8,11 +9,14 @@ import {
   SUPUJA_TENANT_ID,
   INACTIVE_STATUSES,
 } from '@/lib/serverAuthGuard';
+import { createHandoverSignToken, verifyHandoverSignToken } from '@/lib/complianceHandoverToken';
 import {
   collectAssetExpiryAlerts,
   daysUntilIST,
+  extractLatestSignatureMetaFromLogs,
   getISTTodayISO,
   isContractKind,
+  parseCustodySignatureMeta,
   resolveAlertTriggerStage,
 } from '@/lib/complianceAssets';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
@@ -1466,7 +1470,8 @@ export async function saveCompanyAsset(payload = {}, requestedTenantId = null) {
       assetTag = generateNextBranchAssetTag((tagRows || []).map((r) => r.asset_tag), tagBasePrefix);
     }
 
-    const allowedStatuses = ['AVAILABLE', 'ASSIGNED', 'IN_REPAIR', 'RETIRED', 'LOST'];
+    const allowedStatuses = ['AVAILABLE', 'ASSIGNED', 'ACTIVE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY', 'IN_REPAIR', 'DEREGISTERED', 'RETIRED', 'LOST'];
+    const unassignedStatuses = new Set(['AVAILABLE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY', 'DEREGISTERED', 'RETIRED', 'LOST']);
     const incomingUserId = payload.assigned_user_id !== undefined
       ? (payload.assigned_user_id && UUID_RE.test(String(payload.assigned_user_id)) ? String(payload.assigned_user_id) : null)
       : (existingAsset?.assigned_user_id || null);
@@ -1497,7 +1502,7 @@ export async function saveCompanyAsset(payload = {}, requestedTenantId = null) {
     const nextHolderKey = String(incomingUserId || normCode(incomingEmpCode) || incomingEmail || '');
     const hadPrevAssignee = Boolean(prevHolderKey);
     const assigneeChanged = Boolean(hasIncomingAssignee && nextHolderKey !== prevHolderKey);
-    const shouldClearAssignee = !hasIncomingAssignee || resolvedStatus === 'AVAILABLE' || resolvedStatus === 'RETIRED' || resolvedStatus === 'LOST';
+    const shouldClearAssignee = !hasIncomingAssignee || unassignedStatuses.has(resolvedStatus);
 
     const record = {
       tenant_id: actor.tenantId,
@@ -1678,9 +1683,11 @@ export async function recordAssetCustodyAction({
         accessories_json: Array.isArray(accessories) ? accessories : [],
       };
     } else if (cleanAction === 'RETURN') {
+      const returnPoolAllowed = new Set(['AVAILABLE', 'IN_REPAIR', 'SAFE_CUSTODY', 'HOLD', 'INACTIVE', 'DEREGISTERED']);
+      const normalizedNextReturn = String(nextStatusAfterReturn || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
       assetUpdate = {
         ...assetUpdate,
-        status: nextStatusAfterReturn === 'IN_REPAIR' ? 'IN_REPAIR' : 'AVAILABLE',
+        status: returnPoolAllowed.has(normalizedNextReturn) ? normalizedNextReturn : 'AVAILABLE',
         assigned_user_id: null,
         assigned_email: null,
         assigned_emp_name: null,
@@ -1888,7 +1895,9 @@ export async function returnMultipleAssets({ assetIds = [], nextStatusAfterRetur
     if (assignedRows.length === 0) return { success: false, error: 'Selected assets are not currently assigned.' };
 
     const nowIso = new Date().toISOString();
-    const nextStatus = nextStatusAfterReturn === 'IN_REPAIR' ? 'IN_REPAIR' : 'AVAILABLE';
+    const returnPoolAllowed = new Set(['AVAILABLE', 'IN_REPAIR', 'SAFE_CUSTODY', 'HOLD', 'INACTIVE', 'DEREGISTERED']);
+    const normalizedBulkReturn = String(nextStatusAfterReturn || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    const nextStatus = returnPoolAllowed.has(normalizedBulkReturn) ? normalizedBulkReturn : 'AVAILABLE';
     const { error: uErr } = await actor.db
       .from('company_assets')
       .update({
@@ -1974,9 +1983,9 @@ export async function issueMultipleAssets({
       .in('id', validIds);
     if (fErr) throw fErr;
 
-    const eligibleRows = (rows || []).filter((a) => a.status !== 'RETIRED' && a.status !== 'LOST');
+    const eligibleRows = (rows || []).filter((a) => !['RETIRED', 'LOST', 'DEREGISTERED'].includes(a.status));
     if (eligibleRows.length === 0) {
-      return { success: false, error: 'None of the selected assets are eligible for issue (retired/lost assets excluded).' };
+      return { success: false, error: 'None of the selected assets are eligible for issue (retired/lost/deregistered assets excluded).' };
     }
 
     const nowIso = new Date().toISOString();
@@ -2311,7 +2320,7 @@ function resolveEmployeeFromLookup(lookup, { empCode = '', email = '', userId = 
 const VALID_COMPLIANCE_KINDS = new Set(['LICENSE', 'CONTRACT', 'INSURANCE', 'SUBSCRIPTION', 'VEHICLE_DOC', 'RENT_LEASE', 'AMC']);
 const VALID_FREQUENCIES = new Set(['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL', 'BIENNIAL', 'TRIENNIAL', 'ONE_TIME', 'CUSTOM']);
 const VALID_WORKFLOW_STATUSES = new Set(['ACTIVE', 'RENEWAL_IN_PROGRESS', 'SNOOZED', 'EXPIRED', 'ARCHIVED']);
-const VALID_ASSET_STATUSES = new Set(['AVAILABLE', 'ASSIGNED', 'IN_REPAIR', 'RETIRED', 'LOST']);
+const VALID_ASSET_STATUSES = new Set(['AVAILABLE', 'ASSIGNED', 'ACTIVE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY', 'IN_REPAIR', 'DEREGISTERED', 'RETIRED', 'LOST']);
 const VALID_CONDITIONS = new Set(['NEW', 'GOOD', 'FAIR', 'DAMAGED']);
 const VALID_MAINT_TYPES = new Set(['PREVENTIVE', 'REPAIR', 'AMC_VISIT', 'WARRANTY_CLAIM', 'INSURANCE_RENEWAL', 'VEHICLE_SERVICE']);
 const VALID_MAINT_STATUSES = new Set(['SCHEDULED', 'IN_PROGRESS', 'COMPLETED']);
@@ -2545,10 +2554,16 @@ export async function importCompanyAssetsBulk({
       const rawEmpEmail = normEmail(r.assigned_email);
       const hasAssigneeInput = Boolean(empMatch || rawEmpCode || rawEmpEmail || rawEmpName);
 
-      const rawStatus = String(r.status || (hasAssigneeInput ? 'ASSIGNED' : existing?.status || 'AVAILABLE'))
+      const rawStatusNorm = String(r.status || (hasAssigneeInput ? 'ASSIGNED' : existing?.status || 'AVAILABLE'))
         .trim()
         .toUpperCase()
         .replace(/[\s-]+/g, '_');
+      const rawStatus =
+        rawStatusNorm === 'DE_REGISTERED'
+          ? 'DEREGISTERED'
+          : rawStatusNorm === 'IN_ACTIVE'
+            ? 'INACTIVE'
+            : rawStatusNorm;
       let resolvedStatus = VALID_ASSET_STATUSES.has(rawStatus) ? rawStatus : 'AVAILABLE';
       if (hasAssigneeInput && (resolvedStatus === 'AVAILABLE' || resolvedStatus === 'ASSIGNED')) {
         resolvedStatus = 'ASSIGNED';
@@ -2597,7 +2612,8 @@ export async function importCompanyAssetsBulk({
         updated_at: nowIso,
       };
 
-      const shouldClear = resolvedStatus === 'AVAILABLE' || resolvedStatus === 'RETIRED' || resolvedStatus === 'LOST' || !hasAssigneeInput;
+      const unassignedSet = new Set(['AVAILABLE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY', 'DEREGISTERED', 'RETIRED', 'LOST']);
+      const shouldClear = unassignedSet.has(resolvedStatus) || !hasAssigneeInput;
       const nextUserId = empMatch?.user_id || null;
       const nextCode = empMatch?.emp_code || rawEmpCode || null;
       const nextEmail = empMatch?.email || rawEmpEmail || null;
@@ -2608,7 +2624,7 @@ export async function importCompanyAssetsBulk({
       const nextHolderKey = String(nextUserId || normCode(nextCode) || nextEmail || '');
       const assigneeChanged = Boolean(!shouldClear && nextHolderKey && nextHolderKey !== prevHolderKey);
 
-      if (shouldClear && (resolvedStatus === 'AVAILABLE' || resolvedStatus === 'RETIRED' || resolvedStatus === 'LOST')) {
+      if (shouldClear && unassignedSet.has(resolvedStatus)) {
         record.assigned_user_id = null;
         record.assigned_email = null;
         record.assigned_emp_name = null;
@@ -2796,9 +2812,11 @@ export async function importAssetCustodyBulk({
           created_at: resolvedIssuedAt,
         };
       } else {
+        const returnPoolAllowed = new Set(['AVAILABLE', 'IN_REPAIR', 'SAFE_CUSTODY', 'HOLD', 'INACTIVE', 'DEREGISTERED']);
+        const rawNextStatus = String(r.next_status || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
         const nextStatus = actionType === 'RETIRE'
           ? 'RETIRED'
-          : (String(r.next_status || '').trim().toUpperCase() === 'IN_REPAIR' ? 'IN_REPAIR' : 'AVAILABLE');
+          : (returnPoolAllowed.has(rawNextStatus) ? rawNextStatus : 'AVAILABLE');
         assetUpdate = {
           ...assetUpdate,
           status: nextStatus,
@@ -3026,20 +3044,6 @@ export async function addComplianceAssetCategory({
  * 13. QR-SCAN & ON-SCREEN DUAL DIGITAL SIGNATURE + CONDITION PHOTO PROOF
  * ========================================================================== */
 
-function parseCustodySignatureMeta(raw) {
-  const str = String(raw || '').trim();
-  if (!str) return null;
-  if (str.startsWith('{')) {
-    try {
-      const obj = JSON.parse(str);
-      return obj && typeof obj === 'object' ? obj : null;
-    } catch {
-      return null;
-    }
-  }
-  return { photoPath: str };
-}
-
 function decodeBase64DataUrl(dataUrl = '') {
   const m = String(dataUrl || '').match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!m) return null;
@@ -3050,45 +3054,48 @@ function decodeBase64DataUrl(dataUrl = '') {
   return { mime, ext, buffer };
 }
 
+async function signStoragePathsBatch(db, tenantId, paths = []) {
+  const cleanPaths = Array.from(
+    new Set(
+      (paths || [])
+        .map((p) => String(p || '').trim())
+        .filter((p) => p && p.startsWith(`${tenantId}/`))
+    )
+  );
+  if (cleanPaths.length === 0) return {};
+  try {
+    const { data, error } = await db.storage.from(STORAGE_BUCKET).createSignedUrls(cleanPaths, 600);
+    if (error || !Array.isArray(data)) return {};
+    const urlMap = {};
+    for (const item of data) {
+      if (item?.path && item?.signedUrl) {
+        urlMap[item.path] = item.signedUrl;
+      }
+    }
+    return urlMap;
+  } catch {
+    return {};
+  }
+}
+
 async function signStoragePathSafe(db, tenantId, path) {
   const clean = String(path || '').trim();
   if (!clean || !clean.startsWith(`${tenantId}/`)) return '';
-  try {
-    const { data, error } = await db.storage.from(STORAGE_BUCKET).createSignedUrl(clean, 600);
-    if (error) return '';
-    return data?.signedUrl || '';
-  } catch {
-    return '';
-  }
+  const urlMap = await signStoragePathsBatch(db, tenantId, [clean]);
+  return urlMap[clean] || '';
 }
 
 async function resolveLatestSignatureMeta(db, tenantId, validIds = []) {
   if (!validIds.length) return {};
   const { data: logs } = await db
     .from('asset_custody_logs')
-    .select('asset_id, handover_photo_path, created_at')
+    .select('asset_id, action_type, handover_photo_path, created_at')
     .eq('tenant_id', tenantId)
     .in('asset_id', validIds)
-    .not('handover_photo_path', 'is', null)
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(100);
 
-  let merged = {};
-  for (const row of logs || []) {
-    const meta = parseCustodySignatureMeta(row.handover_photo_path);
-    if (!meta) continue;
-    merged = {
-      issuerSignPath: merged.issuerSignPath || meta.issuerSignPath || '',
-      issuerName: merged.issuerName || meta.issuerName || '',
-      issuerSignedAt: merged.issuerSignedAt || meta.issuerSignedAt || '',
-      employeeSignPath: merged.employeeSignPath || meta.employeeSignPath || '',
-      employeeName: merged.employeeName || meta.employeeName || '',
-      employeeSignedAt: merged.employeeSignedAt || meta.employeeSignedAt || '',
-      photoPath: merged.photoPath || meta.photoPath || '',
-    };
-    if (merged.issuerSignPath && merged.employeeSignPath && merged.photoPath) break;
-  }
-  return merged;
+  return extractLatestSignatureMetaFromLogs(logs || [], validIds);
 }
 
 export async function getAssetHandoverSignatureUrls({ assetIds = [], requestedTenantId = null } = {}) {
@@ -3112,20 +3119,151 @@ export async function getAssetHandoverSignatureUrls({ assetIds = [], requestedTe
     }
 
     const meta = await resolveLatestSignatureMeta(actor.db, actor.tenantId, validIds);
-    const [issuerUrl, employeeUrl, photoUrl] = await Promise.all([
-      signStoragePathSafe(actor.db, actor.tenantId, meta.issuerSignPath),
-      signStoragePathSafe(actor.db, actor.tenantId, meta.employeeSignPath),
-      signStoragePathSafe(actor.db, actor.tenantId, meta.photoPath),
+    const urlMap = await signStoragePathsBatch(actor.db, actor.tenantId, [
+      meta.issuerSignPath,
+      meta.employeeSignPath,
+      meta.photoPath,
     ]);
 
     return {
       success: true,
       meta,
-      urls: { issuerUrl, employeeUrl, photoUrl },
+      urls: {
+        issuerUrl: urlMap[meta.issuerSignPath] || '',
+        employeeUrl: urlMap[meta.employeeSignPath] || '',
+        photoUrl: urlMap[meta.photoPath] || '',
+      },
     };
   } catch (err) {
     return { success: false, error: err?.message || 'Failed to load handover signatures.' };
   }
+}
+
+async function persistDigitalSignatureAssets({
+  db,
+  tenantId,
+  targetAssets = [],
+  validIds = [],
+  issuerDataUrl = '',
+  employeeDataUrl = '',
+  photoDataUrl = '',
+  issuerName = '',
+  employeeName = '',
+  actorUserId = null,
+  actorEmail = null,
+  actorName = 'Admin / IT',
+  actorRole = 'USER',
+  empFallback = null,
+  canIssuerSign = true,
+  auditAction = 'ASSET_DIGITAL_SIGNATURE',
+}) {
+  const prevMeta = await resolveLatestSignatureMeta(db, tenantId, validIds);
+  const nowIso = new Date().toISOString();
+  const stamp = Date.now();
+  const tagSlug = String(targetAssets[0]?.asset_tag || 'ASSET').replace(/[^a-zA-Z0-9_-]/g, '');
+
+  const uploadImage = async (dataUrl, prefix) => {
+    const decoded = decodeBase64DataUrl(dataUrl);
+    if (!decoded) return null;
+    const storagePath = `${tenantId}/signatures/${tagSlug}_${prefix}_${stamp}.${decoded.ext}`;
+    const { error: uErr } = await db.storage
+      .from(STORAGE_BUCKET)
+      .upload(storagePath, decoded.buffer, { contentType: decoded.mime, upsert: false });
+    if (uErr) throw uErr;
+    return storagePath;
+  };
+
+  const nextMeta = { ...prevMeta };
+  if (issuerDataUrl && canIssuerSign) {
+    const p = await uploadImage(issuerDataUrl, 'issuer');
+    if (p) {
+      nextMeta.issuerSignPath = p;
+      nextMeta.issuerName = String(issuerName || actorName || 'Admin / IT').trim();
+      nextMeta.issuerSignedAt = nowIso;
+    }
+  }
+  if (employeeDataUrl) {
+    const p = await uploadImage(employeeDataUrl, 'emp');
+    if (p) {
+      nextMeta.employeeSignPath = p;
+      nextMeta.employeeName = String(employeeName || targetAssets[0]?.assigned_emp_name || actorName || 'Employee').trim();
+      nextMeta.employeeSignedAt = nowIso;
+    }
+  }
+  if (photoDataUrl) {
+    const p = await uploadImage(photoDataUrl, 'photo');
+    if (p) {
+      nextMeta.photoPath = p;
+    }
+  }
+
+  const metaJson = JSON.stringify(nextMeta);
+  const hasEmployeeSignedNow = Boolean(employeeDataUrl && nextMeta.employeeSignPath);
+
+  await db.from('asset_custody_logs').insert(
+    targetAssets.map((a) => ({
+      tenant_id: tenantId,
+      asset_id: a.id,
+      action_type: 'ACKNOWLEDGE',
+      emp_user_id: a.assigned_user_id || (hasEmployeeSignedNow && empFallback?.userId ? empFallback.userId : null),
+      emp_email: a.assigned_email || (hasEmployeeSignedNow && empFallback?.email ? empFallback.email : null),
+      emp_name: a.assigned_emp_name || nextMeta.employeeName || actorName,
+      emp_code: a.assigned_emp_code || (hasEmployeeSignedNow && empFallback?.empCode ? empFallback.empCode : null),
+      department: a.assigned_department || null,
+      condition_grade: a.condition_grade || 'GOOD',
+      accessories_json: Array.isArray(a.accessories_json) ? a.accessories_json : [],
+      handover_photo_path: metaJson,
+      acknowledged_by_emp: Boolean(nextMeta.employeeSignPath),
+      acknowledged_at: hasEmployeeSignedNow ? nowIso : (a.acknowledged_at || null),
+      remarks: auditAction === 'PUBLIC_QR_HANDOVER_SIGN'
+        ? 'Digital signature & proof submitted via Temporary No-Login QR Link'
+        : 'Digital handover signature & proof recorded',
+      actor_user_id: actorUserId,
+      actor_name: actorName,
+    }))
+  );
+
+  if (hasEmployeeSignedNow) {
+    const pendingAckIds = targetAssets.filter((a) => a.status === 'ASSIGNED' && !a.acknowledged_at).map((a) => a.id);
+    if (pendingAckIds.length > 0) {
+      await db
+        .from('company_assets')
+        .update({ acknowledged_at: nowIso, updated_at: nowIso })
+        .in('id', pendingAckIds)
+        .eq('tenant_id', tenantId);
+    }
+  }
+
+  const tags = targetAssets.map((a) => a.asset_tag).join(', ');
+  try {
+    await db.from('compliance_assets_audit_logs').insert({
+      tenant_id: tenantId,
+      actor_user_id: actorUserId,
+      actor_email: actorEmail,
+      actor_name: actorName,
+      actor_role: actorRole,
+      action: auditAction,
+      entity_type: 'company_assets',
+      entity_id: targetAssets[0]?.id || null,
+      summary: `Digital signature recorded for ${tags}${nextMeta.issuerName ? ` · Issued By: ${nextMeta.issuerName}` : ''}${nextMeta.employeeName ? ` · Employee: ${nextMeta.employeeName}` : ''}`,
+    });
+  } catch {}
+
+  const urlMap = await signStoragePathsBatch(db, tenantId, [
+    nextMeta.issuerSignPath,
+    nextMeta.employeeSignPath,
+    nextMeta.photoPath,
+  ]);
+  const issuerUrl = urlMap[nextMeta.issuerSignPath] || '';
+  const employeeUrl = urlMap[nextMeta.employeeSignPath] || '';
+  const photoUrl = urlMap[nextMeta.photoPath] || '';
+
+  return {
+    success: true,
+    count: targetAssets.length,
+    meta: nextMeta,
+    urls: { issuerUrl, employeeUrl, photoUrl },
+  };
 }
 
 export async function saveAssetDigitalSignatures({
@@ -3165,103 +3303,216 @@ export async function saveAssetDigitalSignatures({
       return { success: false, error: 'Draw at least one signature or attach a handover photo first.' };
     }
 
-    const prevMeta = await resolveLatestSignatureMeta(actor.db, actor.tenantId, validIds);
-    const nowIso = new Date().toISOString();
-    const stamp = Date.now();
-    const tagSlug = String(targetAssets[0]?.asset_tag || 'ASSET').replace(/[^a-zA-Z0-9_-]/g, '');
+    return await persistDigitalSignatureAssets({
+      db: actor.db,
+      tenantId: actor.tenantId,
+      targetAssets,
+      validIds,
+      issuerDataUrl,
+      employeeDataUrl,
+      photoDataUrl,
+      issuerName,
+      employeeName,
+      actorUserId: actor.user.id,
+      actorEmail: actor.user.email || null,
+      actorName: actor.actorName,
+      actorRole: actor.actorRole,
+      empFallback: !canWrite ? ids : null,
+      canIssuerSign: canWrite,
+      auditAction: 'ASSET_DIGITAL_SIGNATURE',
+    });
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not save digital signature.' };
+  }
+}
 
-    const uploadImage = async (dataUrl, prefix) => {
-      const decoded = decodeBase64DataUrl(dataUrl);
-      if (!decoded) return null;
-      const storagePath = `${actor.tenantId}/signatures/${tagSlug}_${prefix}_${stamp}.${decoded.ext}`;
-      const { error: uErr } = await actor.db.storage
-        .from(STORAGE_BUCKET)
-        .upload(storagePath, decoded.buffer, { contentType: decoded.mime, upsert: false });
-      if (uErr) throw uErr;
-      return storagePath;
-    };
+export async function createPublicHandoverSignLink({
+  assetIds = [],
+  empCode = '',
+  empName = '',
+  expiresHours = 24,
+  allowIssuerSign = true,
+  origin = '',
+  requestedTenantId = null,
+} = {}) {
+  try {
+    const actor = await requireComplianceActor({ allowSelfAssetAck: true, requestedTenantId });
+    const ids = getActorIds(actor);
+    const validIds = Array.from(new Set((Array.isArray(assetIds) ? assetIds : []).filter((id) => UUID_RE.test(String(id)))));
+    if (validIds.length === 0) return { success: false, error: 'No asset selected for temporary link.' };
 
-    const nextMeta = { ...prevMeta };
-    if (issuerDataUrl && canWrite) {
-      const p = await uploadImage(issuerDataUrl, 'issuer');
-      if (p) {
-        nextMeta.issuerSignPath = p;
-        nextMeta.issuerName = String(issuerName || actor.actorName || 'Admin / IT').trim();
-        nextMeta.issuerSignedAt = nowIso;
-      }
-    }
-    if (employeeDataUrl) {
-      const p = await uploadImage(employeeDataUrl, 'emp');
-      if (p) {
-        nextMeta.employeeSignPath = p;
-        nextMeta.employeeName = String(employeeName || targetAssets[0]?.assigned_emp_name || actor.actorName || 'Employee').trim();
-        nextMeta.employeeSignedAt = nowIso;
-      }
-    }
-    if (photoDataUrl) {
-      const p = await uploadImage(photoDataUrl, 'photo');
-      if (p) {
-        nextMeta.photoPath = p;
-      }
-    }
+    const { data: rows, error: fErr } = await actor.db
+      .from('company_assets')
+      .select('id, asset_tag, assigned_user_id, assigned_emp_code, assigned_email, assigned_emp_name')
+      .eq('tenant_id', actor.tenantId)
+      .in('id', validIds);
+    if (fErr) throw fErr;
+    if (!rows || rows.length === 0) return { success: false, error: 'Selected asset(s) not found.' };
 
-    const metaJson = JSON.stringify(nextMeta);
-    const hasEmployeeSignedNow = Boolean(employeeDataUrl && nextMeta.employeeSignPath);
-
-    await actor.db.from('asset_custody_logs').insert(
-      targetAssets.map((a) => ({
-        tenant_id: actor.tenantId,
-        asset_id: a.id,
-        action_type: 'ACKNOWLEDGE',
-        emp_user_id: a.assigned_user_id || (hasEmployeeSignedNow && !canWrite ? actor.user.id : null),
-        emp_email: a.assigned_email || (hasEmployeeSignedNow && !canWrite ? ids.email : null),
-        emp_name: a.assigned_emp_name || nextMeta.employeeName || actor.actorName,
-        emp_code: a.assigned_emp_code || (hasEmployeeSignedNow && !canWrite ? ids.empCode : null),
-        department: a.assigned_department || null,
-        condition_grade: a.condition_grade || 'GOOD',
-        accessories_json: Array.isArray(a.accessories_json) ? a.accessories_json : [],
-        handover_photo_path: metaJson,
-        acknowledged_by_emp: Boolean(nextMeta.employeeSignPath),
-        acknowledged_at: hasEmployeeSignedNow ? nowIso : (a.acknowledged_at || null),
-        remarks: 'Digital handover signature & proof recorded',
-        actor_user_id: actor.user.id,
-        actor_name: actor.actorName,
-      }))
-    );
-
-    if (hasEmployeeSignedNow) {
-      const pendingAckIds = targetAssets.filter((a) => a.status === 'ASSIGNED' && !a.acknowledged_at).map((a) => a.id);
-      if (pendingAckIds.length > 0) {
-        await actor.db
-          .from('company_assets')
-          .update({ acknowledged_at: nowIso, updated_at: nowIso })
-          .in('id', pendingAckIds)
-          .eq('tenant_id', actor.tenantId);
-      }
+    const canWrite = Boolean(actor.perms.add || actor.perms.edit || actor.isMaster || actor.isAdmin);
+    if (!canWrite && !rows.every((r) => isAssetAssignedToIds(r, ids))) {
+      return { success: false, error: 'Unauthorized to generate signing link for this asset.' };
     }
 
-    const tags = targetAssets.map((a) => a.asset_tag).join(', ');
-    await writeComplianceAudit(actor, {
-      action: 'ASSET_DIGITAL_SIGNATURE',
-      entityType: 'company_assets',
-      entityId: targetAssets[0]?.id || null,
-      summary: `Digital signature recorded for ${tags}${nextMeta.issuerName ? ` · Issued By: ${nextMeta.issuerName}` : ''}${nextMeta.employeeName ? ` · Employee: ${nextMeta.employeeName}` : ''}`,
+    const { token, expiresAt } = createHandoverSignToken({
+      tenantId: actor.tenantId,
+      assetIds: validIds,
+      empCode: empCode || rows[0]?.assigned_emp_code || '',
+      empName: empName || rows[0]?.assigned_emp_name || '',
+      ttlHours: expiresHours,
+      allowIssuerSign: Boolean(canWrite && allowIssuerSign),
     });
 
+    const cleanOrigin = String(origin || '').trim().replace(/\/+$/, '');
+    const relPath = `/sign-handover?t=${encodeURIComponent(token)}`;
+    const fullUrl = cleanOrigin ? `${cleanOrigin}${relPath}` : relPath;
+
+    return {
+      success: true,
+      token,
+      path: relPath,
+      url: fullUrl,
+      expiresAt,
+      allowIssuerSign: Boolean(canWrite && allowIssuerSign),
+    };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not create temporary signing link.' };
+  }
+}
+
+function sanitizePublicAsset(row) {
+  const hydrated = hydrateAssetRow(row);
+  return {
+    id: hydrated.id,
+    asset_tag: hydrated.asset_tag,
+    asset_name: hydrated.asset_name,
+    asset_category: hydrated.asset_category,
+    brand_model: hydrated.brand_model || '',
+    serial_or_imei: hydrated.serial_or_imei || '',
+    registration_no: hydrated.registration_no || '',
+    branch_name: hydrated.branch_name || 'Head Office',
+    condition_grade: hydrated.condition_grade || 'GOOD',
+    status: hydrated.status,
+    purchase_cost: Number(hydrated.purchase_cost || 0),
+    assigned_emp_name: hydrated.assigned_emp_name || '',
+    assigned_emp_code: hydrated.assigned_emp_code || '',
+    assigned_department: hydrated.assigned_department || '',
+    assigned_at: hydrated.assigned_at || null,
+    acknowledged_at: hydrated.acknowledged_at || null,
+    accessories_json: Array.isArray(hydrated.accessories_json) ? hydrated.accessories_json : [],
+    custom_fields_json: hydrated.custom_fields_json || {},
+  };
+}
+
+export async function getPublicHandoverReceiptByToken(token = '') {
+  try {
+    const verified = verifyHandoverSignToken(token);
+    if (!verified.valid) {
+      return { success: false, expired: Boolean(verified.expired), error: verified.error || 'Invalid signing link.' };
+    }
+    const { payload } = verified;
+    const validIds = payload.ids.filter((id) => UUID_RE.test(String(id)));
+    if (!UUID_RE.test(String(payload.tid)) || validIds.length === 0) {
+      return { success: false, error: 'Invalid signing scope.' };
+    }
+
+    const db = getGuardAdminClient();
+    const { data: rows, error } = await db
+      .from('company_assets')
+      .select('*')
+      .eq('tenant_id', payload.tid)
+      .eq('is_archived', false)
+      .in('id', validIds);
+    if (error) throw error;
+    if (!rows || rows.length === 0) {
+      return { success: false, error: 'Assets for this handover receipt are no longer active.' };
+    }
+
+    const companyLabel = await resolveTenantCompanyLabel(db, payload.tid);
+    const meta = await resolveLatestSignatureMeta(db, payload.tid, validIds);
     const [issuerUrl, employeeUrl, photoUrl] = await Promise.all([
-      signStoragePathSafe(actor.db, actor.tenantId, nextMeta.issuerSignPath),
-      signStoragePathSafe(actor.db, actor.tenantId, nextMeta.employeeSignPath),
-      signStoragePathSafe(actor.db, actor.tenantId, nextMeta.photoPath),
+      signStoragePathSafe(db, payload.tid, meta.issuerSignPath),
+      signStoragePathSafe(db, payload.tid, meta.employeeSignPath),
+      signStoragePathSafe(db, payload.tid, meta.photoPath),
     ]);
 
     return {
       success: true,
-      count: targetAssets.length,
-      meta: nextMeta,
+      companyName: companyLabel,
+      expiresAt: new Date(Number(payload.exp)).toISOString(),
+      allowIssuerSign: Boolean(payload.ais),
+      empName: payload.en || rows[0]?.assigned_emp_name || 'Employee',
+      empCode: payload.ec || rows[0]?.assigned_emp_code || '',
+      assets: rows.map(sanitizePublicAsset),
+      meta,
       urls: { issuerUrl, employeeUrl, photoUrl },
     };
   } catch (err) {
-    return { success: false, error: err?.message || 'Could not save digital signature.' };
+    return { success: false, error: err?.message || 'Failed to load public handover receipt.' };
+  }
+}
+
+export async function savePublicHandoverSignatures({
+  token = '',
+  issuerDataUrl = '',
+  employeeDataUrl = '',
+  photoDataUrl = '',
+  issuerName = '',
+  employeeName = '',
+} = {}) {
+  try {
+    const verified = verifyHandoverSignToken(token);
+    if (!verified.valid) {
+      return { success: false, expired: Boolean(verified.expired), error: verified.error || 'Invalid or expired signing link.' };
+    }
+    const { payload } = verified;
+    const validIds = payload.ids.filter((id) => UUID_RE.test(String(id)));
+    if (!UUID_RE.test(String(payload.tid)) || validIds.length === 0) {
+      return { success: false, error: 'Invalid handover asset scope.' };
+    }
+
+    const canIssuerSign = Boolean(payload.ais);
+    const cleanIssuerUrl = canIssuerSign ? issuerDataUrl : '';
+    if (!cleanIssuerUrl && !employeeDataUrl && !photoDataUrl) {
+      return { success: false, error: 'Draw at least one signature or upload a condition photo first.' };
+    }
+
+    const db = getGuardAdminClient();
+    const { data: targetAssets, error } = await db
+      .from('company_assets')
+      .select('*')
+      .eq('tenant_id', payload.tid)
+      .eq('is_archived', false)
+      .in('id', validIds);
+    if (error) throw error;
+    if (!targetAssets || targetAssets.length === 0) {
+      return { success: false, error: 'Handover assets not found.' };
+    }
+
+    const actorDisplay = String(
+      employeeName || payload.en || targetAssets[0]?.assigned_emp_name || 'Employee (Temp QR)'
+    ).trim();
+
+    return await persistDigitalSignatureAssets({
+      db,
+      tenantId: payload.tid,
+      targetAssets,
+      validIds,
+      issuerDataUrl: cleanIssuerUrl,
+      employeeDataUrl,
+      photoDataUrl,
+      issuerName: issuerName || 'Admin / IT',
+      employeeName: actorDisplay,
+      actorUserId: null,
+      actorEmail: null,
+      actorName: actorDisplay,
+      actorRole: 'PUBLIC_QR_SIGNER',
+      empFallback: { empCode: payload.ec || '' },
+      canIssuerSign,
+      auditAction: 'PUBLIC_QR_HANDOVER_SIGN',
+    });
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not submit handover signature.' };
   }
 }
 

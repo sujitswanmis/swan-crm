@@ -2,9 +2,31 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, History, Users, X } from 'lucide-react';
-import { formatISTDate, formatISTDateTime } from '@/lib/complianceAssets';
+import { formatEmployeeDisplay, formatISTDate, formatISTDateTime } from '@/lib/complianceAssets';
 import { getSingleAssetCustodyHistory } from '@/app/actions/complianceAssets';
 import { exportAssetCustodyExcel } from './ComplianceAssetsExcelExport';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
+
+const HISTORY_DEFAULT_WIDTHS = {
+  idx: 48,
+  dt: 160,
+  action: 115,
+  emp: 190,
+  cond: 95,
+  acc: 130,
+  remarks: 185,
+};
+const HISTORY_MIN_WIDTHS = {
+  idx: 40,
+  dt: 120,
+  action: 95,
+  emp: 140,
+  cond: 75,
+  acc: 95,
+  remarks: 130,
+};
 
 const actionPill = (actionType = '') => {
   const act = String(actionType).toUpperCase();
@@ -74,6 +96,15 @@ export default function AssetCustodyHistoryModal({
     return Array.from(map.values()).reverse();
   }, [logs]);
 
+  const histPag = useComplianceTablePagination(logs, `hist|${assetId}|${logs.length}`);
+  const histResize = useTableColumnResize(
+    'crm_comp_custody_history_widths',
+    HISTORY_DEFAULT_WIDTHS,
+    HISTORY_MIN_WIDTHS
+  );
+  const histTotalMinWidth = Object.values(histResize.colWidths).reduce((sum, w) => sum + (Number(w) || 100), 0);
+  const pageStartIdx = (histPag.currentPage - 1) * (histPag.pageSize === 100000 ? 0 : histPag.pageSize);
+
   if (!asset) return null;
 
   return (
@@ -112,7 +143,7 @@ export default function AssetCustodyHistoryModal({
           <div style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--spc-view-border, #e2e8f0)', background: 'var(--spc-view-bg, #f8fafc)' }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Current Holder</div>
             <div style={{ fontSize: 13, fontWeight: 800, marginTop: 2 }}>
-              {asset.assigned_emp_name ? `${asset.assigned_emp_name}${asset.assigned_emp_code ? ` (${asset.assigned_emp_code})` : ''}` : `In Pool (${asset.status})`}
+              {asset.assigned_emp_name ? formatEmployeeDisplay(asset.assigned_emp_name, asset.assigned_emp_code, 'name_code') : `In Pool (${asset.status})`}
             </div>
             {asset.assigned_at && (
               <div style={{ fontSize: 10, color: '#475569', marginTop: 1 }}>Since: {formatISTDate(asset.assigned_at)}</div>
@@ -148,7 +179,7 @@ export default function AssetCustodyHistoryModal({
                     border: '1px solid #c7d2fe',
                   }}
                 >
-                  {h.emp_code ? `${h.emp_code} · ` : ''}{h.emp_name} ({formatISTDate(h.firstDate)})
+                  {formatEmployeeDisplay(h.emp_name, h.emp_code, 'code_name')} ({formatISTDate(h.firstDate)})
                 </span>
               ))}
             </div>
@@ -161,49 +192,79 @@ export default function AssetCustodyHistoryModal({
             No assignment / handover history recorded for {asset.asset_tag} yet.
           </div>
         ) : (
-          <div style={{ overflowX: 'auto', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
-                <tr style={{ background: 'var(--spc-view-bg, #f8fafc)', borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
-                  <th style={{ padding: '8px 10px' }}>#</th>
-                  <th style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>Date &amp; Time (IST)</th>
-                  <th style={{ padding: '8px 10px' }}>Action</th>
-                  <th style={{ padding: '8px 10px' }}>Employee (Emp ID &amp; Dept)</th>
-                  <th style={{ padding: '8px 10px' }}>Condition</th>
-                  <th style={{ padding: '8px 10px' }}>Accessories</th>
-                  <th style={{ padding: '8px 10px' }}>By &amp; Remarks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.map((log, idx) => {
-                  const pill = actionPill(log.action_type);
-                  const acc = Array.isArray(log.accessories_json) ? log.accessories_json : [];
-                  return (
-                    <tr key={log.id || idx} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                      <td style={{ padding: '8px 10px', color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
-                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', fontSize: 11 }}>{formatISTDateTime(log.created_at)}</td>
-                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                        <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: pill.bg, color: pill.color }}>
-                          {log.action_type}
-                        </span>
-                      </td>
-                      <td style={{ padding: '8px 10px' }}>
-                        <div style={{ fontWeight: 700 }}>
-                          {log.emp_code ? `${log.emp_code} · ` : ''}{log.emp_name || '—'}
-                        </div>
-                        {log.department && <div style={{ fontSize: 10, color: '#64748b' }}>{log.department}</div>}
-                      </td>
-                      <td style={{ padding: '8px 10px', fontSize: 11, fontWeight: 600 }}>{log.condition_grade || '—'}</td>
-                      <td style={{ padding: '8px 10px', fontSize: 11 }}>{acc.length > 0 ? acc.join(', ') : '—'}</td>
-                      <td style={{ padding: '8px 10px', fontSize: 11 }}>
-                        <div style={{ fontWeight: 600 }}>{log.actor_name || 'Admin'}</div>
-                        {log.remarks && <div style={{ fontSize: 10, color: '#64748b' }}>{log.remarks}</div>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ overflow: 'auto', maxHeight: 340, minHeight: 160 }}>
+              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: histTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: histResize.colWidths.idx, minWidth: HISTORY_MIN_WIDTHS.idx }}>
+                      #
+                      <ColumnResizer colKey="idx" isResizing={histResize.resizingCol === 'idx'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', whiteSpace: 'nowrap', width: histResize.colWidths.dt, minWidth: HISTORY_MIN_WIDTHS.dt }}>
+                      Date &amp; Time (IST)
+                      <ColumnResizer colKey="dt" isResizing={histResize.resizingCol === 'dt'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: histResize.colWidths.action, minWidth: HISTORY_MIN_WIDTHS.action }}>
+                      Action
+                      <ColumnResizer colKey="action" isResizing={histResize.resizingCol === 'action'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: histResize.colWidths.emp, minWidth: HISTORY_MIN_WIDTHS.emp }}>
+                      Employee (Emp ID &amp; Dept)
+                      <ColumnResizer colKey="emp" isResizing={histResize.resizingCol === 'emp'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: histResize.colWidths.cond, minWidth: HISTORY_MIN_WIDTHS.cond }}>
+                      Condition
+                      <ColumnResizer colKey="cond" isResizing={histResize.resizingCol === 'cond'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: histResize.colWidths.acc, minWidth: HISTORY_MIN_WIDTHS.acc }}>
+                      Accessories
+                      <ColumnResizer colKey="acc" isResizing={histResize.resizingCol === 'acc'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: histResize.colWidths.remarks, minWidth: HISTORY_MIN_WIDTHS.remarks }}>
+                      By &amp; Remarks
+                      <ColumnResizer colKey="remarks" isResizing={histResize.resizingCol === 'remarks'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {histPag.visibleRows.map((log, idx) => {
+                    const pill = actionPill(log.action_type);
+                    const acc = Array.isArray(log.accessories_json) ? log.accessories_json : [];
+                    return (
+                      <tr key={log.id || idx} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
+                        <td style={{ padding: '8px 10px', color: '#64748b', fontWeight: 600 }}>{pageStartIdx + idx + 1}</td>
+                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', fontSize: 11 }}>{formatISTDateTime(log.created_at)}</td>
+                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                          <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: pill.bg, color: pill.color }}>
+                            {log.action_type}
+                          </span>
+                        </td>
+                        <td style={{ padding: '8px 10px' }}>
+                          <div style={{ fontWeight: 700 }}>
+                            {formatEmployeeDisplay(log.emp_name, log.emp_code, 'code_name')}
+                          </div>
+                          {log.department && <div style={{ fontSize: 10, color: '#64748b' }}>{log.department}</div>}
+                        </td>
+                        <td style={{ padding: '8px 10px', fontSize: 11, fontWeight: 600 }}>{log.condition_grade || '—'}</td>
+                        <td style={{ padding: '8px 10px', fontSize: 11 }}>{acc.length > 0 ? acc.join(', ') : '—'}</td>
+                        <td style={{ padding: '8px 10px', fontSize: 11 }}>
+                          <div style={{ fontWeight: 600 }}>{log.actor_name || 'Admin'}</div>
+                          {log.remarks && <div style={{ fontSize: 10, color: '#64748b' }}>{log.remarks}</div>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <StandardTablePagination
+              currentPage={histPag.currentPage}
+              totalRecords={histPag.totalRecords}
+              pageSize={histPag.pageSize}
+              onPageChange={histPag.onPageChange}
+              onPageSizeChange={histPag.onPageSizeChange}
+            />
           </div>
         )}
       </div>

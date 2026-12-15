@@ -155,6 +155,25 @@ export function mergeCategoryLists(defaults = [], custom = [], records = [], fie
   return body;
 }
 
+export const ASSET_STATUS_OPTIONS = [
+  { value: 'AVAILABLE', label: 'Available (In Pool)', shortLabel: 'AVAILABLE', bg: '#dcfce7', color: '#15803d', simOnly: false },
+  { value: 'ASSIGNED', label: 'Assigned', shortLabel: 'ASSIGNED', bg: '#dbeafe', color: '#1d4ed8', simOnly: false },
+  { value: 'ACTIVE', label: 'Active', shortLabel: 'ACTIVE', bg: '#d1fae5', color: '#047857', simOnly: true },
+  { value: 'INACTIVE', label: 'InActive', shortLabel: 'INACTIVE', bg: '#e2e8f0', color: '#334155', simOnly: true },
+  { value: 'HOLD', label: 'Hold', shortLabel: 'HOLD', bg: '#ffedd5', color: '#c2410c', simOnly: true },
+  { value: 'SAFE_CUSTODY', label: 'Safe Custody', shortLabel: 'SAFE CUSTODY', bg: '#e0f2fe', color: '#0369a1', simOnly: true },
+  { value: 'IN_REPAIR', label: 'In Repair', shortLabel: 'IN REPAIR', bg: '#fef3c7', color: '#b45309', simOnly: false },
+  { value: 'DEREGISTERED', label: 'DeRegistered', shortLabel: 'DEREGISTERED', bg: '#f3e8ff', color: '#6b21a8', simOnly: true },
+  { value: 'RETIRED', label: 'Retired', shortLabel: 'RETIRED', bg: '#f1f5f9', color: '#475569', simOnly: false },
+  { value: 'LOST', label: 'Lost', shortLabel: 'LOST', bg: '#fee2e2', color: '#b91c1c', simOnly: false },
+];
+
+export const ALL_ASSET_STATUS_VALUES = ASSET_STATUS_OPTIONS.map((s) => s.value);
+
+export function getAssetStatusMeta(status) {
+  return ASSET_STATUS_OPTIONS.find((s) => s.value === status) || ASSET_STATUS_OPTIONS[0];
+}
+
 export const COMMON_ACCESSORIES = [
   'Charger / Adapter',
   'Laptop Bag / Sleeve',
@@ -420,6 +439,7 @@ export function getAssetCategoryFormProfile(category = '') {
   if (c === 'corporate sim card') {
     return {
       ...base,
+      isSim: true,
       badge: 'Telecom SIM · Tracks Mobile No / ICCID, Operator Plan & Recharge Validity',
       nameLabel: 'SIM Label / Connection Name *',
       namePlaceholder: 'e.g. Field Sales SIM — 98765 XXXXX',
@@ -571,7 +591,7 @@ export function getPrioritizedAccessories(category = '') {
 
 /**
  * Evaluate asset warranty, insurance, and scheduled service expiries in IST.
- * Excludes RETIRED / LOST / archived assets.
+ * Excludes RETIRED / LOST / DEREGISTERED / INACTIVE / archived assets.
  */
 export function collectAssetExpiryAlerts(assets = [], referenceIso = null) {
   const todayIso = referenceIso || getISTTodayISO();
@@ -583,7 +603,7 @@ export function collectAssetExpiryAlerts(assets = [], referenceIso = null) {
   ];
 
   for (const asset of assets || []) {
-    if (!asset || asset.is_archived || asset.status === 'RETIRED' || asset.status === 'LOST') continue;
+    if (!asset || asset.is_archived || ['RETIRED', 'LOST', 'DEREGISTERED', 'INACTIVE'].includes(asset.status)) continue;
     for (const f of fields) {
       const dt = asset[f.key];
       if (!dt) continue;
@@ -808,4 +828,65 @@ export function getComplianceItemFormProfile(recordKind = 'LICENSE', category = 
     showNoticePeriod: false,
     notesPlaceholder: 'e.g. Inspection remarks, portal login reference...',
   };
+}
+
+export function formatEmployeeDisplay(name = '', empCode = '', style = 'name_code') {
+  const rawName = String(name || '').trim();
+  const code = String(empCode || '').trim();
+  if (!code) return rawName || '—';
+
+  const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let cleanName = rawName
+    .replace(new RegExp(`^(?:Emp\\s+)?\\[?${escaped}\\]?\\s*[-–|·:]\\s*`, 'i'), '')
+    .replace(new RegExp(`(?:\\s*[-–|·:]\\s*|\\s*\\(\\s*)${escaped}\\s*\\)?$`, 'i'), '')
+    .trim();
+
+  if (!cleanName || cleanName.toLowerCase() === code.toLowerCase()) {
+    return style === 'emp_code_name' ? `Emp ${code}` : code;
+  }
+  if (style === 'clean_name') return cleanName;
+  if (style === 'code_name') return `${code} · ${cleanName}`;
+  if (style === 'emp_code_name') return `Emp ${code} · ${cleanName}`;
+  return `${cleanName} (${code})`;
+}
+
+export function parseCustodySignatureMeta(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return null;
+  if (str.startsWith('{')) {
+    try {
+      const obj = JSON.parse(str);
+      return obj && typeof obj === 'object' ? obj : null;
+    } catch {
+      return null;
+    }
+  }
+  return { photoPath: str };
+}
+
+export function extractLatestSignatureMetaFromLogs(logs = [], validIds = []) {
+  const stoppedAssets = new Set();
+  let merged = {};
+  for (const row of logs || []) {
+    if (stoppedAssets.has(row.asset_id)) continue;
+    const actionType = String(row.action_type || '').toUpperCase();
+    const meta = row.handover_photo_path ? parseCustodySignatureMeta(row.handover_photo_path) : null;
+    if (meta) {
+      merged = {
+        issuerSignPath: merged.issuerSignPath || meta.issuerSignPath || '',
+        issuerName: merged.issuerName || meta.issuerName || '',
+        issuerSignedAt: merged.issuerSignedAt || meta.issuerSignedAt || '',
+        employeeSignPath: merged.employeeSignPath || meta.employeeSignPath || '',
+        employeeName: merged.employeeName || meta.employeeName || '',
+        employeeSignedAt: merged.employeeSignedAt || meta.employeeSignedAt || '',
+        photoPath: merged.photoPath || meta.photoPath || '',
+      };
+    }
+    if (actionType === 'ISSUE' || actionType === 'TRANSFER' || actionType === 'RETURN' || actionType === 'RETIRE') {
+      stoppedAssets.add(row.asset_id);
+      if (stoppedAssets.size >= validIds.length) break;
+    }
+    if (merged.issuerSignPath && merged.employeeSignPath && merged.photoPath) break;
+  }
+  return merged;
 }

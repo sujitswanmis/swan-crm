@@ -3,13 +3,34 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Camera, CheckCircle2, PenTool, Printer, Save, X } from 'lucide-react';
-import { formatINR, formatISTDate, formatISTDateTime } from '@/lib/complianceAssets';
-import {
-  getAssetHandoverSignatureUrls,
-  saveAssetDigitalSignatures,
-} from '@/app/actions/complianceAssets';
+import { Camera, Check, CheckCircle2, Copy, ExternalLink, Link2, PenTool, Printer, RefreshCw, Save, Share2, X } from 'lucide-react';
+import { formatEmployeeDisplay, formatINR, formatISTDate, formatISTDateTime } from '@/lib/complianceAssets';
+import { saveAssetDigitalSignatures } from '@/app/actions/complianceAssets';
 import SignaturePadBox from './SignaturePadBox';
+
+const HANDOVER_SIG_CACHE = new Map();
+const HANDOVER_CACHE_TTL_MS = 3 * 60 * 1000;
+
+function readCachedSignatures(cacheKey) {
+  if (!cacheKey) return null;
+  const hit = HANDOVER_SIG_CACHE.get(cacheKey);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > HANDOVER_CACHE_TTL_MS) {
+    HANDOVER_SIG_CACHE.delete(cacheKey);
+    return null;
+  }
+  return hit;
+}
+
+async function postHandoverBundle(payload, signal) {
+  const resp = await fetch('/api/compliance-assets/handover-bundle', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify(payload),
+  });
+  return await resp.json().catch(() => null);
+}
 
 function compressImageToDataUrl(file, maxWidth = 1100) {
   return new Promise((resolve, reject) => {
@@ -54,37 +75,158 @@ export default function AssetHandoverModal({
   }, [isMulti, holderGroup, asset]);
 
   const targetIdsKey = targetAssetIds.join(',');
+  const sigCacheKey = targetIdsKey ? `${tenantId || 'default'}:${targetIdsKey}` : '';
 
   const [showSignPanel, setShowSignPanel] = useState(Boolean(autoOpenSign));
   const [savingSigs, setSavingSigs] = useState(false);
-  const [sigMeta, setSigMeta] = useState({});
-  const [sigUrls, setSigUrls] = useState({ issuerUrl: '', employeeUrl: '', photoUrl: '' });
+  const [loadingSigs, setLoadingSigs] = useState(() => Boolean(targetIdsKey) && !readCachedSignatures(sigCacheKey));
+  const [sigLoadError, setSigLoadError] = useState('');
+  const [sigMeta, setSigMeta] = useState(() => readCachedSignatures(sigCacheKey)?.meta || {});
+  const [sigUrls, setSigUrls] = useState(() => readCachedSignatures(sigCacheKey)?.urls || { issuerUrl: '', employeeUrl: '', photoUrl: '' });
 
   const [issuerDraft, setIssuerDraft] = useState('');
   const [employeeDraft, setEmployeeDraft] = useState('');
   const [photoDraft, setPhotoDraft] = useState('');
 
+  const [tempTtlHours, setTempTtlHours] = useState(24);
+  const [allowIssuerOnLink, setAllowIssuerOnLink] = useState(Boolean(canIssuerSign));
+  const [tempLinkInfo, setTempLinkInfo] = useState({ url: '', expiresAt: '', loading: false });
+  const [copiedTemp, setCopiedTemp] = useState(false);
+
+  const linkOptsKey = `${tempTtlHours}:${Boolean(canIssuerSign && allowIssuerOnLink)}`;
+  const prevLinkOptsRef = useRef(linkOptsKey);
+  const holderEmpCode = isMulti ? (holderGroup?.emp_code || '') : (asset?.assigned_emp_code || '');
+  const holderEmpName = isMulti ? (holderGroup?.emp_name || '') : (asset?.assigned_emp_name || '');
+
   useEffect(() => {
     if (!targetIdsKey) return undefined;
-    let active = true;
+    const controller = new AbortController();
+    const ids = targetIdsKey.split(',').filter(Boolean);
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const allowIssuer = Boolean(canIssuerSign && allowIssuerOnLink);
+
     (async () => {
       try {
-        const res = await getAssetHandoverSignatureUrls({ assetIds: targetAssetIds, requestedTenantId: tenantId });
-        if (!active || !res?.success) return;
-        setSigMeta(res.meta || {});
-        setSigUrls(res.urls || { issuerUrl: '', employeeUrl: '', photoUrl: '' });
+        const res = await postHandoverBundle({
+          assetIds: ids,
+          empCode: holderEmpCode,
+          empName: holderEmpName,
+          expiresHours: tempTtlHours,
+          allowIssuerSign: allowIssuer,
+          origin,
+          includeSignatures: true,
+          includeTempLink: true,
+          requestedTenantId: tenantId,
+        }, controller.signal);
+        if (controller.signal.aborted) return;
+        if (res?.success) {
+          const nextMeta = res.meta || {};
+          const nextUrls = res.urls || { issuerUrl: '', employeeUrl: '', photoUrl: '' };
+          setSigMeta(nextMeta);
+          setSigUrls(nextUrls);
+          setSigLoadError('');
+          if (sigCacheKey) {
+            HANDOVER_SIG_CACHE.set(sigCacheKey, { meta: nextMeta, urls: nextUrls, ts: Date.now() });
+          }
+          if (res.tempLink?.url) {
+            setTempLinkInfo({ url: res.tempLink.url, expiresAt: res.tempLink.expiresAt, loading: false });
+          } else {
+            setTempLinkInfo({ url: '', expiresAt: '', loading: false });
+          }
+        } else {
+          setSigLoadError(res?.error || 'Could not load digital signatures.');
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setSigLoadError(err?.message || 'Could not load digital signatures.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoadingSigs(false);
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+    // Initial load & asset switches fetch both signatures and temp link in 1 fast API call
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetIdsKey, tenantId, sigCacheKey]);
+
+  useEffect(() => {
+    if (prevLinkOptsRef.current === linkOptsKey) return undefined;
+    prevLinkOptsRef.current = linkOptsKey;
+    if (!targetIdsKey) return undefined;
+    const controller = new AbortController();
+    const ids = targetIdsKey.split(',').filter(Boolean);
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
+    (async () => {
+      try {
+        const res = await postHandoverBundle({
+          assetIds: ids,
+          empCode: holderEmpCode,
+          empName: holderEmpName,
+          expiresHours: tempTtlHours,
+          allowIssuerSign: Boolean(canIssuerSign && allowIssuerOnLink),
+          origin,
+          includeSignatures: false,
+          includeTempLink: true,
+          requestedTenantId: tenantId,
+        }, controller.signal);
+        if (controller.signal.aborted) return;
+        if (res?.success && res.tempLink?.url) {
+          setTempLinkInfo({ url: res.tempLink.url, expiresAt: res.tempLink.expiresAt, loading: false });
+        }
       } catch {}
     })();
+
     return () => {
-      active = false;
+      controller.abort();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetIdsKey, tenantId]);
+  }, [linkOptsKey, targetIdsKey, tenantId, holderEmpCode, holderEmpName, tempTtlHours, canIssuerSign, allowIssuerOnLink]);
+
+  const handleRetrySignatures = async () => {
+    if (!targetAssetIds.length) return;
+    setLoadingSigs(true);
+    setSigLoadError('');
+    try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const res = await postHandoverBundle({
+        assetIds: targetAssetIds,
+        empCode: holderEmpCode,
+        empName: holderEmpName,
+        expiresHours: tempTtlHours,
+        allowIssuerSign: Boolean(canIssuerSign && allowIssuerOnLink),
+        origin,
+        includeSignatures: true,
+        includeTempLink: !tempLinkInfo.url,
+        requestedTenantId: tenantId,
+      });
+      if (res?.success) {
+        const nextMeta = res.meta || {};
+        const nextUrls = res.urls || { issuerUrl: '', employeeUrl: '', photoUrl: '' };
+        setSigMeta(nextMeta);
+        setSigUrls(nextUrls);
+        if (sigCacheKey) {
+          HANDOVER_SIG_CACHE.set(sigCacheKey, { meta: nextMeta, urls: nextUrls, ts: Date.now() });
+        }
+        if (res.tempLink?.url) {
+          setTempLinkInfo({ url: res.tempLink.url, expiresAt: res.tempLink.expiresAt, loading: false });
+        }
+      } else {
+        setSigLoadError(res?.error || 'Could not load digital signatures.');
+      }
+    } catch (err) {
+      setSigLoadError(err?.message || 'Could not load digital signatures.');
+    } finally {
+      setLoadingSigs(false);
+    }
+  };
 
   if (!asset && !holderGroup) return null;
 
   const titleText = isMulti
-    ? `Consolidated Handover Receipt · ${holderGroup.emp_code ? `Emp ${holderGroup.emp_code} · ` : ''}${holderGroup.emp_name} (${holderGroup.assets.length} Items)`
+    ? `Consolidated Handover Receipt · ${formatEmployeeDisplay(holderGroup.emp_name, holderGroup.emp_code, 'emp_code_name')} (${holderGroup.assets.length} Items)`
     : `Asset QR Tag & Handover Receipt · ${asset.asset_tag}`;
 
   const escapeHtml = (val) =>
@@ -123,12 +265,37 @@ export default function AssetHandoverModal({
   };
 
   const baseOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-  const singleQrValue = asset
+  const fallbackSingleQr = asset
     ? `${baseOrigin}/compliance-assets/asset_custody?signAsset=${encodeURIComponent(asset.asset_tag)}`
     : '';
-  const groupQrValue = isMulti
+  const fallbackGroupQr = isMulti
     ? `${baseOrigin}/compliance-assets/asset_custody?signEmp=${encodeURIComponent(holderGroup.emp_code || holderGroup.emp_name || '')}`
     : '';
+  const singleQrValue = tempLinkInfo.url || fallbackSingleQr;
+  const groupQrValue = tempLinkInfo.url || fallbackGroupQr;
+
+  const handleCopyTempLink = async () => {
+    const link = tempLinkInfo.url;
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedTemp(true);
+      onToast?.('Temporary no-login signing link copied!', 'success');
+      setTimeout(() => setCopiedTemp(false), 2500);
+    } catch {
+      onToast?.('Could not copy link automatically.', 'error');
+    }
+  };
+
+  const handleWhatsappShare = () => {
+    const link = tempLinkInfo.url;
+    if (!link) return;
+    const itemDesc = isMulti
+      ? `${holderGroup.assets.length} asset(s) assigned to ${holderGroup.emp_name}`
+      : `${asset?.asset_tag} (${asset?.asset_name})`;
+    const text = `Please open this temporary link (valid till ${formatISTDateTime(tempLinkInfo.expiresAt)}) to digitally sign & acknowledge your asset handover receipt for ${itemDesc}:\n${link}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
 
   const handlePhotoSelect = async (file) => {
     if (!file) return;
@@ -156,8 +323,13 @@ export default function AssetHandoverModal({
         requestedTenantId: tenantId,
       });
       if (res.success) {
-        setSigMeta(res.meta || {});
-        setSigUrls(res.urls || { issuerUrl: '', employeeUrl: '', photoUrl: '' });
+        const nextMeta = res.meta || {};
+        const nextUrls = res.urls || { issuerUrl: '', employeeUrl: '', photoUrl: '' };
+        setSigMeta(nextMeta);
+        setSigUrls(nextUrls);
+        if (sigCacheKey) {
+          HANDOVER_SIG_CACHE.set(sigCacheKey, { meta: nextMeta, urls: nextUrls, ts: Date.now() });
+        }
         setIssuerDraft('');
         setEmployeeDraft('');
         setPhotoDraft('');
@@ -174,12 +346,24 @@ export default function AssetHandoverModal({
 
   const accessories = asset && Array.isArray(asset.accessories_json) ? asset.accessories_json : [];
   const activePhotoSrc = photoDraft || sigUrls.photoUrl;
+  const hasDigitalSignature = Boolean(sigUrls.employeeUrl || sigUrls.issuerUrl || employeeDraft || issuerDraft);
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ background: '#fff', color: '#0f172a', borderRadius: 14, width: '100%', maxWidth: isMulti ? 880 : 760, maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.3)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '12px 18px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', borderRadius: '14px 14px 0 0' }}>
-          <strong style={{ fontSize: 14 }}>{titleText}</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 14 }}>{titleText}</strong>
+            {loadingSigs ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' }}>
+                Loading signatures...
+              </span>
+            ) : hasDigitalSignature ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: '#dcfce7', color: '#166534', border: '1px solid #86efac' }}>
+                <CheckCircle2 size={12} /> Digitally Signed
+              </span>
+            ) : null}
+          </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -209,6 +393,20 @@ export default function AssetHandoverModal({
           </div>
         </div>
 
+        {sigLoadError && (
+          <div style={{ margin: '10px 18px 0', padding: '8px 12px', borderRadius: 8, border: '1px solid #fecaca', background: '#fef2f2', color: '#991b1b', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
+            <span>{sigLoadError}</span>
+            <button
+              type="button"
+              onClick={handleRetrySignatures}
+              disabled={loadingSigs}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 6, border: '1px solid #fca5a5', background: '#fff', color: '#b91c1c', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+            >
+              <RefreshCw size={12} /> Retry
+            </button>
+          </div>
+        )}
+
         {/* Interactive QR-Scan & On-Screen Digital Signature Capture Drawer */}
         {showSignPanel && (
           <div style={{ padding: '16px 24px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
@@ -218,10 +416,64 @@ export default function AssetHandoverModal({
                   Digital Handover Signature &amp; Condition Proof
                 </div>
                 <div style={{ fontSize: 11, color: '#475569' }}>
-                  Phone camera se QR scan karke ya yahi screen par ungli / mouse se Issued By aur Employee sign save karein.
+                  Phone se QR scan karke <strong>bina login ke</strong> sign karein ya Landscape Sign button se yahi screen par sign save karein.
                 </div>
               </div>
             </div>
+
+            {tempLinkInfo.url && (
+              <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 10, border: '1px solid #99f6e4', background: '#f0fdfa', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ minWidth: 200 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 800, color: '#0f766e' }}>
+                    <Link2 size={13} /> Temporary No-Login QR &amp; Share Link
+                    {tempLinkInfo.expiresAt && (
+                      <span style={{ fontWeight: 600, color: '#115e59' }}>· Valid till {formatISTDateTime(tempLinkInfo.expiresAt)}</span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 10, color: '#334155', marginTop: 2, wordBreak: 'break-all' }}>
+                    QR scan par bina login direct open hoga
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <select
+                    value={tempTtlHours}
+                    onChange={(e) => setTempTtlHours(Number(e.target.value || 24))}
+                    style={{ padding: '4px 8px', borderRadius: 7, border: '1px solid #99f6e4', background: '#fff', fontSize: 11, fontWeight: 700, color: '#0f766e' }}
+                  >
+                    <option value={24}>24 Hours</option>
+                    <option value={48}>48 Hours</option>
+                    <option value={168}>7 Days</option>
+                  </select>
+                  {canIssuerSign && (
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: '#0f766e', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={allowIssuerOnLink} onChange={(e) => setAllowIssuerOnLink(e.target.checked)} />
+                      Allow Issuer Sign
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCopyTempLink}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#fff', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    {copiedTemp ? <Check size={12} /> : <Copy size={12} />} {copiedTemp ? 'Copied' : 'Copy Link'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.open(tempLinkInfo.url, '_blank', 'noopener,noreferrer')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    <ExternalLink size={12} /> Open
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleWhatsappShare}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: 'none', background: '#16a34a', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    <Share2 size={12} /> WhatsApp
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginBottom: 12 }}>
               <SignaturePadBox
@@ -289,7 +541,7 @@ export default function AssetHandoverModal({
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.06em' }}>CONSOLIDATED EMPLOYEE ASSET CUSTODY RECEIPT</div>
                   <div style={{ fontSize: 20, fontWeight: 900, color: '#0f172a', marginTop: 2 }}>
-                    {holderGroup.emp_name} {holderGroup.emp_code ? `(${holderGroup.emp_code})` : ''}
+                    {formatEmployeeDisplay(holderGroup.emp_name, holderGroup.emp_code, 'name_code')}
                   </div>
                   <div style={{ fontSize: 12, color: '#475569', marginTop: 3 }}>
                     Department: <strong>{holderGroup.department || 'General'}</strong> · Branch: <strong>{holderGroup.branch_name || 'Head Office'}</strong>
@@ -424,6 +676,10 @@ export default function AssetHandoverModal({
                   alt="Issued By Signature"
                   style={{ height: 54, maxWidth: 210, objectFit: 'contain', display: 'block', marginBottom: 4 }}
                 />
+              ) : loadingSigs ? (
+                <div style={{ height: 34, display: 'flex', alignItems: 'center', color: '#64748b', fontSize: 11, fontWeight: 500, fontStyle: 'italic' }}>Loading signature...</div>
+              ) : sigLoadError ? (
+                <div style={{ height: 34, display: 'flex', alignItems: 'center', color: '#b91c1c', fontSize: 11, fontWeight: 600 }}>Could not load signature</div>
               ) : (
                 <div style={{ height: 34 }}>____________________________</div>
               )}
@@ -444,6 +700,10 @@ export default function AssetHandoverModal({
                   alt="Employee Signature"
                   style={{ height: 54, maxWidth: 210, objectFit: 'contain', display: 'block', marginLeft: 'auto', marginBottom: 4 }}
                 />
+              ) : loadingSigs ? (
+                <div style={{ height: 34, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', color: '#64748b', fontSize: 11, fontWeight: 500, fontStyle: 'italic' }}>Loading signature...</div>
+              ) : sigLoadError ? (
+                <div style={{ height: 34, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', color: '#b91c1c', fontSize: 11, fontWeight: 600 }}>Could not load signature</div>
               ) : (
                 <div style={{ height: 34 }}>____________________________</div>
               )}

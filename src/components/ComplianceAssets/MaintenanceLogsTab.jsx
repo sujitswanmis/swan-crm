@@ -5,6 +5,28 @@ import { Wrench, Plus, X, Save, CheckCircle2, Download, Upload } from 'lucide-re
 import { exportMaintenanceLogsExcel } from './ComplianceAssetsExcelExport';
 import { formatINR, formatISTDate, getISTTodayISO } from '@/lib/complianceAssets';
 import { addAssetMaintenanceLog, updateAssetMaintenanceStatus } from '@/app/actions/complianceAssets';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
+
+const MAINT_DEFAULT_WIDTHS = {
+  date: 115,
+  asset: 210,
+  service: 220,
+  cost: 110,
+  next_due: 130,
+  status: 110,
+  actions: 140,
+};
+const MAINT_MIN_WIDTHS = {
+  date: 90,
+  asset: 140,
+  service: 140,
+  cost: 80,
+  next_due: 100,
+  status: 85,
+  actions: 110,
+};
 
 const inputStyle = {
   width: '100%',
@@ -43,6 +65,21 @@ export default function MaintenanceLogsTab({
   });
 
   const assetById = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
+
+  const {
+    currentPage,
+    pageSize,
+    totalRecords,
+    visibleRows: pagedLogs,
+    onPageChange,
+    onPageSizeChange,
+  } = useComplianceTablePagination(maintenanceLogs, `maint|${maintenanceLogs.length}`);
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
+    'crm_comp_maintenance_widths',
+    MAINT_DEFAULT_WIDTHS,
+    MAINT_MIN_WIDTHS
+  );
+  const totalTableMinWidth = Object.values(colWidths).reduce((sum, w) => sum + (Number(w) || 120), 0);
 
   const handleMarkCompleted = async (log) => {
     setUpdatingId(log.id);
@@ -133,21 +170,45 @@ export default function MaintenanceLogsTab({
         {maintenanceLogs.length === 0 ? (
           <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>No maintenance or repair records logged yet.</div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
-                <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                  <th style={{ padding: '8px 10px' }}>Date</th>
-                  <th style={{ padding: '8px 10px' }}>Asset</th>
-                  <th style={{ padding: '8px 10px' }}>Service Type / Vendor</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Cost</th>
-                  <th style={{ padding: '8px 10px' }}>Next Service Due</th>
-                  <th style={{ padding: '8px 10px' }}>Status</th>
-                  {canWrite && <th style={{ padding: '8px 10px', textAlign: 'right' }}>Actions</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {maintenanceLogs.map((m) => {
+          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.date, minWidth: MAINT_MIN_WIDTHS.date }}>
+                      Date
+                      <ColumnResizer colKey="date" isResizing={resizingCol === 'date'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.asset, minWidth: MAINT_MIN_WIDTHS.asset }}>
+                      Asset
+                      <ColumnResizer colKey="asset" isResizing={resizingCol === 'asset'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.service, minWidth: MAINT_MIN_WIDTHS.service }}>
+                      Service Type / Vendor
+                      <ColumnResizer colKey="service" isResizing={resizingCol === 'service'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.cost, minWidth: MAINT_MIN_WIDTHS.cost }}>
+                      Cost
+                      <ColumnResizer colKey="cost" isResizing={resizingCol === 'cost'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.next_due, minWidth: MAINT_MIN_WIDTHS.next_due }}>
+                      Next Service Due
+                      <ColumnResizer colKey="next_due" isResizing={resizingCol === 'next_due'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.status, minWidth: MAINT_MIN_WIDTHS.status }}>
+                      Status
+                      <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    {canWrite && (
+                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.actions, minWidth: MAINT_MIN_WIDTHS.actions }}>
+                        Actions
+                        <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedLogs.map((m) => {
                   const asset = assetById.get(m.asset_id);
                   return (
                     <tr key={m.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
@@ -182,8 +243,16 @@ export default function MaintenanceLogsTab({
                     </tr>
                   );
                 })}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
+            <StandardTablePagination
+              currentPage={currentPage}
+              totalRecords={totalRecords}
+              pageSize={pageSize}
+              onPageChange={onPageChange}
+              onPageSizeChange={onPageSizeChange}
+            />
           </div>
         )}
       </div>

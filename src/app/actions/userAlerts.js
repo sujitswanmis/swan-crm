@@ -855,7 +855,7 @@ export async function getUserPendingAlerts({
         });
       }
 
-      if (isComplianceMgr && a.status !== 'RETIRED' && a.status !== 'LOST') {
+      if (isComplianceMgr && !['RETIRED', 'LOST', 'DEREGISTERED', 'INACTIVE'].includes(a.status)) {
         const assetDates = [
           { key: 'warranty_expiry', label: 'Warranty' },
           { key: 'insurance_expiry', label: 'Insurance' },

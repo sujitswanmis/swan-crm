@@ -41,6 +41,30 @@ import {
 import EmployeeSearchPicker from './EmployeeSearchPicker';
 import CategorySearchPicker from './CategorySearchPicker';
 import { exportComplianceVaultExcel } from './ComplianceAssetsExcelExport';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
+
+const VAULT_DEFAULT_WIDTHS = {
+  title: 230,
+  ref: 165,
+  branch: 175,
+  expiry: 135,
+  value: 120,
+  updated: 165,
+  health: 115,
+  actions: 140,
+};
+const VAULT_MIN_WIDTHS = {
+  title: 150,
+  ref: 110,
+  branch: 110,
+  expiry: 105,
+  value: 95,
+  updated: 120,
+  health: 90,
+  actions: 110,
+};
 
 const inputStyle = {
   width: '100%',
@@ -159,6 +183,24 @@ export default function ComplianceVaultTab({
         );
       });
   }, [items, isContracts, search, tierFilter, branchFilter, todayIso]);
+
+  const {
+    currentPage,
+    pageSize,
+    totalRecords,
+    visibleRows: pagedItems,
+    onPageChange,
+    onPageSizeChange,
+  } = useComplianceTablePagination(
+    filteredItems,
+    `${mode}|${search}|${tierFilter}|${branchFilter}`
+  );
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
+    `crm_comp_vault_${mode}_widths`,
+    VAULT_DEFAULT_WIDTHS,
+    VAULT_MIN_WIDTHS
+  );
+  const totalTableMinWidth = Object.values(colWidths).reduce((sum, w) => sum + (Number(w) || 120), 0);
 
   const handleCreateCategory = async (categoryNameInput) => {
     const clean = String(categoryNameInput || '').trim();
@@ -423,22 +465,47 @@ export default function ComplianceVaultTab({
             No {isContracts ? 'contracts or policies' : 'licenses or compliance records'} found.
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
-                <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                  <th style={{ padding: '8px 10px' }}>Title & Category</th>
-                  <th style={{ padding: '8px 10px' }}>Ref # / Authority</th>
-                  <th style={{ padding: '8px 10px' }}>Branch / Owner</th>
-                  <th style={{ padding: '8px 10px' }}>Expiry Date (IST)</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Value / Est. Fee</th>
-                  <th style={{ padding: '8px 10px' }}>Updated By &amp; Time (IST)</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'center' }}>Health</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredItems.map((it) => {
+          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.title, minWidth: VAULT_MIN_WIDTHS.title }}>
+                      Title &amp; Category
+                      <ColumnResizer colKey="title" isResizing={resizingCol === 'title'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.ref, minWidth: VAULT_MIN_WIDTHS.ref }}>
+                      Ref # / Authority
+                      <ColumnResizer colKey="ref" isResizing={resizingCol === 'ref'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.branch, minWidth: VAULT_MIN_WIDTHS.branch }}>
+                      Branch / Owner
+                      <ColumnResizer colKey="branch" isResizing={resizingCol === 'branch'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.expiry, minWidth: VAULT_MIN_WIDTHS.expiry }}>
+                      Expiry Date (IST)
+                      <ColumnResizer colKey="expiry" isResizing={resizingCol === 'expiry'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.value, minWidth: VAULT_MIN_WIDTHS.value }}>
+                      Value / Est. Fee
+                      <ColumnResizer colKey="value" isResizing={resizingCol === 'value'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.updated, minWidth: VAULT_MIN_WIDTHS.updated }}>
+                      Updated By &amp; Time (IST)
+                      <ColumnResizer colKey="updated" isResizing={resizingCol === 'updated'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'center', width: colWidths.health, minWidth: VAULT_MIN_WIDTHS.health }}>
+                      Health
+                      <ColumnResizer colKey="health" isResizing={resizingCol === 'health'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.actions, minWidth: VAULT_MIN_WIDTHS.actions }}>
+                      Actions
+                      <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedItems.map((it) => {
                   const histCount = renewals.filter((r) => r.item_id === it.id).length;
                   return (
                     <tr key={it.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
@@ -526,8 +593,16 @@ export default function ComplianceVaultTab({
                     </tr>
                   );
                 })}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
+            <StandardTablePagination
+              currentPage={currentPage}
+              totalRecords={totalRecords}
+              pageSize={pageSize}
+              onPageChange={onPageChange}
+              onPageSizeChange={onPageSizeChange}
+            />
           </div>
         )}
       </div>
