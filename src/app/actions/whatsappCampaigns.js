@@ -1661,21 +1661,26 @@ export async function processScheduledWhatsappQueue({ maxPerRun = 40 } = {}) {
 /**
  * Get persistent list of Broadcast Campaigns from database summary logs
  */
-export async function getBroadcastCampaignsList({ tenantId = null } = {}) {
+export async function getBroadcastCampaignsList({ tenantId = null, after = null } = {}) {
   const actor = await requireAuthenticatedUser();
   tenantId = resolveScopedTenantId(actor, tenantId);
   const supabase = getAdminClient();
-  if (!supabase) return [];
+  const wantsDelta = after !== null && after !== undefined;
+  if (!supabase) return wantsDelta ? { delta: true, rows: [], syncedAt: null } : [];
   try {
-    const { data, error } = await supabase.from('whatsapp_message_logs')
+    let query = supabase.from('whatsapp_message_logs')
       .select('id, template_id, sent_at, status, created_at')
-      .ilike('status', '[CAMPAIGN_SUMMARY]%')
+      .ilike('status', '[CAMPAIGN_SUMMARY]%');
+    if (after) {
+      query = query.gt('created_at', after);
+    }
+    const { data, error } = await query
       .order('sent_at', { ascending: false })
       .limit(100);
 
-    if (error || !data) return [];
+    if (error || !data) return wantsDelta ? { delta: true, rows: [], syncedAt: after || null } : [];
 
-    return data.map(row => {
+    const mapped = data.map(row => {
       try {
         const jsonStr = row.status.replace('[CAMPAIGN_SUMMARY]', '').trim();
         const parsed = JSON.parse(jsonStr);
@@ -1683,6 +1688,7 @@ export async function getBroadcastCampaignsList({ tenantId = null } = {}) {
           id: row.id,
           ...parsed,
           logId: row.id,
+          createdAt: row.created_at || row.sent_at,
           sentAt: row.sent_at || row.created_at
         };
       } catch (e) {
@@ -1690,12 +1696,19 @@ export async function getBroadcastCampaignsList({ tenantId = null } = {}) {
           id: row.id,
           campaignName: 'Broadcast Campaign',
           rawStatus: row.status,
+          createdAt: row.created_at || row.sent_at,
           sentAt: row.sent_at || row.created_at
         };
       }
     }).filter(item => !tenantId || !item.tenantId || item.tenantId === tenantId);
+
+    if (wantsDelta) {
+      const latest = data.reduce((acc, r) => (r.created_at && (!acc || r.created_at > acc) ? r.created_at : acc), after || null);
+      return { delta: true, rows: mapped, syncedAt: latest };
+    }
+    return mapped;
   } catch (err) {
     console.error('getBroadcastCampaignsList error:', err);
-    return [];
+    return wantsDelta ? { delta: true, rows: [], syncedAt: after || null } : [];
   }
 }

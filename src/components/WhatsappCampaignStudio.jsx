@@ -19,6 +19,7 @@ import {
   processScheduledWhatsappQueue
 } from '@/app/actions/whatsappCampaigns';
 import { getCategoryMeta, getRecipientMeta } from '@/components/WhatsappOfficial';
+import { fastSnapshot, rememberSnapshot, readSnapshot, applyDeltaSnapshot, writeSnapshot, mergeRecords, signalUpdate } from '@/utils/whatsappOfficialCache';
 
 const AUDIENCE_TYPES = [
   { 
@@ -459,12 +460,36 @@ export default function WhatsappCampaignStudio({
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
 
-  // 1. Fetch Campaigns List on mount
-  const refreshCampaigns = async () => {
-    setLoadingCampaigns(true);
+  // 1. Fetch Campaigns List on mount with LocalDB + Delta Sync
+  const campaignScope = `wa.official.v1/campaigns/${tenantId || 'default'}`;
+  const campaignSyncRef = React.useRef({ syncedAt: null, rows: [] });
+
+  const refreshCampaigns = async (forceFull = false) => {
+    const cachedMeta = fastSnapshot(campaignScope);
+    if (!forceFull && campaignSyncRef.current.rows.length === 0) {
+      const local = await readSnapshot(campaignScope);
+      if (local?.rows?.length) {
+        campaignSyncRef.current = { syncedAt: local.syncedAt || cachedMeta?.syncedAt || null, rows: local.rows };
+        setCampaignsList(local.rows);
+      }
+    }
+    setLoadingCampaigns(campaignSyncRef.current.rows.length === 0);
     try {
-      const list = await getBroadcastCampaignsList({ tenantId });
-      setCampaignsList(list || []);
+      const after = forceFull ? '' : (campaignSyncRef.current.syncedAt || '');
+      const res = await getBroadcastCampaignsList({ tenantId, after });
+      const incoming = Array.isArray(res) ? res : (res?.rows || []);
+      const syncedAt = res?.syncedAt || campaignSyncRef.current.syncedAt || null;
+      const merged = forceFull
+        ? incoming
+        : mergeRecords(campaignSyncRef.current.rows, incoming, null, (a, b) => String(b.sentAt || '').localeCompare(String(a.sentAt || '')));
+      campaignSyncRef.current = { syncedAt, rows: merged };
+      setCampaignsList(merged);
+      rememberSnapshot(campaignScope, { syncedAt, count: merged.length });
+      if (forceFull) {
+        await writeSnapshot(campaignScope, { syncedAt }, merged.map(r => ({ ...r, key: String(r.id) })), true);
+      } else if (incoming.length > 0) {
+        await applyDeltaSnapshot(campaignScope, { syncedAt }, incoming.map(r => ({ ...r, key: String(r.id) })));
+      }
     } catch (err) {
       console.error('Failed to load campaigns list:', err);
     } finally {
@@ -480,6 +505,7 @@ export default function WhatsappCampaignStudio({
       if (res?.success) {
         const s = res.stats || {};
         setQueueNotice(`Queue processed: ${s.scheduledExecuted || 0} scheduled (${s.scheduledSent || 0} sent), ${s.retriesResolved || 0} retries resolved, ${s.recurringSent || 0} recurring rules sent.`);
+        signalUpdate(campaignScope);
         await refreshCampaigns();
       } else {
         setQueueNotice(`Queue error: ${res?.error || 'Failed to process queue'}`);
@@ -492,7 +518,20 @@ export default function WhatsappCampaignStudio({
   };
 
   useEffect(() => {
-    refreshCampaigns();
+    campaignSyncRef.current = { syncedAt: null, rows: [] };
+    void refreshCampaigns();
+    const onSync = () => { if (!document.hidden) void refreshCampaigns(); };
+    const onStorage = (e) => { if (e.key === campaignScope) void refreshCampaigns(); };
+    const timer = setInterval(onSync, 60000);
+    window.addEventListener('online', onSync);
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onSync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', onSync);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onSync);
+    };
   }, [tenantId]);
 
   // 2. Reset rules when audience changes

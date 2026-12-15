@@ -84,8 +84,9 @@ export default function WhatsappMessageLogsDashboard({ rows = [], complete, snap
     { id: 'frequency', label: 'Frequency', width: 130, render: row => <span title="Current matching automation settings; send-time frequency is not recorded." className="wa:inline-block wa:max-w-full wa:truncate wa:rounded-md wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-canvas)] wa:px-1.5 wa:py-0.5 wa:text-[10px] wa:font-medium wa:text-[color:var(--spc-view-muted)]">{frequencyFor(row)}</span> },
     { id: 'gateway', label: 'Gateway / Office', width: 180, render: row => <span className="wa-delivery-reference">{row.gateway || 'Legacy'}<br />{row.workspaceCode || row.branchCode || row.tenantCode}</span> },
     { id: 'status', label: 'Status', width: 142, render: row => <StatusBadge status={row.status} /> },
-    { id: 'timeline', label: 'Delivery history (IST)', width: 206, render: row =>
-      ['sent','delivered','read','failed'].map(state => row[state + 'At'] && <div key={state}>{state} {timestamp(row[state + 'At'])}</div>) },
+    { id: 'sentAt', label: 'Sent (IST)', width: 145, render: row => timestamp(row.sentAt) },
+    { id: 'deliveredAt', label: 'Delivered (IST)', width: 145, render: row => timestamp(row.deliveredAt) },
+    { id: 'readAt', label: 'Read (IST)', width: 145, render: row => timestamp(row.readAt) },
     { id:'requestRef', label:'Provider reference', width:195, render: row => <span className="wa-delivery-reference">{row.requestRef || '—'}</span> },
     ...(onRetry ? [{ id:'retry', label:'Review', width:124, render: row => canRetryDelivery(row) ?
       <button className="wa-delivery-action" type="button" onClick={() => onRetry(row)}>Review retry</button> : '—' }] : []),

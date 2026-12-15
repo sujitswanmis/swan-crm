@@ -82,7 +82,8 @@ function eventView(row,adapter) {
   const body = p.text?.body || (typeof p.text === 'string' ? p.text : '') || p.interactive?.button_reply?.title ||
     p.interactive?.list_reply?.title || p.button?.text || media.caption || p.caption || p.body ||
     (row.kind === 'flow' ? 'Flow response' : p.type || 'Message');
-  return { key:row.item_key, phone:row.phone, direction:row.direction, kind:row.kind, state:row.state,
+  const name = String(p.contact?.name || p.profile?.name || p.sender_name || p.name || '').trim().slice(0, 120);
+  return { key:row.item_key, phone:row.phone, name, direction:row.direction, kind:row.kind, state:row.state,
     at:row.occurred_at, changed:row.changed_at, text:String(body).slice(0,4096),
     media:row.kind === 'media' && adapter !== 'signed-json' ? String(p.type || 'file').slice(0,24) : '' };
 }
@@ -98,31 +99,79 @@ export async function readOfficialChat(input) {
   } catch (err) { return problem(err); }
 }
 
+function formatTemplatePreview(tpl, values = []) {
+  const body = String(tpl?.message_body || tpl?.campaign_name || tpl?.template_name || 'Template').trim();
+  const filled = body.replace(/\{\{\s*(\d+)\s*\}\}/g, (full, n) => {
+    const idx = Number(n) - 1;
+    const val = String(values?.[idx] ?? '').trim();
+    return val || full;
+  });
+  return (`[${tpl?.campaign_name || tpl?.template_name}] ` + filled).slice(0, 4096);
+}
+
 export async function replyOfficialChat(input) {
   try {
     const ctx = await inbox(input,'add');
-    const { db,hook,actor,credentials,scope,config,provider,apiTxt } = ctx;
-    const {phone,replyKey} = input;
+    const { db,hook,actor,credentials,scope,config,provider,apiTxt,office } = ctx;
+    const { phone, replyKey } = input;
+    const mode = input.mode || 'text';
     if (input.sender !== createHash('sha256').update(hook.id + '/' + hook.account).digest('hex') ||
         !/^[1-9]\d{9,14}$/.test(phone) || !/^[a-f0-9]{32}$/.test(replyKey) || (!apiTxt && provider !== 'meta')) {
       fail('Reopen the conversation and verify the active sender.');
     }
-    if (!serviceWindow(await recentInbound(db,hook,phone))) fail('The reply window is closed. Use an approved template.');
-    const message = freeMessage({ type:'text', text:input.text });
+    if (!['text', 'image', 'video', 'document', 'audio', 'template'].includes(mode)) {
+      fail('Unsupported message type.');
+    }
+    let message = null;
+    let templateRow = null;
+    let replyBody = '';
+    if (mode === 'template') {
+      if (!input.templateId) fail('Select an approved template.');
+      const tplRes = await db.from('whatsapp_templates').select('*').eq('id', input.templateId).single();
+      if (tplRes.error || !tplRes.data) fail('Selected template not found.');
+      templateRow = tplRes.data;
+      replyBody = formatTemplatePreview(templateRow, input.values);
+    } else {
+      if (!serviceWindow(await recentInbound(db,hook,phone))) fail('The reply window is closed. Use an approved template.');
+      message = mode === 'text'
+        ? freeMessage({ type:'text', text:input.text })
+        : freeMessage({ type:mode, url:input.url, caption:input.caption, filename:input.filename });
+      replyBody = mode === 'text'
+        ? message.text
+        : (`[${mode.toUpperCase()}] ${message.caption || message.filename || message.media_url}`).slice(0, 4096);
+    }
     // A replay of the same confirmation must not reach the provider twice.
     const key = { hook_id:hook.id, reply_key:replyKey };
     const reserved = await db.from('wa_official_replies').insert({ ...key, phone, account:hook.account,
-      author_id:actor.user.id, body:message.text });
+      author_id:actor.user.id, body:replyBody });
     if (reserved.error) fail('Could not reserve this reply. Refresh before trying again.');
     let receipt;
     try {
-      if (apiTxt) receipt = await sendApiTxt({config,scope,provider,phone,message});
-      else {
+      if (apiTxt) {
+        receipt = mode === 'template'
+          ? await sendApiTxt({ config, scope, provider, template:templateRow, phone, values:input.values || [], language:input.language || templateRow.wa_language || '' })
+          : await sendApiTxt({ config, scope, provider, phone, message });
+      } else {
         const c = credentials;
         if (!/^\d+$/.test(c.phone_number_id) || !/^v\d+\.\d+$/.test(c.api_version) || !c.access_token) fail('Check the saved sender.');
+        let metaPayload;
+        if (mode === 'template') {
+          const tplName = String(templateRow.campaign_name || templateRow.template_name || '').trim();
+          const vals = Array.isArray(input.values) ? input.values.map(v => String(v || '').trim()).filter(Boolean) : [];
+          metaPayload = {
+            messaging_product: 'whatsapp', to: phone, type: 'template',
+            template: {
+              name: tplName,
+              language: { code: String(input.language || templateRow.wa_language || 'en_US').trim() },
+              ...(vals.length ? { components: [{ type: 'body', parameters: vals.map(text => ({ type: 'text', text })) }] } : {})
+            }
+          };
+        } else {
+          metaPayload = metaBody(phone, message);
+        }
         const response = await fetch('https://graph.facebook.com/' + c.api_version + '/' + c.phone_number_id + '/messages',{
           method:'POST', headers:{Authorization:'Bearer ' + c.access_token,'Content-Type':'application/json'},
-          body:JSON.stringify(metaBody(phone,message)), redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)
+          body:JSON.stringify(metaPayload), redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)
         });
         if (!response.ok) fail('Sender rejected this reply.');
         receipt = gatewayReceipt(await response.json(),provider,phone);
@@ -131,10 +180,111 @@ export async function replyOfficialChat(input) {
     const state = receipt?.requestId ? 'accepted' : 'unconfirmed';
     const tracked = await db.from('wa_official_replies').update({state,updated_at:new Date().toISOString()}).match(key);
     if (state === 'unconfirmed') fail('Reply unconfirmed. Check provider history before retrying.');
-    const tracking = {...receipt.tracking,workspace:scope.code,provider,phone,account:hook.account,requestId:receipt.requestId,source:'chat',kind:'text'};
-    const log = await writeDeliveryLog(db,{lead_id:null,template_id:null,sent_at:new Date().toISOString(),
-      status:'[MOD:general|REC:chat|CO:' + scope.code + '|NAME:Chat] sent to ' + phone},{tracking});
+    const tracking = {
+      ...receipt.tracking, workspace:scope.code, provider, phone, account:hook.account,
+      requestId:receipt.requestId, source:'chat', kind:mode
+    };
+    const log = await writeDeliveryLog(db,{
+      lead_id:null, template_id:templateRow?.id || null, sent_at:new Date().toISOString(),
+      status:'[MOD:general|REC:chat|CO:' + (office?.code || scope.code) + '|NAME:' + (templateRow ? (templateRow.campaign_name || templateRow.template_name) : 'Chat') + '] sent to ' + phone
+    },{tracking});
     return {success:true,message:tracked.error || log?.error ? 'Accepted. CRM status update incomplete.' : 'Accepted by provider. Delivery pending.'};
+  } catch (err) { return problem(err); }
+}
+
+const cleanDigits = v => {
+  const d = String(v || '').replace(/\D/g, '');
+  return d.length === 10 ? '91' + d : d;
+};
+
+export async function officialChatDirectory(input) {
+  try {
+    const { db, hook, office } = await inbox(input, 'view');
+    const tenantId = office.tenantId;
+    const includeContacts = input?.includeContacts === true;
+    const [usersRes, threadsRes] = await Promise.all([
+      db.from('users').select('id, name, role, is_active').eq('tenant_id', tenantId).neq('is_active', false).order('name').limit(200),
+      db.from('wa_official_threads').select('phone, assigned_to, assigned_name, contact_name, crm_type, crm_id').match({ hook_id: hook.id, account: hook.account })
+    ]);
+    const team = (usersRes.data || []).map(u => ({ id: u.id, name: u.name || 'Staff', role: u.role || '' }));
+    const threadMeta = {};
+    if (!threadsRes.error) {
+      for (const t of threadsRes.data || []) {
+        threadMeta[t.phone] = {
+          assigned_to: t.assigned_to || '',
+          assigned_name: t.assigned_name || '',
+          contact_name: t.contact_name || '',
+          crm_type: t.crm_type || '',
+          crm_id: t.crm_id || ''
+        };
+      }
+    }
+    if (!includeContacts) {
+      return { success: true, team, crmByPhone: {}, contacts: [], threadMeta };
+    }
+    const [leadsRes, partiesRes, customersRes] = await Promise.all([
+      db.from('leads').select('id, name, company_name, mobile, cp1_mobile').eq('tenant_id', tenantId).order('created_at', { ascending: false }).limit(200),
+      db.from('party').select('id, party_name, mobile, cp1_mobile').eq('tenant_id', tenantId).limit(200),
+      db.from('end_customers').select('id, customer_name, mobile_1, mobile_2').eq('tenant_id', tenantId).limit(200)
+    ]);
+    const crmByPhone = {};
+    const contacts = [];
+    const pushContact = (rawPhone, name, crmType, crmId, sub = '') => {
+      const phone = cleanDigits(rawPhone);
+      if (!/^[1-9]\d{9,14}$/.test(phone)) return;
+      if (!crmByPhone[phone]) crmByPhone[phone] = { name: name || '', crmType, crmId };
+      contacts.push({ phone, name: name || `+${phone}`, crmType, crmId, sub });
+    };
+    for (const l of leadsRes.data || []) {
+      pushContact(l.mobile, l.name || l.company_name, 'Lead', String(l.id), l.company_name || '');
+      if (l.cp1_mobile) pushContact(l.cp1_mobile, l.name || l.company_name, 'Lead', String(l.id), l.company_name || '');
+    }
+    for (const p of partiesRes.data || []) {
+      pushContact(p.mobile, p.party_name, 'Party', String(p.id));
+      if (p.cp1_mobile) pushContact(p.cp1_mobile, p.party_name, 'Party', String(p.id));
+    }
+    for (const c of customersRes.data || []) {
+      pushContact(c.mobile_1, c.customer_name, 'Customer', String(c.id));
+      if (c.mobile_2) pushContact(c.mobile_2, c.customer_name, 'Customer', String(c.id));
+    }
+    const deduped = [];
+    const seen = new Set();
+    for (const c of contacts) {
+      if (seen.has(c.phone)) continue;
+      seen.add(c.phone);
+      deduped.push(c);
+    }
+    return { success: true, team, crmByPhone, contacts: deduped.slice(0, 250), threadMeta };
+  } catch (err) { return problem(err); }
+}
+
+export async function assignOfficialChat(input) {
+  try {
+    const { db, hook, actor, office } = await inbox(input, 'edit');
+    const phone = cleanDigits(input.phone);
+    if (!/^[1-9]\d{9,14}$/.test(phone)) fail('Enter a valid phone number.');
+    let assignedTo = null;
+    let assignedName = '';
+    if (input.assignedTo) {
+      const userRes = await db.from('users').select('id, name').eq('id', input.assignedTo).eq('tenant_id', office.tenantId).maybeSingle();
+      if (userRes.error || !userRes.data) fail('Selected team member is unavailable in this workspace.');
+      assignedTo = userRes.data.id;
+      assignedName = userRes.data.name || 'Staff';
+    }
+    const res = await db.from('wa_official_threads').upsert({
+      hook_id: hook.id,
+      account: hook.account,
+      phone,
+      assigned_to: assignedTo,
+      assigned_name: assignedName || null,
+      contact_name: input.contactName ? String(input.contactName).trim().slice(0, 120) : null,
+      crm_type: input.crmType ? String(input.crmType).trim().slice(0, 32) : null,
+      crm_id: input.crmId ? String(input.crmId).trim().slice(0, 64) : null,
+      updated_by: actor.user?.id || null,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'hook_id,account,phone' });
+    if (res.error) fail('Run the Live Chat Pro migration to save thread assignments.');
+    return { success: true, assignedTo: assignedTo || '', assignedName };
   } catch (err) { return problem(err); }
 }
 
@@ -240,9 +390,30 @@ export async function officialCosts(input) {
     if (![from,to].every(realDay) || !Number.isFinite(days) || days < 0 || days >= 366) {
       fail('Select an IST period of 1–366 days.');
     }
+    const startUtc = new Date(`${from}T00:00:00+05:30`).toISOString();
+    const endUtc = new Date(Date.parse(`${to}T00:00:00+05:30`) + 86400000).toISOString();
+    let version = null;
+    if (input.since) {
+      const latestRes = await ctx.db.from('whatsapp_message_logs')
+        .select('wa_updated_at, sent_at')
+        .not('wa_delivery', 'is', null)
+        .filter('wa_delivery->>workspace', 'eq', ctx.office.code)
+        .filter('wa_delivery->>provider', 'eq', ctx.provider)
+        .filter('wa_delivery->>source', 'eq', 'campaign')
+        .gte('sent_at', startUtc)
+        .lt('sent_at', endUtc)
+        .order('wa_updated_at', { ascending: false, nullsFirst: false })
+        .limit(1)
+        .maybeSingle();
+      version = latestRes.data ? (latestRes.data.wa_updated_at || latestRes.data.sent_at || '') : 'empty';
+      if (!latestRes.error && input.since === version) {
+        return { success:true, unchanged:true, version };
+      }
+    }
     const rows = required(await ctx.db.rpc('wa_official_campaign_costs',{
       office_code:ctx.office.code,gateway:ctx.provider,first_day:from,last_day:to
     }));
-    return {success:true,rows:rows.map(row=>({...row,campaign:String(row.campaign).replace(/\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gi,'Campaign')}))};
+    if (!version) version = `rows:${rows.length}`;
+    return {success:true, version, rows:rows.map(row=>({...row,campaign:String(row.campaign).replace(/\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gi,'Campaign')}))};
   } catch (err) { return problem(err); }
 }

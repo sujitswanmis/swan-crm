@@ -105,10 +105,14 @@ export async function getGlobalBspCatalog() {
 // ==========================================
 // TIER 2: CLIENT / WORKSPACE ALLOCATIONS
 // ==========================================
-export async function getClientBspAllocations() {
+export async function getClientBspAllocations({ since = null } = {}) {
   await requireAdminOrTrustedJob({ allowModuleKeys: WA_ADMIN_MODULES });
   const supabase = await createClient();
-  const { data } = await supabase.from('whatsapp_settings').select('api_key').limit(1).single();
+  const { data } = await supabase.from('whatsapp_settings').select('api_key, updated_at').limit(1).single();
+  const updatedAt = data?.updated_at || null;
+  if (since && updatedAt && updatedAt === since) {
+    return { success: true, unchanged: true, updatedAt };
+  }
   let clientAllocations = {};
   if (data?.api_key && typeof data.api_key === 'string' && data.api_key.trim().startsWith('{')) {
     try {
@@ -130,7 +134,7 @@ export async function getClientBspAllocations() {
     } catch (_e) {}
   }
 
-  return { success: true, allocations: clientAllocations, tenants };
+  return { success: true, allocations: clientAllocations, tenants, updatedAt };
 }
 
 export async function saveClientBspAllocations(allocations) {
@@ -635,11 +639,37 @@ export async function testWhatsappProviderConnection({ provider, config, testPho
 // ==========================================
 // TEMPLATES
 // ==========================================
-export async function getWhatsappTemplates({ workspaceView = false } = {}) {
+function maxRecordStamp(rows = []) {
+  let latest = '';
+  for (const row of rows) {
+    const stamp = row?.updated_at || row?.created_at || '';
+    if (stamp && (!latest || stamp > latest)) latest = stamp;
+  }
+  return latest || null;
+}
+
+export async function getWhatsappTemplates({ workspaceView = false, after = null } = {}) {
   const actor = await requireAuthenticatedOrTrustedJob();
   const supabase = await createClient();
-  const { data, error } = await supabase.from('whatsapp_templates').select('*').order('created_at', { ascending: false });
-  if (error) return { success: false, error: error.message };
+  let data = null;
+  let activeIds = null;
+  let isDelta = false;
+  if (workspaceView && after) {
+    const [deltaRes, idsRes] = await Promise.all([
+      supabase.from('whatsapp_templates').select('*').gt('updated_at', after).order('created_at', { ascending: false }),
+      supabase.from('whatsapp_templates').select('id')
+    ]);
+    if (!deltaRes.error && !idsRes.error) {
+      data = deltaRes.data || [];
+      activeIds = (idsRes.data || []).map(r => r.id);
+      isDelta = true;
+    }
+  }
+  if (data === null) {
+    const fullRes = await supabase.from('whatsapp_templates').select('*').order('created_at', { ascending: false });
+    if (fullRes.error) return { success: false, error: fullRes.error.message };
+    data = fullRes.data || [];
+  }
   // Preserve the existing lead sender's call and record shape.
   if (!workspaceView) return { success: true, data };
   try {
@@ -663,7 +693,8 @@ export async function getWhatsappTemplates({ workspaceView = false } = {}) {
       const walletProviders = showWallet && directory.assignedOffice(office) ? providers.filter(id => walletGateways.has(id)) : [];
       return { ...option, providers, preferred, walletProviders };
     });
-    return { success: true, data: rows, workspaces };
+    const syncedAt = maxRecordStamp(data) || after || null;
+    return { success: true, data: rows, workspaces, ...(isDelta ? { delta: true, activeIds } : {}), ...(syncedAt ? { syncedAt } : {}) };
   } catch (error) { return workspaceFailure(error); }
 }
 
@@ -752,13 +783,27 @@ export async function deleteWhatsappTemplate(id) {
 // ==========================================
 // AUTOMATIONS
 // ==========================================
-export async function getWhatsappAutomations() {
+export async function getWhatsappAutomations({ after = null } = {}) {
   try {
     const actor = await requireAuthenticatedOrTrustedJob();
     const db = await createClient();
-    const [directory, rules, templates] = await Promise.all([
-      readWorkspaceDirectory(actor),
-      db.from('whatsapp_automations').select('*').order('created_at', { ascending: false }),
+    const directory = await readWorkspaceDirectory(actor);
+    let ruleRows = null;
+    let activeIds = null;
+    let isDelta = false;
+    if (after) {
+      const [deltaRules, idsRes] = await Promise.all([
+        db.from('whatsapp_automations').select('*').gt('updated_at', after).order('created_at', { ascending: false }),
+        db.from('whatsapp_automations').select('id')
+      ]);
+      if (!deltaRules.error && !idsRes.error) {
+        ruleRows = deltaRules.data || [];
+        activeIds = (idsRes.data || []).map(r => r.id);
+        isDelta = true;
+      }
+    }
+    const [rules, templates] = await Promise.all([
+      ruleRows === null ? db.from('whatsapp_automations').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: ruleRows }),
       db.from('whatsapp_templates').select('*')
     ]);
     if (rules.error || templates.error) throw new Error('Rules unavailable');
@@ -772,7 +817,8 @@ export async function getWhatsappAutomations() {
         template_name: tpl.template_name, campaign_name: tpl.campaign_name, company: tpl.company, message_body: tpl.message_body
       } : null }];
     });
-    return { success: true, data };
+    const syncedAt = maxRecordStamp(rules.data) || after || null;
+    return { success: true, data, ...(isDelta ? { delta: true, activeIds } : {}), ...(syncedAt ? { syncedAt } : {}) };
   } catch (error) { return workspaceFailure(error); }
 }
 

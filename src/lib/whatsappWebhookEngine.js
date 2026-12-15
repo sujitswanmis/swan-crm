@@ -62,7 +62,12 @@ export function parseEvents(body, binding, now = Date.now()) {
     const code = String(failure.code || item.error_code || '');
     const reason = code === '131049' ? 'WhatsApp declined marketing delivery for engagement reasons. Wait at least 24 hours.' :
       String(failure.title || failure.message || item.failed_reason || '').slice(0,250);
-    const payload = status ? { ids, state, code: /^\d{1,8}$/.test(code) ? code : '', reason } : item;
+    const contactName = String(
+      value.contacts?.find?.(c => !c.wa_id || String(c.wa_id).replace(/^\+/, '') === phone)?.profile?.name ||
+      value.contacts?.[0]?.profile?.name || value.contact?.name || ''
+    ).trim().slice(0, 120);
+    const payload = status ? { ids, state, code: /^\d{1,8}$/.test(code) ? code : '', reason } :
+      (contactName && !item.contact ? { ...item, contact: { name: contactName } } : item);
     result.push({ key: hash(JSON.stringify([binding.account,ids[0],phone,state])), account: binding.account, phone, at, state, kind, payload });
   };
   if (!Array.isArray(body?.entry)) throw Error('Expected an entry array');

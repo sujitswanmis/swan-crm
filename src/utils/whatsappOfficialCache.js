@@ -3,6 +3,7 @@ let opening;
 const memory = new Map();
 const prefix = 'wa.official.v1/';
 function database() {
+  if (typeof indexedDB === 'undefined') return Promise.reject(Error('Storage unavailable'));
   if (!opening) opening = new Promise((resolve,reject) => {
     const req = indexedDB.open('spc_wa_official_operations',1);
     req.onupgradeneeded = () => {
@@ -46,7 +47,7 @@ export async function readSnapshot(scope) {
   } catch { return null; }
 }
 
-export async function writeSnapshot(scope,meta,rows) {
+export async function writeSnapshot(scope,meta,rows,replace = false) {
   if (!scope) return;
   try {
     const db = await database();
@@ -54,7 +55,72 @@ export async function writeSnapshot(scope,meta,rows) {
       const tx = db.transaction(['records','snapshots'],'readwrite');
       tx.objectStore('snapshots').put(meta,scope);
       const store = tx.objectStore('records');
-      for (const row of rows) store.put({scope,key:row.key,value:row});
+      if (replace) {
+        const idx = store.index('scope');
+        const req = idx.openKeyCursor(IDBKeyRange.only(scope));
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (cursor) {
+            store.delete(cursor.primaryKey);
+            cursor.continue();
+          } else {
+            for (const row of rows) store.put({scope,key:row.key,value:row});
+          }
+        };
+      } else {
+        for (const row of rows) store.put({scope,key:row.key,value:row});
+      }
+      tx.oncomplete = resolve;
+      tx.onerror = tx.onabort = reject;
+    });
+  } catch { /* Private browsing or unavailable storage. */ }
+}
+
+export function mergeRecords(previous = [], incoming = [], activeIds = null, sortFn = null) {
+  const active = Array.isArray(activeIds) ? new Set(activeIds.map(String)) : null;
+  const map = new Map();
+  for (const row of previous) {
+    const id = String(row?.id ?? row?.key ?? '');
+    if (id && (!active || active.has(id))) map.set(id, row);
+  }
+  for (const row of incoming) {
+    const id = String(row?.id ?? row?.key ?? '');
+    if (id && (!active || active.has(id))) map.set(id, row);
+  }
+  const merged = [...map.values()];
+  return typeof sortFn === 'function' ? merged.sort(sortFn) : merged;
+}
+
+export async function applyDeltaSnapshot(scope, meta, deltaRows = [], activeIds = null) {
+  if (!scope) return;
+  try {
+    const db = await database();
+    const active = Array.isArray(activeIds) ? new Set(activeIds.map(String)) : null;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(['records', 'snapshots'], 'readwrite');
+      tx.objectStore('snapshots').put(meta, scope);
+      const store = tx.objectStore('records');
+      const writeRows = () => {
+        for (const row of deltaRows) {
+          const key = String(row?.id ?? row?.key ?? '');
+          if (key) store.put({ scope, key, value: row });
+        }
+      };
+      if (active) {
+        const req = store.index('scope').openKeyCursor(IDBKeyRange.only(scope));
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (cursor) {
+            const key = Array.isArray(cursor.primaryKey) ? String(cursor.primaryKey[1]) : '';
+            if (key && !active.has(key)) store.delete(cursor.primaryKey);
+            cursor.continue();
+          } else {
+            writeRows();
+          }
+        };
+      } else {
+        writeRows();
+      }
       tx.oncomplete = resolve;
       tx.onerror = tx.onabort = reject;
     });

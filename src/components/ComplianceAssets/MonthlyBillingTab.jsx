@@ -628,16 +628,18 @@ export default function MonthlyBillingTab({
             </div>
             <span style={{ fontSize: 11, color: '#64748b' }}>Green/Blue: Paid · Red Bar Tip: Outstanding</span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${monthlySpendBars.list.length}, minmax(56px, 1fr))`, gap: 8, alignItems: 'end', height: 120, paddingTop: 12, overflowX: 'auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${monthlySpendBars.list.length}, minmax(56px, 1fr))`, gap: 8, alignItems: 'end', padding: '8px 2px 4px', overflowX: 'auto', overflowY: 'hidden' }}>
             {monthlySpendBars.list.map((b) => {
-              const pct = Math.max(12, Math.round((b.bill / monthlySpendBars.maxVal) * 86));
+              const pct = Math.max(12, Math.round((b.bill / monthlySpendBars.maxVal) * 84));
               return (
-                <div key={b.ym} title={`${b.ym}: Bill ${formatINR(b.bill, 0)} · Due ${formatINR(b.outstanding, 0)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: b.outstanding > 0 ? '#dc2626' : '#0f172a', whiteSpace: 'nowrap' }}>
+                <div key={b.ym} title={`${b.ym}: Bill ${formatINR(b.bill, 0)} · Due ${formatINR(b.outstanding, 0)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: b.outstanding > 0 ? '#dc2626' : '#0f172a', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
                     ₹{b.bill >= 1000 ? `${(b.bill / 1000).toFixed(1)}k` : Math.round(b.bill)}
                   </div>
-                  <div style={{ width: '100%', maxWidth: 38, height: pct, borderRadius: '6px 6px 2px 2px', background: b.outstanding > 0 ? 'linear-gradient(180deg, #ef4444 0%, #f59e0b 100%)' : 'linear-gradient(180deg, #4f46e5 0%, #0f766e 100%)' }} />
-                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>{b.ym}</div>
+                  <div style={{ width: '100%', height: 86, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+                    <div style={{ width: '100%', maxWidth: 38, height: pct, borderRadius: '6px 6px 2px 2px', background: b.outstanding > 0 ? 'linear-gradient(180deg, #ef4444 0%, #f59e0b 100%)' : 'linear-gradient(180deg, #4f46e5 0%, #0f766e 100%)' }} />
+                  </div>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1.2 }}>{b.ym}</div>
                 </div>
               );
             })}

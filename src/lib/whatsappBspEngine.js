@@ -5,13 +5,13 @@ export function gatewayFeatures(provider, definition) {
   const native = apiTxt || meta;
   return {
     apiTxt, meta, verification: native ? 'remote' : 'local',
-    modes: native ? ['check', 'template', 'text', 'image', 'document'] : ['check', 'template'],
+    modes: native ? ['check', 'template', 'text', 'image', 'video', 'document', 'audio'] : ['check', 'template'],
     webhook: apiTxt ? 'apitxt' : meta ? 'meta' : 'signed-json',
     templateSync: meta || provider === 'wati',
     wallet: apiTxt || provider === 'twilio',
     transport: apiTxt ? 'API TXT' : provider === 'twilio' ? 'Twilio Content' : provider === 'gupshup' ? 'Gupshup template' :
       ['meta','wati','interakt','aisensy','nextel'].includes(provider) ? 'Provider API' : 'Mapped JSON',
-    media: native, windowRequired: ['text', 'image', 'document']
+    media: native, windowRequired: ['text', 'image', 'video', 'document', 'audio']
   };
 }
 
@@ -29,7 +29,7 @@ export function freeMessage(input) {
     if (!text || text.length > 4096) throw Error('Enter 1–4096 characters.');
     return { type, text };
   }
-  if (!['image', 'document'].includes(type)) throw Error('Unsupported test type.');
+  if (!['image', 'video', 'document', 'audio'].includes(type)) throw Error('Unsupported media type.');
   let url;
   try { url = new URL(input.url); } catch { throw Error('Enter a public HTTPS media link.'); }
   if (url.protocol !== 'https:' || url.username || url.password || url.href.length > 2048 ||

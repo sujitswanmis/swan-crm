@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Search, Wallet, X } from 'lucide-react';
 import { CRMToolbar, crmStyles } from '@/components/common/CRMDesignSystem';
 import { officialCosts } from '@/app/actions/whatsappOfficialOperations';
-import { fastSnapshot, rememberSnapshot } from '@/utils/whatsappOfficialCache';
+import { fastSnapshot, rememberSnapshot, readSnapshot, writeSnapshot } from '@/utils/whatsappOfficialCache';
 
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const number = value => Number(value).toLocaleString('en-IN',{maximumFractionDigits:8});
@@ -21,12 +21,21 @@ export default function WhatsappCampaignCosts({target,scope,isActive,scopeContro
   const key=scope && scope+'/'+from+'/'+to;
   const request=useRef(0);
   const cancel=React.useCallback(()=>{request.current++;},[]);
-  const fetchData=React.useCallback(async (balance=false)=>{
+  const fetchData=React.useCallback(async (balance=false, force=false)=>{
     const id=++request.current;
     if (balance) setWallet(null);
     setBusy(true);
     try {
-      const result=await officialCosts({workspace,provider,from,to,wallet:balance});
+      let cached = null;
+      if (!balance) {
+        cached = fastSnapshot(key) || await readSnapshot(key);
+        if (request.current !== id) return;
+        if (cached?.rows && !report) {
+          setReport({ key, rows: cached.rows, asOf: cached.asOf || Date.now(), version: cached.version });
+        }
+      }
+      const result=await officialCosts({workspace,provider,from,to,wallet:balance,
+        since: !balance && !force && cached?.version ? cached.version : null});
       if (request.current!==id) return;
       if (!result.success) {
         if(!balance) setReport(null);
@@ -35,15 +44,20 @@ export default function WhatsappCampaignCosts({target,scope,isActive,scopeContro
         return;
       }
       if (balance) setWallet(result.wallet);
-      else {
-        const next={key,rows:result.rows,asOf:Date.now()};
+      else if (result.unchanged && cached?.rows) {
+        const next={key,rows:cached.rows,asOf:Date.now(),version:result.version || cached.version};
         setReport(next);
         rememberSnapshot(key,next);
+      } else {
+        const next={key,rows:result.rows,asOf:Date.now(),version:result.version || null};
+        setReport(next);
+        rememberSnapshot(key,next);
+        await writeSnapshot(key,{version:next.version,asOf:next.asOf},(result.rows||[]).map(r=>({...r,key:r.campaign+'/'+r.unit})),true);
       }
       setNote('');
     } catch { if (request.current === id) setNote('Unable to refresh. Check your connection.'); }
     finally { if(request.current===id)setBusy(false); }
-  },[workspace,provider,from,to,key,request]);
+  },[workspace,provider,from,to,key,request,report]);
   useEffect(()=>{
     if (!isActive) return;
     const timer=setTimeout(()=>fetchData(),250);
@@ -80,7 +94,7 @@ export default function WhatsappCampaignCosts({target,scope,isActive,scopeContro
             type="button"
             className={crmStyles.button}
             disabled={busy}
-            onClick={() => fetchData()}
+            onClick={() => fetchData(false, true)}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', height: '38px', padding: '0 0.85rem', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', cursor: busy ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}
           >
             <RefreshCw size={14} />

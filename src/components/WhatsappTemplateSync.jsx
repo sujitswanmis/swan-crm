@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { RefreshCw, Search, Upload, X } from 'lucide-react';
+import { ClipboardPaste, Info, RefreshCw, Search, Upload, X } from 'lucide-react';
 import { CRMToolbar, crmStyles } from '@/components/common/CRMDesignSystem';
 import { officialTemplates } from '@/app/actions/whatsappOfficialOperations';
 import { fastSnapshot, rememberSnapshot, readSnapshot, writeSnapshot, signalUpdate } from '@/utils/whatsappOfficialCache';
@@ -12,6 +12,8 @@ export default function WhatsappTemplateSync({target,scope,permissions,onMap,tem
   const [note,setNote] = useState('');
   const [query,setQuery] = useState('');
   const [limit,setLimit] = useState(25);
+  const [showPaste,setShowPaste] = useState(false);
+  const [pasteText,setPasteText] = useState('');
   const request = useRef(null);
   const {workspace,provider}=target;
   const run = React.useCallback(async (action,extra={}) => {
@@ -34,7 +36,7 @@ export default function WhatsappTemplateSync({target,scope,permissions,onMap,tem
       const rows=result.rows || local?.rows.filter(row=>row.version===version).sort((a,b)=>a.key.localeCompare(b.key)) || [];
       setSnapshot({...result,rows});
       if (result.rows && version) {
-        await writeSnapshot(scope,{version},rows.map(row=>({...row,version,key:row.name+'/'+row.language})));
+        await writeSnapshot(scope,{version},rows.map(row=>({...row,version,key:row.name+'/'+row.language})), true);
         rememberSnapshot(scope,{version,count:rows.length});
       }
       if (action!=='read') signalUpdate(scope);
@@ -56,15 +58,41 @@ export default function WhatsappTemplateSync({target,scope,permissions,onMap,tem
   const filtered=rows.filter(t=>(t.name+' '+t.language+' '+t.body).toLowerCase().includes(query.trim().toLowerCase()));
   const mapped=new Set(templates.filter(t=>t.workspaceCode===workspace && (t.provider || t.company?.match(/\[([^\]]+)\]/)?.[1])===provider)
     .map(t=>(t.campaign_name || t.template_name)+'/'+(t.wa_language || t.language || '')));
+  async function importJsonText(rawText) {
+    try {
+      const parsed = JSON.parse(rawText);
+      await run('import', { rows: Array.isArray(parsed) ? parsed : parsed.data });
+      setShowPaste(false);
+      setPasteText('');
+    } catch { setNote('Unable to read JSON. Check the provider export format.'); }
+  }
   async function upload(event) {
     const file=event.target.files?.[0];
     event.target.value='';
     if (!file) return;
     if(file.size>750000) {setNote('Choose a JSON file smaller than 750 KB.');return;}
-    try {
-      const parsed=JSON.parse(await file.text());
-      await run('import',{rows:Array.isArray(parsed)?parsed:parsed.data});
-    } catch {setNote('Unable to read JSON. Check the provider export.');}
+    await importJsonText(await file.text());
+  }
+  async function syncFromLibrary() {
+    const workspaceRows = templates
+      .filter(t => {
+        const wsMatch = !t.workspaceCode || t.workspaceCode === workspace ||
+          (!workspace.includes('-') && t.workspaceCode.startsWith(workspace + '-'));
+        const tag = t.company?.match(/\[([^\]]+)\]/)?.[1];
+        const gwMatch = !tag || tag === provider;
+        return wsMatch && gwMatch && (t.campaign_name || t.template_name) && t.message_body;
+      })
+      .map(t => ({
+        name: String(t.campaign_name || t.template_name).trim(),
+        language: String(t.wa_language || t.language || 'en_US').trim(),
+        status: 'APPROVED',
+        body: t.message_body
+      }));
+    if (!workspaceRows.length) {
+      setNote('No templates found in Templates Library for this workspace.');
+      return;
+    }
+    await run('import', { rows: workspaceRows });
   }
   return <>
     <CRMToolbar style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '0.65rem', padding: '12px 14px' }}>
@@ -115,33 +143,45 @@ export default function WhatsappTemplateSync({target,scope,permissions,onMap,tem
           </>}
 
           {permissions.edit && (
-            <label
-              className={crmStyles.button}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                height: '38px',
-                padding: '0 0.9rem',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                cursor: busy ? 'not-allowed' : 'pointer',
-                opacity: busy ? 0.6 : 1,
-                whiteSpace: 'nowrap'
-              }}
-            >
-              <Upload size={14} />
-              <span>Import JSON</span>
-              <input
-                type="file"
-                aria-label="Import approved JSON"
-                accept=".json,application/json"
+            <>
+              <button
+                type="button"
+                className={crmStyles.button}
                 disabled={busy}
-                onChange={upload}
-                style={{ display: 'none' }}
-              />
-            </label>
+                onClick={() => setShowPaste(v => !v)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', height: '38px', padding: '0 0.85rem', border: '1px solid var(--border-light)', backgroundColor: showPaste ? 'var(--accent-subtle)' : 'var(--bg-surface)', color: 'var(--text-primary)', cursor: busy ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}
+              >
+                <ClipboardPaste size={14} />
+                Paste JSON
+              </button>
+              <label
+                className={crmStyles.button}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  height: '38px',
+                  padding: '0 0.9rem',
+                  border: '1px solid var(--border-light)',
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  cursor: busy ? 'not-allowed' : 'pointer',
+                  opacity: busy ? 0.6 : 1,
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                <Upload size={14} />
+                <span>Import approved JSON</span>
+                <input
+                  type="file"
+                  aria-label="Import approved JSON"
+                  accept=".json,application/json"
+                  disabled={busy}
+                  onChange={upload}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            </>
           )}
         </div>
       </div>
@@ -177,6 +217,48 @@ export default function WhatsappTemplateSync({target,scope,permissions,onMap,tem
     </CRMToolbar>
 
     <section className="wao" aria-label="Template Sync">
+      {permissions.edit && !remote && (
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.65rem',
+          padding: '0.7rem 0.95rem', borderRadius: '10px', border: '1px solid var(--border-light)',
+          backgroundColor: 'var(--bg-primary)', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '12px'
+        }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Info size={15} style={{ color: 'var(--accent-color)', flexShrink: 0 }} />
+            <span>This gateway does not provide a remote template list API. Use <strong>Import approved JSON</strong>, <strong>Paste JSON</strong>, or import from your CRM Templates Library.</span>
+          </span>
+          <button
+            type="button"
+            className={crmStyles.button}
+            disabled={busy}
+            onClick={syncFromLibrary}
+            style={{ height: '32px', padding: '0 0.75rem', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.76rem', whiteSpace: 'nowrap' }}
+          >
+            Load from Templates Library
+          </button>
+        </div>
+      )}
+      {permissions.edit && showPaste && (
+        <div style={{ marginBottom: '12px', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+            <strong style={{ fontSize: '0.82rem' }}>Paste Approved Templates JSON</strong>
+            <button type="button" onClick={() => setPasteText(JSON.stringify([{ name: 'order_ready', language: 'en_US', status: 'APPROVED', body: 'Hello {{1}}' }], null, 2))}
+              style={{ fontSize: '0.75rem', padding: '4px 8px' }}>Insert sample</button>
+          </div>
+          <textarea
+            rows={4}
+            aria-label="Paste approved templates JSON"
+            value={pasteText}
+            onChange={e => setPasteText(e.target.value)}
+            placeholder='[{"name":"order_ready","language":"en_US","status":"APPROVED","body":"Hello {{1}}"}]'
+            style={{ width: '100%', fontFamily: 'monospace', fontSize: '0.78rem', marginBottom: '0.5rem' }}
+          />
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button type="button" className="wao-primary" disabled={busy || !pasteText.trim()} onClick={() => importJsonText(pasteText)}>Import pasted JSON</button>
+            <button type="button" onClick={() => { setShowPaste(false); setPasteText(''); }}>Cancel</button>
+          </div>
+        </div>
+      )}
       {permissions.edit && (
         <details style={{
           margin: '10px 0',

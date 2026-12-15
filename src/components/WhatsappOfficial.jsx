@@ -11,7 +11,9 @@ import WhatsappOfficialMessageLogs from '@/components/WhatsappOfficialMessageLog
 import WhatsappOfficialInbox from '@/components/WhatsappOfficialInbox';
 import WhatsappTemplateSync from '@/components/WhatsappTemplateSync';
 import WhatsappCampaignCosts from '@/components/WhatsappCampaignCosts';
-import { cacheScope } from '@/utils/whatsappOfficialCache';
+import {
+  cacheScope, fastSnapshot, rememberSnapshot, readSnapshot, applyDeltaSnapshot, writeSnapshot, mergeRecords, signalUpdate
+} from '@/utils/whatsappOfficialCache';
 import './WhatsappOfficialOperations.css';
 import WhatsappGatewayTesting from '@/components/WhatsappGatewayTesting';
 import { useWhatsappDialog } from '@/components/WhatsappOfficialDialog';
@@ -863,23 +865,62 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     }
   }, [totalAutoPages, autoPage]);
 
-  useEffect(() => {
-    loadAllData(userCompany);
-    const loadConfig = () => {
-      const saved = localStorage.getItem('crm_config');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (parsed.stages && parsed.stages.length > 0 && typeof parsed.stages[0] === 'object' && parsed.stages[0].substages) {
-            setStages(parsed.stages);
-          }
-        } catch (e) { console.error(e); }
+  const templatesSyncRef = useRef({ syncedAt: null, rows: [] });
+  const automationsSyncRef = useRef({ syncedAt: null, rows: [] });
+  const metaSyncRef = useRef({ allocUpdatedAt: null });
+  const tplScope = userId ? `wa.official.v1/templates/${userId}/${userCompany || 'all'}/${userRole || 'user'}` : '';
+  const autoScope = userId ? `wa.official.v1/automations/${userId}/${userCompany || 'all'}/${userRole || 'user'}` : '';
+  const metaScope = userId ? `wa.official.v1/meta/${userId}/${userCompany || 'all'}/${isMasterAdmin ? 'm' : 'u'}` : '';
+
+  const syncWhatsAppDelta = React.useCallback(async () => {
+    const [tplSnap, autoSnap, allocSnap] = await Promise.all([
+      tplScope ? readSnapshot(tplScope) : null,
+      autoScope ? readSnapshot(autoScope) : null,
+      metaScope ? readSnapshot(metaScope) : null
+    ]);
+    const tplAfter = templatesSyncRef.current.syncedAt || tplSnap?.syncedAt || null;
+    const autoAfter = automationsSyncRef.current.syncedAt || autoSnap?.syncedAt || null;
+    const allocSince = metaSyncRef.current.allocUpdatedAt || allocSnap?.allocUpdatedAt || null;
+    const [tplRes, autoRes, allocRes] = await Promise.all([
+      getWhatsappTemplates({ workspaceView: true, ...(tplAfter && tplSnap?.rows?.length ? { after: tplAfter } : {}) }).catch(() => null),
+      getWhatsappAutomations(autoAfter && autoSnap?.rows?.length ? { after: autoAfter } : undefined).catch(() => null),
+      getClientBspAllocations(allocSince ? { since: allocSince } : undefined).catch(() => null)
+    ]);
+    if (tplRes?.success) {
+      const base = templatesSyncRef.current.rows.length ? templatesSyncRef.current.rows : (tplSnap?.rows || []);
+      const nextRows = tplRes.delta
+        ? mergeRecords(base, tplRes.data || [], tplRes.activeIds, (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+        : (tplRes.data || []);
+      const syncedAt = tplRes.syncedAt || tplAfter || null;
+      templatesSyncRef.current = { syncedAt, rows: nextRows };
+      setTemplates(nextRows);
+      if (tplRes.workspaces) setWorkspaces(tplRes.workspaces);
+      if (tplScope) {
+        rememberSnapshot(tplScope, { syncedAt, count: nextRows.length });
+        if (tplRes.delta) await applyDeltaSnapshot(tplScope, { syncedAt }, (tplRes.data || []).map(r => ({ ...r, key: String(r.id) })), tplRes.activeIds);
+        else await writeSnapshot(tplScope, { syncedAt }, nextRows.map(r => ({ ...r, key: String(r.id) })), true);
       }
-    };
-    loadConfig();
-    window.addEventListener('crm_config_updated', loadConfig);
-    return () => window.removeEventListener('crm_config_updated', loadConfig);
-  }, [userCompany]);
+    }
+    if (autoRes?.success) {
+      const base = automationsSyncRef.current.rows.length ? automationsSyncRef.current.rows : (autoSnap?.rows || []);
+      const nextRows = autoRes.delta
+        ? mergeRecords(base, autoRes.data || [], autoRes.activeIds, (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+        : (autoRes.data || []);
+      const syncedAt = autoRes.syncedAt || autoAfter || null;
+      automationsSyncRef.current = { syncedAt, rows: nextRows };
+      setAutomations(nextRows);
+      if (autoScope) {
+        rememberSnapshot(autoScope, { syncedAt, count: nextRows.length });
+        if (autoRes.delta) await applyDeltaSnapshot(autoScope, { syncedAt }, (autoRes.data || []).map(r => ({ ...r, key: String(r.id) })), autoRes.activeIds);
+        else await writeSnapshot(autoScope, { syncedAt }, nextRows.map(r => ({ ...r, key: String(r.id) })), true);
+      }
+    }
+    if (allocRes?.success && !allocRes.unchanged) {
+      metaSyncRef.current.allocUpdatedAt = allocRes.updatedAt || null;
+      setClientAllocations(allocRes.allocations || {});
+      setTenantsList(allocRes.tenants || []);
+    }
+  }, [tplScope, autoScope, metaScope]);
 
   const loadAllData = async (workspace) => {
     setLoading(true);
@@ -887,13 +928,43 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     const effectiveComp = workspace ?? (selectedClientForCredentials || userCompany);
     resetCredentials();
     if (workspace !== undefined) setSelectedClientForCredentials('');
+
+    // Instant LocalDB hydration for non-secret lists before server delta resolves
+    const [tplSnap, autoSnap, metaSnap] = await Promise.all([
+      tplScope ? readSnapshot(tplScope) : null,
+      autoScope ? readSnapshot(autoScope) : null,
+      metaScope ? readSnapshot(metaScope) : null
+    ]);
+    if (request !== credentialsRequest.current) return;
+    if (tplSnap?.rows?.length && templatesSyncRef.current.rows.length === 0) {
+      templatesSyncRef.current = { syncedAt: tplSnap.syncedAt || null, rows: tplSnap.rows };
+      setTemplates(tplSnap.rows);
+    }
+    if (autoSnap?.rows?.length && automationsSyncRef.current.rows.length === 0) {
+      automationsSyncRef.current = { syncedAt: autoSnap.syncedAt || null, rows: autoSnap.rows };
+      setAutomations(autoSnap.rows);
+    }
+    if (metaSnap?.rows?.length) {
+      const m = metaSnap.rows[0];
+      if (m?.catalog?.length) setCatalog(prev => prev.length ? prev : m.catalog);
+      if (m?.workspaces?.length) setWorkspaces(prev => prev.length ? prev : m.workspaces);
+      if (m?.tenantsList?.length) setTenantsList(prev => prev.length ? prev : m.tenantsList);
+      if (m?.branches?.length) setBranches(prev => prev.length ? prev : m.branches);
+      if (m?.allocations) setClientAllocations(prev => Object.keys(prev).length ? prev : m.allocations);
+      if (metaSnap.allocUpdatedAt) metaSyncRef.current.allocUpdatedAt = metaSnap.allocUpdatedAt;
+    }
+
+    const tplAfter = workspace === undefined ? (templatesSyncRef.current.syncedAt || tplSnap?.syncedAt || null) : null;
+    const autoAfter = workspace === undefined ? (automationsSyncRef.current.syncedAt || autoSnap?.syncedAt || null) : null;
+    const allocSince = workspace === undefined ? (metaSyncRef.current.allocUpdatedAt || metaSnap?.allocUpdatedAt || null) : null;
+
     const [setRes, tplRes, autoRes, branchRes, catRes, allocRes] = await Promise.all([
       getWhatsappSettings(effectiveComp).catch(() => null),
-      getWhatsappTemplates({ workspaceView: true }).catch(() => ({ error: 'Could not load templates and workspaces.' })),
-      getWhatsappAutomations().catch(() => ({ error: 'Could not load automations.' })),
+      getWhatsappTemplates({ workspaceView: true, ...(tplAfter && tplSnap?.rows?.length ? { after: tplAfter } : {}) }).catch(() => ({ error: 'Could not load templates and workspaces.' })),
+      getWhatsappAutomations(autoAfter && autoSnap?.rows?.length ? { after: autoAfter } : undefined).catch(() => ({ error: 'Could not load automations.' })),
       (isAdmin ? getAllTenantBranches() : getTenantBranches(effectiveComp)).catch(() => ({})),
       getGlobalBspCatalog().catch(() => ({})),
-      getClientBspAllocations().catch(() => ({}))
+      getClientBspAllocations(allocSince ? { since: allocSince } : undefined).catch(() => ({}))
     ]);
 
     if (request !== credentialsRequest.current) return;
@@ -905,8 +976,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       setCatalog(catRes.catalog);
     }
 
-    if (allocRes.success) {
+    if (allocRes.success && !allocRes.unchanged) {
       const loadedTenants = allocRes.tenants || [];
+      metaSyncRef.current.allocUpdatedAt = allocRes.updatedAt || null;
       setClientAllocations(allocRes.allocations || {});
       setTenantsList(loadedTenants);
       if (loadedTenants.length > 0) {
@@ -928,8 +1000,55 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     const only = offices.filter(o => !o.branch);
     setWorkspaces(offices);
     setWorkspaceError(tplRes.error || autoRes.error || '');
-    setTemplates(tplRes.success ? tplRes.data || [] : []);
-    setAutomations(autoRes.success ? autoRes.data || [] : []);
+
+    const nextTemplates = tplRes.success
+      ? (tplRes.delta
+        ? mergeRecords(templatesSyncRef.current.rows, tplRes.data || [], tplRes.activeIds, (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+        : (tplRes.data || []))
+      : templatesSyncRef.current.rows;
+    const nextAutomations = autoRes.success
+      ? (autoRes.delta
+        ? mergeRecords(automationsSyncRef.current.rows, autoRes.data || [], autoRes.activeIds, (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+        : (autoRes.data || []))
+      : automationsSyncRef.current.rows;
+
+    if (tplRes.success) {
+      const tplSyncedAt = tplRes.syncedAt || tplAfter || null;
+      templatesSyncRef.current = { syncedAt: tplSyncedAt, rows: nextTemplates };
+      setTemplates(nextTemplates);
+      if (tplScope) {
+        rememberSnapshot(tplScope, { syncedAt: tplSyncedAt, count: nextTemplates.length });
+        if (tplRes.delta) await applyDeltaSnapshot(tplScope, { syncedAt: tplSyncedAt }, (tplRes.data || []).map(r => ({ ...r, key: String(r.id) })), tplRes.activeIds);
+        else await writeSnapshot(tplScope, { syncedAt: tplSyncedAt }, nextTemplates.map(r => ({ ...r, key: String(r.id) })), true);
+      }
+    } else if (!templatesSyncRef.current.rows.length) {
+      setTemplates([]);
+    }
+
+    if (autoRes.success) {
+      const autoSyncedAt = autoRes.syncedAt || autoAfter || null;
+      automationsSyncRef.current = { syncedAt: autoSyncedAt, rows: nextAutomations };
+      setAutomations(nextAutomations);
+      if (autoScope) {
+        rememberSnapshot(autoScope, { syncedAt: autoSyncedAt, count: nextAutomations.length });
+        if (autoRes.delta) await applyDeltaSnapshot(autoScope, { syncedAt: autoSyncedAt }, (autoRes.data || []).map(r => ({ ...r, key: String(r.id) })), autoRes.activeIds);
+        else await writeSnapshot(autoScope, { syncedAt: autoSyncedAt }, nextAutomations.map(r => ({ ...r, key: String(r.id) })), true);
+      }
+    } else if (!automationsSyncRef.current.rows.length) {
+      setAutomations([]);
+    }
+
+    if (metaScope && (offices.length || catRes.success || (allocRes.success && !allocRes.unchanged))) {
+      await writeSnapshot(metaScope, { allocUpdatedAt: metaSyncRef.current.allocUpdatedAt }, [{
+        key: 'meta',
+        workspaces: offices,
+        catalog: catRes.success ? (catRes.catalog || []) : catalog,
+        branches: branchRes.success ? (branchRes.branches || []) : branches,
+        tenantsList: (allocRes.success && !allocRes.unchanged) ? (allocRes.tenants || []) : tenantsList,
+        allocations: (allocRes.success && !allocRes.unchanged) ? (allocRes.allocations || {}) : clientAllocations
+      }], true);
+    }
+
     if (workspace !== undefined) {
       setFilterBranch(only.length === 1 ? only[0].code : 'All');
       setAutoCompanyFilter(only.length === 1 ? only[0].code : 'ALL');
@@ -938,6 +1057,38 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     }
     setLoading(false);
   };
+
+  useEffect(() => {
+    loadAllData(userCompany);
+    const loadConfig = () => {
+      const saved = localStorage.getItem('crm_config');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed.stages && parsed.stages.length > 0 && typeof parsed.stages[0] === 'object' && parsed.stages[0].substages) {
+            setStages(parsed.stages);
+          }
+        } catch (e) { console.error(e); }
+      }
+    };
+    loadConfig();
+    window.addEventListener('crm_config_updated', loadConfig);
+    const onDeltaTrigger = () => { if (isActive && !document.hidden) void syncWhatsAppDelta(); };
+    const onStorage = (e) => {
+      if (isActive && (e.key === tplScope || e.key === autoScope || e.key === metaScope)) void syncWhatsAppDelta();
+    };
+    const deltaTimer = isActive ? setInterval(onDeltaTrigger, 90000) : null;
+    window.addEventListener('online', onDeltaTrigger);
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onDeltaTrigger);
+    return () => {
+      window.removeEventListener('crm_config_updated', loadConfig);
+      if (deltaTimer) clearInterval(deltaTimer);
+      window.removeEventListener('online', onDeltaTrigger);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onDeltaTrigger);
+    };
+  }, [userCompany, isActive, tplScope, autoScope, metaScope, syncWhatsAppDelta]);
 
   const toggleProvider = (pId) => {
     if (!settingsPerms.edit) return;
@@ -1656,7 +1807,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       setFilterBsp('All');
       setTemplateSearch('');
       setFilterCategory('All');
-      await loadAllData();
+      await syncWhatsAppDelta();
+      if (tplScope) signalUpdate(tplScope);
     } catch {
       notify('Could not confirm the save. Check the template library before retrying.');
     } finally {
@@ -1709,7 +1861,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     const res = await deleteWhatsappTemplate(id);
     if (res.success) {
       setSelectedTemplateIds(prev => prev.filter(x => x !== id));
-      loadAllData();
+      await syncWhatsAppDelta();
+      if (tplScope) signalUpdate(tplScope);
     }
   };
 
@@ -1814,7 +1967,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     setDeletingBulkTemplates(false);
     setSelectedTemplateIds([]);
     notify(`Successfully deleted ${successCount} template(s).`);
-    loadAllData();
+    await syncWhatsAppDelta();
+    if (tplScope) signalUpdate(tplScope);
   };
 
   // --- AUTOMATIONS LOGIC ---
@@ -1911,10 +2065,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       setShowAutoForm(false);
       setAutoRawStage('');
       setCurrentAuto({ stage_name: '', template_id: '', frequency: 'Once', company: 'All', is_active: true });
-      const autoRes = await getWhatsappAutomations();
-      if (autoRes.success && Array.isArray(autoRes.data)) {
-        setAutomations(autoRes.data);
-      }
+      await syncWhatsAppDelta();
+      if (autoScope) signalUpdate(autoScope);
     } else {
       notify('Error saving automation: ' + res.error);
     }
@@ -1926,10 +2078,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     const res = await deleteWhatsappAutomation(id);
     if (res.success) {
       setSelectedAutoIds(prev => prev.filter(x => x !== id));
-      const autoRes = await getWhatsappAutomations();
-      if (autoRes.success && Array.isArray(autoRes.data)) {
-        setAutomations(autoRes.data);
-      }
+      await syncWhatsAppDelta();
+      if (autoScope) signalUpdate(autoScope);
     } else {
       notify('Error deleting automation: ' + res.error);
     }
@@ -1964,11 +2114,10 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     const res = await bulkUpdateWhatsappAutomationStatus(selectedAutoIds, isActive);
     if (!res.success) {
       notify(`Error updating rules: ${res.error}`);
-      // Revert from server
-      const autoRes = await getWhatsappAutomations();
-      if (autoRes.success && Array.isArray(autoRes.data)) {
-        setAutomations(autoRes.data);
-      }
+      await syncWhatsAppDelta();
+    } else {
+      await syncWhatsAppDelta();
+      if (autoScope) signalUpdate(autoScope);
     }
     setUpdatingBulkAuto(false);
     setSelectedAutoIds([]);
@@ -1983,6 +2132,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     if (!res.success) {
       notify(`Error changing rule status: ${res.error}`);
       setAutomations(prev => prev.map(a => a.id === auto.id ? { ...a, is_active: auto.is_active } : a));
+    } else {
+      await syncWhatsAppDelta();
+      if (autoScope) signalUpdate(autoScope);
     }
   };
 
@@ -2079,7 +2231,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 </>
               ) : (
                 <div key={opScope || [opOffice.code, opGateway, activeTab].join('/')}>
-                  {activeTab === 'live_chat' && <WhatsappOfficialInbox {...opProps} ask={ask} scopeControls={opScopeControls} />}
+                  {activeTab === 'live_chat' && <WhatsappOfficialInbox {...opProps} ask={ask} scopeControls={opScopeControls} templates={templates} userId={userId} />}
                   {activeTab === 'template_sync' && <WhatsappTemplateSync {...opProps} templates={templates} scopeControls={opScopeControls}
                     onMap={templatesPerms.add && visibleTabs.some(t => t.id === 'templates') ? row => {
                       handleTabChange('templates');
