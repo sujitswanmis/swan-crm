@@ -201,7 +201,9 @@ export async function createCashfreeOrder({
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data?.payment_session_id) {
-    const msg = data?.message || data?.error || `Cashfree order creation failed (HTTP ${response.status}).`;
+    const baseMsg = data?.message || data?.error || `Cashfree order creation failed (HTTP ${response.status}).`;
+    const metaParts = [data?.code, data?.type].filter(Boolean).join('/');
+    const msg = metaParts ? `${baseMsg} [${metaParts}]` : baseMsg;
     throw new Error(msg);
   }
   return {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireSaasTenant, SAAS_UUID } from '@/lib/saasAccess';
-import { saasInvoiceTotals } from '@/lib/saasBilling';
+import { saasInvoiceTotals, saasDateKey } from '@/lib/saasBilling';
 import { requestOwnRenewalProforma } from '@/app/actions/saasSubscription';
 import {
   createCashfreeOrder,
@@ -251,6 +251,7 @@ export async function POST(request) {
       orderTags: {
         tenant_code: String(tenantRow?.tenant_code || '').slice(0, 32),
         invoice_number: String(sourceInvoiceNumber).slice(0, 64),
+        invoice_date: saasDateKey(source.invoice?.created_at || new Date()),
         purpose: String(source.operation).slice(0, 32),
       },
     });
