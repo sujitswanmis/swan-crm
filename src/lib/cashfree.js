@@ -168,10 +168,11 @@ export async function createCashfreeOrder({
   }
 
   const orderMeta = {};
-  if (returnUrl && /^https?:\/\//i.test(returnUrl)) {
+  // Cashfree Production requires HTTPS URLs for both return_url and notify_url.
+  // On http://localhost, _modal checkout verifies via /api/payments/cashfree/verify directly.
+  if (returnUrl && /^https:\/\//i.test(returnUrl)) {
     orderMeta.return_url = returnUrl;
   }
-  // Cashfree strictly requires public HTTPS URLs for notify_url.
   if (notifyUrl && /^https:\/\//i.test(notifyUrl)) {
     orderMeta.notify_url = notifyUrl;
   }
