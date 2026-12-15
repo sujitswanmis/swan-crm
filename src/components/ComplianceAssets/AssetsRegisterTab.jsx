@@ -11,6 +11,7 @@ import {
 import {
   ASSET_CATEGORIES,
   ASSET_STATUS_OPTIONS,
+  formatEmployeeDisplay,
   formatINR,
   formatISTDate,
   formatISTDateTime,
@@ -24,6 +25,7 @@ import EmployeeSearchPicker from './EmployeeSearchPicker';
 import CategorySearchPicker from './CategorySearchPicker';
 import {
   addComplianceAssetCategory,
+  archiveComplianceRecord,
   getComplianceAssetSignedUrl,
   saveCompanyAsset,
   uploadComplianceAssetDocument,
@@ -186,6 +188,10 @@ export default function AssetsRegisterTab({
         String(a.asset_category || '').toLowerCase().includes(q) ||
         String(a.serial_or_imei || a.registration_no || '').toLowerCase().includes(q) ||
         String(a.assigned_emp_name || '').toLowerCase().includes(q) ||
+        String(a.assigned_emp_code || '').toLowerCase().includes(q) ||
+        String(a.branch_name || '').toLowerCase().includes(q) ||
+        String(a.vendor_name || '').toLowerCase().includes(q) ||
+        String(a.invoice_number || '').toLowerCase().includes(q) ||
         customFieldStr.includes(q)
       );
     });
@@ -544,7 +550,7 @@ export default function AssetsRegisterTab({
                     <td style={{ padding: '9px 10px' }}>
                       {a.assigned_emp_name ? (
                         <div>
-                          <div style={{ fontWeight: 700 }}>{a.assigned_emp_name}</div>
+                          <div style={{ fontWeight: 700 }}>{formatEmployeeDisplay(a.assigned_emp_name, a.assigned_emp_code, 'name_code')}</div>
                           {a.assigned_at && (
                             <div style={{ fontSize: 10, color: '#475569' }}>
                               Issued: {formatISTDate(a.assigned_at)}
@@ -580,21 +586,43 @@ export default function AssetsRegisterTab({
                         </button>
                       )}
                       {canWrite && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCustomBranchMode(Boolean(a.branch_name && !branchOptions.includes(a.branch_name)));
-                            setModalAsset({
-                              ...a,
-                              assigned_at: toISTDateInput(a.assigned_at),
-                              custom_tag_prefix: '',
-                              custom_fields_rows: customFieldsObjToRows(a.custom_fields_json),
-                            });
-                          }}
-                          style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer' }}
-                        >
-                          <Edit3 size={12} />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustomBranchMode(Boolean(a.branch_name && !branchOptions.includes(a.branch_name)));
+                              setModalAsset({
+                                ...a,
+                                assigned_at: toISTDateInput(a.assigned_at),
+                                custom_tag_prefix: '',
+                                custom_fields_rows: customFieldsObjToRows(a.custom_fields_json),
+                              });
+                            }}
+                            title="Edit Asset"
+                            style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: a.status !== 'ASSIGNED' ? 4 : 0 }}
+                          >
+                            <Edit3 size={12} />
+                          </button>
+                          {a.status !== 'ASSIGNED' && (
+                            <button
+                              type="button"
+                              title="Archive Asset"
+                              onClick={async () => {
+                                if (typeof window !== 'undefined' && !window.confirm(`Archive asset "${a.asset_tag} (${a.asset_name})"?`)) return;
+                                const res = await archiveComplianceRecord({ entityType: 'company_assets', recordId: a.id, requestedTenantId: tenantId });
+                                if (res.success) {
+                                  onToast(`Archived asset ${a.asset_tag}.`, 'success');
+                                  await onReload();
+                                } else {
+                                  onToast(res.error || 'Could not archive asset.', 'error');
+                                }
+                              }}
+                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
+                        </>
                       )}
                     </td>
                   </tr>

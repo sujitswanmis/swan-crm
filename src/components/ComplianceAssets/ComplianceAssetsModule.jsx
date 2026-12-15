@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   Download,
   Upload,
+  Receipt,
 } from 'lucide-react';
 import { getComplianceAssetsWorkspace, getComplianceAssetsDelta } from '@/app/actions/complianceAssets';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
@@ -26,6 +27,7 @@ import {
 import ComplianceDashboardTab from './ComplianceDashboardTab';
 import ComplianceVaultTab from './ComplianceVaultTab';
 import ContractsRenewalsTab from './ContractsRenewalsTab';
+import MonthlyBillingTab from './MonthlyBillingTab';
 import AlertsCalendarTab from './AlertsCalendarTab';
 import AssetsRegisterTab from './AssetsRegisterTab';
 import AssetCustodyTab from './AssetCustodyTab';
@@ -59,6 +61,7 @@ const TABS = [
   { id: 'dashboard', label: '🛡️ Dashboard', icon: ShieldCheck },
   { id: 'compliance_vault', label: '📜 Licenses & Compliance', icon: FileText },
   { id: 'contracts_renewals', label: '📑 Contracts & Renewals', icon: FileSpreadsheet },
+  { id: 'monthly_billing', label: '🧾 Monthly Bills', icon: Receipt },
   { id: 'alerts_calendar', label: '🔔 Alerts Calendar', icon: Bell },
   { id: 'assets_register', label: '💻 Company Assets', icon: Laptop },
   { id: 'asset_custody', label: '🤝 Issue & Custody', icon: ArrowRightLeft },
@@ -108,6 +111,9 @@ export default function ComplianceAssetsModule({
     inactiveDirectory: {},
     exitClearanceAlerts: [],
     customCategories: { licenses: [], contracts: [], assets: [], byKind: {} },
+    billingAccounts: [],
+    monthlyInvoices: [],
+    billingSchemaPending: false,
   });
   const workspaceRef = useRef(workspace);
   useEffect(() => {
@@ -198,7 +204,34 @@ export default function ComplianceAssetsModule({
         setErrorMsg(deltaRes?.error || 'Delta sync failed.');
         return;
       }
-      const nextState = applyComplianceAssetsDelta(current, deltaRes);
+      const baseNext = applyComplianceAssetsDelta(current, deltaRes);
+      const mergeBillingRows = (prev = [], incoming = [], sortFn) => {
+        if (!Array.isArray(incoming) || incoming.length === 0) return prev || [];
+        const map = new Map((prev || []).map((r) => [r.id, r]));
+        for (const r of incoming) {
+          if (r?.id) map.set(r.id, { ...(map.get(r.id) || {}), ...r });
+        }
+        return Array.from(map.values())
+          .filter((r) => !r.is_archived)
+          .sort(sortFn);
+      };
+      const nextState = {
+        ...baseNext,
+        billingAccounts: mergeBillingRows(
+          current.billingAccounts,
+          deltaRes.billingAccounts,
+          (a, b) => String(a.account_name || '').localeCompare(String(b.account_name || ''))
+        ),
+        monthlyInvoices: mergeBillingRows(
+          current.monthlyInvoices,
+          deltaRes.monthlyInvoices,
+          (a, b) => Date.parse(b.due_date || b.created_at || 0) - Date.parse(a.due_date || a.created_at || 0)
+        ),
+        billingSchemaPending:
+          deltaRes.billingSchemaPending !== undefined
+            ? Boolean(deltaRes.billingSchemaPending)
+            : Boolean(current.billingSchemaPending),
+      };
       setSchemaPending(false);
       setErrorMsg('');
       setWorkspace(nextState);
@@ -290,8 +323,23 @@ export default function ComplianceAssetsModule({
 
   const visibleTabs = useMemo(() => {
     if (workspace.perms?.selfOnly) return TABS.filter((t) => t.id === 'asset_custody');
-    return TABS.filter((t) => getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', t.id).view);
-  }, [workspace.perms?.selfOnly, moduleAccess, userRole]);
+    const hasExplicitMonthly = Boolean(
+      moduleAccess?.compliance_assets?.sub_items?.monthly_billing ||
+        moduleAccess?.compliance_assets?.monthly_billing
+    );
+    return TABS.filter((t) => {
+      if (t.id === 'monthly_billing' && !hasExplicitMonthly) {
+        return (
+          workspace.perms?.subTabs?.monthly_billing?.view ??
+          getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', 'contracts_renewals').view
+        );
+      }
+      return (
+        workspace.perms?.subTabs?.[t.id]?.view ??
+        getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', t.id).view
+      );
+    });
+  }, [workspace.perms, moduleAccess, userRole]);
 
   const effectiveSubTab = useMemo(() => {
     if (workspace.perms?.selfOnly) return 'asset_custody';
@@ -313,6 +361,7 @@ export default function ComplianceAssetsModule({
     !workspace.perms?.selfOnly &&
       (canWriteTab('compliance_vault') ||
         canWriteTab('contracts_renewals') ||
+        canWriteTab('monthly_billing') ||
         canWriteTab('assets_register') ||
         canWriteTab('asset_custody') ||
         canWriteTab('maintenance_logs'))
@@ -329,6 +378,8 @@ export default function ComplianceAssetsModule({
       maintenanceLogs: workspace.maintenanceLogs,
       custodyLogs: workspace.custodyLogs,
       auditLogs: workspace.auditLogs,
+      billingAccounts: workspace.billingAccounts || [],
+      monthlyInvoices: workspace.monthlyInvoices || [],
     });
     showToast('Downloaded Compliance & Assets Excel Workbook.', 'success');
   };
@@ -359,7 +410,7 @@ export default function ComplianceAssetsModule({
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'nowrap', overflowX: 'auto', maxWidth: '100%', paddingBottom: 2 }}>
           {visibleTabs.map((t) => {
             const isActive = effectiveSubTab === t.id;
             return (
@@ -484,6 +535,8 @@ export default function ComplianceAssetsModule({
               <ComplianceDashboardTab
                 items={workspace.items}
                 assets={workspace.assets}
+                billingAccounts={workspace.billingAccounts || []}
+                monthlyInvoices={workspace.monthlyInvoices || []}
                 exitClearanceAlerts={workspace.exitClearanceAlerts}
                 onGoTab={handleChangeTab}
                 onExportExcel={canMasterExport ? handleExportMaster : null}
@@ -526,11 +579,29 @@ export default function ComplianceAssetsModule({
               />
             )}
 
+            {effectiveSubTab === 'monthly_billing' && visibleTabs.some((t) => t.id === 'monthly_billing') && (
+              <MonthlyBillingTab
+                tenantId={workspace.tenantId || tenantId}
+                billingAccounts={workspace.billingAccounts || []}
+                monthlyInvoices={workspace.monthlyInvoices || []}
+                billingSchemaPending={Boolean(workspace.billingSchemaPending)}
+                assets={workspace.assets}
+                branches={branches}
+                employees={workspace.employees}
+                canWrite={canWriteTab('monthly_billing')}
+                canExport={canMasterExport}
+                onOpenImport={canWriteTab('monthly_billing') ? () => setImportDataset('monthly_billing') : null}
+                onReload={loadWorkspace}
+                onToast={showToast}
+              />
+            )}
+
             {effectiveSubTab === 'alerts_calendar' && visibleTabs.some((t) => t.id === 'alerts_calendar') && (
               <AlertsCalendarTab
                 tenantId={workspace.tenantId || tenantId}
                 items={workspace.items}
                 assets={workspace.assets}
+                monthlyInvoices={workspace.monthlyInvoices || []}
                 alertLogs={workspace.alertLogs}
                 canWrite={canWriteTab('alerts_calendar')}
                 canExport={canMasterExport}
@@ -539,6 +610,7 @@ export default function ComplianceAssetsModule({
                     ? () => setImportDataset('contracts')
                     : null
                 }
+                onGoTab={handleChangeTab}
                 onReload={loadWorkspace}
                 onToast={showToast}
               />
@@ -600,7 +672,7 @@ export default function ComplianceAssetsModule({
                   <div>
                     <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Master Compliance & Assets Excel Pack</h3>
                     <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)' }}>
-                      5-Sheet Workbook: Compliance & Contracts · Company Assets · Custody Trail · Maintenance Logs · Audit Trail
+                      6-Sheet Workbook: Compliance &amp; Contracts · Company Assets · Custody Trail · Maintenance Logs · Monthly Telecom Bills · Audit Trail
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

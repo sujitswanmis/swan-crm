@@ -515,6 +515,7 @@ export const MODULES_CONFIG = [
       { id: 'dashboard', label: '🛡️ Dashboard' },
       { id: 'compliance_vault', label: '📜 Licenses & Compliance' },
       { id: 'contracts_renewals', label: '📑 Contracts & Renewals' },
+      { id: 'monthly_billing', label: '🧾 Monthly Bills' },
       { id: 'alerts_calendar', label: '🔔 Alerts Calendar' },
       { id: 'assets_register', label: '💻 Company Assets' },
       { id: 'asset_custody', label: '🤝 Issue & Custody' },

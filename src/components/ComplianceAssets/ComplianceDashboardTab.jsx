@@ -11,9 +11,13 @@ import {
   Calendar,
   Download,
   Upload,
+  Receipt,
+  ArrowRightLeft,
+  Wrench,
 } from 'lucide-react';
 import {
   collectAssetExpiryAlerts,
+  daysUntilIST,
   evaluateExpiryHealth,
   formatINR,
   formatISTDate,
@@ -23,6 +27,8 @@ import {
 export default function ComplianceDashboardTab({
   items = [],
   assets = [],
+  billingAccounts = [],
+  monthlyInvoices = [],
   exitClearanceAlerts = [],
   onGoTab,
   onExportExcel,
@@ -52,6 +58,36 @@ export default function ComplianceDashboardTab({
     const assignedAssets = assets.filter((a) => a.status === 'ASSIGNED').length;
     const availableAssets = assets.filter((a) => a.status === 'AVAILABLE').length;
     const inRepairAssets = assets.filter((a) => a.status === 'IN_REPAIR').length;
+    const simPoolOtherAssets = assets.filter((a) =>
+      ['ACTIVE', 'HOLD', 'SAFE_CUSTODY', 'INACTIVE', 'DEREGISTERED'].includes(String(a.status || '').toUpperCase())
+    ).length;
+
+    let outstandingBillsTotal = 0;
+    let unpaidBillsCount = 0;
+    for (const inv of monthlyInvoices || []) {
+      const outAmt = Number(inv.outstanding_amount || 0);
+      if (outAmt > 0 && inv.status !== 'PAID') {
+        outstandingBillsTotal += outAmt;
+        unpaidBillsCount += 1;
+        const dl = inv.due_date ? daysUntilIST(inv.due_date, todayIso) : null;
+        if (dl !== null && dl <= 30) {
+          dueSoon.push({
+            id: `bill_${inv.id}`,
+            title: `Monthly Bill: ${inv.invoice_id} (${formatINR(outAmt, 2)})`,
+            category: `Billable ID ${inv.billable_id}`,
+            branch_name: 'Monthly Billing',
+            expiry_date: inv.due_date,
+            _isMonthlyBill: true,
+            health:
+              dl < 0
+                ? { tier: 'EXPIRED', label: `Overdue ${Math.abs(dl)}d`, daysLeft: dl, bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' }
+                : dl <= 7
+                  ? { tier: 'CRITICAL', label: dl === 0 ? 'Due Today' : `Due in ${dl}d`, daysLeft: dl, bg: '#fff7ed', color: '#c2410c', border: '#fed7aa' }
+                  : { tier: 'UPCOMING', label: `Due in ${dl}d`, daysLeft: dl, bg: '#fefce8', color: '#a16207', border: '#fef08a' },
+          });
+        }
+      }
+    }
 
     const sortedDueSoon = dueSoon.sort((a, b) => (a.health.daysLeft ?? 9999) - (b.health.daysLeft ?? 9999));
 
@@ -67,8 +103,11 @@ export default function ComplianceDashboardTab({
       assignedAssets,
       availableAssets,
       inRepairAssets,
+      simPoolOtherAssets,
+      outstandingBillsTotal,
+      unpaidBillsCount,
     };
-  }, [items, assets, todayIso]);
+  }, [items, assets, monthlyInvoices, todayIso]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -138,9 +177,24 @@ export default function ComplianceDashboardTab({
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--spc-view-ink, #0f172a)' }}>{formatINR(stats.totalAssetVal)}</div>
           <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 3 }}>
-            {stats.assignedAssets} Assigned · {stats.availableAssets} In Stock · {stats.inRepairAssets} Repair
+            {stats.assignedAssets} Assigned · {stats.availableAssets} Pool · {stats.inRepairAssets} Repair{stats.simPoolOtherAssets > 0 ? ` · ${stats.simPoolOtherAssets} SIM/Hold` : ''}
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => onGoTab('monthly_billing')}
+          style={{ textAlign: 'left', cursor: 'pointer', background: stats.outstandingBillsTotal > 0 ? '#fffbeb' : 'var(--spc-view-surface, #fff)', border: `1px solid ${stats.outstandingBillsTotal > 0 ? '#fcd34d' : 'var(--spc-view-border, #e2e8f0)'}`, borderRadius: 12, padding: 16 }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#92400e' }}>Outstanding Monthly Bills</span>
+            <Receipt size={18} color="#b45309" />
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 900, color: stats.outstandingBillsTotal > 0 ? '#b91c1c' : '#059669' }}>{formatINR(stats.outstandingBillsTotal, 2)}</div>
+          <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+            {stats.unpaidBillsCount} unpaid · {billingAccounts.length} Billing Account(s)
+          </div>
+        </button>
       </div>
 
       {/* Main Two-Column Owner Panel */}
@@ -212,10 +266,25 @@ export default function ComplianceDashboardTab({
               <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Contracts & Rent</div>
               <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>Lease, Insurance, AMC, SaaS</div>
             </button>
+            <button type="button" onClick={() => onGoTab('monthly_billing')} style={{ padding: 12, borderRadius: 10, border: '1px solid #f59e0b', background: '#fffbeb', textAlign: 'left', cursor: 'pointer' }}>
+              <Receipt size={16} color="#b45309" />
+              <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6, color: '#92400e' }}>Monthly Telecom Bills</div>
+              <div style={{ fontSize: 11, color: '#b45309' }}>Airtel / Vi / Jio / Utility</div>
+            </button>
             <button type="button" onClick={() => onGoTab('assets_register')} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-bg, #f8fafc)', textAlign: 'left', cursor: 'pointer' }}>
               <Laptop size={16} color="#2563eb" />
               <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Company Assets</div>
               <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>QR Tags, Laptops, SIM, Fleet</div>
+            </button>
+            <button type="button" onClick={() => onGoTab('asset_custody')} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-bg, #f8fafc)', textAlign: 'left', cursor: 'pointer' }}>
+              <ArrowRightLeft size={16} color="#0f766e" />
+              <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Issue &amp; Custody</div>
+              <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>Employee Holdings &amp; QR Sign</div>
+            </button>
+            <button type="button" onClick={() => onGoTab('maintenance_logs')} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-bg, #f8fafc)', textAlign: 'left', cursor: 'pointer' }}>
+              <Wrench size={16} color="#b45309" />
+              <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Maintenance Logs</div>
+              <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>Service, Repair &amp; AMC</div>
             </button>
             {onExportExcel && (
               <button type="button" onClick={onExportExcel} style={{ padding: 12, borderRadius: 10, border: '1px solid #0f766e', background: '#f0fdfa', textAlign: 'left', cursor: 'pointer' }}>

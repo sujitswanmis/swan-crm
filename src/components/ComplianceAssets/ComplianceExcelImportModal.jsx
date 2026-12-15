@@ -7,6 +7,7 @@ import {
   importCompanyAssetsBulk,
   importComplianceItemsBulk,
   importMaintenanceLogsBulk,
+  importMonthlyBillingBulk,
 } from '@/app/actions/complianceAssets';
 import {
   COMPLIANCE_IMPORT_SCHEMAS,
@@ -17,6 +18,7 @@ import {
 const DATASET_OPTIONS = [
   { key: 'licenses', label: 'Licenses & Compliance' },
   { key: 'contracts', label: 'Contracts & Renewals' },
+  { key: 'monthly_billing', label: 'Monthly Telecom / Utility Bills' },
   { key: 'assets', label: 'Company Assets Register' },
   { key: 'custody', label: 'Issue & Custody (Bulk by Emp ID)' },
   { key: 'maintenance', label: 'Maintenance Logs' },
@@ -159,6 +161,19 @@ export default function ComplianceExcelImportModal({
           totalCreated += res.importedCount || 0;
           totalUpdated += res.updatedCount || 0;
           totalSkipped += res.skippedCount || 0;
+          if (Array.isArray(res.errors)) allErrors.push(...res.errors);
+        }
+      }
+      if (Array.isArray(ds.monthly_billing) && ds.monthly_billing.some((r) => !r._errors?.length)) {
+        const res = await importMonthlyBillingBulk({
+          rows: ds.monthly_billing.filter((r) => !r._errors?.length),
+          requestedTenantId: tenantId,
+        });
+        if (!res.success) allErrors.push(res.error || 'Monthly billing import failed.');
+        else {
+          totalCreated += res.created || 0;
+          totalUpdated += res.updated || 0;
+          totalSkipped += res.skipped || 0;
           if (Array.isArray(res.errors)) allErrors.push(...res.errors);
         }
       }

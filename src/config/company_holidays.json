@@ -1,7 +1,7 @@
 [
   {
-    "id": "b390cabd-e7e6-4681-8f94-7a9d566bcdaa",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "ee6e7a21-33c2-4eb2-886d-b97b51ea0e75",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-01-26",
     "name": "Republic Day",
     "type": "NATIONAL",
@@ -10,8 +10,8 @@
     "is_holiday": true
   },
   {
-    "id": "4483de43-1ce5-4b71-93f0-5cf448c6ca17",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "cfce6999-0150-4f7f-9f17-e2028b5a9af7",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-03-04",
     "name": "Holi",
     "type": "NATIONAL",
@@ -20,48 +20,48 @@
     "is_holiday": true
   },
   {
-    "id": "d0a9e1e0-476c-478a-8a79-b5f15bbe34cd",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "0c7f0477-253d-4239-a6da-f44af7fadeaa",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-03-21",
     "name": "Eid-ul-Fitr",
     "type": "NATIONAL",
     "branch_name": "All Branches",
     "description": "",
-    "is_holiday": false
+    "is_holiday": true
   },
   {
-    "id": "070200ad-9739-4142-97c6-e25e0432d412",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "0eea3e24-37b4-4563-804e-b8d704d564aa",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-04-14",
     "name": "Dr. Ambedkar Jayanti",
     "type": "NATIONAL",
     "branch_name": "All Branches",
     "description": "",
-    "is_holiday": false
+    "is_holiday": true
   },
   {
-    "id": "d3fcb1e4-c5bb-436b-b8ab-1672b023200b",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "b0dbcd51-45fe-46d5-953c-863e5dd71195",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-05-01",
     "name": "May Day / Labour Day",
     "type": "NATIONAL",
     "branch_name": "All Branches",
     "description": "",
-    "is_holiday": false
+    "is_holiday": true
   },
   {
-    "id": "70670de6-336d-4dc8-8961-14faf9fa1258",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "df71fa1f-8595-4055-9114-b4b79b847db7",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-05-28",
     "name": "Bakrid / Eid-al-Adha",
     "type": "NATIONAL",
     "branch_name": "All Branches",
     "description": "",
-    "is_holiday": false
+    "is_holiday": true
   },
   {
-    "id": "e496ba61-4928-4c1d-a640-987f7b5bd91c",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "8efdfe30-60c0-410b-8b89-ed4aebd7dbe0",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-08-15",
     "name": "Independence Day",
     "type": "NATIONAL",
@@ -70,8 +70,8 @@
     "is_holiday": true
   },
   {
-    "id": "17b25198-5c68-4ddf-86a5-b94c597120df",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "fd67283b-d98a-4c14-859e-650fdc372774",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-10-02",
     "name": "Mahatma Gandhi Jayanti",
     "type": "NATIONAL",
@@ -80,8 +80,8 @@
     "is_holiday": true
   },
   {
-    "id": "9171847a-51d9-499b-80fe-92f99fffd45f",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "8d99eae3-d968-486f-9eda-8de522db6c28",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-10-20",
     "name": "Dussehra / Vijayadashami",
     "type": "NATIONAL",
@@ -90,8 +90,8 @@
     "is_holiday": true
   },
   {
-    "id": "7314881e-ef8b-476a-ba45-139eef152e4d",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "ad1e0aaf-0c42-4c66-9344-891cd102e13c",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-11-08",
     "name": "Diwali / Deepavali",
     "type": "NATIONAL",
@@ -100,18 +100,8 @@
     "is_holiday": true
   },
   {
-    "id": "f02fc6ec-10a3-4b9b-99de-3062564e5cd9",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
-    "date": "2026-11-09",
-    "name": "Vishwakarma Puja",
-    "type": "FESTIVAL",
-    "branch_name": "All Branches",
-    "description": "",
-    "is_holiday": true
-  },
-  {
-    "id": "d24f8892-9dca-4242-9116-31aae875473f",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "9585c924-8250-46e6-8b92-46e993083b2f",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-11-24",
     "name": "Guru Nanak Jayanti",
     "type": "NATIONAL",
@@ -120,13 +110,13 @@
     "is_holiday": true
   },
   {
-    "id": "d6546500-aa6a-43f2-9228-8dc61b3039a9",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "id": "9489c263-1770-4b38-8065-2e50c4ff58a8",
+    "tenant_id": "0a37b8e8-1c28-4e19-8891-951fc3f8f8af",
     "date": "2026-12-25",
     "name": "Christmas Day",
     "type": "NATIONAL",
     "branch_name": "All Branches",
     "description": "",
-    "is_holiday": false
+    "is_holiday": true
   }
 ]

@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { UserCheck, ArrowRightLeft, RotateCcw, CheckCircle2, QrCode, X, Users, Printer, ChevronDown, ChevronRight, AlertTriangle, Download, Upload, Plus, History } from 'lucide-react';
 import { exportAssetCustodyExcel } from './ComplianceAssetsExcelExport';
-import { ASSET_STATUS_OPTIONS, formatINR, formatISTDate, formatISTDateTime, getAssetStatusMeta, getISTTodayISO, getPrioritizedAccessories } from '@/lib/complianceAssets';
+import { ASSET_STATUS_OPTIONS, formatEmployeeDisplay, formatINR, formatISTDate, formatISTDateTime, getAssetStatusMeta, getISTTodayISO, getPrioritizedAccessories } from '@/lib/complianceAssets';
 import {
   acknowledgeAssetReceipt,
   acknowledgeMultipleAssets,
@@ -46,6 +46,9 @@ const CUSTODY_INNER_MIN_WIDTHS = {
   actions: 145,
 };
 
+const TRAIL_DEFAULT_WIDTHS = { ts: 165, action: 110, asset: 200, emp: 180, cond: 90, acc: 145, actor: 160 };
+const TRAIL_MIN_WIDTHS = { ts: 125, action: 90, asset: 135, emp: 130, cond: 75, acc: 100, actor: 120 };
+
 const inputStyle = {
   width: '100%',
   padding: '7px 10px',
@@ -78,6 +81,9 @@ export default function AssetCustodyTab({
   );
   const [search, setSearch] = useState('');
   const [userSearch, setUserSearch] = useState('');
+  const [mySearch, setMySearch] = useState('');
+  const [trailSearch, setTrailSearch] = useState('');
+  const [trailActionFilter, setTrailActionFilter] = useState('ALL');
   const [expandOverrides, setExpandOverrides] = useState({});
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [actionModal, setActionModal] = useState(null); // { asset, actionType: 'ISSUE' | 'RETURN' | 'TRANSFER' | 'RETIRE' }
@@ -174,11 +180,46 @@ export default function AssetCustodyTab({
           String(a.asset_tag || '').toLowerCase().includes(q) ||
           String(a.asset_name || '').toLowerCase().includes(q) ||
           String(a.asset_category || '').toLowerCase().includes(q) ||
+          String(a.serial_or_imei || a.registration_no || '').toLowerCase().includes(q) ||
           String(a.assigned_emp_name || '').toLowerCase().includes(q) ||
+          String(a.assigned_emp_code || '').toLowerCase().includes(q) ||
           String(a.branch_name || '').toLowerCase().includes(q)
         );
       });
   }, [assets, search, statusFilter]);
+
+  const filteredMyAssets = useMemo(() => {
+    const q = mySearch.trim().toLowerCase();
+    if (!q) return myAssets || [];
+    return (myAssets || []).filter((a) =>
+      String(a.asset_tag || '').toLowerCase().includes(q) ||
+      String(a.asset_name || '').toLowerCase().includes(q) ||
+      String(a.asset_category || '').toLowerCase().includes(q) ||
+      String(a.serial_or_imei || a.registration_no || '').toLowerCase().includes(q)
+    );
+  }, [myAssets, mySearch]);
+
+  const filteredTrailLogs = useMemo(() => {
+    const q = trailSearch.trim().toLowerCase();
+    return (custodyLogs || []).filter((log) => {
+      if (trailActionFilter !== 'ALL' && log.action_type !== trailActionFilter) return false;
+      if (!q) return true;
+      const assetObj = assetById.get(log.asset_id);
+      return (
+        String(log.emp_name || '').toLowerCase().includes(q) ||
+        String(log.emp_code || '').toLowerCase().includes(q) ||
+        String(log.actor_name || '').toLowerCase().includes(q) ||
+        String(log.remarks || '').toLowerCase().includes(q) ||
+        String(assetObj?.asset_tag || '').toLowerCase().includes(q) ||
+        String(assetObj?.asset_name || '').toLowerCase().includes(q)
+      );
+    });
+  }, [custodyLogs, trailSearch, trailActionFilter, assetById]);
+
+  const myPag = useComplianceTablePagination(filteredMyAssets, `mine|${mySearch}`, 12);
+  const trailPag = useComplianceTablePagination(filteredTrailLogs, `trail|${trailSearch}|${trailActionFilter}`);
+  const trailResize = useTableColumnResize('crm_comp_custody_trail_widths', TRAIL_DEFAULT_WIDTHS, TRAIL_MIN_WIDTHS);
+  const trailTotalMinWidth = Object.values(trailResize.colWidths).reduce((sum, w) => sum + (Number(w) || 110), 0);
 
   const holderPag = useComplianceTablePagination(holderGroups, `by_user|${userSearch}`);
   const managePag = useComplianceTablePagination(filteredAllocationAssets, `manage|${search}|${statusFilter}`);
@@ -455,22 +496,31 @@ export default function AssetCustodyTab({
                 </div>
               )}
             </div>
-            {pendingMyCount > 1 && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleAcknowledgeAll}
-                style={{ padding: '7px 13px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-              >
-                {saving ? 'Acknowledging...' : `Acknowledge All Pending (${pendingMyCount})`}
-              </button>
-            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                value={mySearch}
+                onChange={(e) => setMySearch(e.target.value)}
+                placeholder="Search my assets..."
+                style={{ ...inputStyle, width: 190 }}
+              />
+              {pendingMyCount > 1 && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleAcknowledgeAll}
+                  style={{ padding: '7px 13px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {saving ? 'Acknowledging...' : `Acknowledge All Pending (${pendingMyCount})`}
+                </button>
+              )}
+            </div>
           </div>
-          {myAssets.length === 0 ? (
+          {filteredMyAssets.length === 0 ? (
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>No company assets currently assigned to your Emp ID.</div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
-              {myAssets.map((a) => (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
+                {myPag.visibleRows.map((a) => (
                 <div key={a.id} style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, padding: 14 }}>
                   <div style={{ fontWeight: 800, color: '#2563eb', fontSize: 13 }}>{a.asset_tag}</div>
                   <div style={{ fontWeight: 700, fontSize: 15, marginTop: 2 }}>{a.asset_name}</div>
@@ -500,7 +550,19 @@ export default function AssetCustodyTab({
                   </div>
                 </div>
               ))}
-            </div>
+              </div>
+              {filteredMyAssets.length > 0 && (
+                <div style={{ marginTop: 12, border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+                  <StandardTablePagination
+                    currentPage={myPag.currentPage}
+                    totalRecords={myPag.totalRecords}
+                    pageSize={myPag.pageSize}
+                    onPageChange={myPag.onPageChange}
+                    onPageSizeChange={myPag.onPageSizeChange}
+                  />
+                </div>
+              )}
+            </>
           )}
         </div>
       ) : viewMode === 'by_user' ? (
@@ -765,7 +827,7 @@ export default function AssetCustodyTab({
                       </td>
                       <td style={{ padding: '9px 10px', fontWeight: 700 }}>{getAssetStatusMeta(a.status).shortLabel}</td>
                       <td style={{ padding: '9px 10px' }}>
-                        <div>{a.assigned_emp_name ? `${a.assigned_emp_name} (${a.assigned_department || 'Staff'})` : 'Available in Pool'}</div>
+                        <div>{a.assigned_emp_name ? `${formatEmployeeDisplay(a.assigned_emp_name, a.assigned_emp_code, 'name_code')} (${a.assigned_department || 'Staff'})` : 'Available in Pool'}</div>
                         {Array.isArray(a.accessories_json) && a.accessories_json.length > 0 && (
                           <div style={{ fontSize: 10, color: '#475569', marginTop: 2 }}>
                             Accessories: {a.accessories_json.join(', ')}
@@ -829,25 +891,96 @@ export default function AssetCustodyTab({
 
           {/* Custody Timeline */}
           <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-            <h3 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700 }}>Recent Handover & Return Trail ({custodyLogs.length})</h3>
-            {custodyLogs.length === 0 ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Handover &amp; Return Trail ({filteredTrailLogs.length})</h3>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <input
+                  value={trailSearch}
+                  onChange={(e) => setTrailSearch(e.target.value)}
+                  placeholder="Search asset, Emp ID, remarks..."
+                  style={{ ...inputStyle, width: 205 }}
+                />
+                <select value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
+                  <option value="ALL">All Actions</option>
+                  <option value="ISSUE">ISSUE</option>
+                  <option value="TRANSFER">TRANSFER</option>
+                  <option value="RETURN">RETURN</option>
+                  <option value="ACKNOWLEDGE">ACKNOWLEDGE</option>
+                  <option value="RETIRE">RETIRE</option>
+                </select>
+              </div>
+            </div>
+            {filteredTrailLogs.length === 0 ? (
               <div style={{ fontSize: 12, color: '#64748b' }}>No handover history recorded yet.</div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxHeight: 240, overflowY: 'auto' }}>
-                {custodyLogs.slice(0, 20).map((log) => {
-                  const assetObj = assetById.get(log.asset_id);
-                  const accList = Array.isArray(log.accessories_json) ? log.accessories_json : [];
-                  return (
-                    <div key={log.id} style={{ borderBottom: '1px dashed var(--spc-view-border, #e2e8f0)', paddingBottom: 6, fontSize: 12 }}>
-                      <strong>{log.action_type}</strong>
-                      {assetObj ? <span style={{ color: '#2563eb', fontWeight: 700 }}> · {assetObj.asset_tag} ({assetObj.asset_name})</span> : ''}
-                      {' · '}{log.emp_name || 'Employee'} ({log.condition_grade})
-                      {accList.length > 0 ? ` · [${accList.join(', ')}]` : ''}
-                      {log.remarks ? ` — ${log.remarks}` : ''}
-                      <div style={{ fontSize: 10, color: '#64748b' }}>{formatISTDateTime(log.created_at)} · By {log.actor_name}</div>
-                    </div>
-                  );
-                })}
+              <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+                <div style={{ overflow: 'auto', maxHeight: 340, minHeight: 160 }}>
+                  <table data-column-resize-managed="true" style={{ width: '100%', minWidth: trailTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                    <thead>
+                      <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
+                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.ts, minWidth: TRAIL_MIN_WIDTHS.ts }}>
+                          Date &amp; Time (IST)
+                          <ColumnResizer colKey="ts" isResizing={trailResize.resizingCol === 'ts'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
+                        </th>
+                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.action, minWidth: TRAIL_MIN_WIDTHS.action }}>
+                          Action
+                          <ColumnResizer colKey="action" isResizing={trailResize.resizingCol === 'action'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
+                        </th>
+                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.asset, minWidth: TRAIL_MIN_WIDTHS.asset }}>
+                          Asset
+                          <ColumnResizer colKey="asset" isResizing={trailResize.resizingCol === 'asset'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
+                        </th>
+                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.emp, minWidth: TRAIL_MIN_WIDTHS.emp }}>
+                          Employee
+                          <ColumnResizer colKey="emp" isResizing={trailResize.resizingCol === 'emp'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
+                        </th>
+                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.cond, minWidth: TRAIL_MIN_WIDTHS.cond }}>
+                          Condition
+                          <ColumnResizer colKey="cond" isResizing={trailResize.resizingCol === 'cond'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
+                        </th>
+                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.acc, minWidth: TRAIL_MIN_WIDTHS.acc }}>
+                          Accessories
+                          <ColumnResizer colKey="acc" isResizing={trailResize.resizingCol === 'acc'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
+                        </th>
+                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.actor, minWidth: TRAIL_MIN_WIDTHS.actor }}>
+                          Processed By / Remarks
+                          <ColumnResizer colKey="actor" isResizing={trailResize.resizingCol === 'actor'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {trailPag.visibleRows.map((log) => {
+                        const assetObj = assetById.get(log.asset_id);
+                        const accList = Array.isArray(log.accessories_json) ? log.accessories_json : [];
+                        return (
+                          <tr key={log.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
+                            <td style={{ padding: '8px 10px', fontSize: 11, whiteSpace: 'nowrap' }}>{formatISTDateTime(log.created_at)}</td>
+                            <td style={{ padding: '8px 10px', fontWeight: 700, fontSize: 11 }}>{log.action_type}</td>
+                            <td style={{ padding: '8px 10px', fontWeight: 700, color: '#2563eb' }}>
+                              {assetObj ? `${assetObj.asset_tag} · ${assetObj.asset_name}` : 'Asset'}
+                            </td>
+                            <td style={{ padding: '8px 10px' }}>
+                              {formatEmployeeDisplay(log.emp_name || 'Employee', log.emp_code, 'code_name')}
+                            </td>
+                            <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.condition_grade || '—'}</td>
+                            <td style={{ padding: '8px 10px', fontSize: 11 }}>{accList.length > 0 ? accList.join(', ') : '—'}</td>
+                            <td style={{ padding: '8px 10px', fontSize: 11 }}>
+                              <div style={{ fontWeight: 600 }}>{log.actor_name || 'Admin'}</div>
+                              {log.remarks && <div style={{ fontSize: 10, color: '#64748b' }}>{log.remarks}</div>}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <StandardTablePagination
+                  currentPage={trailPag.currentPage}
+                  totalRecords={trailPag.totalRecords}
+                  pageSize={trailPag.pageSize}
+                  onPageChange={trailPag.onPageChange}
+                  onPageSizeChange={trailPag.onPageSizeChange}
+                />
               </div>
             )}
           </div>

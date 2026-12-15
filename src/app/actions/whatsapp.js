@@ -67,7 +67,8 @@ function apiTxtFailure(error) {
 function apiTxtAllocation(config, target, scope) {
   const allocations = config.client_allocations || {};
   const match = Object.keys(allocations).find(k => k.toUpperCase() === String(target).trim().toUpperCase());
-  return allocations[scope.code] || allocations[match];
+  const tenant = scope.code?.includes('-') ? scope.code.split('-')[0] : '';
+  return allocations[scope.code] || allocations[match] || (tenant ? allocations[tenant] : null);
 }
 
 function checkApiTxtGateway(config, target, scope, provider) {
@@ -218,13 +219,15 @@ export async function getWhatsappSettings(clientCompany = '') {
 
   const isNewSwan = workspace.global;
   const alloc = clientAllocations[workspace.key];
-  if (alloc) {
-    if (Array.isArray(alloc.allowed_bsps) && alloc.allowed_bsps.length > 0) {
+  const parentAlloc = workspace.office.branch && !alloc ? clientAllocations[workspace.office.tenant] : null;
+  const effectiveAlloc = alloc || parentAlloc;
+  if (effectiveAlloc) {
+    if (Array.isArray(effectiveAlloc.allowed_bsps) && effectiveAlloc.allowed_bsps.length > 0) {
       isClientScoped = true;
-      assignedBsps = alloc.allowed_bsps;
+      assignedBsps = effectiveAlloc.allowed_bsps;
       defaultEnabled = assignedBsps;
     }
-    clientSpecificCreds = alloc.credentials || {};
+    clientSpecificCreds = alloc?.credentials || {};
   }
 
   const normalized = {
@@ -269,8 +272,8 @@ export async function getWhatsappSettings(clientCompany = '') {
     }
   };
 
-  if (normalized.assigned_bsps.includes(alloc?.default_bsp)) {
-    normalized.default_provider = normalized.provider = alloc.default_bsp;
+  if (normalized.assigned_bsps.includes(effectiveAlloc?.default_bsp)) {
+    normalized.default_provider = normalized.provider = effectiveAlloc.default_bsp;
   }
   // A different tenant must never populate its form from the legacy root columns.
   if (!isNewSwan) {

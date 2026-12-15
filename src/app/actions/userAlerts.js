@@ -900,6 +900,35 @@ export async function getUserPendingAlerts({
       });
     }
 
+    // Monthly Telecom & Utility Outstanding/Overdue Bill Alerts
+    try {
+      const { data: unpaidBills } = await adminClient
+        .from('compliance_monthly_invoices')
+        .select('id, invoice_id, billable_id, due_date, outstanding_amount, status')
+        .eq('tenant_id', effectiveTenantId)
+        .eq('is_archived', false)
+        .in('status', ['OUTSTANDING', 'PARTIAL', 'OVERDUE'])
+        .gt('outstanding_amount', 0)
+        .not('due_date', 'is', null);
+
+      if (isComplianceMgr) {
+        for (const inv of unpaidBills || []) {
+          const dl = calcDaysLeft(inv.due_date);
+          if (dl === null || dl > 7) continue;
+          collectedComp.push({
+            id: `bill_due_${inv.id}`,
+            kind: 'monthly_bill',
+            is_overdue: dl < 0,
+            days_left: dl,
+            title: `Pay Monthly Bill: ${inv.invoice_id}`,
+            subtitle: `Billable ID ${inv.billable_id} • ₹${Number(inv.outstanding_amount || 0).toLocaleString('en-IN')} • ${dl < 0 ? `Overdue ${Math.abs(dl)}d` : dl === 0 ? 'Due Today' : `Due in ${dl}d`} (${inv.due_date})`,
+            badge: dl < 0 ? `Overdue ${Math.abs(dl)}d` : dl === 0 ? 'Due Today' : `${dl}d left`,
+            url: buildNotificationUrl('/compliance-assets/monthly_billing'),
+          });
+        }
+      }
+    } catch {}
+
     collectedComp.sort((x, y) => {
       if (x.is_overdue !== y.is_overdue) return x.is_overdue ? -1 : 1;
       return (x.days_left ?? 999) - (y.days_left ?? 999);

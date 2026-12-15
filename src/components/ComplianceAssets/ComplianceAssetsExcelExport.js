@@ -441,12 +441,71 @@ export async function exportAuditTrailExcel({ auditLogs = [] } = {}) {
   await saveWorkbook(wb, `Compliance-Audit-Trail-${todayIso}.xlsx`);
 }
 
+function appendMonthlyBillingSheet(wb, billingAccounts = [], monthlyInvoices = []) {
+  const accMap = new Map((billingAccounts || []).map((a) => [a.id, a]));
+  addStyledSheet(
+    wb,
+    'Monthly Telecom Bills',
+    [
+      { header: 'Invoice ID', key: 'invoice_id', width: 20 },
+      { header: 'Billable ID', key: 'billable_id', width: 16 },
+      { header: 'Provider', key: 'provider_name', width: 16 },
+      { header: 'Account Name', key: 'account_name', width: 26 },
+      { header: 'Status', key: 'status', width: 14 },
+      { header: 'Start Date', key: 'cycle_start_date', width: 14 },
+      { header: 'End Date', key: 'cycle_end_date', width: 14 },
+      { header: 'Due Date', key: 'due_date', width: 14 },
+      { header: 'Amount (INR)', key: 'bill_amount', width: 15 },
+      { header: 'Paid (INR)', key: 'paid_amount', width: 15 },
+      { header: 'Outstanding (INR)', key: 'outstanding_amount', width: 16 },
+      { header: 'Payment Date', key: 'payment_date', width: 14 },
+      { header: 'Payment Mode', key: 'payment_mode', width: 15 },
+      { header: 'UTR / Ref', key: 'payment_ref', width: 22 },
+      { header: 'Active SIMs', key: 'active_sim_count', width: 12 },
+      { header: 'Updated By', key: 'updated_by_name', width: 20 },
+      { header: 'Updated At (IST)', key: 'updated_at_ist', width: 22 },
+    ],
+    (monthlyInvoices || []).map((iv) => {
+      const acc = accMap.get(iv.account_id);
+      return {
+        invoice_id: iv.invoice_id || '',
+        billable_id: iv.billable_id || acc?.billable_id || '',
+        provider_name: acc?.provider_name || iv.provider_name || '',
+        account_name: acc?.account_name || iv.account_name || '',
+        status: iv.effectiveStatus || iv.status || 'OUTSTANDING',
+        cycle_start_date: iv.cycle_start_date || '',
+        cycle_end_date: iv.cycle_end_date || '',
+        due_date: iv.due_date || '',
+        bill_amount: Number(iv.bill_amount || 0),
+        paid_amount: Number(iv.paid_amount || 0),
+        outstanding_amount: Number(iv.outstanding_amount || 0),
+        payment_date: iv.payment_date || '',
+        payment_mode: iv.payment_mode || '',
+        payment_ref: iv.payment_ref || '',
+        active_sim_count: iv.active_sim_count ?? '',
+        updated_by_name: iv.updated_by_name || iv.created_by_name || '',
+        updated_at_ist: formatISTDateTime(iv.updated_at || iv.created_at),
+      };
+    }),
+    '0F766E'
+  );
+}
+
+export async function exportMonthlyBillingExcel({ billingAccounts = [], monthlyInvoices = [] } = {}) {
+  const wb = new ExcelJS.Workbook();
+  const todayIso = getISTTodayISO();
+  appendMonthlyBillingSheet(wb, billingAccounts, monthlyInvoices);
+  await saveWorkbook(wb, `Monthly-Telecom-Bills-${todayIso}.xlsx`);
+}
+
 export async function exportComplianceAndAssetsExcel({
   items = [],
   assets = [],
   maintenanceLogs = [],
   custodyLogs = [],
   auditLogs = [],
+  billingAccounts = [],
+  monthlyInvoices = [],
 }) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'SPC Workspace Compliance & Assets';
@@ -626,6 +685,8 @@ export async function exportComplianceAndAssetsExcel({
     })),
     '334155'
   );
+
+  appendMonthlyBillingSheet(wb, billingAccounts, monthlyInvoices);
 
   await saveWorkbook(wb, `Compliance-And-Assets-Register-${todayIso}.xlsx`);
 }
@@ -884,6 +945,50 @@ export const COMPLIANCE_IMPORT_SCHEMAS = {
       ['Status', 'COMPLETED | SCHEDULED | IN_PROGRESS (IN_PROGRESS sets asset IN_REPAIR)'],
     ],
   },
+  monthly_billing: {
+    key: 'monthly_billing',
+    label: 'Monthly Telecom / Utility Bills',
+    sheetName: 'Monthly Telecom Bills',
+    colorHex: '0F766E',
+    columns: [
+      { header: 'Invoice ID', key: 'invoice_id', width: 20, required: true, aliases: ['invoice id', 'invoice no', 'invoice'] },
+      { header: 'Billable ID', key: 'billable_id', width: 16, required: true, aliases: ['billable id', 'account id', 'account no', 'billable'] },
+      { header: 'Provider', key: 'provider_name', width: 16, aliases: ['provider', 'operator', 'vendor'] },
+      { header: 'Account Name', key: 'account_name', width: 24, aliases: ['account name', 'company account'] },
+      { header: 'Status', key: 'status', width: 14, dropdownKey: 'billingStatuses', aliases: ['status', 'payment status'] },
+      { header: 'Start Date', key: 'cycle_start_date', width: 14, isDate: true, aliases: ['start date', 'cycle start', 'from date'] },
+      { header: 'End Date', key: 'cycle_end_date', width: 14, isDate: true, aliases: ['end date', 'cycle end', 'to date'] },
+      { header: 'Due Date', key: 'due_date', width: 14, isDate: true, aliases: ['due date', 'payment due date'] },
+      { header: 'Amount', key: 'bill_amount', width: 15, required: true, isNumber: true, aliases: ['amount', 'bill amount', 'amount (inr)', 'total amount'] },
+      { header: 'Outstanding', key: 'outstanding_amount', width: 15, isNumber: true, aliases: ['outstanding', 'outstanding amount', 'outstanding (inr)', 'balance'] },
+      { header: 'Payment Date', key: 'payment_date', width: 14, isDate: true, aliases: ['payment date', 'paid date'] },
+      { header: 'Payment Mode', key: 'payment_mode', width: 15, dropdownKey: 'billingModes', aliases: ['payment mode', 'mode'] },
+      { header: 'UTR / Ref', key: 'payment_ref', width: 20, aliases: ['utr', 'utr / ref', 'payment ref', 'transaction id'] },
+      { header: 'Remarks', key: 'remarks', width: 26, aliases: ['remarks', 'notes'] },
+    ],
+    sampleRow: {
+      invoice_id: 'MF27031005384399',
+      billable_id: '1221665183',
+      provider_name: 'Airtel',
+      account_name: 'Airtel Business Mobility',
+      status: 'OUTSTANDING',
+      cycle_start_date: '2026-11-05',
+      cycle_end_date: '2026-12-04',
+      due_date: '2026-12-24',
+      bill_amount: 25174.13,
+      outstanding_amount: 25174.13,
+      payment_date: '',
+      payment_mode: 'NEFT',
+      payment_ref: '',
+      remarks: 'Airtel monthly postpaid statement',
+    },
+    guideRows: [
+      ['Invoice ID', 'Exact Invoice ID from Airtel/Vi/Jio portal (e.g. MF27031005384399)'],
+      ['Billable ID', 'Account / Billable ID (e.g. 1221665183) — auto-creates account if new'],
+      ['Start / End / Due Date', 'YYYY-MM-DD or DD MMM YYYY (e.g. 5 Nov 2026 auto-parses cleanly)'],
+      ['Status', 'OUTSTANDING | PAID | PARTIAL | OVERDUE | DISPUTED'],
+    ],
+  },
 };
 
 function toExcelColumnLetter(colNum) {
@@ -924,6 +1029,8 @@ function buildDropdownCatalog({ branches = [], employees = [], assets = [], cust
     returnNextStatuses: ['AVAILABLE', 'IN_REPAIR', 'SAFE_CUSTODY', 'HOLD', 'INACTIVE', 'DEREGISTERED'],
     maintenanceTypes: ['PREVENTIVE', 'REPAIR', 'AMC_VISIT', 'WARRANTY_CLAIM', 'INSURANCE_RENEWAL', 'VEHICLE_SERVICE'],
     maintenanceStatuses: ['COMPLETED', 'SCHEDULED', 'IN_PROGRESS'],
+    billingStatuses: ['OUTSTANDING', 'PAID', 'PARTIAL', 'OVERDUE', 'DISPUTED'],
+    billingModes: ['NEFT', 'VAN', 'RTGS', 'UPI', 'AUTO_DEBIT', 'CORPORATE_CARD', 'CHEQUE'],
     empCodes,
     assetTags,
   };
@@ -1090,6 +1197,13 @@ function normalizeHeaderToken(h) {
     .replace(/\s+/g, ' ');
 }
 
+const MONTH_TOKEN_MAP = {
+  jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
+  apr: '04', april: '04', may: '05', jun: '06', june: '06', jul: '07', july: '07',
+  aug: '08', august: '08', sep: '09', sept: '09', september: '09',
+  oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12',
+};
+
 function normalizeDateCell(val) {
   const str = extractCellValue(val);
   if (!str || str === '—' || str === '-') return '';
@@ -1098,6 +1212,12 @@ function normalizeDateCell(val) {
   if (dmy) {
     const [, dd, mm, yyyy] = dmy;
     return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+  }
+  const dMonY = str.match(/^(\d{1,2})[\s-]+([A-Za-z]+)[\s-]+(\d{4})$/);
+  if (dMonY) {
+    const [, dd, monRaw, yyyy] = dMonY;
+    const mm = MONTH_TOKEN_MAP[monRaw.toLowerCase()];
+    if (mm) return `${yyyy}-${mm}-${dd.padStart(2, '0')}`;
   }
   const num = Number(str);
   if (Number.isFinite(num) && num > 25000 && num < 80000) {
@@ -1110,6 +1230,14 @@ function normalizeDateCell(val) {
     }
   }
   return str;
+}
+
+function normalizeNumericCell(val) {
+  const str = extractCellValue(val);
+  if (!str) return '';
+  const cleaned = str.replace(/[₹,\s]/g, '').trim();
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? String(n) : str;
 }
 
 function mapRawObjectsWithSchema(rawRows = [], schema) {
@@ -1129,7 +1257,11 @@ function mapRawObjectsWithSchema(rawRows = [], schema) {
       for (const [rawKey, rawVal] of Object.entries(obj || {})) {
         const col = aliasToCol.get(normalizeHeaderToken(rawKey));
         if (!col) continue;
-        const val = col.isDate ? normalizeDateCell(rawVal) : extractCellValue(rawVal);
+        const val = col.isDate
+          ? normalizeDateCell(rawVal)
+          : col.isNumber
+            ? normalizeNumericCell(rawVal)
+            : extractCellValue(rawVal);
         if (val !== '') hasAnyValue = true;
         mapped[col.key] = val;
       }
@@ -1223,6 +1355,7 @@ export async function parseSpreadsheetImportFile(file, datasetKey = 'assets') {
   const datasets = {
     licenses: [],
     contracts: [],
+    monthly_billing: [],
     assets: [],
     custody: [],
     maintenance: [],
@@ -1234,7 +1367,9 @@ export async function parseSpreadsheetImportFile(file, datasetKey = 'assets') {
     const rawObjects = worksheetToObjects(ws);
     if (rawObjects.length === 0) continue;
 
-    if (sName.includes('asset') && !sName.includes('custody')) {
+    if (sName.includes('bill') || sName.includes('telecom') || sName.includes('invoice') || sName.includes('utility')) {
+      datasets.monthly_billing.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.monthly_billing));
+    } else if (sName.includes('asset') && !sName.includes('custody')) {
       datasets.assets.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.assets));
     } else if (sName.includes('maint')) {
       datasets.maintenance.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.maintenance));

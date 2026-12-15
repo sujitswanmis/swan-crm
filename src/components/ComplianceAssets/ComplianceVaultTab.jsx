@@ -13,6 +13,7 @@ import {
   Save,
   Download,
   Trash2,
+  Clock,
 } from 'lucide-react';
 import {
   readComplianceDrafts,
@@ -33,9 +34,11 @@ import {
 } from '@/lib/complianceAssets';
 import {
   addComplianceAssetCategory,
+  archiveComplianceRecord,
   getComplianceAssetSignedUrl,
   renewComplianceItem,
   saveComplianceItem,
+  snoozeComplianceItem,
   uploadComplianceAssetDocument,
 } from '@/app/actions/complianceAssets';
 import EmployeeSearchPicker from './EmployeeSearchPicker';
@@ -95,6 +98,8 @@ export default function ComplianceVaultTab({
   const [search, setSearch] = useState('');
   const [tierFilter, setTierFilter] = useState('ALL');
   const [branchFilter, setBranchFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [kindFilter, setKindFilter] = useState('ALL');
   const [modalItem, setModalItem] = useState(null);
   const [customBranchMode, setCustomBranchMode] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
@@ -165,6 +170,11 @@ export default function ComplianceVaultTab({
     [parsedReminderDays]
   );
 
+  const filterCategories = useMemo(() => {
+    const scoped = items.filter((it) => (isContracts ? isContractKind(it.record_kind) : !isContractKind(it.record_kind)));
+    return Array.from(new Set(scoped.map((it) => String(it.category || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  }, [items, isContracts]);
+
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items
@@ -173,6 +183,8 @@ export default function ComplianceVaultTab({
       .filter((it) => {
         if (tierFilter !== 'ALL' && it.health.tier !== tierFilter) return false;
         if (branchFilter !== 'ALL' && it.branch_name !== branchFilter) return false;
+        if (categoryFilter !== 'ALL' && it.category !== categoryFilter) return false;
+        if (isContracts && kindFilter !== 'ALL' && it.record_kind !== kindFilter) return false;
         if (!q) return true;
         return (
           String(it.title || '').toLowerCase().includes(q) ||
@@ -182,7 +194,7 @@ export default function ComplianceVaultTab({
           String(it.branch_name || '').toLowerCase().includes(q)
         );
       });
-  }, [items, isContracts, search, tierFilter, branchFilter, todayIso]);
+  }, [items, isContracts, search, tierFilter, branchFilter, categoryFilter, kindFilter, todayIso]);
 
   const {
     currentPage,
@@ -193,7 +205,7 @@ export default function ComplianceVaultTab({
     onPageSizeChange,
   } = useComplianceTablePagination(
     filteredItems,
-    `${mode}|${search}|${tierFilter}|${branchFilter}`
+    `${mode}|${search}|${tierFilter}|${branchFilter}|${categoryFilter}|${kindFilter}`
   );
   const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
     `crm_comp_vault_${mode}_widths`,
@@ -411,6 +423,20 @@ export default function ComplianceVaultTab({
               <option value="ALL">All Branches</option>
               {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
+            {isContracts && (
+              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
+                <option value="ALL">All Types</option>
+                <option value="CONTRACT">Contract</option>
+                <option value="RENT_LEASE">Rent / Lease</option>
+                <option value="INSURANCE">Insurance</option>
+                <option value="AMC">AMC</option>
+                <option value="SUBSCRIPTION">Subscription</option>
+              </select>
+            )}
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} style={{ ...inputStyle, width: 165 }}>
+              <option value="ALL">All Categories</option>
+              {filterCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
             <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
               <option value="ALL">All Statuses</option>
               <option value="EXPIRED">Expired</option>
@@ -583,9 +609,43 @@ export default function ComplianceVaultTab({
                                 setCustomBranchMode(Boolean(it.branch_name && !branchOptions.includes(it.branch_name)));
                                 setModalItem({ ...it });
                               }}
-                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer' }}
+                              title="Edit Record"
+                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 4 }}
                             >
                               <Edit3 size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Snooze alerts 7 days"
+                              onClick={async () => {
+                                const res = await snoozeComplianceItem({ itemId: it.id, days: 7, requestedTenantId: tenantId });
+                                if (res.success) {
+                                  onToast(`Snoozed "${it.title}" alerts for 7 days.`, 'success');
+                                  await onReload();
+                                } else {
+                                  onToast(res.error || 'Could not snooze.', 'error');
+                                }
+                              }}
+                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #fde68a', background: '#fffbeb', color: '#b45309', cursor: 'pointer', marginRight: 4 }}
+                            >
+                              <Clock size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Archive Record"
+                              onClick={async () => {
+                                if (typeof window !== 'undefined' && !window.confirm(`Archive "${it.title}"? (History remains preserved)`)) return;
+                                const res = await archiveComplianceRecord({ entityType: 'compliance_items', recordId: it.id, requestedTenantId: tenantId });
+                                if (res.success) {
+                                  onToast(`Archived "${it.title}".`, 'success');
+                                  await onReload();
+                                } else {
+                                  onToast(res.error || 'Could not archive record.', 'error');
+                                }
+                              }}
+                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                            >
+                              <Trash2 size={12} />
                             </button>
                           </>
                         )}

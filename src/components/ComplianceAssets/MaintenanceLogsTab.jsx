@@ -1,10 +1,14 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Wrench, Plus, X, Save, CheckCircle2, Download, Upload } from 'lucide-react';
+import { Wrench, Plus, X, Save, CheckCircle2, Download, Upload, Edit3 } from 'lucide-react';
 import { exportMaintenanceLogsExcel } from './ComplianceAssetsExcelExport';
 import { formatINR, formatISTDate, getISTTodayISO } from '@/lib/complianceAssets';
-import { addAssetMaintenanceLog, updateAssetMaintenanceStatus } from '@/app/actions/complianceAssets';
+import {
+  addAssetMaintenanceLog,
+  updateAssetMaintenanceLog,
+  updateAssetMaintenanceStatus,
+} from '@/app/actions/complianceAssets';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
@@ -49,9 +53,13 @@ export default function MaintenanceLogsTab({
   onToast,
 }) {
   const [showAdd, setShowAdd] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [form, setForm] = useState({
+    id: null,
     asset_id: '',
     service_type: 'PREVENTIVE',
     service_date: getISTTodayISO(),
@@ -66,6 +74,23 @@ export default function MaintenanceLogsTab({
 
   const assetById = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
 
+  const filteredLogs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (maintenanceLogs || []).filter((m) => {
+      if (statusFilter !== 'ALL' && m.status !== statusFilter) return false;
+      if (typeFilter !== 'ALL' && m.service_type !== typeFilter) return false;
+      if (!q) return true;
+      const asset = assetById.get(m.asset_id);
+      return (
+        String(asset?.asset_tag || '').toLowerCase().includes(q) ||
+        String(asset?.asset_name || '').toLowerCase().includes(q) ||
+        String(m.vendor_name || '').toLowerCase().includes(q) ||
+        String(m.invoice_ref || '').toLowerCase().includes(q) ||
+        String(m.description || '').toLowerCase().includes(q)
+      );
+    });
+  }, [maintenanceLogs, search, statusFilter, typeFilter, assetById]);
+
   const {
     currentPage,
     pageSize,
@@ -73,7 +98,7 @@ export default function MaintenanceLogsTab({
     visibleRows: pagedLogs,
     onPageChange,
     onPageSizeChange,
-  } = useComplianceTablePagination(maintenanceLogs, `maint|${maintenanceLogs.length}`);
+  } = useComplianceTablePagination(filteredLogs, `maint|${search}|${statusFilter}|${typeFilter}`);
   const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
     'crm_comp_maintenance_widths',
     MAINT_DEFAULT_WIDTHS,
@@ -100,29 +125,53 @@ export default function MaintenanceLogsTab({
     }
   };
 
+  const openCreateModal = () => {
+    setForm({
+      id: null,
+      asset_id: '',
+      service_type: 'PREVENTIVE',
+      service_date: getISTTodayISO(),
+      next_due_date: '',
+      vendor_name: '',
+      odometer_km: '',
+      cost_amount: 0,
+      invoice_ref: '',
+      status: 'COMPLETED',
+      description: '',
+    });
+    setShowAdd(true);
+  };
+
+  const openEditModal = (m) => {
+    setForm({
+      id: m.id,
+      asset_id: m.asset_id,
+      service_type: m.service_type || 'PREVENTIVE',
+      service_date: m.service_date || getISTTodayISO(),
+      next_due_date: m.next_due_date || '',
+      vendor_name: m.vendor_name || '',
+      odometer_km: m.odometer_km ?? '',
+      cost_amount: Number(m.cost_amount || 0),
+      invoice_ref: m.invoice_ref || '',
+      status: m.status || 'COMPLETED',
+      description: m.description || '',
+    });
+    setShowAdd(true);
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await addAssetMaintenanceLog(form, tenantId);
+      const res = form.id
+        ? await updateAssetMaintenanceLog(form, tenantId)
+        : await addAssetMaintenanceLog(form, tenantId);
       if (res.success) {
-        onToast('Maintenance / service log recorded.', 'success');
+        onToast(form.id ? 'Maintenance log updated.' : 'Maintenance / service log recorded.', 'success');
         setShowAdd(false);
-        setForm({
-          asset_id: '',
-          service_type: 'PREVENTIVE',
-          service_date: getISTTodayISO(),
-          next_due_date: '',
-          vendor_name: '',
-          odometer_km: '',
-          cost_amount: 0,
-          invoice_ref: '',
-          status: 'COMPLETED',
-          description: '',
-        });
         await onReload();
       } else {
-        onToast(res.error || 'Failed to record log.', 'error');
+        onToast(res.error || 'Failed to save maintenance log.', 'error');
       }
     } finally {
       setSaving(false);
@@ -135,15 +184,36 @@ export default function MaintenanceLogsTab({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Wrench size={18} color="#b45309" />
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Asset Service, Repair & AMC Maintenance Logs ({maintenanceLogs.length})</h3>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Asset Service, Repair &amp; AMC Maintenance Logs ({filteredLogs.length})</h3>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search asset tag, vendor, inv..."
+              style={{ ...inputStyle, width: 200 }}
+            />
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={{ ...inputStyle, width: 155 }}>
+              <option value="ALL">All Service Types</option>
+              <option value="PREVENTIVE">Preventive</option>
+              <option value="REPAIR">Repair</option>
+              <option value="AMC_VISIT">AMC Visit</option>
+              <option value="WARRANTY_CLAIM">Warranty Claim</option>
+              <option value="VEHICLE_SERVICE">Vehicle Service</option>
+              <option value="INSURANCE_RENEWAL">Insurance Renewal</option>
+            </select>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 140 }}>
+              <option value="ALL">All Statuses</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="IN_PROGRESS">In Progress</option>
+              <option value="SCHEDULED">Scheduled</option>
+            </select>
             {canExport && (
               <button
                 type="button"
                 onClick={async () => {
-                  await exportMaintenanceLogsExcel({ maintenanceLogs, assets });
-                  onToast(`Exported ${maintenanceLogs.length} Maintenance Log(s) to Excel.`, 'success');
+                  await exportMaintenanceLogsExcel({ maintenanceLogs: filteredLogs, assets });
+                  onToast(`Exported ${filteredLogs.length} Maintenance Log(s) to Excel.`, 'success');
                 }}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
               >
@@ -160,14 +230,14 @@ export default function MaintenanceLogsTab({
               </button>
             )}
             {canWrite && (
-              <button type="button" onClick={() => setShowAdd(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" onClick={openCreateModal} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
                 <Plus size={14} /> Log Service / Repair
               </button>
             )}
           </div>
         </div>
 
-        {maintenanceLogs.length === 0 ? (
+        {filteredLogs.length === 0 ? (
           <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>No maintenance or repair records logged yet.</div>
         ) : (
           <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
@@ -225,19 +295,25 @@ export default function MaintenanceLogsTab({
                       <td style={{ padding: '9px 10px' }}>{formatISTDate(m.next_due_date)}</td>
                       <td style={{ padding: '9px 10px', fontWeight: 700 }}>{m.status}</td>
                       {canWrite && (
-                        <td style={{ padding: '9px 10px', textAlign: 'right' }}>
-                          {m.status !== 'COMPLETED' ? (
+                        <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          {m.status !== 'COMPLETED' && (
                             <button
                               type="button"
                               disabled={updatingId === m.id}
                               onClick={() => handleMarkCompleted(m)}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 5 }}
                             >
                               <CheckCircle2 size={11} /> {updatingId === m.id ? 'Updating...' : 'Mark Completed'}
                             </button>
-                          ) : (
-                            <span style={{ fontSize: 11, color: '#64748b' }}>—</span>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(m)}
+                            title="Edit Log"
+                            style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer' }}
+                          >
+                            <Edit3 size={12} />
+                          </button>
                         </td>
                       )}
                     </tr>
@@ -261,13 +337,13 @@ export default function MaintenanceLogsTab({
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <form onSubmit={handleSave} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 500, padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Log Asset Service / Repair</h3>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>{form.id ? 'Edit Asset Service / Repair' : 'Log Asset Service / Repair'}</h3>
               <button type="button" onClick={() => setShowAdd(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700 }}>Select Asset *</label>
-                <select required value={form.asset_id} onChange={(e) => setForm((p) => ({ ...p, asset_id: e.target.value }))} style={inputStyle}>
+                <select required disabled={Boolean(form.id)} value={form.asset_id} onChange={(e) => setForm((p) => ({ ...p, asset_id: e.target.value }))} style={inputStyle}>
                   <option value="">-- Select Company Asset --</option>
                   {assets.map((a) => <option key={a.id} value={a.id}>{a.asset_tag} · {a.asset_name}</option>)}
                 </select>

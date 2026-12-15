@@ -563,6 +563,7 @@ export const COMPLIANCE_ASSETS_SUBTABS = [
   { id: 'dashboard', label: '🛡️ Dashboard', title: 'Dashboard' },
   { id: 'compliance_vault', label: '📜 Licenses & Compliance', title: 'Licenses & Compliance' },
   { id: 'contracts_renewals', label: '📑 Contracts & Renewals', title: 'Contracts & Renewals' },
+  { id: 'monthly_billing', label: '🧾 Monthly Bills', title: 'Monthly Telecom & Utility Bills' },
   { id: 'alerts_calendar', label: '🔔 Alerts Calendar', title: 'Alerts Calendar' },
   { id: 'assets_register', label: '💻 Company Assets', title: 'Company Assets' },
   { id: 'asset_custody', label: '🤝 Issue & Custody', title: 'Issue & Custody' },

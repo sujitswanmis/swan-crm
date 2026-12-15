@@ -13,7 +13,7 @@
     "provider": "wasender",
     "server_url": "https://wasenderapi.com/api",
     "instance_id": "wasender_primary",
-    "api_token": "",
+    "api_token": "7fe5c5edd292379b08ac5db6df06de52f250d0c91d73126aa00044081273f179",
     "phone_id": "8881119276",
     "max_scanned_instances": 1,
     "custom_providers": []
@@ -39,7 +39,7 @@
     "port": 587,
     "secure": false,
     "username": "sales@supujacreations.com",
-    "password": "",
+    "password": "pdqh mgvt feva wjaq",
     "admin_sender_name": "SuPuja Creations",
     "admin_email": "no-reply@supujacreations.com",
     "templates": {
@@ -55,6 +55,7 @@
         "body": "Hello {{name}},\n\nWelcome! Your official SPC Workplace account has been registered by the administration.\n\nAccount Details:\n- Employee ID: {{emp_id}}\n- Official Email: {{email}}\n\nPlease click the link below to set your account password and get started:\n{{reset_link}}\n\nRegards,\nSuPuja Creations Administration",
         "subject": "👋 Welcome to SPC Workplace- Account Created (SuPuja Creations)"
       }
-    }
+    },
+    "is_configured": true
   }
 }

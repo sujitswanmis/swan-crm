@@ -43,13 +43,13 @@ import {
 import { getTenantBranches, getAllTenantBranches } from '@/app/actions/tenantBranches';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
 
-const ALLOCATION_WIDTHS = { office: 240, type: 140, bsps: 260, defaultBsp: 160, quota: 110, action: 90 };
+const ALLOCATION_WIDTHS = { office: 260, type: 145, bsps: 260, defaultBsp: 170, quota: 115, action: 150 };
 const TEMPLATE_WIDTHS = { select: 48, name: 220, provider: 130, branch: 240, campaign: 180, preview: 280, actions: 144 };
 const AUTOMATION_WIDTHS = { select: 48, company: 160, stage: 240, template: 250, frequency: 140, status: 130, actions: 144 };
-const ALLOCATION_MINIMUMS = { office: 160, type: 110, bsps: 180, defaultBsp: 120, quota: 80, action: 70 };
+const ALLOCATION_MINIMUMS = { office: 170, type: 120, bsps: 180, defaultBsp: 130, quota: 90, action: 135 };
 const TEMPLATE_MINIMUMS = { select: 48, name: 110, provider: 100, branch: 150, campaign: 120, preview: 140, actions: 144 };
 const AUTOMATION_MINIMUMS = { select: 48, company: 100, stage: 110, template: 120, frequency: 100, status: 100, actions: 144 };
-const WA_EDGE_MAXIMUMS = { select: 72, actions: 180 };
+const WA_EDGE_MAXIMUMS = { select: 72, actions: 180, action: 190 };
 
 function WorkspaceFields({ offices, value, onChange, filter = false, compact = false, loading = false, rule = false, lockTenant = false, credentials = false }) {
   const selected = offices.find(o => o.code === value);
@@ -906,8 +906,20 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     }
 
     if (allocRes.success) {
+      const loadedTenants = allocRes.tenants || [];
       setClientAllocations(allocRes.allocations || {});
-      setTenantsList(allocRes.tenants || []);
+      setTenantsList(loadedTenants);
+      if (loadedTenants.length > 0) {
+        const preferredTenant = loadedTenants.find(t =>
+          t.tenant_code === effectiveComp ||
+          t.name?.toLowerCase() === String(effectiveComp || '').toLowerCase()
+        ) || loadedTenants[0];
+        const nextHq = (preferredTenant?.tenant_code || preferredTenant?.name || '').trim();
+        if (nextHq) {
+          setSelectedHqForAllocation(prev => (prev === 'NEW_SWAN_GROUP' || !loadedTenants.some(t => (t.tenant_code || t.name) === prev)) ? nextHq : prev);
+          setSelectedClientForAllocation(prev => (prev === 'NEW_SWAN_GROUP' || !prev) ? nextHq : prev);
+        }
+      }
     }
     
     const offices = tplRes.workspaces || [];
@@ -982,10 +994,9 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       const locType = (b.location_type || '').toLowerCase();
       const isHQ = locType === 'headquarters' || lowerName.includes('headquarter');
 
-      const alreadyExists = list.some(x => 
+      const alreadyExists = list.some(x =>
         x.id === b.id ||
-        x.code?.toLowerCase() === lowerCode || 
-        (isHQ && x.type === 'headquarters' && (x.tenantCode === b.tenant_code || x.group?.toLowerCase() === b.company?.toLowerCase()))
+        x.code?.toLowerCase() === lowerCode
       );
 
       if (!alreadyExists && bCode) {
@@ -1022,15 +1033,17 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   }, [tenantsList, branches]);
 
   const hqOptions = React.useMemo(() => {
-    const list = [
-      { code: 'NEW_SWAN_GROUP', name: 'New Swan Group' }
-    ];
+    const list = [];
     (tenantsList || []).forEach(t => {
       const code = (t.tenant_code || t.name || '').trim();
-      if (code && !list.some(x => x.code.toLowerCase() === code.toLowerCase())) {
+      const nameLower = (t.name || '').trim().toLowerCase();
+      if (code && !list.some(x => x.code.toLowerCase() === code.toLowerCase() || (nameLower && x.name.trim().toLowerCase() === nameLower))) {
         list.push({ code, name: t.name });
       }
     });
+    if (list.length === 0) {
+      list.push({ code: 'NEW_SWAN_GROUP', name: 'New Swan Group' });
+    }
     return list;
   }, [tenantsList]);
 
@@ -1155,7 +1168,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
     });
   }, [allClients, overviewTableHqFilter, hqOptions]);
 
-  const allocationResize = useTableColumnResize('crm_wa_table_col_widths', ALLOCATION_WIDTHS, ALLOCATION_MINIMUMS);
+  const { attachContainer: allocationContainerRef, ...allocationResize } = useCRMResizableTable('crm_wa_allocation_table_col_widths', ALLOCATION_WIDTHS, ALLOCATION_MINIMUMS, activeTab === 'allocations' || (activeTab === 'settings' && activeAdminSubTab === 'allocations'), WA_EDGE_MAXIMUMS);
   const { attachContainer: templateContainerRef, ...templateResize } = useCRMResizableTable('crm_wa_template_table_col_widths', TEMPLATE_WIDTHS, TEMPLATE_MINIMUMS, activeTab === 'templates' && templateViewMode === 'table', WA_EDGE_MAXIMUMS);
   const { attachContainer: automationContainerRef, ...automationResize } = useCRMResizableTable('crm_wa_automation_table_col_widths', AUTOMATION_WIDTHS, AUTOMATION_MINIMUMS, activeTab === 'automations' && autoTableView === 'table', WA_EDGE_MAXIMUMS);
   const [allocationPage, setAllocationPage] = useState(1);
@@ -2354,68 +2367,27 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </div>
 
                   {/* 2 LINKED CASCADING FILTERS: HEADQUARTERS -> USKE ANUSAR BRANCH */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                    {/* FILTER 1: HEADQUARTERS */}
-                    <div className={crmStyles.scopeField} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <span>🏢</span> Headquarters:
-                      </label>
-                      <select className={crmStyles.field}
-                        value={selectedHqForAllocation}
-                        onChange={(e) => handleHqChange(e.target.value)}
-                        style={{
-                          padding: '0.55rem 0.85rem',
-                          borderRadius: '6px',
-                          border: '1.5px solid var(--accent-color, #2563eb)',
-                          backgroundColor: 'var(--bg-surface)',
-                          fontWeight: 700,
-                          fontSize: '0.88rem',
-                          color: 'var(--text-primary)',
-                          minWidth: '220px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {hqOptions.map(hq => (
-                          <option key={hq.code} value={hq.code}>
-                            {hq.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* FILTER 2: USKE ANUSAR BRANCH / OFFICE */}
-                    <div className={crmStyles.scopeField} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <span>🏭</span> Branch / Office:
-                      </label>
-                      <select className={crmStyles.field}
-                        value={selectedClientForAllocation}
-                        onChange={(e) => setSelectedClientForAllocation(e.target.value)}
-                        style={{
-                          padding: '0.55rem 0.85rem',
-                          borderRadius: '6px',
-                          border: '1.5px solid var(--accent-color, #2563eb)',
-                          backgroundColor: 'var(--bg-surface)',
-                          fontWeight: 700,
-                          fontSize: '0.88rem',
-                          color: 'var(--text-primary)',
-                          minWidth: '240px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {branchOptionsForSelectedHq.length > 0 ? (
-                          branchOptionsForSelectedHq.map(b => (
-                            <option key={b.id || b.code} value={b.code || b.name}>
-                              {b.name}
-                            </option>
-                          ))
-                        ) : (
-                          <option value={selectedHqForAllocation}>
-                            {selectedHqForAllocation} (Headquarters)
-                          </option>
-                        )}
-                      </select>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.85rem', flexWrap: 'wrap', flex: '1 1 460px' }}>
+                    <UniversalBranchSelect
+                      label="🏢 Headquarters"
+                      title="HEADQUARTERS"
+                      style={{ flex: '1 1 220px', minWidth: '210px' }}
+                      branches={hqOptions.map(hq => ({ branch_code: hq.code, branch_name: hq.name }))}
+                      value={selectedHqForAllocation}
+                      placeholder="Select Headquarters"
+                      onChange={handleHqChange}
+                    />
+                    <UniversalBranchSelect
+                      label="🏭 Branch / Office"
+                      title="BRANCH / OFFICE"
+                      style={{ flex: '1 1 240px', minWidth: '220px' }}
+                      branches={(branchOptionsForSelectedHq.length > 0
+                        ? branchOptionsForSelectedHq.map(b => ({ branch_code: b.code || b.name, branch_name: b.name }))
+                        : [{ branch_code: selectedHqForAllocation, branch_name: `${selectedHqForAllocation} (Headquarters)` }])}
+                      value={selectedClientForAllocation}
+                      placeholder="Select Branch / Office"
+                      onChange={code => setSelectedClientForAllocation(code)}
+                    />
                   </div>
                 </div>
 
@@ -2617,7 +2589,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </div>
                 </div>
 
-                <div className={crmStyles.tableScroll} style={{ overflowX: 'auto' }}>
+                <div ref={allocationContainerRef} className={`${crmStyles.tableScroll} ${crmStyles.fittedTableScroll}`} style={{ overflowX: 'auto' }}>
                   <table data-column-resize-managed="true" className={crmStyles.table} style={{ width: allocationResize.getTotalTableWidth(), borderCollapse: 'collapse', fontSize: '0.83rem', tableLayout: 'fixed' , minWidth: allocationResize.getTotalTableWidth()}}>
                   <colgroup>{Object.entries(allocationResize.colWidths).map(([key, width]) => <col key={key} style={{ width }} />)}</colgroup>
                     <thead>
@@ -2653,7 +2625,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         <span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="quota" isResizing={allocationResize.resizingCol === 'quota'} onResizeStart={allocationResize.handleResizeStart} onReset={allocationResize.resetColWidth} /></span></th>
 
                         {/* 6. Action Header */}
-                        <th scope="col" style={{ width: allocationResize.colWidths.action }}>
+                        <th scope="col" className={crmStyles.actionsColumn} style={{ width: allocationResize.colWidths.action }}>
                           <span>Action</span>
 
                         <span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="action" isResizing={allocationResize.resizingCol === 'action'} onResizeStart={allocationResize.handleResizeStart} onReset={allocationResize.resetColWidth} /></span></th>

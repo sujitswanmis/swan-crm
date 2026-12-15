@@ -294,12 +294,53 @@ const COMPLIANCE_SUBTAB_IDS = [
   'dashboard',
   'compliance_vault',
   'contracts_renewals',
+  'monthly_billing',
   'alerts_calendar',
   'assets_register',
   'asset_custody',
   'maintenance_logs',
   'audit_export',
 ];
+
+async function fetchMonthlyBillingSafe(db, tenantId, safeSince = null, directoryUserNames = {}) {
+  try {
+    let accQ = db
+      .from('compliance_billing_accounts')
+      .select('*')
+      .eq('tenant_id', tenantId);
+    let invQ = db
+      .from('compliance_monthly_invoices')
+      .select('*')
+      .eq('tenant_id', tenantId);
+
+    if (safeSince) {
+      accQ = accQ.gte('updated_at', safeSince).limit(200);
+      invQ = invQ.gte('updated_at', safeSince).limit(400);
+    } else {
+      accQ = accQ.eq('is_archived', false).order('account_name', { ascending: true });
+      invQ = invQ.eq('is_archived', false).order('due_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(500);
+    }
+
+    const [accRes, invRes] = await Promise.all([accQ, invQ]);
+    if (accRes.error) throw accRes.error;
+    if (invRes.error) throw invRes.error;
+
+    return {
+      billingAccounts: enrichAuditActorNames(accRes.data || [], directoryUserNames),
+      monthlyInvoices: enrichAuditActorNames(invRes.data || [], directoryUserNames),
+      billingSchemaPending: false,
+    };
+  } catch (err) {
+    if (isMissingTableError(err)) {
+      return {
+        billingAccounts: [],
+        monthlyInvoices: [],
+        billingSchemaPending: true,
+      };
+    }
+    throw err;
+  }
+}
 
 async function requireComplianceActor({ write = false, manage = false, exportAccess = false, subTabId = null, allowSelfAssetAck = false, requestedTenantId = null } = {}) {
   const auth = await getOptionalAuthenticatedUser({ allowCustomer: false });
@@ -322,7 +363,9 @@ async function requireComplianceActor({ write = false, manage = false, exportAcc
       throw new Error('You do not have permission to access Compliance & Assets.');
     }
     if (subTabId && !isPrivileged) {
-      const subPerm = getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', subTabId);
+      const hasExplicitSub = Boolean(moduleAccess?.compliance_assets?.sub_items?.[subTabId] || moduleAccess?.compliance_assets?.[subTabId]);
+      const effectiveSubId = subTabId === 'monthly_billing' && !hasExplicitSub ? 'contracts_renewals' : subTabId;
+      const subPerm = getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', effectiveSubId);
       if (!subPerm.view) {
         throw new Error('You do not have permission to access this Compliance & Assets section.');
       }
@@ -366,6 +409,10 @@ async function requireComplianceActor({ write = false, manage = false, exportAcc
       const sp = getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', tid);
       subTabs[tid] = { view: Boolean(sp.view), write: Boolean(sp.add || sp.edit) };
     }
+  }
+  const hasExplicitMonthly = Boolean(moduleAccess?.compliance_assets?.sub_items?.monthly_billing || moduleAccess?.compliance_assets?.monthly_billing);
+  if (!isPrivileged && !hasExplicitMonthly && subTabs.contracts_renewals) {
+    subTabs.monthly_billing = { ...subTabs.contracts_renewals };
   }
 
   const actorName = auth.roleRow?.emp_name || auth.roleRow?.name || auth.user.email || 'User';
@@ -614,6 +661,8 @@ export async function getComplianceAssetsWorkspace({ requestedTenantId = null } 
     if (auditRes.error) throw auditRes.error;
     if (customCatRes.error) throw customCatRes.error;
 
+    const billingData = await fetchMonthlyBillingSafe(db, tenantId, null, directory.userNameById);
+
     const items = enrichAuditActorNames(itemsRes.data || [], directory.userNameById);
     const assets = enrichAuditActorNames(assetsRes.data || [], directory.userNameById).map(hydrateAssetRow);
     const customCategories = extractCustomCategories({
@@ -650,6 +699,9 @@ export async function getComplianceAssetsWorkspace({ requestedTenantId = null } 
       inactiveDirectory,
       exitClearanceAlerts,
       customCategories,
+      billingAccounts: billingData.billingAccounts,
+      monthlyInvoices: billingData.monthlyInvoices,
+      billingSchemaPending: billingData.billingSchemaPending,
     };
   } catch (err) {
     if (isMissingTableError(err)) {
@@ -743,7 +795,11 @@ export async function getComplianceAssetsDelta({ requestedTenantId = null, since
       itemRows: delta.items,
       assetRows: delta.assets,
     });
-    const changedCount = Object.values(delta).reduce((sum, arr) => sum + (arr?.length || 0), 0);
+    const billingDelta = await fetchMonthlyBillingSafe(db, tenantId, safeSince, directory.userNameById);
+    const changedCount =
+      Object.values(delta).reduce((sum, arr) => sum + (arr?.length || 0), 0) +
+      billingDelta.billingAccounts.length +
+      billingDelta.monthlyInvoices.length;
 
     return {
       success: true,
@@ -754,6 +810,9 @@ export async function getComplianceAssetsDelta({ requestedTenantId = null, since
       employees: directory.active,
       inactiveDirectory: Object.fromEntries(directory.inactiveMap.entries()),
       customCategories: deltaCustomCategories,
+      billingAccounts: billingDelta.billingAccounts,
+      monthlyInvoices: billingDelta.monthlyInvoices,
+      billingSchemaPending: billingDelta.billingSchemaPending,
       delta,
     };
   } catch (err) {
@@ -3533,5 +3592,609 @@ export async function getSingleAssetCustodyHistory({ assetId, requestedTenantId 
     return { success: true, logs: data || [] };
   } catch (err) {
     return { success: false, error: err?.message || 'Could not load asset custody history.' };
+  }
+}
+
+/* ============================================================================
+ * 14. MONTHLY TELECOM & UTILITY BILLING LEDGER (Airtel / Vi / Jio / Power)
+ * ========================================================================== */
+
+const BILLING_ACCOUNT_TYPES = new Set([
+  'TELECOM_POSTPAID',
+  'INTERNET_LEASED_LINE',
+  'ELECTRICITY_UTILITY',
+  'CLOUD_SAAS',
+  'OTHER',
+]);
+
+const BILLING_INVOICE_STATUSES = new Set([
+  'OUTSTANDING',
+  'PARTIAL',
+  'PAID',
+  'OVERDUE',
+  'DISPUTED',
+]);
+
+function computeInvoiceFinancials({ billAmount = 0, paidAmount = 0, dueDate = '', requestedStatus = '' }) {
+  const bill = Math.max(0, Number(billAmount || 0));
+  const rawPaid = Math.max(0, Number(paidAmount || 0));
+  const paid = Math.min(bill > 0 ? bill : rawPaid, rawPaid);
+  const outstanding = Math.max(0, Number((bill - paid).toFixed(2)));
+  const cleanReq = String(requestedStatus || '').trim().toUpperCase();
+
+  if (cleanReq === 'DISPUTED' && outstanding > 0) {
+    return { bill_amount: bill, paid_amount: paid, outstanding_amount: outstanding, status: 'DISPUTED' };
+  }
+  if (bill > 0 && outstanding <= 0.01) {
+    return { bill_amount: bill, paid_amount: bill, outstanding_amount: 0, status: 'PAID' };
+  }
+  if (cleanReq === 'PAID' && bill === 0) {
+    return { bill_amount: 0, paid_amount: 0, outstanding_amount: 0, status: 'PAID' };
+  }
+  if (paid > 0 && outstanding > 0) {
+    return { bill_amount: bill, paid_amount: paid, outstanding_amount: outstanding, status: 'PARTIAL' };
+  }
+  const daysLeft = dueDate ? daysUntilIST(dueDate) : null;
+  if (daysLeft !== null && daysLeft < 0 && outstanding > 0) {
+    return { bill_amount: bill, paid_amount: paid, outstanding_amount: outstanding, status: 'OVERDUE' };
+  }
+  return {
+    bill_amount: bill,
+    paid_amount: paid,
+    outstanding_amount: outstanding,
+    status: BILLING_INVOICE_STATUSES.has(cleanReq) && cleanReq !== 'PAID' ? cleanReq : 'OUTSTANDING',
+  };
+}
+
+export async function saveBillingAccount(input = {}, requestedTenantId = null) {
+  try {
+    const actor = await requireComplianceActor({ write: true, subTabId: 'monthly_billing', requestedTenantId });
+    const id = input.id && UUID_RE.test(String(input.id)) ? String(input.id) : null;
+    const accountName = String(input.account_name || '').trim();
+    const providerName = String(input.provider_name || 'Airtel').trim();
+    const billableId = String(input.billable_id || '').trim();
+    if (!accountName || !billableId) {
+      return { success: false, error: 'Account Name and Billable ID / Account No are required.' };
+    }
+
+    const accTypeRaw = String(input.account_type || 'TELECOM_POSTPAID').trim().toUpperCase();
+    const accType = BILLING_ACCOUNT_TYPES.has(accTypeRaw) ? accTypeRaw : 'TELECOM_POSTPAID';
+    const cycleDay = Math.min(31, Math.max(1, Number(input.billing_cycle_day || 5)));
+    const dueOffset = Math.min(60, Math.max(1, Number(input.due_day_offset || 19)));
+    const nowIso = new Date().toISOString();
+
+    const record = {
+      tenant_id: actor.tenantId,
+      account_name: accountName,
+      provider_name: providerName,
+      billable_id: billableId,
+      account_type: accType,
+      branch_name: String(input.branch_name || 'Head Office').trim() || 'Head Office',
+      linked_sim_provider: input.linked_sim_provider ? String(input.linked_sim_provider).trim() : null,
+      billing_cycle_day: cycleDay,
+      due_day_offset: dueOffset,
+      expected_monthly_budget: Math.max(0, Number(input.expected_monthly_budget || 0)),
+      owner_user_id: input.owner_user_id && UUID_RE.test(String(input.owner_user_id)) ? String(input.owner_user_id) : null,
+      owner_email: input.owner_email ? String(input.owner_email).trim().toLowerCase() : null,
+      owner_name: input.owner_name ? String(input.owner_name).trim() : null,
+      status: ['ACTIVE', 'PAUSED', 'CLOSED'].includes(String(input.status || '').toUpperCase())
+        ? String(input.status).toUpperCase()
+        : 'ACTIVE',
+      notes: input.notes ? String(input.notes).trim() : null,
+      updated_by: actor.user.id,
+      updated_at: nowIso,
+    };
+
+    const query = id
+      ? actor.db.from('compliance_billing_accounts').update(record).eq('id', id).eq('tenant_id', actor.tenantId).select('*').single()
+      : actor.db.from('compliance_billing_accounts').insert({ ...record, created_by: actor.user.id }).select('*').single();
+
+    const { data, error } = await query;
+    if (error) {
+      if (isMissingTableError(error)) {
+        return { success: false, error: 'Please run migrations/77_compliance_monthly_billing.sql in Supabase SQL Editor first.' };
+      }
+      throw error;
+    }
+
+    await writeComplianceAudit(actor, {
+      action: id ? 'UPDATE_BILLING_ACCOUNT' : 'CREATE_BILLING_ACCOUNT',
+      entityType: 'compliance_billing_accounts',
+      entityId: data.id,
+      summary: `${id ? 'Updated' : 'Created'} billing account ${accountName} (${providerName} · Billable ID: ${billableId})`,
+    });
+
+    return { success: true, account: data };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not save billing account.' };
+  }
+}
+
+export async function saveMonthlyInvoice(input = {}, requestedTenantId = null) {
+  try {
+    const actor = await requireComplianceActor({ write: true, subTabId: 'monthly_billing', requestedTenantId });
+    const id = input.id && UUID_RE.test(String(input.id)) ? String(input.id) : null;
+    const accountId = input.account_id && UUID_RE.test(String(input.account_id)) ? String(input.account_id) : null;
+    const invoiceId = String(input.invoice_id || '').trim();
+    if (!accountId || !invoiceId) {
+      return { success: false, error: 'Billing Account and Invoice ID are required.' };
+    }
+
+    const { data: acc, error: aErr } = await actor.db
+      .from('compliance_billing_accounts')
+      .select('id, account_name, provider_name, billable_id')
+      .eq('id', accountId)
+      .eq('tenant_id', actor.tenantId)
+      .single();
+    if (aErr || !acc) {
+      return { success: false, error: 'Selected Billing Account was not found.' };
+    }
+
+    const fin = computeInvoiceFinancials({
+      billAmount: input.bill_amount,
+      paidAmount: input.paid_amount,
+      dueDate: input.due_date,
+      requestedStatus: input.status,
+    });
+    const nowIso = new Date().toISOString();
+
+    const record = {
+      tenant_id: actor.tenantId,
+      account_id: acc.id,
+      invoice_id: invoiceId,
+      billable_id: String(input.billable_id || acc.billable_id).trim(),
+      status: fin.status,
+      cycle_start_date: input.cycle_start_date || null,
+      cycle_end_date: input.cycle_end_date || null,
+      due_date: input.due_date || null,
+      bill_amount: fin.bill_amount,
+      paid_amount: fin.paid_amount,
+      outstanding_amount: fin.outstanding_amount,
+      payment_date: fin.status === 'PAID' || fin.paid_amount > 0 ? (input.payment_date || getISTTodayISO()) : null,
+      payment_mode: input.payment_mode ? String(input.payment_mode).trim() : null,
+      payment_ref: input.payment_ref ? String(input.payment_ref).trim() : null,
+      invoice_doc_path: input.invoice_doc_path || null,
+      invoice_doc_name: input.invoice_doc_name || null,
+      payment_doc_path: input.payment_doc_path || null,
+      payment_doc_name: input.payment_doc_name || null,
+      active_sim_count: input.active_sim_count !== undefined && input.active_sim_count !== '' && input.active_sim_count !== null
+        ? Math.max(0, parseInt(input.active_sim_count, 10) || 0)
+        : null,
+      remarks: input.remarks ? String(input.remarks).trim() : null,
+      updated_by: actor.user.id,
+      updated_at: nowIso,
+    };
+
+    const query = id
+      ? actor.db.from('compliance_monthly_invoices').update(record).eq('id', id).eq('tenant_id', actor.tenantId).select('*').single()
+      : actor.db.from('compliance_monthly_invoices').insert({ ...record, created_by: actor.user.id }).select('*').single();
+
+    const { data, error } = await query;
+    if (error) {
+      if (isMissingTableError(error)) {
+        return { success: false, error: 'Please run migrations/77_compliance_monthly_billing.sql in Supabase SQL Editor first.' };
+      }
+      throw error;
+    }
+
+    await writeComplianceAudit(actor, {
+      action: id ? 'UPDATE_MONTHLY_BILL' : 'CREATE_MONTHLY_BILL',
+      entityType: 'compliance_monthly_invoices',
+      entityId: data.id,
+      summary: `${id ? 'Updated' : 'Logged'} monthly bill ${invoiceId} (${acc.account_name} · ₹${fin.bill_amount} · Status: ${fin.status})`,
+    });
+
+    return { success: true, invoice: data };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not save monthly invoice.' };
+  }
+}
+
+export async function recordMonthlyInvoicePayment({
+  invoiceRecordId,
+  paidAmountNow = null,
+  paymentDate = null,
+  paymentMode = 'NEFT',
+  paymentRef = '',
+  paymentDocPath = null,
+  paymentDocName = null,
+  remarks = '',
+  requestedTenantId = null,
+} = {}) {
+  try {
+    const actor = await requireComplianceActor({ write: true, subTabId: 'monthly_billing', requestedTenantId });
+    if (!invoiceRecordId || !UUID_RE.test(String(invoiceRecordId))) {
+      return { success: false, error: 'Invalid invoice record ID.' };
+    }
+
+    const { data: current, error: fErr } = await actor.db
+      .from('compliance_monthly_invoices')
+      .select('*')
+      .eq('id', invoiceRecordId)
+      .eq('tenant_id', actor.tenantId)
+      .single();
+    if (fErr || !current) {
+      return { success: false, error: 'Invoice record not found.' };
+    }
+
+    const increment = paidAmountNow !== null && paidAmountNow !== ''
+      ? Math.max(0, Number(paidAmountNow || 0))
+      : Number(current.outstanding_amount ?? current.bill_amount ?? 0);
+    const totalPaid = Number(current.paid_amount || 0) + increment;
+    const fin = computeInvoiceFinancials({
+      billAmount: current.bill_amount,
+      paidAmount: totalPaid,
+      dueDate: current.due_date,
+      requestedStatus: '',
+    });
+    const nowIso = new Date().toISOString();
+
+    const patch = {
+      paid_amount: fin.paid_amount,
+      outstanding_amount: fin.outstanding_amount,
+      status: fin.status,
+      payment_date: paymentDate || getISTTodayISO(),
+      payment_mode: String(paymentMode || current.payment_mode || 'NEFT').trim(),
+      payment_ref: String(paymentRef || current.payment_ref || '').trim() || null,
+      payment_doc_path: paymentDocPath || current.payment_doc_path || null,
+      payment_doc_name: paymentDocName || current.payment_doc_name || null,
+      remarks: remarks ? String(remarks).trim() : current.remarks,
+      updated_by: actor.user.id,
+      updated_at: nowIso,
+    };
+
+    const { data: updated, error: uErr } = await actor.db
+      .from('compliance_monthly_invoices')
+      .update(patch)
+      .eq('id', invoiceRecordId)
+      .eq('tenant_id', actor.tenantId)
+      .select('*')
+      .single();
+    if (uErr) throw uErr;
+
+    await writeComplianceAudit(actor, {
+      action: 'PAY_MONTHLY_BILL',
+      entityType: 'compliance_monthly_invoices',
+      entityId: updated.id,
+      summary: `Recorded payment ₹${increment} for Invoice ${updated.invoice_id} (${updated.payment_mode}${updated.payment_ref ? ` · Ref: ${updated.payment_ref}` : ''}) -> ${updated.status}`,
+    });
+
+    return { success: true, invoice: updated };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not record payment.' };
+  }
+}
+
+export async function importMonthlyBillingBulk({ rows = [], requestedTenantId = null } = {}) {
+  try {
+    const actor = await requireComplianceActor({ write: true, subTabId: 'monthly_billing', requestedTenantId });
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { success: false, error: 'No rows provided for import.' };
+    }
+
+    const { data: existingAccs, error: accErr } = await actor.db
+      .from('compliance_billing_accounts')
+      .select('*')
+      .eq('tenant_id', actor.tenantId)
+      .eq('is_archived', false);
+    if (accErr) {
+      if (isMissingTableError(accErr)) {
+        return { success: false, error: 'Please run migrations/77_compliance_monthly_billing.sql in Supabase SQL Editor first.' };
+      }
+      throw accErr;
+    }
+
+    const accByBillable = new Map();
+    for (const a of existingAccs || []) {
+      accByBillable.set(String(a.billable_id || '').trim().toLowerCase(), a);
+    }
+
+    const { data: existingInvs } = await actor.db
+      .from('compliance_monthly_invoices')
+      .select('id, billable_id, invoice_id')
+      .eq('tenant_id', actor.tenantId)
+      .eq('is_archived', false);
+    const invKeyMap = new Map();
+    for (const iv of existingInvs || []) {
+      invKeyMap.set(`${String(iv.billable_id || '').trim().toLowerCase()}::${String(iv.invoice_id || '').trim().toLowerCase()}`, iv.id);
+    }
+
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+    const errors = [];
+    const nowIso = new Date().toISOString();
+
+    for (let i = 0; i < rows.length; i += 1) {
+      const r = rows[i];
+      const invoiceId = String(r.invoice_id || '').trim();
+      const billableId = String(r.billable_id || '').trim();
+      if (!invoiceId || !billableId) {
+        skipped += 1;
+        errors.push(`Row ${i + 1}: Missing Invoice ID or Billable ID.`);
+        continue;
+      }
+
+      const bKey = billableId.toLowerCase();
+      let acc = accByBillable.get(bKey);
+      if (!acc) {
+        const prov = String(r.provider_name || (invoiceId.toUpperCase().startsWith('MF') ? 'Airtel' : 'Corporate Telecom')).trim();
+        const accName = String(r.account_name || `${prov} Business (${billableId})`).trim();
+        const { data: newAcc, error: naErr } = await actor.db
+          .from('compliance_billing_accounts')
+          .insert({
+            tenant_id: actor.tenantId,
+            account_name: accName,
+            provider_name: prov,
+            billable_id: billableId,
+            account_type: 'TELECOM_POSTPAID',
+            branch_name: String(r.branch_name || 'Head Office').trim() || 'Head Office',
+            linked_sim_provider: prov === 'Corporate Telecom' ? null : prov,
+            created_by: actor.user.id,
+            updated_by: actor.user.id,
+            updated_at: nowIso,
+          })
+          .select('*')
+          .single();
+        if (naErr) {
+          skipped += 1;
+          errors.push(`Row ${i + 1}: ${naErr.message}`);
+          continue;
+        }
+        acc = newAcc;
+        accByBillable.set(bKey, acc);
+      }
+
+      const billAmount = Math.max(0, Number(r.bill_amount || 0));
+      const rawOut = r.outstanding_amount !== undefined && r.outstanding_amount !== '' && r.outstanding_amount !== null
+        ? Math.max(0, Number(r.outstanding_amount || 0))
+        : null;
+      const rawStatus = String(r.status || '').trim().toUpperCase();
+      const paidAmount = rawStatus === 'PAID' && (rawOut === null || rawOut === 0)
+        ? billAmount
+        : rawOut !== null
+          ? Math.max(0, billAmount - rawOut)
+          : Math.max(0, Number(r.paid_amount || 0));
+
+      const fin = computeInvoiceFinancials({
+        billAmount,
+        paidAmount,
+        dueDate: r.due_date || '',
+        requestedStatus: rawStatus,
+      });
+
+      const payload = {
+        tenant_id: actor.tenantId,
+        account_id: acc.id,
+        invoice_id: invoiceId,
+        billable_id: billableId,
+        status: fin.status,
+        cycle_start_date: r.cycle_start_date || null,
+        cycle_end_date: r.cycle_end_date || null,
+        due_date: r.due_date || null,
+        bill_amount: fin.bill_amount,
+        paid_amount: fin.paid_amount,
+        outstanding_amount: fin.outstanding_amount,
+        payment_date: fin.status === 'PAID' ? (r.payment_date || r.due_date || getISTTodayISO()) : null,
+        payment_mode: r.payment_mode || null,
+        payment_ref: r.payment_ref || null,
+        remarks: r.remarks || null,
+        updated_by: actor.user.id,
+        updated_at: nowIso,
+      };
+
+      const invKey = `${bKey}::${invoiceId.toLowerCase()}`;
+      const existingId = invKeyMap.get(invKey);
+      if (existingId) {
+        const { error: uErr } = await actor.db
+          .from('compliance_monthly_invoices')
+          .update(payload)
+          .eq('id', existingId)
+          .eq('tenant_id', actor.tenantId);
+        if (uErr) {
+          skipped += 1;
+          errors.push(`Row ${i + 1}: ${uErr.message}`);
+        } else {
+          updated += 1;
+        }
+      } else {
+        const { data: inserted, error: iErr } = await actor.db
+          .from('compliance_monthly_invoices')
+          .insert({ ...payload, created_by: actor.user.id })
+          .select('id')
+          .single();
+        if (iErr) {
+          skipped += 1;
+          errors.push(`Row ${i + 1}: ${iErr.message}`);
+        } else {
+          invKeyMap.set(invKey, inserted.id);
+          created += 1;
+        }
+      }
+    }
+
+    await writeComplianceAudit(actor, {
+      action: 'IMPORT_MONTHLY_BILLING_EXCEL',
+      entityType: 'compliance_monthly_invoices',
+      summary: `Imported ${created} created, ${updated} updated, ${skipped} skipped monthly bill row(s)`,
+    });
+
+    return { success: true, created, updated, skipped, errors };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Bulk monthly billing import failed.' };
+  }
+}
+
+/* ============================================================================
+ * 15. SOFT-ARCHIVE, SNOOZE & FULL MAINTENANCE EDIT CONTROLS
+ * ========================================================================== */
+
+const ARCHIVE_ENTITY_META = {
+  compliance_items: { table: 'compliance_items', subTabId: null, label: 'License / Contract' },
+  company_assets: { table: 'company_assets', subTabId: 'assets_register', label: 'Company Asset' },
+  compliance_billing_accounts: { table: 'compliance_billing_accounts', subTabId: 'monthly_billing', label: 'Billing Account' },
+  compliance_monthly_invoices: { table: 'compliance_monthly_invoices', subTabId: 'monthly_billing', label: 'Monthly Bill' },
+};
+
+export async function archiveComplianceRecord({ entityType, recordId, reason = '', requestedTenantId = null } = {}) {
+  try {
+    const meta = ARCHIVE_ENTITY_META[entityType];
+    if (!meta || !recordId || !UUID_RE.test(String(recordId))) {
+      return { success: false, error: 'Invalid record identifier for archive.' };
+    }
+    const actor = await requireComplianceActor({ write: true, subTabId: meta.subTabId, requestedTenantId });
+    const { data: existing, error: fErr } = await actor.db
+      .from(meta.table)
+      .select('*')
+      .eq('id', recordId)
+      .eq('tenant_id', actor.tenantId)
+      .single();
+    if (fErr || !existing) {
+      return { success: false, error: `${meta.label} not found.` };
+    }
+    if (entityType === 'company_assets' && existing.status === 'ASSIGNED') {
+      return { success: false, error: 'Assigned asset cannot be archived directly. Please Return or Retire it first.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const { error: uErr } = await actor.db
+      .from(meta.table)
+      .update({ is_archived: true, updated_by: actor.user.id, updated_at: nowIso })
+      .eq('id', recordId)
+      .eq('tenant_id', actor.tenantId);
+    if (uErr) throw uErr;
+
+    if (entityType === 'compliance_billing_accounts') {
+      await actor.db
+        .from('compliance_monthly_invoices')
+        .update({ is_archived: true, updated_by: actor.user.id, updated_at: nowIso })
+        .eq('account_id', recordId)
+        .eq('tenant_id', actor.tenantId);
+    }
+
+    const displayLabel = existing.title || existing.asset_tag || existing.account_name || existing.invoice_id || recordId;
+    await writeComplianceAudit(actor, {
+      action: 'ARCHIVE_RECORD',
+      entityType: meta.table,
+      entityId: recordId,
+      summary: `Archived ${meta.label}: ${displayLabel}${reason ? ` (${reason})` : ''}`,
+    });
+
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not archive record.' };
+  }
+}
+
+export async function snoozeComplianceItem({ itemId, days = 7, requestedTenantId = null } = {}) {
+  try {
+    const actor = await requireComplianceActor({ write: true, requestedTenantId });
+    if (!itemId || !UUID_RE.test(String(itemId))) {
+      return { success: false, error: 'Invalid compliance item ID.' };
+    }
+    const safeDays = Math.min(90, Math.max(1, Number(days || 7)));
+    const todayIso = getISTTodayISO();
+    const snoozeMs = Date.parse(`${todayIso}T00:00:00+05:30`) + safeDays * 86400000;
+    const snoozedUntil = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(snoozeMs));
+    const nowIso = new Date().toISOString();
+
+    const { data, error } = await actor.db
+      .from('compliance_items')
+      .update({
+        snoozed_until: snoozedUntil,
+        workflow_status: 'SNOOZED',
+        updated_by: actor.user.id,
+        updated_at: nowIso,
+      })
+      .eq('id', itemId)
+      .eq('tenant_id', actor.tenantId)
+      .select('id, title, snoozed_until')
+      .single();
+    if (error) throw error;
+
+    await writeComplianceAudit(actor, {
+      action: 'SNOOZE_COMPLIANCE_ITEM',
+      entityType: 'compliance_items',
+      entityId: itemId,
+      summary: `Snoozed alerts for "${data.title}" until ${snoozedUntil} (${safeDays}d IST)`,
+    });
+
+    return { success: true, item: data };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not snooze item.' };
+  }
+}
+
+export async function updateAssetMaintenanceLog(payload = {}, requestedTenantId = null) {
+  try {
+    const actor = await requireComplianceActor({ write: true, subTabId: 'maintenance_logs', requestedTenantId });
+    const logId = payload.id && UUID_RE.test(String(payload.id)) ? String(payload.id) : null;
+    if (!logId) return { success: false, error: 'Invalid maintenance log ID.' };
+
+    const { data: current, error: fErr } = await actor.db
+      .from('asset_maintenance_logs')
+      .select('*')
+      .eq('id', logId)
+      .eq('tenant_id', actor.tenantId)
+      .single();
+    if (fErr || !current) return { success: false, error: 'Maintenance log not found.' };
+
+    const serviceType = ['PREVENTIVE', 'REPAIR', 'AMC_VISIT', 'WARRANTY_CLAIM', 'INSURANCE_RENEWAL', 'VEHICLE_SERVICE'].includes(payload.service_type)
+      ? payload.service_type
+      : current.service_type;
+    const nextStatus = ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].includes(payload.status) ? payload.status : current.status;
+
+    const patch = {
+      service_type: serviceType,
+      service_date: payload.service_date || current.service_date,
+      next_due_date: payload.next_due_date || null,
+      vendor_name: String(payload.vendor_name || '').trim() || null,
+      odometer_km: payload.odometer_km !== '' && payload.odometer_km !== null && payload.odometer_km !== undefined
+        ? Number(payload.odometer_km)
+        : null,
+      cost_amount: Math.max(0, Number(payload.cost_amount || 0)),
+      invoice_ref: String(payload.invoice_ref || '').trim() || null,
+      status: nextStatus,
+      description: String(payload.description || '').trim() || null,
+    };
+
+    const { data: updated, error: uErr } = await actor.db
+      .from('asset_maintenance_logs')
+      .update(patch)
+      .eq('id', logId)
+      .eq('tenant_id', actor.tenantId)
+      .select('*')
+      .single();
+    if (uErr) throw uErr;
+
+    const { data: assetRow } = await actor.db
+      .from('company_assets')
+      .select('id, status, assigned_email')
+      .eq('id', updated.asset_id)
+      .eq('tenant_id', actor.tenantId)
+      .maybeSingle();
+    if (assetRow) {
+      const assetPatch = { updated_at: new Date().toISOString() };
+      if (nextStatus === 'IN_PROGRESS') assetPatch.status = 'IN_REPAIR';
+      else if (nextStatus === 'COMPLETED' && assetRow.status === 'IN_REPAIR') {
+        assetPatch.status = assetRow.assigned_email ? 'ASSIGNED' : 'AVAILABLE';
+      }
+      if (patch.next_due_date) {
+        if (serviceType === 'INSURANCE_RENEWAL') assetPatch.insurance_expiry = patch.next_due_date;
+        else assetPatch.next_service_due = patch.next_due_date;
+      }
+      await actor.db.from('company_assets').update(assetPatch).eq('id', assetRow.id).eq('tenant_id', actor.tenantId);
+    }
+
+    await writeComplianceAudit(actor, {
+      action: 'UPDATE_MAINTENANCE_LOG',
+      entityType: 'asset_maintenance_logs',
+      entityId: updated.id,
+      summary: `Updated maintenance ${serviceType} (₹${patch.cost_amount}) [${nextStatus}]`,
+    });
+
+    return { success: true, log: updated };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not update maintenance log.' };
   }
 }
