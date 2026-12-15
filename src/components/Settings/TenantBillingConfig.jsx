@@ -20,8 +20,9 @@ import {
   Building2,
   Infinity as InfinityIcon
 } from 'lucide-react';
-import { getOwnTenantBillingSummary, cancelPendingSaasProforma } from '@/app/actions/saasSubscription';
+import { getOwnTenantBillingSummary, cancelPendingSaasProforma, requestOwnRenewalProforma } from '@/app/actions/saasSubscription';
 import { saasInvoiceTotals, resolveSaasInvoicePeriodAndDiscount, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
+import CashfreeCheckoutButton from '@/components/SaaS/CashfreeCheckoutButton';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
@@ -102,6 +103,9 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
   const [moduleUserSearch, setModuleUserSearch] = useState('');
   const [moduleRoleFilter, setModuleRoleFilter] = useState('ALL');
   const [cancellingInv, setCancellingInv] = useState(null);
+  const [selectedCycleMonths, setSelectedCycleMonths] = useState(12);
+  const [generatingRenewalPi, setGeneratingRenewalPi] = useState(false);
+  const [cfVerifyBanner, setCfVerifyBanner] = useState(null);
   const [tableView, setTableView] = useTableViewPreference('settings_tenant_billing_view');
 
   const [pageSize, setPageSize] = useState(() => {
@@ -233,6 +237,64 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
       );
     });
   }, [invoices, searchQuery, statusFilter]);
+
+  // Handle Cashfree return_url callback (`?cf_order_id=...`)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !tenantId) return;
+    const params = new URLSearchParams(window.location.search);
+    const cfOrderId = params.get('cf_order_id');
+    if (!cfOrderId) return;
+    let active = true;
+    setCfVerifyBanner({ tone: 'info', text: `Verifying Cashfree payment (${cfOrderId})...` });
+    fetch('/api/payments/cashfree/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: cfOrderId, tenantId }),
+    })
+      .then(r => r.json().catch(() => ({})))
+      .then(data => {
+        if (!active) return;
+        if (data?.status === 'PAID') {
+          setCfVerifyBanner({
+            tone: 'success',
+            text: `Payment confirmed! Tax Invoice ${data.paidInvoiceNumber || ''} generated and subscription activated.`,
+          });
+          loadBilling({ showSpinner: false });
+          window.dispatchEvent(new CustomEvent('saas-billing-updated'));
+          setTimeout(() => { window.location.reload(); }, 1500);
+        } else if (data?.status === 'NEEDS_MANUAL_REVIEW') {
+          setCfVerifyBanner({ tone: 'warn', text: data.error || 'Payment received, pending Master Admin reconciliation.' });
+        } else {
+          setCfVerifyBanner({ tone: 'warn', text: data?.message || data?.error || 'Payment awaiting confirmation.' });
+        }
+        params.delete('cf_order_id');
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+        window.history.replaceState(null, '', nextUrl);
+      })
+      .catch(err => {
+        if (active) setCfVerifyBanner({ tone: 'error', text: err?.message || 'Unable to verify Cashfree return status.' });
+      });
+    return () => { active = false; };
+  }, [tenantId, loadBilling]);
+
+  const handlePrepareCycleRenewal = async (monthsVal) => {
+    if (!tenantId || generatingRenewalPi) return;
+    setGeneratingRenewalPi(true);
+    setError('');
+    try {
+      const res = await requestOwnRenewalProforma(tenantId, monthsVal);
+      if (!res?.success) throw new Error(res?.error || 'Could not generate renewal quote.');
+      await loadBilling({ showSpinner: false });
+      if (res.invoice) {
+        setSelectedInvoice(res.invoice);
+      }
+      window.dispatchEvent(new CustomEvent('saas-billing-updated'));
+    } catch (err) {
+      setError(err?.message || 'Unable to prepare renewal proforma.');
+    } finally {
+      setGeneratingRenewalPi(false);
+    }
+  };
 
   const handleCancelProforma = async (invNo) => {
     if (!invNo || cancellingInv) return;
@@ -516,6 +578,34 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
         </div>
       </div>
 
+      {cfVerifyBanner && (
+        <div style={{
+          padding: '0.85rem 1rem',
+          borderRadius: '8px',
+          background: cfVerifyBanner.tone === 'success' ? '#dcfce7' : cfVerifyBanner.tone === 'error' ? '#fef2f2' : cfVerifyBanner.tone === 'warn' ? '#fffbeb' : '#eff6ff',
+          border: `1px solid ${cfVerifyBanner.tone === 'success' ? '#86efac' : cfVerifyBanner.tone === 'error' ? '#fecaca' : cfVerifyBanner.tone === 'warn' ? '#fde68a' : '#bfdbfe'}`,
+          color: cfVerifyBanner.tone === 'success' ? '#166534' : cfVerifyBanner.tone === 'error' ? '#b91c1c' : cfVerifyBanner.tone === 'warn' ? '#92400e' : '#1e40af',
+          fontSize: '0.85rem',
+          fontWeight: 600,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.5rem'
+        }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+            {cfVerifyBanner.tone === 'success' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+            {cfVerifyBanner.text}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCfVerifyBanner(null)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       {error && (
         <div style={{ padding: '0.85rem 1rem', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <AlertTriangle size={16} />
@@ -608,6 +698,111 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
           </div>
         </div>
       </div>
+
+      {/* Self-Serve Renewal / Trial Conversion Bar */}
+      {!subscription?.never_expires && !isMasterAdmin && (() => {
+        const isTrial = String(subscription?.status || '').toUpperCase() === 'TRIAL' || String(subscription?.billing_cycle || '').startsWith('TRIAL_');
+        const pendingRenewal = invoices.find(inv =>
+          String(inv.status || '').toUpperCase() === 'PENDING' &&
+          (inv.category === 'RENEWAL_PROFORMA' || inv.operation === 'RENEWAL_PROFORMA')
+        );
+        const pendingRenewalTotals = pendingRenewal
+          ? saasInvoiceTotals(pendingRenewal.amount, pendingRenewal.gst_type || 'IGST', pendingRenewal)
+          : null;
+        if (!isTrial && !subscription?.is_expired && !subscription?.is_expiring_soon && !pendingRenewal) {
+          return null;
+        }
+        return (
+          <div style={{
+            background: subscription?.is_expired ? '#fef2f2' : isTrial ? '#eff6ff' : '#fffbeb',
+            border: `1px solid ${subscription?.is_expired ? '#fecaca' : isTrial ? '#bfdbfe' : '#fde68a'}`,
+            borderRadius: '10px',
+            padding: '0.95rem 1.1rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.85rem'
+          }}>
+            <div>
+              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: subscription?.is_expired ? '#991b1b' : isTrial ? '#1e3a8a' : '#92400e', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <CreditCard size={16} />
+                {subscription?.is_expired
+                  ? 'Subscription Expired — Renew Online to Restore Access'
+                  : isTrial
+                    ? `Free Trial Active (${subscription?.days_remaining ?? 0} Day${subscription?.days_remaining === 1 ? '' : 's'} Left) — Upgrade to Paid Plan`
+                    : `Renewal Due Soon (${subscription?.days_remaining ?? 0} Day${subscription?.days_remaining === 1 ? '' : 's'} Left)`}
+              </div>
+              <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.2rem' }}>
+                {pendingRenewal
+                  ? `Pending Proforma #${pendingRenewal.invoice_number} (${pendingRenewal.months_added || 12} mo) • Payable ₹${Number(pendingRenewalTotals?.total_payable || 0).toLocaleString('en-IN')} incl. GST`
+                  : 'Choose a billing cycle to generate your Proforma Invoice and pay securely via Cashfree.'}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <select
+                value={selectedCycleMonths}
+                onChange={e => setSelectedCycleMonths(Number(e.target.value))}
+                style={{
+                  padding: '0.42rem 0.65rem',
+                  borderRadius: '7px',
+                  border: '1px solid #cbd5e1',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  background: '#ffffff',
+                  color: '#0f172a'
+                }}
+              >
+                <option value={1}>Monthly (1 Month)</option>
+                <option value={3}>Quarterly (3 Months)</option>
+                <option value={6}>Half-Yearly (6 Months)</option>
+                <option value={12}>Yearly (12 Months)</option>
+              </select>
+
+              <button
+                type="button"
+                disabled={generatingRenewalPi}
+                onClick={() => handlePrepareCycleRenewal(selectedCycleMonths)}
+                style={{
+                  padding: '0.44rem 0.8rem',
+                  borderRadius: '7px',
+                  border: '1px solid #2563eb',
+                  background: '#ffffff',
+                  color: '#1d4ed8',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: generatingRenewalPi ? 'not-allowed' : 'pointer'
+                }}
+              >
+                {generatingRenewalPi ? 'Preparing...' : 'Update Cycle Quote'}
+              </button>
+
+              {pendingRenewal && Number(pendingRenewalTotals?.total_payable || 0) >= 1 ? (
+                <CashfreeCheckoutButton
+                  tenantId={tenantId}
+                  invoiceNumber={pendingRenewal.invoice_number}
+                  amount={Number(pendingRenewalTotals.total_payable)}
+                  label={`Pay ₹${Number(pendingRenewalTotals.total_payable).toLocaleString('en-IN')} Online`}
+                  size="sm"
+                  variant="emerald"
+                  reloadOnSuccess={true}
+                />
+              ) : (
+                <CashfreeCheckoutButton
+                  tenantId={tenantId}
+                  purpose="RENEWAL"
+                  overrideMonths={selectedCycleMonths}
+                  label="Pay & Renew Online"
+                  size="sm"
+                  variant="emerald"
+                  reloadOnSuccess={true}
+                />
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Enabled Modules */}
       {(() => {
@@ -894,6 +1089,17 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                               >
                                 <Printer size={12} /> View / Print
                               </button>
+                              {isPending && Number(totals.total_payable || 0) >= 1 && !isMasterAdmin && (
+                                <CashfreeCheckoutButton
+                                  tenantId={tenantId}
+                                  invoiceNumber={inv.invoice_number}
+                                  amount={Number(totals.total_payable)}
+                                  label="Pay Online"
+                                  size="sm"
+                                  variant="emerald"
+                                  reloadOnSuccess={true}
+                                />
+                              )}
                               {isPending && (
                                 <button
                                   type="button"
@@ -1344,7 +1550,22 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
               )}
             </div>
 
-            <div className="tenant-invoice-no-print" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+            <div className="tenant-invoice-no-print" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              {String(selectedInvoice.status || '').toUpperCase() === 'PENDING' && !isMasterAdmin && (() => {
+                const modalTotals = saasInvoiceTotals(selectedInvoice.amount, selectedInvoice.gst_type || 'IGST', selectedInvoice);
+                const payable = Number(modalTotals.total_payable || 0);
+                if (payable < 1) return null;
+                return (
+                  <CashfreeCheckoutButton
+                    tenantId={tenantId}
+                    invoiceNumber={selectedInvoice.invoice_number}
+                    amount={payable}
+                    label={`Pay ₹${payable.toLocaleString('en-IN')} Online (Cashfree)`}
+                    variant="emerald"
+                    reloadOnSuccess={true}
+                  />
+                );
+              })()}
               <button
                 type="button"
                 onClick={() => handlePrintInvoice(selectedInvoice)}

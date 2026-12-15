@@ -152,8 +152,9 @@ export default async function Home({ params, searchParams }) {
   const effectiveUserId = effectiveRoleData?.user_id || user.id;
   const effectiveUserEmail = effectiveRoleData?.email || effectiveRoleData?.emp_official_mail_id || user.email;
 
-  // 2.5. Check Approval Status
-  if (!isApproved && userRole !== 'admin' && userRole !== 'Admin') {
+  // 2.5. Check Approval Status (also blocks DRAFT / PENDING_APPROVAL tenant admins until Master Admin approves)
+  const isTenantPendingApproval = !isMasterAdminUser && ['DRAFT', 'PENDING_APPROVAL'].includes(String(tenantSubscription?.status || '').toUpperCase());
+  if (isTenantPendingApproval || (!isApproved && userRole !== 'admin' && userRole !== 'Admin')) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8fafc' }}>
         <div className="card" style={{ padding: '3rem', width: '100%', maxWidth: '500px', textAlign: 'center' }}>

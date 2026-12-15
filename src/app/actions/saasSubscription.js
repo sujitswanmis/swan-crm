@@ -13,6 +13,8 @@ import {
   DEFAULT_CYCLE_DISCOUNTS
 } from '@/utils/saasEntitlements';
 import { computeTenantModuleUsage } from '@/lib/saasSeatLimits';
+import { settleSaasProformaPayment, reconcileAndSettleCashfreeOrder } from '@/lib/cashfreeSettlement';
+import { getCashfreeConfigStatus } from '@/lib/cashfree';
 
 const SMTP_LIMITS_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'tenant_smtp_limits.json');
 
@@ -2176,225 +2178,20 @@ export async function recordPaymentAndGenerateInvoice({
   sourceInvoiceNumber = null
 }) {
   try {
-    const admin = getAdminClient(),
-      actor = await requireSaasMaster(admin);
-    const cleanTxn = String(transactionId || '').trim();
-    if (!cleanTxn) {
-      throw new Error('Enter a valid UTR / Transaction ID before confirming payment and generating a Tax Invoice.');
-    }
-    const paidAmount = saasNumber(amount, 'Paid amount', {
-      min: 1,
-      max: 1e9
+    const admin = getAdminClient();
+    const actor = await requireSaasMaster(admin);
+    const result = await settleSaasProformaPayment(admin, {
+      actorId: actor.user.id,
+      tenantId,
+      paidAmount: amount,
+      paymentMode,
+      transactionId,
+      months,
+      gstType,
+      requestId,
+      sourceInvoiceNumber,
+      loadRenewalQuote: computeTenantRenewalQuote
     });
-    let kind = 'RENEWAL';
-    let renewalSourceId = null;
-    let payload = {
-      amount: paidAmount,
-      months: saasNumber(months, 'Months', {
-        min: 1,
-        max: 120,
-        integer: true
-      }),
-      gst_type: gstType,
-      payment_mode: paymentMode,
-      transaction_id: cleanTxn
-    };
-    let sourceInv = null;
-    let preSubValidUntil = null;
-    if (kind === 'RENEWAL') {
-      const { data: preSub } = await admin
-        .from('tenant_subscriptions')
-        .select('valid_until')
-        .eq('tenant_id', tenantId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      preSubValidUntil = preSub?.valid_until || null;
-    }
-    if (sourceInvoiceNumber) {
-      const {
-        data: source,
-        error
-      } = await admin.from('saas_billing_events').select('id,tenant_id,operation,request_payload,invoice').eq('tenant_id', tenantId).eq('invoice_number', String(sourceInvoiceNumber)).maybeSingle();
-      if (error) throw error;
-      if (!source || !['ADDON_PROFORMA', 'MODULE_PROFORMA', 'RENEWAL_PROFORMA'].includes(source.operation)) {
-        throw new Error('This invoice cannot be paid through the proforma confirmation flow.');
-      }
-      if (source.invoice?.status !== 'PENDING') {
-        throw new Error('This proforma was already settled or voided.');
-      }
-      sourceInv = source.invoice || null;
-      if (source.operation === 'RENEWAL_PROFORMA') {
-        renewalSourceId = source.id;
-        payload = {
-          amount: source.request_payload?.amount ? saasNumber(source.request_payload.amount, 'Paid amount', { min: 1, max: 1e9 }) : paidAmount,
-          months: saasNumber(source.request_payload?.months ?? months, 'Months', { min: 1, max: 120, integer: true }),
-          gst_type: source.request_payload?.gst_type || gstType,
-          payment_mode: paymentMode,
-          transaction_id: cleanTxn
-        };
-      } else {
-        kind = source.operation === 'MODULE_PROFORMA' ? 'MODULE_PAYMENT' : 'ADDON_PAYMENT';
-        payload = {
-          ...source.request_payload,
-          payment_mode: paymentMode,
-          transaction_id: cleanTxn,
-          source_invoice_number: source.invoice.invoice_number
-        };
-      }
-    }
-    const result = await applySaasBilling(admin, actor, tenantId, requestId, kind, payload);
-    if (kind === 'MODULE_PAYMENT' && payload?.module_key) {
-      const reqUsers = Number(payload.requested_users) || null;
-      const modName = payload.module_name || payload.module_key;
-      const isSeatExpansion = Boolean(payload.seat_expansion);
-      const addSeats = Number(payload.additional_seats || 0);
-      const prevModSeats = Number(payload.current_module_seats || 0);
-      const modAdditions = Array.isArray(payload.module_additions) ? payload.module_additions : [];
-      const isMultiModuleExpansion = isSeatExpansion && modAdditions.length > 1;
-      if (result.invoice?.invoice_number) {
-        const enrichedTaxInv = {
-          ...result.invoice,
-          valid_from: sourceInv?.valid_from || new Date().toISOString(),
-          gross_amount: sourceInv?.gross_amount ?? result.invoice.amount,
-          discount_percent: sourceInv?.discount_percent ?? 0,
-          discount_amount: sourceInv?.discount_amount ?? 0,
-          ...(isSeatExpansion ? { category: 'ADDON_SEATS', seat_expansion: true } : {}),
-          module_key: isMultiModuleExpansion ? null : payload.module_key,
-          module_name: modName,
-          ...(addSeats > 0 ? { additional_seats: addSeats } : {}),
-          ...(prevModSeats > 0 && !isMultiModuleExpansion ? { current_module_seats: prevModSeats } : {}),
-          ...(reqUsers && !isMultiModuleExpansion ? { requested_users: reqUsers, ...(isSeatExpansion ? { total_seats: reqUsers } : {}) } : {}),
-          ...(payload.unit_rate != null ? { unit_rate: payload.unit_rate } : {}),
-          ...(payload.days_remaining != null ? { days_remaining: payload.days_remaining } : {}),
-          ...(Array.isArray(sourceInv?.line_items) && sourceInv.line_items.length > 0 ? { line_items: sourceInv.line_items } : {}),
-          ...(sourceInv?.pricing_basis ? { pricing_basis: sourceInv.pricing_basis } : {}),
-          description: isMultiModuleExpansion
-            ? `Seat expansion (${modAdditions.length} Modules): ${modAdditions.map(m => `${m.module_name || m.module_key} (+${m.additional_seats})`).join(', ')}`
-            : isSeatExpansion && addSeats > 0
-              ? `Seat expansion (${modName}): +${addSeats} user${addSeats > 1 ? 's' : ''} (${prevModSeats} → ${reqUsers} Users)`
-              : reqUsers
-                ? `${modName} Activation (${reqUsers} User${reqUsers > 1 ? 's' : ''})`
-                : `Module activation: ${modName}`
-        };
-        result.invoice = enrichedTaxInv;
-        await admin
-          .from('saas_billing_events')
-          .update({ invoice: enrichedTaxInv })
-          .eq('tenant_id', tenantId)
-          .eq('invoice_number', enrichedTaxInv.invoice_number);
-      }
-      if (modAdditions.length > 0) {
-        try {
-          const targetKeys = modAdditions.map(m => m.module_key).filter(Boolean);
-          const { data: entRows } = await admin
-            .from('tenant_entitlements')
-            .select('module_key,config_json')
-            .eq('tenant_id', tenantId)
-            .in('module_key', targetKeys);
-          const existingByKey = new Map((entRows || []).map(r => [r.module_key, r.config_json || {}]));
-          for (const item of modAdditions) {
-            const targetUsers = Number(item.requested_users) || null;
-            if (!item.module_key || !targetUsers) continue;
-            await admin
-              .from('tenant_entitlements')
-              .update({ config_json: { ...(existingByKey.get(item.module_key) || {}), licensed_seats: targetUsers } })
-              .eq('tenant_id', tenantId)
-              .eq('module_key', item.module_key);
-          }
-        } catch (entSyncErr) {
-          console.warn('multi-module licensed_seats config sync skipped:', entSyncErr.message);
-        }
-      } else if (reqUsers) {
-        try {
-          const { data: entRow } = await admin
-            .from('tenant_entitlements')
-            .select('config_json')
-            .eq('tenant_id', tenantId)
-            .eq('module_key', payload.module_key)
-            .maybeSingle();
-          await admin
-            .from('tenant_entitlements')
-            .update({ config_json: { ...(entRow?.config_json || {}), licensed_seats: reqUsers } })
-            .eq('tenant_id', tenantId)
-            .eq('module_key', payload.module_key);
-        } catch (entSyncErr) {
-          console.warn('module licensed_seats config sync skipped:', entSyncErr.message);
-        }
-      }
-    }
-    if (renewalSourceId) {
-      const { data: srcRow } = await admin.from('saas_billing_events').select('invoice').eq('id', renewalSourceId).maybeSingle();
-      if (srcRow?.invoice) {
-        await admin.from('saas_billing_events').update({
-          invoice: {
-            ...srcRow.invoice,
-            status: 'PAID',
-            payment_mode: paymentMode,
-            transaction_id: cleanTxn,
-            converted_to_invoice: result.invoice.invoice_number,
-            paid_at: result.invoice.created_at
-          }
-        }).eq('id', renewalSourceId);
-      }
-    }
-    if (kind === 'RENEWAL' && result.invoice?.invoice_number) {
-      try {
-        const quote = await computeTenantRenewalQuote(admin, tenantId, payload.months);
-        const renewalPeriod = computeRenewalPeriodDates(preSubValidUntil, payload.months);
-        const grossAmt = sourceInv?.gross_amount != null ? Number(sourceInv.gross_amount) : (quote.grossAmount || result.invoice.amount);
-        const discAmt = sourceInv?.discount_amount != null
-          ? Number(sourceInv.discount_amount)
-          : Math.max(0, Math.round((grossAmt - Number(result.invoice.amount || 0)) * 100) / 100);
-        const discPct = sourceInv?.discount_percent != null
-          ? Number(sourceInv.discount_percent)
-          : (grossAmt > 0 && discAmt > 0 ? Math.round((discAmt / grossAmt) * 10000) / 100 : (quote.discountPercent || 0));
-        const enrichedRenewalTax = {
-          ...result.invoice,
-          valid_from: sourceInv?.valid_from || renewalPeriod.startDate,
-          valid_until: result.invoice.valid_until || sourceInv?.valid_until || renewalPeriod.endDate,
-          gross_amount: grossAmt,
-          discount_amount: discAmt,
-          discount_percent: discPct,
-          line_items: Array.isArray(sourceInv?.line_items) && sourceInv.line_items.length > 0 ? sourceInv.line_items : (quote.line_items || []),
-          pricing_basis: sourceInv?.pricing_basis || quote.pricing_basis || ''
-        };
-        result.invoice = enrichedRenewalTax;
-        await admin
-          .from('saas_billing_events')
-          .update({ invoice: enrichedRenewalTax })
-          .eq('tenant_id', tenantId)
-          .eq('invoice_number', enrichedRenewalTax.invoice_number);
-      } catch (qErr) {
-        console.warn('renewal invoice line_items enrich skipped:', qErr.message);
-      }
-    }
-    if (kind === 'ADDON_PAYMENT' && sourceInvoiceNumber && result.invoice?.invoice_number) {
-      try {
-        const { data: srcAddon } = await admin.from('saas_billing_events').select('invoice').eq('tenant_id', tenantId).eq('invoice_number', String(sourceInvoiceNumber)).maybeSingle();
-        if (srcAddon?.invoice?.line_items || srcAddon?.invoice?.pricing_basis) {
-          const enrichedSeatTax = {
-            ...result.invoice,
-            valid_from: srcAddon.invoice.valid_from || new Date().toISOString(),
-            gross_amount: srcAddon.invoice.gross_amount ?? result.invoice.amount,
-            discount_percent: srcAddon.invoice.discount_percent ?? 0,
-            discount_amount: srcAddon.invoice.discount_amount ?? 0,
-            line_items: srcAddon.invoice.line_items || [],
-            pricing_basis: srcAddon.invoice.pricing_basis || '',
-            unit_rate: srcAddon.invoice.unit_rate || null,
-            days_remaining: srcAddon.invoice.days_remaining || null
-          };
-          result.invoice = enrichedSeatTax;
-          await admin
-            .from('saas_billing_events')
-            .update({ invoice: enrichedSeatTax })
-            .eq('tenant_id', tenantId)
-            .eq('invoice_number', enrichedSeatTax.invoice_number);
-        }
-      } catch (aErr) {
-        console.warn('addon seat tax line_items enrich skipped:', aErr.message);
-      }
-    }
     return {
       success: true,
       ...result,
@@ -2525,6 +2322,7 @@ export async function getTenantBillingHistory(tenantId) {
     };
   }
 }
+
 
 /**
  * Super Admin: Process Add-on User Seats Expansion and generate dedicated invoice
@@ -2703,6 +2501,7 @@ export async function getAllMasterInvoices() {
     };
   }
 }
+
 
 
 
@@ -3364,6 +3163,213 @@ export async function getOwnTenantBillingSummary(tenantId = DEFAULT_TENANT_ID) {
       tenant: null,
       subscription: null,
       invoices: []
+    };
+  }
+}
+
+/**
+ * Authenticated Tenant Admin: Ensure a Renewal Proforma exists (or switch cycle: 1, 3, 6, 12 months)
+ * so self-serve Cashfree payment works directly from the 1-week / 3-day alert or Billing page.
+ */
+export async function requestOwnRenewalProforma(tenantId = DEFAULT_TENANT_ID, overrideMonths = null, requestId = null) {
+  try {
+    const admin = getAdminClient();
+    const target = await resolveSaasTenantUuid(admin, tenantId);
+    const actor = await requireSaasTenant(admin, target, { manage: true });
+
+    const [{ data: tenantRow, error: tErr }, { data: subRow, error: sErr }] = await Promise.all([
+      admin.from('tenants').select('id,tenant_code,name,status').eq('id', target).maybeSingle(),
+      admin.from('tenant_subscriptions').select('*').eq('tenant_id', target).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    ]);
+    if (tErr || sErr) throw tErr || sErr;
+    if (!tenantRow || !subRow) throw new Error('Active workspace subscription was not found.');
+    if (isMasterHqTenant(tenantRow) || isMasterHqTenant(target)) {
+      throw new Error('Master HQ workspace does not require renewal payment.');
+    }
+
+    const allowedMonths = [1, 3, 6, 12];
+    const desiredMonths = overrideMonths === null || overrideMonths === undefined || overrideMonths === ''
+      ? null
+      : saasNumber(overrideMonths, 'Billing cycle months', { min: 1, max: 12, integer: true });
+    if (desiredMonths !== null && !allowedMonths.includes(desiredMonths)) {
+      throw new Error('Select a valid billing cycle (1, 3, 6, or 12 months).');
+    }
+
+    const { data: pendingRows } = await admin
+      .from('saas_billing_events')
+      .select('id,invoice_number,invoice,request_payload,created_at')
+      .eq('tenant_id', target)
+      .eq('operation', 'RENEWAL_PROFORMA')
+      .order('created_at', { ascending: false })
+      .limit(10);
+
+    const activePending = (pendingRows || []).find(
+      r => String(r.invoice?.status || '').toUpperCase() === 'PENDING'
+    );
+
+    if (activePending) {
+      const pendingMonths = Number(activePending.request_payload?.months || activePending.invoice?.months_added || 12);
+      if (desiredMonths === null || pendingMonths === desiredMonths) {
+        return {
+          success: true,
+          reused: true,
+          invoice: activePending.invoice,
+          invoiceNumber: activePending.invoice_number,
+          message: `Pending renewal proforma ${activePending.invoice_number} is ready for payment.`
+        };
+      }
+      // Only allow auto-replacing self-service / auto-generated proformas when switching cycle.
+      const srcTag = String(activePending.request_payload?.source || '');
+      if (srcTag !== 'AUTO_7D_RENEWAL' && srcTag !== 'SELF_RENEWAL') {
+        throw new Error(`Proforma ${activePending.invoice_number} was issued by Master Admin. Please pay it or contact Admin to change cycle.`);
+      }
+      await admin
+        .from('saas_billing_events')
+        .update({
+          invoice: {
+            ...activePending.invoice,
+            status: 'VOID',
+            void_reason: `Replaced by ${desiredMonths}-month self-renewal cycle selection`,
+            voided_at: new Date().toISOString()
+          }
+        })
+        .eq('id', activePending.id);
+    }
+
+    if (desiredMonths === null) {
+      await ensureAutoRenewalProformaForTenant(admin, tenantRow, subRow, actor.user.id);
+      const { data: createdAuto } = await admin
+        .from('saas_billing_events')
+        .select('invoice_number,invoice')
+        .eq('tenant_id', target)
+        .eq('operation', 'RENEWAL_PROFORMA')
+        .order('created_at', { ascending: false })
+        .limit(5);
+      const foundAuto = (createdAuto || []).find(r => String(r.invoice?.status || '').toUpperCase() === 'PENDING');
+      if (foundAuto) {
+        return {
+          success: true,
+          invoice: foundAuto.invoice,
+          invoiceNumber: foundAuto.invoice_number,
+          message: `Renewal proforma ${foundAuto.invoice_number} ready for payment.`
+        };
+      }
+    }
+
+    const fallbackMonths = desiredMonths || (SAAS_CYCLE_MONTHS[subRow.billing_cycle] || 12);
+    const quote = await computeTenantRenewalQuote(admin, target, fallbackMonths);
+    if (!(quote.amount > 0)) {
+      throw new Error('Could not calculate a renewal quote above ₹0. Please contact Master Admin.');
+    }
+    const period = computeRenewalPeriodDates(subRow.valid_until, fallbackMonths);
+    const recorded = await recordNonPaidSaasEvent(admin, actor.user.id, {
+      tenantId: target,
+      tenantCode: tenantRow.tenant_code || 'WS',
+      requestId: requestId || randomUUID(),
+      operation: 'RENEWAL_PROFORMA',
+      invoiceType: 'proforma',
+      category: 'RENEWAL_PROFORMA',
+      description: `Self-Serve Renewal Proforma (${fallbackMonths} Month${fallbackMonths > 1 ? 's' : ''})`,
+      totalSeats: quote.seatLimit,
+      monthsAdded: fallbackMonths,
+      validFrom: period.startDate,
+      validUntil: period.endDate,
+      amount: quote.amount,
+      grossAmount: quote.grossAmount ?? quote.amount,
+      discountAmount: quote.discountAmount ?? 0,
+      gstType: 'IGST',
+      status: 'PENDING',
+      lineItems: quote.line_items || [],
+      pricingBasis: quote.pricing_basis || '',
+      discountPercent: quote.discountPercent || 0,
+      requestPayload: {
+        amount: quote.amount,
+        gross_amount: quote.grossAmount ?? quote.amount,
+        discount_amount: quote.discountAmount ?? 0,
+        discount_percent: quote.discountPercent || 0,
+        months: fallbackMonths,
+        gst_type: 'IGST',
+        valid_from: period.startDate,
+        valid_until: period.endDate,
+        cycle_expiry: subRow.valid_until || null,
+        source: 'SELF_RENEWAL'
+      }
+    });
+
+    return {
+      success: true,
+      invoice: recorded.invoice,
+      invoiceNumber: recorded.invoice_number,
+      message: `Renewal proforma ${recorded.invoice_number} generated.`
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err.message || 'Unable to prepare renewal proforma.'
+    };
+  }
+}
+
+/**
+ * Super Admin: Read-only Cashfree config status & payment gateway orders / webhook logs
+ */
+export async function getMasterCashfreeDashboard() {
+  try {
+    const admin = getAdminClient();
+    await requireSaasMaster(admin);
+    const configStatus = getCashfreeConfigStatus();
+    const [{ data: orders, error: oErr }, { data: tenants }] = await Promise.all([
+      admin
+        .from('payment_gateway_orders')
+        .select('id,tenant_id,environment,purpose,merchant_order_id,cf_order_id,source_invoice_number,paid_invoice_number,amount,currency,status,cf_payment_id,bank_reference,payment_method,webhook_verified,webhook_received_at,settled_at,settlement_error,customer_email,customer_phone,created_at,updated_at')
+        .order('created_at', { ascending: false })
+        .limit(150),
+      admin.from('tenants').select('id,name,tenant_code')
+    ]);
+    if (oErr) {
+      if (['42P01', 'PGRST205'].includes(oErr.code)) {
+        return {
+          success: true,
+          migrationPending: true,
+          configStatus,
+          orders: []
+        };
+      }
+      throw oErr;
+    }
+    const tenantMap = new Map((tenants || []).map(t => [t.id, t]));
+    return {
+      success: true,
+      migrationPending: false,
+      configStatus,
+      orders: (orders || []).map(o => ({
+        ...o,
+        tenant_name: tenantMap.get(o.tenant_id)?.name || 'Unknown Workspace',
+        tenant_code: tenantMap.get(o.tenant_id)?.tenant_code || ''
+      }))
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err.message || 'Unable to load Cashfree dashboard.',
+      configStatus: getCashfreeConfigStatus(),
+      orders: []
+    };
+  }
+}
+
+/**
+ * Super Admin: Manually re-verify & reconcile a Cashfree order against Cashfree PG API
+ */
+export async function reverifyMasterCashfreeOrder(merchantOrderId) {
+  try {
+    const admin = getAdminClient();
+    await requireSaasMaster(admin);
+    return await reconcileAndSettleCashfreeOrder(admin, { merchantOrderId });
+  } catch (err) {
+    return {
+      success: false,
+      error: err.message || 'Cashfree re-verification failed.'
     };
   }
 }

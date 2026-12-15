@@ -1,6 +1,6 @@
 {
   "name": "crm",
-  "version": "2.5.1652",
+  "version": "2.5.1657",
   "private": true,
   "main": "desktop/main.js",
   "scripts": {
@@ -18,6 +18,7 @@
     "security:audit": "node scripts/security-audit.mjs"
   },
   "dependencies": {
+    "@cashfreepayments/cashfree-js": "^1.0.7",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.0",
     "@tanstack/react-table": "^8.21.3",

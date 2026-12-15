@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Lock, LogOut, CreditCard, ShieldAlert } from 'lucide-react';
+import CashfreeCheckoutButton from '@/components/SaaS/CashfreeCheckoutButton';
 
 /**
  * SubscriptionExpiredModal
@@ -138,15 +139,28 @@ export default function SubscriptionExpiredModal({
 
         <div className="flex flex-col gap-3">
           {canManageBilling ? (
-            <button
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent('open-saas-billing'));
-              }}
-              className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl py-3.5 px-4 font-semibold text-sm cursor-pointer flex items-center justify-center gap-2 shadow-sm transition"
-            >
-              <CreditCard size={18} /> <span>Renew Subscription &amp; Pay Invoice</span>
-            </button>
+            <>
+              {subscription?.tenant_id && (
+                <CashfreeCheckoutButton
+                  tenantId={subscription.tenant_id}
+                  purpose="RENEWAL"
+                  label="Pay & Renew Online (Cashfree)"
+                  variant="emerald"
+                  fullWidth={true}
+                  reloadOnSuccess={true}
+                  style={{ padding: '0.8rem 1rem', borderRadius: '12px', fontSize: '0.88rem' }}
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('open-saas-billing'));
+                }}
+                className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl py-3 px-4 font-semibold text-sm cursor-pointer flex items-center justify-center gap-2 shadow-sm transition"
+              >
+                <CreditCard size={18} /> <span>View Proforma Invoice &amp; Billing</span>
+              </button>
+            </>
           ) : (
             <div className="py-3 px-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-[13px] font-semibold">
               Only your Workspace Administrator can renew the company subscription.

@@ -27,6 +27,8 @@ import {
   purchaseAddonModule,
   getOwnTenantBillingSummary
 } from '@/app/actions/saasSubscription';
+import { saasInvoiceTotals } from '@/lib/saasBilling';
+import CashfreeCheckoutButton from '@/components/SaaS/CashfreeCheckoutButton';
 
 const PROCESS_ICONS = {
   LEADS_ONLY: FileSpreadsheet,
@@ -71,6 +73,8 @@ export default function AddonPurchaseModal({
   const [configuringModule, setConfiguringModule] = useState(null);
   const [moduleUsers, setModuleUsers] = useState(1);
   const [requestedModules, setRequestedModules] = useState({});
+  const [pendingModuleInvoices, setPendingModuleInvoices] = useState({});
+  const [lastCreatedProforma, setLastCreatedProforma] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
   const [errorMsg, setErrorMsg] = useState(null);
 
@@ -106,6 +110,7 @@ export default function AddonPurchaseModal({
           }
           if (Array.isArray(billingRes.invoices)) {
             const pendingMap = {};
+            const pendingInvMap = {};
             for (const inv of billingRes.invoices) {
               if (String(inv.status || '').toUpperCase() === 'PENDING' && inv.category === 'ADDON_MODULE' && !inv.seat_expansion) {
                 const desc = String(inv.description || '');
@@ -114,10 +119,16 @@ export default function AddonPurchaseModal({
                   pendingMap[code] = inv.requested_users
                     ? `${inv.invoice_number || 'Pending'} • ${inv.requested_users} Users`
                     : (inv.invoice_number || 'Requested');
+                  const totals = saasInvoiceTotals(inv.amount, inv.gst_type || 'IGST', inv);
+                  pendingInvMap[code] = {
+                    invoiceNumber: inv.invoice_number,
+                    totalPayable: Number(totals.total_payable || 0),
+                  };
                 }
               }
             }
             setRequestedModules(pendingMap);
+            setPendingModuleInvoices(pendingInvMap);
           }
         }
       } catch (err) {
@@ -256,6 +267,14 @@ export default function AddonPurchaseModal({
       }
       if (res.success) {
         const invNo = res?.invoice?.invoice_number;
+        if (invNo && res?.invoice) {
+          const totals = saasInvoiceTotals(res.invoice.amount, res.invoice.gst_type || 'IGST', res.invoice);
+          setLastCreatedProforma({
+            invoiceNumber: invNo,
+            totalPayable: Number(totals.total_payable || 0),
+            kind: 'SEATS',
+          });
+        }
         setSuccessMsg(invNo ? `${res.message} (Proforma: ${invNo})` : res.message);
         if (expansionMode === 'MODULES') setSeatAdditionsMap({});
         window.dispatchEvent(new CustomEvent('saas-billing-updated'));
@@ -292,6 +311,21 @@ export default function AddonPurchaseModal({
       );
       if (res.success) {
         const invNo = res?.invoice?.invoice_number || 'Pending';
+        const totals = res?.invoice ? saasInvoiceTotals(res.invoice.amount, res.invoice.gst_type || 'IGST', res.invoice) : null;
+        if (res?.invoice?.invoice_number) {
+          setLastCreatedProforma({
+            invoiceNumber: res.invoice.invoice_number,
+            totalPayable: Number(totals?.total_payable || 0),
+            kind: 'MODULE',
+          });
+          setPendingModuleInvoices(prev => ({
+            ...prev,
+            [procCode]: {
+              invoiceNumber: res.invoice.invoice_number,
+              totalPayable: Number(totals?.total_payable || 0),
+            },
+          }));
+        }
         setRequestedModules(prev => ({ ...prev, [procCode]: `${invNo} • ${cleanUsers} Users` }));
         setConfiguringModule(null);
         setSuccessMsg(res?.invoice?.invoice_number ? `${res.message} (Proforma: ${res.invoice.invoice_number})` : res.message);
@@ -421,19 +455,34 @@ export default function AddonPurchaseModal({
           <div
             style={{
               margin: '1rem 1.5rem 0',
-              padding: '0.75rem 1rem',
+              padding: '0.8rem 1rem',
               backgroundColor: '#dcfce7',
-              border: '1px solid #bbf7d0',
+              border: '1px solid #86efac',
               borderRadius: '8px',
               color: '#166534',
               fontSize: '0.85rem',
               display: 'flex',
               alignItems: 'center',
-              gap: '0.5rem'
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.65rem'
             }}
           >
-            <CheckCircle2 size={16} />
-            <span>{successMsg}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 260px' }}>
+              <CheckCircle2 size={16} />
+              <span>{successMsg}</span>
+            </div>
+            {lastCreatedProforma?.invoiceNumber && lastCreatedProforma.totalPayable >= 1 && (
+              <CashfreeCheckoutButton
+                tenantId={tenantId}
+                invoiceNumber={lastCreatedProforma.invoiceNumber}
+                amount={lastCreatedProforma.totalPayable}
+                label={`Pay ₹${lastCreatedProforma.totalPayable.toLocaleString('en-IN')} Now`}
+                size="sm"
+                variant="emerald"
+                reloadOnSuccess={true}
+              />
+            )}
           </div>
         )}
 
@@ -889,23 +938,37 @@ export default function AddonPurchaseModal({
                           <CheckCircle2 size={14} /> Active
                         </span>
                       ) : requestedModules[proc.process_code] ? (
-                        <span
-                          title={`Proforma: ${requestedModules[proc.process_code]}`}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.3rem',
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            backgroundColor: '#eef2ff',
-                            color: '#3730a3',
-                            border: '1px solid #c7d2fe',
-                            padding: '0.3rem 0.65rem',
-                            borderRadius: '6px'
-                          }}
-                        >
-                          <Clock size={13} /> {requestedModules[proc.process_code]}
-                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <span
+                            title={`Proforma: ${requestedModules[proc.process_code]}`}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.3rem',
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              backgroundColor: '#eef2ff',
+                              color: '#3730a3',
+                              border: '1px solid #c7d2fe',
+                              padding: '0.3rem 0.65rem',
+                              borderRadius: '6px'
+                            }}
+                          >
+                            <Clock size={13} /> {requestedModules[proc.process_code]}
+                          </span>
+                          {pendingModuleInvoices[proc.process_code]?.invoiceNumber &&
+                            pendingModuleInvoices[proc.process_code]?.totalPayable >= 1 && (
+                              <CashfreeCheckoutButton
+                                tenantId={tenantId}
+                                invoiceNumber={pendingModuleInvoices[proc.process_code].invoiceNumber}
+                                amount={pendingModuleInvoices[proc.process_code].totalPayable}
+                                label={`Pay ₹${pendingModuleInvoices[proc.process_code].totalPayable.toLocaleString('en-IN')}`}
+                                size="sm"
+                                variant="emerald"
+                                reloadOnSuccess={true}
+                              />
+                            )}
+                        </div>
                       ) : isConfiguring ? (
                         <button
                           type="button"

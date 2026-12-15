@@ -1,0 +1,580 @@
+'use server';
+
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { headers } from 'next/headers';
+import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { requireSaasMaster, SAAS_UUID } from '@/lib/saasAccess';
+import { saasNumber, SAAS_INTERNAL_KEYS } from '@/lib/saasBilling';
+import { DEFAULT_PROCESS_CATALOG } from '@/utils/saasEntitlements';
+import { checkRateLimit } from '@/lib/serverAuthGuard';
+import { createTenantWorkspace, getProcessCatalog } from '@/app/actions/saasSubscription';
+import { deterministicUuid, isValidIndianMobile, sanitizeIndianPhone } from '@/lib/cashfree';
+import { sendAdminAccountEmailOtp } from '@/lib/adminEmailOtpInternal';
+
+const DEFAULT_TRIAL_DAYS = 3;
+const DEFAULT_TRIAL_SEATS = 3;
+const DEFAULT_TRIAL_STARTER_MODULES = [
+  'LEADS_ONLY',
+  'TASK_DELEGATION',
+  'SMART_CHECKLIST',
+  'ATTENDANCE',
+];
+
+const COST_BEARING_MODULES = new Set([
+  'LEADS_WITH_CALLING',
+  'CALLING_STANDALONE',
+  'WHATSAPP_OFFICIAL',
+  'AI_SUITE',
+  'AI_VOICE_CALL_CENTER',
+]);
+
+function isPubliclyOfferedModule(p) {
+  if (!p || p.is_active === false || SAAS_INTERNAL_KEYS.has(p.process_code)) return false;
+  const code = String(p.process_code || '').trim();
+  const name = String(p.display_name || '').trim();
+  if (!code || !name) return false;
+  if (/(^|[_-\s])(test|dummy|sample|sandbox|internal)([_-\s]|$)/i.test(code)) return false;
+  if (/(^|[_-\s])(spc-test|test|dummy|sample|sandbox)([_-\s]|$)/i.test(name)) return false;
+  const rate = Number(p.monthly_rate_per_user);
+  if (!Number.isFinite(rate) || rate <= 0) return false;
+  return true;
+}
+
+function normalizeSelectedModules(codes) {
+  const unique = [...new Set(
+    (Array.isArray(codes) ? codes : [])
+      .map(m => String(m || '').trim().toUpperCase())
+      .filter(Boolean)
+  )];
+  // Avoid double-selecting combo + standalone leads/calling modules
+  if (unique.includes('LEADS_WITH_CALLING')) {
+    return unique.filter(c => c !== 'LEADS_ONLY' && c !== 'CALLING_STANDALONE');
+  }
+  return unique;
+}
+
+function getAdminClient() {
+  return createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false } }
+  );
+}
+
+function getSignupCipherKey(slot = 'int') {
+  if (slot === 'int') {
+    const rawHex = String(process.env.INTEGRATIONS_ENCRYPTION_KEY || '').trim();
+    if (/^[a-f0-9]{64}$/i.test(rawHex)) {
+      return Buffer.from(rawHex, 'hex');
+    }
+    return null;
+  }
+  const srv = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!srv) throw new Error('Server encryption configuration missing.');
+  return createHash('sha256').update(`spc-signup:${srv}`).digest();
+}
+
+function encryptSignupPassword(plainPassword) {
+  const intKey = getSignupCipherKey('int');
+  const slot = intKey ? 'int' : 'srv';
+  const key = intKey || getSignupCipherKey('srv');
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(String(plainPassword), 'utf8'), cipher.final()]);
+  return `v1:${slot}:${[iv, cipher.getAuthTag(), encrypted].map(b => b.toString('base64url')).join('.')}`;
+}
+
+function decryptSignupPassword(payload) {
+  const parts = String(payload || '').split(':');
+  if (parts.length !== 3 || parts[0] !== 'v1') {
+    throw new Error('Stored signup credential format is invalid. Ask client to re-register.');
+  }
+  const slot = parts[1];
+  const key = getSignupCipherKey(slot);
+  if (!key) {
+    throw new Error('INTEGRATIONS_ENCRYPTION_KEY is required to decrypt this signup request.');
+  }
+  const [ivB64, tagB64, dataB64] = parts[2].split('.');
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivB64, 'base64url'));
+  decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+  return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64url')), decipher.final()]).toString('utf8');
+}
+
+function signSignupToken(payloadObj) {
+  const intKey = getSignupCipherKey('int');
+  const slot = intKey ? 'int' : 'srv';
+  const key = intKey || getSignupCipherKey('srv');
+  const encoded = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sig = createHmac('sha256', key).update(`${slot}.${encoded}`).digest('base64url');
+  return `${slot}.${encoded}.${sig}`;
+}
+
+function verifySignupToken(token, expectedPurpose) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) return null;
+  const [slot, encoded, sig] = parts;
+  const key = getSignupCipherKey(slot);
+  if (!key) return null;
+  const expectedSig = createHmac('sha256', key).update(`${slot}.${encoded}`).digest('base64url');
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expectedSig, 'utf8');
+  if (a.length === 0 || a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!parsed || parsed.purpose !== expectedPurpose) return null;
+    if (!Number.isFinite(parsed.exp) || parsed.exp < Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestWorkspaceSignupEmailOtp(rawEmail, rawName = '') {
+  try {
+    let clientIp = 'unknown';
+    try {
+      const hdrs = await headers();
+      clientIp = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || hdrs.get('x-real-ip')?.trim() || 'unknown';
+    } catch {
+      /* ignore header lookup outside request */
+    }
+
+    const email = String(rawEmail || '').trim().toLowerCase().slice(0, 160);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, error: 'Enter a valid official email address first.' };
+    }
+
+    const ipRate = checkRateLimit(`saas_signup_otp_ip:${clientIp}`, { maxRequests: 10, windowMs: 10 * 60_000 });
+    const emailRate = checkRateLimit(`saas_signup_otp_em:${email}`, { maxRequests: 5, windowMs: 10 * 60_000 });
+    if (!ipRate.allowed || !emailRate.allowed) {
+      return { success: false, error: 'Too many OTP requests. Please wait a few minutes and try again.' };
+    }
+
+    const admin = getAdminClient();
+    const emailPattern = email.replace(/[\\%_]/g, ch => `\\${ch}`);
+    const emailFilter = JSON.stringify(emailPattern);
+    const [{ data: existingTenant }, { data: existingRole }, { data: existingPending, error: pendingErr }] = await Promise.all([
+      admin.from('tenants').select('id').ilike('primary_contact_email', email).limit(1).maybeSingle(),
+      admin.from('user_roles').select('user_id').or(`email.ilike.${emailFilter},emp_official_mail_id.ilike.${emailFilter}`).limit(1).maybeSingle(),
+      admin.from('saas_workspace_requests').select('id').ilike('admin_email', email).eq('status', 'PENDING_APPROVAL').maybeSingle(),
+    ]);
+
+    if (pendingErr && ['42P01', 'PGRST205'].includes(pendingErr.code)) {
+      return { success: false, error: 'Workspace signup table (migration 76) is not ready yet. Please contact support.' };
+    }
+    if (existingPending) {
+      return { success: false, error: 'A registration request with this email is already pending Master Admin approval.' };
+    }
+    if (existingTenant || existingRole) {
+      return { success: false, error: 'This email is already registered with an existing workspace. Please sign in instead.' };
+    }
+
+    const otp = String(randomInt(100000, 1000000));
+    const nonce = randomBytes(16).toString('base64url');
+    const otpHash = createHash('sha256').update(`${email}:${otp}:${nonce}`).digest('hex');
+
+    const sent = await sendAdminAccountEmailOtp(email, otp, 'login_otp', {
+      name: String(rawName || '').trim() || 'Workspace Admin',
+      email,
+      company: 'SPC Workspace Signup Verification',
+    });
+
+    if (!sent?.success) {
+      return { success: false, error: sent?.error || 'Could not send verification OTP email. Please try again shortly.' };
+    }
+
+    const otpToken = signSignupToken({
+      purpose: 'signup_otp',
+      email,
+      nonce,
+      otpHash,
+      exp: Date.now() + 10 * 60 * 1000,
+    });
+
+    return {
+      success: true,
+      otpToken,
+      expiresInSeconds: 600,
+      message: `6-digit verification OTP sent to ${email}. Valid for 10 minutes.`,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err?.message || 'Unable to send email OTP.',
+    };
+  }
+}
+
+export async function verifyWorkspaceSignupEmailOtp(rawEmail, rawOtp, otpToken) {
+  try {
+    const email = String(rawEmail || '').trim().toLowerCase().slice(0, 160);
+    const otp = String(rawOtp || '').replace(/\D/g, '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, error: 'Invalid email address.' };
+    }
+    if (otp.length !== 6) {
+      return { success: false, error: 'Enter the 6-digit OTP received in your email.' };
+    }
+
+    const payload = verifySignupToken(otpToken, 'signup_otp');
+    if (!payload || payload.email !== email) {
+      return { success: false, error: 'OTP expired or invalid. Please request a fresh OTP.' };
+    }
+
+    const computedHash = createHash('sha256').update(`${email}:${otp}:${payload.nonce}`).digest('hex');
+    const a = Buffer.from(computedHash, 'utf8');
+    const b = Buffer.from(String(payload.otpHash || ''), 'utf8');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      return { success: false, error: 'Incorrect OTP. Please check your inbox and try again.' };
+    }
+
+    const verifiedToken = signSignupToken({
+      purpose: 'signup_email_verified',
+      email,
+      exp: Date.now() + 30 * 60 * 1000,
+    });
+
+    return {
+      success: true,
+      verifiedToken,
+      message: 'Email verified successfully.',
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err?.message || 'Could not verify OTP.',
+    };
+  }
+}
+
+export async function getPublicSignupCatalog() {
+  try {
+    const res = await getProcessCatalog(null);
+    const list = Array.isArray(res?.catalog) && res.catalog.length > 0 ? res.catalog : DEFAULT_PROCESS_CATALOG;
+    const modules = list
+      .filter(isPubliclyOfferedModule)
+      .map(p => ({
+        process_code: p.process_code,
+        display_name: p.display_name,
+        category: p.category || 'OPERATIONS',
+        description: p.description || '',
+        monthly_rate_per_user: Number(p.monthly_rate_per_user || 0),
+        requires_approval_note: COST_BEARING_MODULES.has(p.process_code),
+      }));
+    return {
+      success: true,
+      defaults: {
+        trialDays: DEFAULT_TRIAL_DAYS,
+        seats: DEFAULT_TRIAL_SEATS,
+        starterModules: DEFAULT_TRIAL_STARTER_MODULES,
+      },
+      modules,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err?.message || 'Unable to load available CRM modules.',
+      defaults: {
+        trialDays: DEFAULT_TRIAL_DAYS,
+        seats: DEFAULT_TRIAL_SEATS,
+        starterModules: DEFAULT_TRIAL_STARTER_MODULES,
+      },
+      modules: DEFAULT_PROCESS_CATALOG
+        .filter(p => p.is_active !== false)
+        .map(p => ({
+          process_code: p.process_code,
+          display_name: p.display_name,
+          category: p.category || 'OPERATIONS',
+          description: p.description || '',
+          monthly_rate_per_user: Number(p.monthly_rate_per_user || 0),
+          requires_approval_note: COST_BEARING_MODULES.has(p.process_code),
+        })),
+    };
+  }
+}
+
+export async function submitWorkspaceSignupRequest({
+  companyName,
+  adminName,
+  adminEmail,
+  adminMobile,
+  password,
+  gstin = '',
+  emailVerifiedToken = '',
+  requestedModules = DEFAULT_TRIAL_STARTER_MODULES,
+  requestedSeats = DEFAULT_TRIAL_SEATS,
+} = {}) {
+  try {
+    let clientIp = 'unknown';
+    try {
+      const hdrs = await headers();
+      clientIp = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || hdrs.get('x-real-ip')?.trim() || 'unknown';
+    } catch {
+      /* ignore header lookup outside request */
+    }
+
+    const rate = checkRateLimit(`saas_signup:${clientIp}`, { maxRequests: 8, windowMs: 15 * 60_000 });
+    if (!rate.allowed) {
+      return {
+        success: false,
+        error: 'Too many signup requests from this network. Please wait a few minutes and try again.',
+      };
+    }
+
+    const company = String(companyName || '').trim().slice(0, 140);
+    const name = String(adminName || '').trim().slice(0, 120);
+    const email = String(adminEmail || '').trim().toLowerCase().slice(0, 160);
+    const mobile = sanitizeIndianPhone(adminMobile);
+    const cleanGstin = String(gstin || '').trim().toUpperCase().slice(0, 20);
+    const rawPassword = String(password || '');
+
+    if (company.length < 2) throw new Error('Enter your Company / Business name.');
+    if (name.length < 2) throw new Error('Enter the Administrator full name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid official email address.');
+    const verifiedProof = verifySignupToken(emailVerifiedToken, 'signup_email_verified');
+    if (!verifiedProof || verifiedProof.email !== email) {
+      throw new Error('Please verify your email address via OTP before submitting registration.');
+    }
+    if (!isValidIndianMobile(mobile)) throw new Error('Enter a valid 10-digit Indian mobile number.');
+    if (rawPassword.length < 8) throw new Error('Password must be at least 8 characters long.');
+
+    // Free trial is strictly fixed at DEFAULT_TRIAL_SEATS (3); Master Admin may adjust at approval.
+    const seats = DEFAULT_TRIAL_SEATS;
+
+    const catRes = await getProcessCatalog(null);
+    const validCodes = new Set(
+      (catRes?.catalog || DEFAULT_PROCESS_CATALOG)
+        .filter(isPubliclyOfferedModule)
+        .map(p => p.process_code)
+    );
+    const cleanModules = normalizeSelectedModules(
+      (Array.isArray(requestedModules) ? requestedModules : DEFAULT_TRIAL_STARTER_MODULES)
+        .map(m => String(m || '').trim().toUpperCase())
+        .filter(m => validCodes.has(m))
+    );
+    if (cleanModules.length === 0) {
+      throw new Error('Select at least one CRM module for your trial request.');
+    }
+
+    const admin = getAdminClient();
+
+    // Prevent duplicates against active tenants, existing users, and pending requests
+    const [{ data: existingTenant }, { data: existingRole }, { data: existingPending, error: pendingErr }] = await Promise.all([
+      admin.from('tenants').select('id').ilike('primary_contact_email', email).limit(1).maybeSingle(),
+      admin.from('user_roles').select('user_id').or(`email.ilike.${email},emp_official_mail_id.ilike.${email}`).limit(1).maybeSingle(),
+      admin.from('saas_workspace_requests').select('id,status').ilike('admin_email', email).eq('status', 'PENDING_APPROVAL').maybeSingle(),
+    ]);
+
+    if (pendingErr && ['42P01', 'PGRST205'].includes(pendingErr.code)) {
+      throw new Error('Workspace signup table (migration 76) is not ready yet. Please contact support.');
+    }
+    if (existingPending) {
+      throw new Error('A registration request with this email is already pending Master Admin approval.');
+    }
+    if (existingTenant || existingRole) {
+      throw new Error('This email is already registered with an existing workspace. Please sign in instead.');
+    }
+
+    const encryptedPassword = encryptSignupPassword(rawPassword);
+
+    const { data: inserted, error: insErr } = await admin
+      .from('saas_workspace_requests')
+      .insert({
+        company_name: company,
+        admin_name: name,
+        admin_email: email,
+        admin_mobile: mobile,
+        gstin: cleanGstin || null,
+        requested_modules: cleanModules,
+        requested_seats: seats,
+        trial_days: DEFAULT_TRIAL_DAYS,
+        encrypted_password: encryptedPassword,
+        status: 'PENDING_APPROVAL',
+        ip_address: clientIp,
+      })
+      .select('id,company_name,admin_email,requested_seats,trial_days,status,created_at')
+      .single();
+
+    if (insErr) {
+      if (insErr.code === '23505') {
+        throw new Error('A registration request with this email is already pending approval.');
+      }
+      throw insErr;
+    }
+
+    return {
+      success: true,
+      request: inserted,
+      message: `Registration submitted! Your ${DEFAULT_TRIAL_DAYS}-Day Free Trial (${seats} Seat${seats > 1 ? 's' : ''}) will activate after Master Admin manual approval.`,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err?.message || 'Unable to submit workspace registration.',
+    };
+  }
+}
+
+export async function getPendingWorkspaceRequests() {
+  try {
+    const admin = getAdminClient();
+    await requireSaasMaster(admin);
+    const { data, error } = await admin
+      .from('saas_workspace_requests')
+      .select('id,company_name,admin_name,admin_email,admin_mobile,gstin,requested_modules,requested_seats,trial_days,status,rejection_reason,approved_tenant_id,approved_tenant_code,approved_modules,approved_seats,approved_trial_days,reviewed_at,created_at')
+      .order('created_at', { ascending: false })
+      .limit(150);
+    if (error) {
+      if (['42P01', 'PGRST205'].includes(error.code)) {
+        return { success: true, migrationPending: true, requests: [] };
+      }
+      throw error;
+    }
+    return { success: true, migrationPending: false, requests: data || [] };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Unable to load workspace requests.', requests: [] };
+  }
+}
+
+export async function approveWorkspaceSignupRequest({
+  requestId,
+  trialDays = DEFAULT_TRIAL_DAYS,
+  userSeats = DEFAULT_TRIAL_SEATS,
+  processCodes = null,
+} = {}) {
+  try {
+    const admin = getAdminClient();
+    const actor = await requireSaasMaster(admin);
+    if (!SAAS_UUID.test(String(requestId || ''))) {
+      throw new Error('Valid signup request ID is required.');
+    }
+
+    const cleanDays = saasNumber(trialDays ?? DEFAULT_TRIAL_DAYS, 'Trial days', { min: 1, max: 365, integer: true });
+    const cleanSeats = saasNumber(userSeats ?? DEFAULT_TRIAL_SEATS, 'Trial seats', { min: 1, max: 10000, integer: true });
+
+    const { data: reqRow, error: fetchErr } = await admin
+      .from('saas_workspace_requests')
+      .select('*')
+      .eq('id', requestId)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+    if (!reqRow) throw new Error('Signup request not found.');
+    if (reqRow.status === 'APPROVED') {
+      return {
+        success: true,
+        alreadyApproved: true,
+        tenantCode: reqRow.approved_tenant_code,
+        message: `Already approved (${reqRow.approved_tenant_code || 'Active'}).`,
+      };
+    }
+    if (reqRow.status === 'REJECTED') {
+      throw new Error('This request was already rejected.');
+    }
+    if (!reqRow.encrypted_password) {
+      throw new Error('Stored signup credential is missing. Ask the client to submit a fresh registration.');
+    }
+
+    const finalModules = [...new Set(
+      (Array.isArray(processCodes) && processCodes.length > 0
+        ? processCodes
+        : (Array.isArray(reqRow.requested_modules) ? reqRow.requested_modules : DEFAULT_TRIAL_STARTER_MODULES))
+        .map(m => String(m || '').trim().toUpperCase())
+        .filter(Boolean)
+    )];
+    if (finalModules.length === 0) {
+      throw new Error('Select at least one module to approve.');
+    }
+
+    const adminPassword = decryptSignupPassword(reqRow.encrypted_password);
+    const provisionReqId = deterministicUuid(`SIGNUP_APPROVE:${reqRow.id}`);
+
+    const created = await createTenantWorkspace({
+      companyName: reqRow.company_name,
+      adminEmail: reqRow.admin_email,
+      adminPassword,
+      adminName: reqRow.admin_name,
+      adminMobile: reqRow.admin_mobile,
+      processCodes: finalModules,
+      userSeats: cleanSeats,
+      cycleCode: 'YEARLY',
+      trialDays: cleanDays,
+      isDraft: false,
+      dealNotes: `Approved self-registration request (${reqRow.id})`,
+      requestId: provisionReqId,
+    });
+
+    if (!created?.success) {
+      throw new Error(created?.error || 'Could not provision approved workspace.');
+    }
+
+    // Update GSTIN if client supplied one
+    if (reqRow.gstin && created.tenantId) {
+      await admin.from('tenants').update({ gstin: reqRow.gstin }).eq('id', created.tenantId);
+    }
+
+    // Immediately erase encrypted password after provisioning succeeds
+    await admin
+      .from('saas_workspace_requests')
+      .update({
+        status: 'APPROVED',
+        encrypted_password: null,
+        approved_tenant_id: created.tenantId || null,
+        approved_tenant_code: created.tenantCode || null,
+        approved_modules: finalModules,
+        approved_seats: cleanSeats,
+        approved_trial_days: cleanDays,
+        reviewed_by: actor.user.id,
+        reviewed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', reqRow.id);
+
+    return {
+      success: true,
+      tenantId: created.tenantId,
+      tenantCode: created.tenantCode,
+      message: `Approved! Workspace ${created.tenantCode} activated with ${cleanDays}-day trial & ${cleanSeats} seats.`,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err?.message || 'Approval failed.',
+    };
+  }
+}
+
+export async function rejectWorkspaceSignupRequest({ requestId, reason = '' } = {}) {
+  try {
+    const admin = getAdminClient();
+    const actor = await requireSaasMaster(admin);
+    if (!SAAS_UUID.test(String(requestId || ''))) {
+      throw new Error('Valid signup request ID is required.');
+    }
+    const { data: reqRow, error: fetchErr } = await admin
+      .from('saas_workspace_requests')
+      .select('id,status')
+      .eq('id', requestId)
+      .maybeSingle();
+    if (fetchErr) throw fetchErr;
+    if (!reqRow) throw new Error('Signup request not found.');
+    if (reqRow.status !== 'PENDING_APPROVAL') {
+      throw new Error('Only pending requests can be rejected.');
+    }
+    await admin
+      .from('saas_workspace_requests')
+      .update({
+        status: 'REJECTED',
+        encrypted_password: null,
+        rejection_reason: String(reason || 'Rejected by Master Admin').trim().slice(0, 400),
+        reviewed_by: actor.user.id,
+        reviewed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', requestId);
+
+    return { success: true, message: 'Signup request rejected.' };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Unable to reject request.' };
+  }
+}

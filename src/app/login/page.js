@@ -925,6 +925,17 @@ function LoginFormContent() {
           </div>
         )}
 
+        {/* New Company SaaS Trial Registration CTA */}
+        <div style={{ marginTop: '0.9rem', padding: '0.68rem 0.9rem', borderRadius: '0.75rem', background: 'var(--login-accent-soft)', border: '1px solid var(--login-line)', textAlign: 'center', fontSize: '0.8rem', color: 'var(--login-text)' }}>
+          <span>New company? </span>
+          <a
+            href="/workspace-signup"
+            style={{ fontWeight: 800, color: 'var(--login-accent)', textDecoration: 'underline' }}
+          >
+            Register Workspace (3-Day Free Trial)
+          </a>
+        </div>
+
         {/* Enterprise Security Badge */}
         <footer className={styles.footer}>
           <ShieldCheck size={14} aria-hidden="true" />

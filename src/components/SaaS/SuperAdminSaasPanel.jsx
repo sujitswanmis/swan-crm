@@ -54,7 +54,9 @@ import {
   Bell,
   BarChart3,
   Mail,
-  ChevronDown
+  ChevronDown,
+  Copy,
+  Link2
 } from 'lucide-react';
 import {
   getSaasMasterSnapshot,
@@ -85,8 +87,15 @@ import {
   getAllMasterInvoices,
   createRenewalProformaInvoice,
   cancelPendingSaasProforma,
-  updateSaasSellerProfile
+  updateSaasSellerProfile,
+  getMasterCashfreeDashboard,
+  reverifyMasterCashfreeOrder
 } from '@/app/actions/saasSubscription';
+import {
+  getPendingWorkspaceRequests,
+  approveWorkspaceSignupRequest,
+  rejectWorkspaceSignupRequest
+} from '@/app/actions/saasSignup';
 import PlanPricingCalculator from './PlanPricingCalculator';
 
 
@@ -274,6 +283,23 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState('ALL');
   const [pendingReqFilter, setPendingReqFilter] = useState('ALL');
   const [trialAuditSearch, setTrialAuditSearch] = useState('');
+
+  // Pending New Tenant Signup Requests (3-Day / 3-Seat Trial, Manual Approval)
+  const [signupRequests, setSignupRequests] = useState([]);
+  const [signupMigrationPending, setSignupMigrationPending] = useState(false);
+  const [loadingSignups, setLoadingSignups] = useState(false);
+  const [signupBusyId, setSignupBusyId] = useState(null);
+  const [reviewingSignup, setReviewingSignup] = useState(null);
+  const [approveDraft, setApproveDraft] = useState({ trialDays: 3, userSeats: 3, modules: [] });
+  const [rejectDraftReason, setRejectDraftReason] = useState('');
+  const [copiedSignupLink, setCopiedSignupLink] = useState(false);
+
+  // Cashfree Payment Gateway & Webhook Setup Dashboard
+  const [cfDashboard, setCfDashboard] = useState({ configStatus: null, orders: [], migrationPending: false });
+  const [loadingCf, setLoadingCf] = useState(false);
+  const [cfBusyOrderId, setCfBusyOrderId] = useState(null);
+  const [copiedWebhookUrl, setCopiedWebhookUrl] = useState(false);
+  const [showCfOrders, setShowCfOrders] = useState(false);
 
   // Create Client Tenant Modal State (Master Admin Exclusive)
   const [showCreateTenantModal, setShowCreateTenantModal] = useState(false);
@@ -502,6 +528,128 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
     initData();
     return () => { isMounted = false; };
   }, []);
+
+  const loadSignupRequests = useCallback(async () => {
+    setLoadingSignups(true);
+    try {
+      const res = await getPendingWorkspaceRequests();
+      if (res?.success) {
+        setSignupRequests(Array.isArray(res.requests) ? res.requests : []);
+        setSignupMigrationPending(Boolean(res.migrationPending));
+      }
+    } catch (err) {
+      console.warn('loadSignupRequests warning:', err?.message);
+    } finally {
+      setLoadingSignups(false);
+    }
+  }, []);
+
+  const loadCashfreeDashboard = useCallback(async () => {
+    setLoadingCf(true);
+    try {
+      const res = await getMasterCashfreeDashboard();
+      if (res?.success) {
+        setCfDashboard({
+          configStatus: res.configStatus || null,
+          orders: Array.isArray(res.orders) ? res.orders : [],
+          migrationPending: Boolean(res.migrationPending),
+        });
+      }
+    } catch (err) {
+      console.warn('loadCashfreeDashboard warning:', err?.message);
+    } finally {
+      setLoadingCf(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSignupRequests();
+    loadCashfreeDashboard();
+  }, [loadSignupRequests, loadCashfreeDashboard]);
+
+  const handleOpenSignupReview = (req) => {
+    setReviewingSignup(req);
+    setApproveDraft({
+      trialDays: Number(req?.trial_days || 3),
+      userSeats: Number(req?.requested_seats || 3),
+      modules: Array.isArray(req?.requested_modules) && req.requested_modules.length > 0
+        ? [...req.requested_modules]
+        : ['LEADS_ONLY', 'TASK_DELEGATION', 'SMART_CHECKLIST', 'ATTENDANCE'],
+    });
+    setRejectDraftReason('');
+  };
+
+  const handleApproveSignup = async () => {
+    if (!reviewingSignup || signupBusyId) return;
+    setSignupBusyId(reviewingSignup.id);
+    try {
+      const res = await approveWorkspaceSignupRequest({
+        requestId: reviewingSignup.id,
+        trialDays: approveDraft.trialDays,
+        userSeats: approveDraft.userSeats,
+        processCodes: approveDraft.modules,
+      });
+      if (!res?.success) throw new Error(res?.error || 'Could not approve signup request.');
+      showNotification(res.message);
+      setReviewingSignup(null);
+      await Promise.all([loadSignupRequests(), loadMasterData()]);
+    } catch (err) {
+      showNotification(err?.message || 'Approval failed.', true);
+    } finally {
+      setSignupBusyId(null);
+    }
+  };
+
+  const handleRejectSignup = async (reqId) => {
+    if (!reqId || signupBusyId) return;
+    setSignupBusyId(reqId);
+    try {
+      const res = await rejectWorkspaceSignupRequest({
+        requestId: reqId,
+        reason: rejectDraftReason || 'Rejected by Master Admin',
+      });
+      if (!res?.success) throw new Error(res?.error || 'Could not reject request.');
+      showNotification(res.message);
+      setReviewingSignup(null);
+      await loadSignupRequests();
+    } catch (err) {
+      showNotification(err?.message || 'Reject failed.', true);
+    } finally {
+      setSignupBusyId(null);
+    }
+  };
+
+  const handleReverifyCashfree = async (merchantOrderId) => {
+    if (!merchantOrderId || cfBusyOrderId) return;
+    setCfBusyOrderId(merchantOrderId);
+    try {
+      const res = await reverifyMasterCashfreeOrder(merchantOrderId);
+      if (!res?.success) throw new Error(res?.error || 'Re-verification failed.');
+      showNotification(res.message || `Order ${merchantOrderId} status: ${res.status}`);
+      await Promise.all([loadCashfreeDashboard(), loadMasterData()]);
+    } catch (err) {
+      showNotification(err?.message || 'Cashfree re-verify failed.', true);
+    } finally {
+      setCfBusyOrderId(null);
+    }
+  };
+
+  const formatIstTimeShort = (val) => {
+    if (!val) return '—';
+    try {
+      return new Date(val).toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+    } catch {
+      return '—';
+    }
+  };
 
   const showNotification = (msg, isError = false) => {
     setStatusMessage({ text: msg, isError });
@@ -1597,6 +1745,91 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
         return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Pending New Tenant Workspace Approvals Queue (3-Day / 3-Seat Trial) */}
+          {(() => {
+            const pendingSignups = signupRequests.filter(r => r.status === 'PENDING_APPROVAL');
+            const publicSignupUrl = typeof window !== 'undefined'
+              ? `${window.location.origin}/workspace-signup`
+              : 'https://app.supujacreations.com/workspace-signup';
+            return (
+              <div className="card" style={{ padding: '0.9rem 1.1rem', border: pendingSignups.length > 0 ? '1px solid #f59e0b' : '1px solid var(--border-light)', background: pendingSignups.length > 0 ? '#fffbeb' : 'var(--bg-surface)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <Users size={16} color={pendingSignups.length > 0 ? '#d97706' : '#2563eb'} />
+                      New Tenant Trial Requests (Manual Approval)
+                    </span>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.55rem', borderRadius: '999px', background: pendingSignups.length > 0 ? '#f59e0b' : '#e2e8f0', color: pendingSignups.length > 0 ? '#ffffff' : '#334155' }}>
+                      {pendingSignups.length} Pending
+                    </span>
+                    {signupMigrationPending && (
+                      <span style={{ fontSize: '0.72rem', color: '#b45309', fontWeight: 700 }}>
+                        (Apply migration 76 in Supabase)
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          navigator.clipboard?.writeText(publicSignupUrl);
+                          setCopiedSignupLink(true);
+                          setTimeout(() => setCopiedSignupLink(false), 2000);
+                        } catch { /* ignore */ }
+                      }}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#1e3a8a', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                      title={publicSignupUrl}
+                    >
+                      {copiedSignupLink ? <CheckCircle2 size={13} color="#059669" /> : <Copy size={13} />}
+                      {copiedSignupLink ? 'Signup Link Copied' : 'Copy /workspace-signup Link'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={loadSignupRequests}
+                      disabled={loadingSignups}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '0.74rem', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      <RefreshCw size={12} className={loadingSignups ? 'animate-spin' : ''} /> Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {pendingSignups.length > 0 && (
+                  <div style={{ marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '0.6rem' }}>
+                    {pendingSignups.map(req => (
+                      <div key={req.id} style={{ background: '#ffffff', border: '1px solid #fcd34d', borderRadius: '9px', padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                          <div>
+                            <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>{req.company_name}</div>
+                            <div style={{ fontSize: '0.74rem', color: '#475569' }}>{req.admin_name} • {req.admin_mobile}</div>
+                            <div style={{ fontSize: '0.73rem', color: '#3730a3' }}>{req.admin_email}</div>
+                          </div>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '0.14rem 0.45rem', borderRadius: '6px', background: '#fef3c7', color: '#92400e', whiteSpace: 'nowrap' }}>
+                            {req.trial_days || 3}d / {req.requested_seats || 3}u
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                          Modules: {(Array.isArray(req.requested_modules) ? req.requested_modules : []).join(', ') || 'None'}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem', gap: '0.4rem' }}>
+                          <span style={{ fontSize: '0.68rem', color: '#64748b' }}>{formatIstTimeShort(req.created_at)} IST</span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSignupReview(req)}
+                            style={{ padding: '0.32rem 0.7rem', borderRadius: '6px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            Review &amp; Approve
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Top Scalable Workspace Selector Bar (Searchable Combobox + Directory Switcher) */}
           <div className="card" style={{ padding: '0.85rem 1.1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
@@ -2889,6 +3122,157 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       {/* TAB 3: MASTER BILLING & INVOICES */}
       {activeTab === 'billing' && (
         <div>
+          {/* Cashfree Payment Gateway & Webhook Setup Card */}
+          {(() => {
+            const cfg = cfDashboard.configStatus;
+            const webhookUrl = typeof window !== 'undefined'
+              ? `${window.location.origin}/api/payments/cashfree/webhook`
+              : 'https://app.supujacreations.com/api/payments/cashfree/webhook';
+            const reviewCount = cfDashboard.orders.filter(o => o.status === 'NEEDS_MANUAL_REVIEW').length;
+            const paidCount = cfDashboard.orders.filter(o => o.status === 'PAID').length;
+            return (
+              <div className="card" style={{ padding: '1rem 1.15rem', marginBottom: '1.15rem', border: reviewCount > 0 ? '1px solid #f59e0b' : '1px solid #c7d2fe', background: '#f8fafc' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <CreditCard size={17} color="#2563eb" />
+                      Cashfree Payment Gateway (PG API {cfg?.apiVersion || '2026-01-01'})
+                      <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '0.15rem 0.5rem', borderRadius: '999px', background: cfg?.env === 'PRODUCTION' ? '#dcfce7' : '#fef3c7', color: cfg?.env === 'PRODUCTION' ? '#166534' : '#92400e' }}>
+                        {cfg?.env || 'SANDBOX'}
+                      </span>
+                      <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '999px', background: cfg?.configured ? '#dcfce7' : '#fee2e2', color: cfg?.configured ? '#166534' : '#991b1b' }}>
+                        {cfg?.configured ? 'Keys Ready' : 'Env Keys Missing'}
+                      </span>
+                      {reviewCount > 0 && (
+                        <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '0.15rem 0.5rem', borderRadius: '999px', background: '#f59e0b', color: '#ffffff' }}>
+                          {reviewCount} Needs Review
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        <Link2 size={12} /> Webhook URL:
+                      </span>
+                      <code style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '5px', padding: '0.12rem 0.45rem', fontSize: '0.73rem', color: '#1e3a8a' }}>
+                        {webhookUrl}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            navigator.clipboard?.writeText(webhookUrl);
+                            setCopiedWebhookUrl(true);
+                            setTimeout(() => setCopiedWebhookUrl(false), 2000);
+                          } catch { /* ignore */ }
+                        }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.5rem', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        {copiedWebhookUrl ? <CheckCircle2 size={12} color="#059669" /> : <Copy size={12} />}
+                        {copiedWebhookUrl ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                    <div style={{ fontSize: '0.71rem', color: '#64748b', marginTop: '0.25rem' }}>
+                      Events: <code>PAYMENT_SUCCESS_WEBHOOK</code>, <code>PAYMENT_FAILED_WEBHOOK</code>, <code>PAYMENT_USER_DROPPED_WEBHOOK</code>
+                      {' • '}APP_ID: {cfg?.hasAppId ? '✅' : '❌'} {' • '}SECRET_KEY: {cfg?.hasSecretKey ? '✅' : '❌'}
+                      {cfDashboard.migrationPending && <span style={{ color: '#b45309', fontWeight: 700 }}> • Apply migration 76 in Supabase</span>}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowCfOrders(p => !p)}
+                      style={{ padding: '0.42rem 0.78rem', borderRadius: '7px', border: '1px solid #2563eb', background: showCfOrders ? '#2563eb' : '#ffffff', color: showCfOrders ? '#ffffff' : '#1d4ed8', fontSize: '0.77rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      {showCfOrders ? 'Hide' : 'View'} Gateway Logs ({cfDashboard.orders.length} • {paidCount} Paid)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={loadCashfreeDashboard}
+                      disabled={loadingCf}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.42rem 0.72rem', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '0.77rem', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      <RefreshCw size={13} className={loadingCf ? 'animate-spin' : ''} /> Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {showCfOrders && (
+                  <div style={{ marginTop: '0.85rem', overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#ffffff' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem', minWidth: '860px' }}>
+                      <thead>
+                        <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #cbd5e1', textAlign: 'left', color: '#334155' }}>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>Order ID</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>Workspace</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>Proforma / Inv</th>
+                          <th style={{ padding: '0.5rem 0.65rem', textAlign: 'right' }}>Amount</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>UTR / CF Ref</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>Status</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>Webhook</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>Created (IST)</th>
+                          <th style={{ padding: '0.5rem 0.65rem' }}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cfDashboard.orders.length === 0 ? (
+                          <tr>
+                            <td colSpan={9} style={{ padding: '1.2rem', textAlign: 'center', color: '#64748b' }}>
+                              No Cashfree gateway orders recorded yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          cfDashboard.orders.map(o => (
+                            <tr key={o.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '0.48rem 0.65rem', fontFamily: 'monospace', fontWeight: 700 }}>{o.merchant_order_id}</td>
+                              <td style={{ padding: '0.48rem 0.65rem' }}>{o.tenant_name} <span style={{ color: '#64748b' }}>({o.tenant_code})</span></td>
+                              <td style={{ padding: '0.48rem 0.65rem', fontFamily: 'monospace' }}>
+                                <div>{o.source_invoice_number}</div>
+                                {o.paid_invoice_number && <div style={{ color: '#059669', fontWeight: 700 }}>→ {o.paid_invoice_number}</div>}
+                              </td>
+                              <td style={{ padding: '0.48rem 0.65rem', textAlign: 'right', fontWeight: 700 }}>₹{Number(o.amount || 0).toLocaleString('en-IN')}</td>
+                              <td style={{ padding: '0.48rem 0.65rem', fontFamily: 'monospace' }}>
+                                {o.bank_reference || o.cf_payment_id || '—'}
+                                {o.payment_method && <div style={{ fontSize: '0.68rem', color: '#64748b' }}>{o.payment_method}</div>}
+                              </td>
+                              <td style={{ padding: '0.48rem 0.65rem' }}>
+                                <span style={{
+                                  padding: '0.12rem 0.45rem',
+                                  borderRadius: '999px',
+                                  fontWeight: 700,
+                                  fontSize: '0.68rem',
+                                  background: o.status === 'PAID' ? '#dcfce7' : o.status === 'NEEDS_MANUAL_REVIEW' ? '#fef3c7' : o.status === 'FAILED' ? '#fee2e2' : '#eef2ff',
+                                  color: o.status === 'PAID' ? '#166534' : o.status === 'NEEDS_MANUAL_REVIEW' ? '#92400e' : o.status === 'FAILED' ? '#991b1b' : '#3730a3'
+                                }}>
+                                  {o.status}
+                                </span>
+                                {o.settlement_error && <div style={{ fontSize: '0.68rem', color: '#dc2626', maxWidth: '210px' }}>{o.settlement_error}</div>}
+                              </td>
+                              <td style={{ padding: '0.48rem 0.65rem' }}>
+                                {o.webhook_verified ? <span style={{ color: '#059669', fontWeight: 700 }}>✅ Verified</span> : <span style={{ color: '#64748b' }}>Pending</span>}
+                              </td>
+                              <td style={{ padding: '0.48rem 0.65rem', color: '#475569' }}>{formatIstTimeShort(o.created_at)}</td>
+                              <td style={{ padding: '0.48rem 0.65rem' }}>
+                                {o.status !== 'PAID' && (
+                                  <button
+                                    type="button"
+                                    disabled={cfBusyOrderId === o.merchant_order_id}
+                                    onClick={() => handleReverifyCashfree(o.merchant_order_id)}
+                                    style={{ padding: '0.25rem 0.55rem', borderRadius: '5px', border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
+                                  >
+                                    {cfBusyOrderId === o.merchant_order_id ? '...' : 'Re-verify'}
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Header & Refresh */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
             <div>
@@ -7187,6 +7571,122 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 <Save size={15} />
                 {savingSeller ? 'Saving...' : 'Save Seller & Bank Details'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Review & Approve New Tenant Trial Signup Modal */}
+      {reviewingSignup && (
+        <div
+          onClick={() => setReviewingSignup(null)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', zIndex: 1000005, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{ background: '#ffffff', color: '#0f172a', borderRadius: '14px', width: '100%', maxWidth: '580px', maxHeight: '90vh', overflowY: 'auto', padding: '1.35rem', boxShadow: '0 25px 50px rgba(0,0,0,0.3)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem', marginBottom: '0.9rem' }}>
+              <div>
+                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase' }}>Manual Trial Approval</div>
+                <h3 style={{ margin: '0.15rem 0 0 0', fontSize: '1.1rem', fontWeight: 800 }}>{reviewingSignup.company_name}</h3>
+                <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                  {reviewingSignup.admin_name} • {reviewingSignup.admin_email} • {reviewingSignup.admin_mobile}
+                </div>
+                {reviewingSignup.gstin && <div style={{ fontSize: '0.74rem', color: '#3730a3' }}>GSTIN: {reviewingSignup.gstin}</div>}
+              </div>
+              <button type="button" onClick={() => setReviewingSignup(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Trial Days (Default 3)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={approveDraft.trialDays}
+                  onChange={e => setApproveDraft(p => ({ ...p, trialDays: Math.max(1, Number(e.target.value) || 3) }))}
+                  style={{ width: '100%', padding: '0.48rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.86rem' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Trial Seats (Default 3)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={approveDraft.userSeats}
+                  onChange={e => setApproveDraft(p => ({ ...p, userSeats: Math.max(1, Number(e.target.value) || 3) }))}
+                  style={{ width: '100%', padding: '0.48rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.86rem' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '0.9rem' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.4rem' }}>Approved Modules ({approveDraft.modules.length})</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))', gap: '0.4rem', maxHeight: '220px', overflowY: 'auto', padding: '0.5rem', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
+                {catalog.filter(c => c.is_active !== false && !SAAS_INTERNAL_KEYS.has(c.process_code)).map(mod => {
+                  const checked = approveDraft.modules.includes(mod.process_code);
+                  return (
+                    <label key={mod.process_code} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', cursor: 'pointer', padding: '0.28rem 0.4rem', borderRadius: '5px', background: checked ? '#eff6ff' : 'transparent' }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => setApproveDraft(p => ({
+                          ...p,
+                          modules: checked
+                            ? p.modules.filter(m => m !== mod.process_code)
+                            : [...p.modules, mod.process_code],
+                        }))}
+                      />
+                      <span>{mod.display_name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '0.9rem' }}>
+              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>Rejection Reason (if rejecting)</label>
+              <input
+                type="text"
+                value={rejectDraftReason}
+                onChange={e => setRejectDraftReason(e.target.value)}
+                placeholder="Optional reason for rejection"
+                style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.82rem' }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                disabled={Boolean(signupBusyId)}
+                onClick={() => handleRejectSignup(reviewingSignup.id)}
+                style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Reject Request
+              </button>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setReviewingSignup(null)}
+                  style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(signupBusyId) || approveDraft.modules.length === 0}
+                  onClick={handleApproveSignup}
+                  style={{ padding: '0.5rem 1.05rem', borderRadius: '8px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '0.82rem', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  {signupBusyId === reviewingSignup.id
+                    ? 'Approving...'
+                    : `Approve & Start ${approveDraft.trialDays}d Trial (${approveDraft.userSeats}u)`}
+                </button>
+              </div>
             </div>
           </div>
         </div>

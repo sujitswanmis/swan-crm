@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, X, ArrowRight, ShieldAlert, UserPlus } from 'lucide-react';
 import { saasDateKey } from '@/lib/saasBilling';
+import CashfreeCheckoutButton from '@/components/SaaS/CashfreeCheckoutButton';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -182,6 +183,17 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
               <UserPlus size={13} /> <span>Add Seats / Add-ons</span>
             </button>
 
+            {subscription?.tenant_id && (
+              <CashfreeCheckoutButton
+                tenantId={subscription.tenant_id}
+                purpose="RENEWAL"
+                label="Pay & Renew Online"
+                size="sm"
+                variant="emerald"
+                reloadOnSuccess={true}
+              />
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -193,7 +205,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
               }}
               className="rounded-md px-3 py-1.5 text-[13px] font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
             >
-              <span>Renew Now</span> <ArrowRight size={13} />
+              <span>View Plan / Billing</span> <ArrowRight size={13} />
             </button>
           </>
         ) : (
