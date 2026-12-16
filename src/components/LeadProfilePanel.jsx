@@ -12,6 +12,7 @@ import { triggerEmailAutomationForStage } from '@/app/actions/emailConfig';
 import { sendLeadToParty } from '@/app/actions/partyHandoff';
 import { getFieldHistoryForLead, createFieldTask, updateFieldTask, getLeadFieldAssignmentSummaries } from '@/app/actions/fieldTasks';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
+import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import LeadWorkSessionBar, { LeadWorkSessionsHistoryList, isAdminOrSuperAdminRole } from './LeadWorkSessionBar';
 
 // Standard 7 CRM Stages Fallback Definition
@@ -64,7 +65,75 @@ const DEFAULT_BUSINESS_TYPES = [
   'Other'
 ];
 
-export const formatStatusWithNumbers = (rawStatus, stagesList = DEFAULT_STAGES) => {
+const stagePrefix = /^S?0?([1-8])(?:\s*[-–—:]\s*|$)/i;
+const statusKey = text => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Resolve identity before hiding disabled stages. Both History controls use these same values.
+function historyStageGroups(stages) {
+  const list = stages?.length ? stages : DEFAULT_STAGES;
+  return list.flatMap((stage, index) => {
+    if (!stage?.name || !Array.isArray(stage.substages)) return [];
+    const label = stage.name.trim();
+    const number = Number(label.match(stagePrefix)?.[1] || index + 1);
+    const name = label.replace(stagePrefix, '').trim() || label;
+    const options = stage.substages.flatMap((sub, i) => {
+      const title = typeof sub === 'string' ? sub.split('>').pop().trim() : '';
+      if (!title) return [];
+      const value = `${number};${String(i + 1).padStart(2, '0')}>${name}>${title}`;
+      return [{ title, value }];
+    });
+    return [{ number, label, name, enabled: stage.enabled !== false, options }];
+  });
+}
+
+export function formatStatusWithNumbers(rawStatus, stages) {
+  if (!rawStatus || rawStatus === 'None') return rawStatus || 'None';
+  const text = rawStatus.trim();
+  if (/^\d+;\d+>/.test(text)) return rawStatus;
+
+  let groups = historyStageGroups(stages);
+  const split = text.lastIndexOf('>');
+  const parent = split < 0 ? '' : text.slice(0, split).trim();
+  const prefix = (parent || text).match(stagePrefix);
+  let title = text.slice(split + 1).trim();
+  if (prefix) {
+    groups = groups.filter(group => group.number === Number(prefix[1]));
+    if (!parent) title = text.slice(prefix[0].length).trim();
+  } else if (parent) {
+    groups = groups.filter(group => statusKey(group.name) === statusKey(parent));
+  }
+  const matches = groups.flatMap(group => group.options.filter(option => statusKey(option.title) === statusKey(title)));
+  // An unqualified "No Response" can belong to several stages. Never guess.
+  return matches.length === 1 ? matches[0].value : rawStatus;
+}
+
+function HistoryStageOptions({ groups, selected }) {
+  const enabled = groups.filter(group => group.enabled);
+  const showOriginal = selected && !enabled.some(group => group.options.some(option => option.value === selected));
+  return (
+    <>
+      {showOriginal && <option value={selected} disabled>{selected}</option>}
+      {enabled.map(group => (
+        <optgroup key={group.number} label={group.label}>
+          {group.options.map(({ value }) => <option key={value} value={value}>{value}</option>)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
+
+function statusOnSelection(value, mode) {
+  const lower = value.toLowerCase();
+  const won = mode === 'history'
+    ? statusKey(value.split('>').pop()) === 'won'
+    : (lower.trim() === 'won' || lower.includes('>won')) && !lower.includes('transferred');
+  return won
+    ? '8;01>Transfer to Party>Pending Confirmation'
+    : value;
+}
+
+// Keep the existing Field Task picker independent from Update History.
+const formatLegacyStatus = (rawStatus, stagesList = DEFAULT_STAGES) => {
   if (!rawStatus || rawStatus === 'None') return rawStatus || 'None';
   if (/^\d+;\d+>/.test(rawStatus)) return rawStatus;
   const clean = rawStatus.includes('>') ? rawStatus.split('>').pop().trim() : rawStatus.trim();
@@ -214,7 +283,7 @@ function renderLeadStageOptgroups(stagesList, selectedVal, keyPrefix = 'stage') 
   return (
     <>
       {selectedVal && !hasSelected && (
-        <option value={selectedVal}>{formatStatusWithNumbers(selectedVal, list)}</option>
+        <option value={selectedVal}>{formatLegacyStatus(selectedVal, list)}</option>
       )}
       {list.filter(s => s && s.enabled !== false).map((stageObj, i) => {
         const stageNum = i + 1;
@@ -681,6 +750,104 @@ export function MinimizedLeadProfiles({ profiles, onRestore, onClose }) {
   );
 }
 
+function historyContactText(value) {
+  const text = String(value ?? '').trim();
+  return /^(?:-|null|undefined)$/i.test(text) ? '' : text;
+}
+
+function historyContacts(lead) {
+  const groups = [];
+  const firstOwner = new Map();
+  function addGroup(owner, name, slots, emails) {
+    const phones = new Map();
+    for (const [label, ...fields] of slots) {
+      for (const field of fields) {
+        if (!field) continue;
+        for (const part of String(field).split(/[,|/;\r\n]+/)) {
+          const phone = normalizeIndianPhoneNumber(part);
+          if (!phone || phones.has(phone)) continue;
+          const sharedWith = firstOwner.get(phone);
+          // An aggregate list has no reliable person mapping. Only show its extra numbers.
+          if (sharedWith && owner === 'Other') continue;
+          phones.set(phone, { label, phone, sharedWith });
+          if (!sharedWith) firstOwner.set(phone, owner === 'Business' ? label : owner + ' ' + label);
+        }
+      }
+    }
+    const addresses = [...new Set(emails.map(historyContactText).filter(Boolean))];
+    if (name || phones.size || addresses.length) {
+      groups.push({ owner, name, phones: [...phones.values()], emails: addresses });
+    }
+  }
+
+  addGroup('Business', '', [
+    ['Business 1', lead.business_contact_1],
+    ['Business 2', lead.business_contact_2],
+    ['Business Alt 1', lead.business_alt_1],
+    ['Business Alt 2', lead.business_alt_2],
+    ['Business', lead.business_contact_aio, lead.business_contact_in_aio, lead['Business Contact in AIO']]
+  ], [lead.business_email_1, lead.business_email_2, lead.business_alt_email_1, lead.business_alt_email_2, lead.business_email]);
+
+  // Registration stores CP1's primary fields as name, phone and email.
+  for (const n of [1, 2, 3]) {
+    const prefix = 'cp' + n;
+    const name = (n === 1 && historyContactText(lead.name)) || historyContactText(lead[prefix + '_name']);
+    addGroup('CP' + n, name, [
+      ['Mobile 1', n === 1 && lead.phone, lead[prefix + '_mobile_1']],
+      ['Mobile 2', lead[prefix + '_mobile_2']],
+      ['Alt 1', lead[prefix + '_alt_1']],
+      ['Alt 2', lead[prefix + '_alt_2']]
+    ], [n === 1 ? lead.email : null, lead[prefix + '_email_1'], lead[prefix + '_email_2']]);
+  }
+  addGroup('Other', '', [
+    ['Mobile', lead.mobile, lead.contact_no_2, lead.cp_mobile_aio, lead.cp_mobile_in_aio, lead['CP Mobile in AIO']]
+  ], []);
+  return groups;
+}
+
+function callHistoryContact(number) {
+  const phone = normalizeIndianPhoneNumber(number);
+  if (!phone) return;
+  if (typeof window.__crm_direct_call !== 'function') {
+    showSyncToast('Softphone unavailable. Check your calling access and connection.', 'warning', 4500);
+    return;
+  }
+  window.__crm_direct_call(phone, { source: 'lead-data' });
+}
+
+function HistoryContacts({ lead }) {
+  const groups = useMemo(() => historyContacts(lead), [lead]);
+  return (
+    <div className="lead-history-contacts" role="group" aria-label="Lead contacts">
+      {groups.map(({ owner, name, phones, emails }) => (
+        <div className="lead-history-contact-group" key={owner} role="group" aria-label={owner}>
+          {owner !== 'Business' && (
+            <strong className="lead-history-person">
+              <span>{owner}</span>{name}
+            </strong>
+          )}
+          {phones.map(({ label, phone, sharedWith }) => (
+            <div key={phone} className="lead-history-phone" role="group"
+              aria-label={owner === 'Business' ? label : owner + ' ' + label}>
+              <span>{label}</span>
+              {sharedWith
+                ? <span>xxxxxx{phone.slice(-4)} · Same as {sharedWith}</span>
+                : <MaskedPhoneDisplay phone={phone} size="sm" onCall={callHistoryContact} />}
+            </div>
+          ))}
+          {emails.map(email => <span className="lead-history-email" key={email}>✉️ {email}</span>)}
+        </div>
+      ))}
+      {!groups.some(group => group.phones.length) && <span>No phone number available</span>}
+    </div>
+  );
+}
+
+function historyHeaderLead(lead, activeLead) {
+  // Prev/Next can render before the previous lead's state has been replaced.
+  return lead.id && lead.id === activeLead?.id ? activeLead : lead;
+}
+
 export default function LeadProfilePanel({ 
   lead, 
   isOpen = true, 
@@ -817,7 +984,10 @@ export default function LeadProfilePanel({
   const [editForm, setEditForm] = useState({});
 
   // Status management states
-  const [currentStatus, setCurrentStatus] = useState(formatStatusWithNumbers(lead?.status, propStages || DEFAULT_STAGES));
+  const formatPanelStatus = mode === 'history' ? formatStatusWithNumbers : formatLegacyStatus;
+  const [stages, setStages] = useState(propStages || DEFAULT_STAGES);
+  const [rawStatus, setCurrentStatus] = useState(lead?.status);
+  const currentStatus = useMemo(() => formatPanelStatus(rawStatus, stages), [formatPanelStatus, rawStatus, stages]);
   const isLeadInS08 = Boolean(currentStatus && (
     currentStatus.startsWith('8;') || 
     currentStatus.startsWith('08') || 
@@ -828,7 +998,7 @@ export default function LeadProfilePanel({
   const [statusForNewNote, setStatusForNewNote] = useState(restoredProfileDraft?.status ?? '');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusUpdateSuccess, setStatusUpdateSuccess] = useState(false);
-  const [stages, setStages] = useState(propStages || DEFAULT_STAGES);
+  const historyGroups = useMemo(() => mode === 'history' ? historyStageGroups(stages) : [], [mode, stages]);
 
   // Client & Lead Attributes states
   const [currentPriority, setCurrentPriority] = useState(lead?.lead_priority || lead?.priority || 'LP00: None');
@@ -921,7 +1091,7 @@ export default function LeadProfilePanel({
   useEffect(() => {
     const l = activeLead || lead;
     if (l?.status) {
-      setCurrentStatus(formatStatusWithNumbers(l.status, stages));
+      setCurrentStatus(l.status);
     }
     if (l) {
       setCurrentClientStatus(l.client_status || l.clientStatus || 'None');
@@ -1161,22 +1331,10 @@ export default function LeadProfilePanel({
     if (!requireWorkCheckIn('Lead Status अपडेट')) return;
     workSessionBarRef.current?.recordAction?.('status_changed');
 
-    let targetStatus = newStatus;
-    const isWonSelected = (
-      targetStatus.toLowerCase().endsWith('>won') || 
-      targetStatus.trim().toLowerCase() === 'won' || 
-      targetStatus.toLowerCase().includes('>won') ||
-      targetStatus.toLowerCase().includes('final stage>won')
-    ) && !targetStatus.toLowerCase().includes('transferred');
-
-    if (isWonSelected) {
-      targetStatus = '8;01>Transfer to Party>Pending Confirmation';
-    }
-
-    const formattedNewStatus = formatStatusWithNumbers(targetStatus, stages);
+    const formattedNewStatus = formatPanelStatus(statusOnSelection(newStatus, mode), stages);
     if (formattedNewStatus === currentStatus) return;
 
-    const oldStatus = currentStatus || formatStatusWithNumbers(currentLead.status, stages) || '01 - New Stage';
+    const oldStatus = currentStatus || formatPanelStatus(currentLead.status, stages) || '01 - New Stage';
     const nowIso = new Date().toISOString();
     const actor = normalizeEmployeeName(userName || 'Agent');
     const noteText = `Status changed from ${oldStatus} to ${formattedNewStatus}`;
@@ -1429,7 +1587,7 @@ export default function LeadProfilePanel({
   useEffect(() => {
     if (!lead || !isOpen) return;
 
-    if (lead.status) setCurrentStatus(formatStatusWithNumbers(lead.status, stages));
+    setCurrentStatus(lead.status);
     setCurrentClientStatus(lead.client_status || lead.clientStatus || 'None');
     setCurrentPriority(lead.priority || 'LP00: None');
     setCurrentBusinessType(lead.business_type || '');
@@ -1531,7 +1689,7 @@ export default function LeadProfilePanel({
 
         if (!error && data && isMounted) {
           setActiveLead(prev => ({ ...(prev || {}), ...data }));
-          if (data.status) setCurrentStatus(formatStatusWithNumbers(data.status, stages));
+          if (data.status) setCurrentStatus(data.status);
           if (data.client_status !== undefined) setCurrentClientStatus(data.client_status || 'None');
           if (data.priority !== undefined) setCurrentPriority(data.priority || 'LP00: None');
           if (data.business_type !== undefined) setCurrentBusinessType(data.business_type || '');
@@ -1738,18 +1896,9 @@ export default function LeadProfilePanel({
     const actor = normalizeEmployeeName(userName || 'Agent');
     const nowIso = new Date().toISOString();
     const noteContent = newNote.trim();
-    let statusToUpdate = (statusForNewNote && statusForNewNote !== currentStatus) ? statusForNewNote : null;
-    if (statusToUpdate) {
-      const isWonSelected = (
-        statusToUpdate.toLowerCase().endsWith('>won') || 
-        statusToUpdate.trim().toLowerCase() === 'won' || 
-        statusToUpdate.toLowerCase().includes('>won') ||
-        statusToUpdate.toLowerCase().includes('final stage>won')
-      ) && !statusToUpdate.toLowerCase().includes('transferred');
-      if (isWonSelected) {
-        statusToUpdate = '8;01>Transfer to Party>Pending Confirmation';
-      }
-    }
+    const statusToUpdate = statusForNewNote && statusForNewNote !== currentStatus
+      ? statusOnSelection(statusForNewNote, mode)
+      : null;
 
     let localNotesToAdd = [];
     let createdNote = null;
@@ -2025,6 +2174,19 @@ export default function LeadProfilePanel({
 
   const fillViewport = canManageWindow && isMaximized;
   const resizeLabel = fillViewport ? 'Restore normal size' : 'Maximize lead profile';
+  const isHistory = mode === 'history';
+  const historyHeader = isHistory && !isEditing;
+  const headerLead = isHistory ? historyHeaderLead(lead, activeLead) : currentLead;
+  const heading = (isHistory
+    ? historyContactText(headerLead.company) || historyContactText(headerLead.business_name)
+      || historyContactText(headerLead.name) || historyContactText(headerLead.cp1_name)
+    : headerLead.name) || 'Unnamed Lead';
+  const subtitle = headerLead.company;
+  const referenceBadge = headerLead.lead_ref_id ? (
+    <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '1px 7px', borderRadius: '9999px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-light)' }}>
+      REF: #{headerLead.lead_ref_id}
+    </span>
+  ) : null;
 
   return (
     <div
@@ -2063,14 +2225,14 @@ export default function LeadProfilePanel({
           onClick={e => e.stopPropagation()}
         >
           {/* Header with Navigation Bar */}
-          <div style={{ 
-            padding: '0.85rem 1.25rem', 
+          <div className={historyHeader ? 'lead-history-header' : undefined} style={{
+            padding: historyHeader ? undefined : '0.85rem 1.25rem',
             borderBottom: '1px solid var(--border-light)', 
-            display: 'flex', 
+            display: historyHeader ? 'grid' : 'flex',
             justifyContent: 'space-between', 
             alignItems: 'center', 
             backgroundColor: 'var(--bg-surface)',
-            gap: '0.75rem',
+            gap: historyHeader ? undefined : '0.75rem',
             flexWrap: 'wrap'
           }}>
             {isEditing ? (
@@ -2082,35 +2244,29 @@ export default function LeadProfilePanel({
                 </div>
                 <input name="email" value={editForm.email} onChange={handleEditChange} placeholder="Email" style={{ padding: '0.25rem 0.5rem', width: '100%', borderRadius: '4px', border: '1px solid var(--border-light)', fontSize: '0.8rem' }} />
               </div>
+            ) : historyHeader ? (
+              <div className="lead-history-identity">{referenceBadge}</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: '220px', flex: '1 1 auto' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                    {currentLead.name || 'Unnamed Lead'}
+                  <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, overflowWrap: 'anywhere' }}>
+                    {heading}
                   </h2>
-                  {currentLead.lead_ref_id && (
-                    <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '1px 7px', borderRadius: '9999px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-light)' }}>
-                      REF: #{currentLead.lead_ref_id}
-                    </span>
-                  )}
+                  {referenceBadge}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                  {currentLead.company && <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{currentLead.company}</span>}
-                  {currentLead.company && (currentLead.phone || currentLead.email) && <span>•</span>}
+                  {subtitle && <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{subtitle}</span>}
+                  {subtitle && (currentLead.phone || currentLead.email) && <span>•</span>}
                   {currentLead.phone && <MaskedPhoneDisplay phone={currentLead.phone} size="sm" />}
-                  {currentLead.email && (
-                    <>
-                      <span>•</span>
-                      <span>✉️ {currentLead.email}</span>
-                    </>
-                  )}
+                  {headerLead.email && <span>•</span>}
+                  {headerLead.email && <span style={{ overflowWrap: 'anywhere' }}>✉️ {headerLead.email}</span>}
                 </div>
               </div>
             )}
 
             {/* Center: Next / Prev Navigation Controls */}
             {(onNextLead || onPrevLead || totalLeadsCount > 0) && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: 'var(--bg-primary)', padding: '3px 6px', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+              <div className={historyHeader ? 'lead-history-nav' : undefined} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: 'var(--bg-primary)', padding: '3px 6px', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
                 <button
                   type="button"
                   onClick={handleSafePrevLead}
@@ -2143,6 +2299,7 @@ export default function LeadProfilePanel({
                     fontWeight: 600,
                     color: 'var(--text-secondary)',
                     padding: '0 0.4rem',
+                    minWidth: historyHeader ? `calc(${String(totalLeadsCount).length * 2 + 2}ch + 1.2rem)` : undefined,
                     whiteSpace: 'nowrap'
                   }}>
                     <b style={{ color: 'var(--accent-color)' }}>{currentLeadIndex || 1}</b> / {totalLeadsCount}
@@ -2178,7 +2335,7 @@ export default function LeadProfilePanel({
             )}
 
             {/* Right Action Buttons */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div className={historyHeader ? 'lead-history-actions' : undefined} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -3168,18 +3325,25 @@ export default function LeadProfilePanel({
               fontSize: '0.85rem'
             }}>
           
+          {historyHeader ? (
+            <section className="lead-history-summary" aria-label="Business and contact details">
+              <h2 title={heading}>{heading}</h2>
+              <HistoryContacts key={headerLead.id} lead={headerLead} />
+            </section>
+          ) : (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
             {isEditing ? (
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button onClick={() => { setIsEditing(false); if(mode==='edit') onClose(); }} style={{ padding: '0.25rem 0.75rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '4px', cursor: 'pointer' }}>Cancel</button>
                 <button onClick={handleSaveEdit} style={{ padding: '0.25rem 0.75rem', border: 'none', background: 'var(--accent-color)', color: 'white', borderRadius: '4px', cursor: 'pointer' }}>Save Changes</button>
               </div>
-            ) : mode === 'history' ? null : (
+            ) : (
               <button onClick={() => setIsEditing(true)} style={{ padding: '0.25rem 0.75rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                 ✏️ Edit Details
               </button>
             )}
           </div>
+          )}
 
           {/* Structured Lead & Client Parameters (2-column grid with 3 rows) */}
           {isWorkLocked && (
@@ -3252,7 +3416,9 @@ export default function LeadProfilePanel({
                 }}
                 title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : isLeadFrozen ? "Sales stage is locked because this lead is transferred to Party Master. Profile details remain editable." : isLeadPendingTransfer ? "Lead Won. Waiting for Party Master confirmation below." : currentStatus}
               >
-                {renderLeadStageOptgroups(stages, currentStatus, 'top')}
+                {mode === 'history'
+                  ? <HistoryStageOptions groups={historyGroups} selected={currentStatus} />
+                  : renderLeadStageOptgroups(stages, currentStatus, 'top')}
               </select>
             </div>
 
@@ -4257,7 +4423,7 @@ export default function LeadProfilePanel({
                 </div>
               )}
               {/* Optional Quick Status Transition Bar */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: historyHeader ? 'wrap' : undefined, marginBottom: '0.5rem', gap: '0.5rem' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                   Add Remark / Note
                 </span>
@@ -4280,25 +4446,10 @@ export default function LeadProfilePanel({
                     }}
                     title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : isLeadFrozen ? "Status locked for transferred party" : "Change status with remark"}
                   >
-                    <option value="">{isLeadFrozen ? 'Locked (Transferred to Party)' : `Keep current (${formatStatusWithNumbers(currentStatus, stages)})`}</option>
-                    {stages.filter(s => s && s.enabled !== false).map((stageObj, i) => {
-                      const stageNum = i + 1;
-                      const cleanStageName = stageObj.name.replace(/^\d+\s*-\s*/, '');
-                      return (
-                        <optgroup key={`note-stage-${i}`} label={stageObj.name}>
-                          {stageObj.substages.map((sub, j) => {
-                            const subNum = String(j + 1).padStart(2, '0');
-                            const prefix = `${stageNum};${subNum}>${cleanStageName}>`;
-                            const val = sub.startsWith(prefix) ? sub : `${prefix}${sub.includes('>') ? sub.split('>').pop() : sub}`;
-                            return (
-                              <option key={`note-sub-${val}`} value={val}>
-                                {val}
-                              </option>
-                            );
-                          })}
-                        </optgroup>
-                      );
-                    })}
+                    <option value="">{isLeadFrozen ? 'Locked (Transferred to Party)' : `Keep current (${currentStatus})`}</option>
+                    {mode === 'history'
+                      ? <HistoryStageOptions groups={historyGroups} />
+                      : renderLeadStageOptgroups(stages, '', 'note')}
                   </select>
                 </div>
               </div>
@@ -4458,8 +4609,105 @@ export default function LeadProfilePanel({
         align-items: center;
         gap: 0.15rem;
       }
+      .lead-history-header {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas: "identity nav actions";
+        gap: 0.5rem 0.75rem;
+        padding: 0.65rem 1.25rem;
+        flex-shrink: 0;
+      }
+      .lead-history-identity { grid-area: identity; white-space: nowrap; }
+      .lead-history-nav { grid-area: nav; justify-self: end; }
+      .lead-history-nav > span {
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+      }
+      .lead-history-actions { grid-area: actions; justify-self: end; white-space: nowrap; }
+      .lead-history-summary {
+        flex: none;
+        margin: -1.25rem -1.25rem 0;
+        padding: 1.25rem 1.25rem 0.8rem;
+        background: var(--bg-surface);
+        border-bottom: 2px solid var(--border-light);
+        min-width: 0;
+      }
+      .lead-history-summary h2 {
+        margin: 0 0 0.55rem;
+        font-size: 1.15rem;
+        line-height: 1.5rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .lead-history-contacts {
+        min-width: 0;
+        height: clamp(7.25rem, 16vh, 10rem);
+        overflow-y: auto;
+        scrollbar-width: thin;
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+      }
+      .lead-history-contact-group {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.3rem 0.45rem;
+        overflow-wrap: anywhere;
+      }
+      .lead-history-contact-group + .lead-history-contact-group {
+        margin-top: 0.3rem;
+        padding-top: 0.3rem;
+        border-top: 1px solid var(--border-light);
+      }
+      .lead-history-person, .lead-history-phone {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        min-width: 0;
+      }
+      .lead-history-person { color: var(--text-primary); }
+      .lead-history-person > span {
+        color: var(--accent-color, #2563eb);
+        font-size: 0.7rem;
+      }
+      .lead-history-phone {
+        background: var(--bg-primary);
+        border: 1px solid var(--border-light);
+        padding: 0.2rem 0.4rem;
+        border-radius: 7px;
+        font-size: 0.72rem;
+      }
+      .lead-history-phone > span:first-child { font-weight: 600; }
+      .lead-history-contacts > span { line-height: calc(24px + 0.4rem); }
+      @media (max-width: 740px) {
+        .lead-history-header {
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas: "identity actions" "nav nav";
+          padding: 0.5rem 0.8rem;
+        }
+        .lead-history-nav { justify-self: stretch; justify-content: space-between; }
+      }
+      @media (max-width: 460px) {
+        .lead-history-header {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "identity" "actions" "nav";
+          row-gap: 0.35rem;
+        }
+        .lead-history-actions { justify-self: stretch; justify-content: space-between; }
+      }
       ${leadProfileControlStyles}
       @media (max-width: 768px) {
+        .lead-history-header ~ .lead-modal-body > .lead-modal-right form > input {
+          min-width: 0;
+        }
+        .lead-history-header ~ .lead-modal-body > .lead-modal-left {
+          flex: none;
+          min-width: 0 !important;
+          overflow-y: visible !important;
+        }
         .lead-profile-window .lead-modal-left {
           min-width: 0 !important;
         }

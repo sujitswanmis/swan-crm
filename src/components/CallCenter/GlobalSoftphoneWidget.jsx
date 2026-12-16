@@ -149,7 +149,7 @@ if (typeof window !== 'undefined') {
   window.__crm_stop_all_ringing = (room) => globalRingController.stop(room);
 }
 
-const SOFTPHONE_VERSION = 'v2.24';
+const SOFTPHONE_VERSION = 'v2.25';
 
 const LAUNCHER_STATE_EVENT = 'crm:softphone-launcher-state';
 const LAUNCHER_REQUEST_EVENT = 'crm:softphone-launcher-request';
