@@ -5,7 +5,7 @@ import {
   getTodayIstDate,
   getIstNowFormatted
 } from '@/lib/aiChatContext';
-import { getToolsForContext, executeAiChatTool } from '@/lib/aiChatTools';
+import { getToolsForContext, executeAiChatTool, getLeadLookupReply } from '@/lib/aiChatTools';
 import { runProviderChatWithTools } from '@/lib/aiChatProviders';
 import { retrieveAuthorizedKnowledge } from '@/lib/aiKnowledgeEngine';
 import {
@@ -156,6 +156,19 @@ export async function POST(req) {
       return NextResponse.json({ error: `${providerName} API key is missing. Please add your API key in AI Admin.` }, { status: 400 });
     }
 
+    // Only route a plain, current user prompt. Leave attachments and actions to the provider.
+    const last = messages.at(-1);
+    if (last?.role === 'user') {
+      const content = last.content;
+      const prompt = typeof content === 'string' ? content
+        : Array.isArray(content) && content.length === 1 && content[0]?.type === 'text'
+          ? content[0].text : null;
+      if (typeof prompt === 'string') {
+        const reply = await getLeadLookupReply(prompt, ctx);
+        if (reply) return NextResponse.json({ content: reply, clientActions: [] });
+      }
+    }
+
     // --- Resilient Tenant-Aware RAG Knowledge Base Retrieval ---
     const knowledgeContext = await retrieveKnowledgeContext(supabase, messages, openAiEmbeddingKey, ctx.tenant);
 
@@ -191,6 +204,7 @@ CORE CRM DOMAIN TOOL DISPATCH RULES:
    - For stage breakdown requests, ALWAYS show both Company-Wide Stage Breakdown and Employee-wise Stage Breakdown Table.
    - For "hourly work" or month-on-month / date-range lead analytics, drafts, deleted leads -> call \`get_leads_analytics_and_hourly_report\`.
    - For leads counts, search, follow-ups, registrations -> call \`get_leads_summary\`, \`search_leads\`, \`get_recent_follow_ups\`, \`get_leads_by_date\`, or \`get_client_registrations_summary\`.
+   - For lead lookup by multiple mobile numbers, pass all numbers in one search_leads query. Report every number and its matching Lead IDs. Report errors as incomplete lookups, never as missing records.
 
 2. CHECKLISTS & MISSING STATUS:
    - "kitna checklist missing hua", "aaj ka checklist", "checklist report" -> ALWAYS call \`get_checklist_summary\`.

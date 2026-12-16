@@ -167,11 +167,11 @@ const READ_TOOLS = [
     type: 'function',
     function: {
       name: 'search_leads',
-      description: "Search leads by company name, contact person, phone, email, city/district, or Lead Ref ID.",
+      description: "Search leads by company, contact, phone, city/district, or Lead Ref ID. For multiple mobile numbers pass the entire list as one query. Report each number and all matching Lead IDs. An error means the search could not be completed.",
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: "Search term (company, name, phone, lead_ref_id, city)" },
+          query: { type: 'string', description: "Search term or list of mobile numbers separated by spaces, commas or newlines" },
           scope: { type: 'string', enum: ['me', 'team', 'all'] }
         },
         required: ['query', 'scope']
@@ -673,6 +673,126 @@ function leadMatchesScope(lead, ctx, scope) {
   return (assigned && allowed.has(assigned)) || (entryBy && allowed.has(entryBy));
 }
 
+const LEAD_PHONE_FIELDS = [
+  'phone', 'business_contact_1', 'business_contact_2', 'business_alt_1', 'business_alt_2',
+  'cp1_mobile_1', 'cp1_mobile_2', 'cp1_alt_1', 'cp1_alt_2',
+  'cp2_mobile_1', 'cp2_mobile_2', 'cp2_alt_1', 'cp2_alt_2',
+  'cp3_mobile_1', 'cp3_mobile_2', 'cp3_alt_1', 'cp3_alt_2'
+];
+
+// Keep phone parsing local to lead lookup. Calling has its own intent and normalization.
+function leadPhones(text) {
+  const tokens = String(text || '').match(/(?<!\d)(?:\+?91[ \t-]*|0)?[6-9](?:[ \t-]*\d){9}(?!\d)/g) || [];
+  return tokens.map(normalizeIndianPhone10).filter(Boolean);
+}
+
+function maySearchLeads(ctx) {
+  return !ctx.isCustomer && ctx.user.isApproved && ctx.user.rawRoleRow?.can_read !== false &&
+    ctx.canViewModule('leads') && Boolean(ctx.tenant.dbTenantId);
+}
+
+function leadSearchQuery(ctx, columns) {
+  return ctx.supabase.from('leads').select(columns)
+    .eq('tenant_id', ctx.tenant.dbTenantId)
+    .is('registration_deleted_at', null);
+}
+
+function visibleSearchLead(row, ctx, scope) {
+  // leads.company is the customer. Only our_company describes the CRM workspace.
+  return row.tenant_id === ctx.tenant.dbTenantId && row.status !== 'DRAFT' &&
+    rowMatchesWorkspace({ tenant_id: row.tenant_id, our_company: row.our_company }, ctx) &&
+    leadMatchesScope(row, ctx, scope);
+}
+
+function leadDisplayValue(value) {
+  return String(value || '').replace(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi, '').trim();
+}
+
+async function lookupLeadPhones(ctx, scope, numbers) {
+  const groups = new Map();
+  for (const phone of numbers) {
+    if (!groups.has(phone)) groups.set(phone, { phone, occurrences: 0, leads: [] });
+    groups.get(phone).occurrences++;
+  }
+  if (groups.size > 30) return { error: 'Ek baar mein 30 tak alag mobile numbers bhejein.' };
+
+  const employees = new Map(ctx.workspaceUsers.map(user => [user.user_id, user.emp_name]));
+  const columns = ['lead_ref_id', 'name', 'company', 'cp1_name', 'status', 'assigned_to',
+    'entry_by', 'tenant_id', 'our_company', ...LEAD_PHONE_FIELDS].join(',');
+  const unique = [...groups.keys()];
+  try {
+    // Keep PostgREST URLs bounded. Wildcards allow stored spaces/hyphens, then
+    // validate complete numbers per field so suffixes and adjacent numbers cannot match.
+    for (let start = 0; start < unique.length; start += 8) {
+      const batch = unique.slice(start, start + 8);
+      const patterns = batch.map(n => `*${n.split('').join('*')}*`).join(',');
+      const filter = LEAD_PHONE_FIELDS.map(key => `${key}.like(any).{${patterns}}`).join(',');
+      const pageSize = 200;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await leadSearchQuery(ctx, columns).or(filter)
+          .order('id').range(offset, offset + pageSize - 1);
+        if (error || !Array.isArray(data)) throw new Error('Lead query failed');
+        for (const row of data) {
+          if (!visibleSearchLead(row, ctx, scope)) continue;
+          const matched = new Set(LEAD_PHONE_FIELDS.flatMap(key => leadPhones(row[key])));
+          for (const number of batch) {
+            if (!matched.has(number)) continue;
+            groups.get(number).leads.push({
+              lead_ref_id: leadDisplayValue(row.lead_ref_id),
+              customer: leadDisplayValue(row.company || row.name || row.cp1_name),
+              status: leadDisplayValue(row.status),
+              assigned_to: row.assigned_to
+                ? leadDisplayValue(employees.get(row.assigned_to) || row.assigned_to) || 'Name unavailable'
+                : 'Unassigned'
+            });
+          }
+        }
+        if (data.length < pageSize) break;
+        if (offset + pageSize >= 1000) return { error: 'Bahut saare matches hain. Kam numbers ke saath search karein.' };
+      }
+    }
+  } catch {
+    return { error: 'CRM lookup complete nahi hua. Kripya dobara try karein.' };
+  }
+  const results = [...groups.values()];
+  const leadIds = new Set(results.flatMap(group => group.leads.map(lead => lead.lead_ref_id)).filter(Boolean));
+  return { scope_applied: scope, count: leadIds.size, results };
+}
+
+// Answer explicit lookup requests directly so the model cannot omit numbers or invent IDs.
+export async function getLeadLookupReply(text, ctx) {
+  if (!text || /\b(?:call\w*|dial|phone karo|whatsapp|sms|email|complaint|ticket|party|employee|attendance|note|follow[ -]?up|update|edit|assign|delete|add|create|register|send|message|task)\b/i.test(text)) return null;
+  const numbers = leadPhones(text);
+  if (!numbers.length || /\d{13,}/.test(text)) return null;
+  if (!/\b(?:leads?|leadids?|data|records?|exists?|kiska|kiski|search|lookup)\b/i.test(text) &&
+      !/^[\d\s+,;|/-]+$/.test(text)) return null;
+  if (!maySearchLeads(ctx)) return 'Aapke paas is workspace mein Lead Data dekhne ka access nahi hai.';
+
+  const requested = /\bteam\b/i.test(text) ? 'team'
+    : /\b(?:my|mere|meri|mera)\b/i.test(text) ? 'me' : ctx.maxScope;
+  const result = await lookupLeadPhones(ctx, ctx.resolveEffectiveScope(requested), numbers);
+  if (result.error) return result.error;
+
+  const found = result.results.filter(group => group.leads.length).length;
+  const total = result.results.length;
+  const duplicates = numbers.length - total;
+  const lines = [
+    `**${found}/${total} unique numbers mile** · ${result.count} Lead IDs · ${total - found} nahi mile · ${duplicates} duplicate`,
+    '',
+    '| Mobile | Lead ID | Customer | Stage | Assigned to |',
+    '| --- | --- | --- | --- | --- |'
+  ];
+  const cell = value => (value || '—').replace(/[\r\n]+/g, ' ').replace(/[\\|`*_[\]<>]/g, '\\$&');
+  for (const { phone, occurrences, leads } of result.results) {
+    const label = occurrences > 1 ? `${phone} (×${occurrences})` : phone;
+    if (!leads.length) lines.push(`| ${label} | No match in scope | — | — | — |`);
+    for (const lead of leads) {
+      lines.push(`| ${label} | ${cell(lead.lead_ref_id)} | ${cell(lead.customer)} | ${cell(lead.status)} | ${cell(lead.assigned_to)} |`);
+    }
+  }
+  return lines.join('\n');
+}
+
 // ---------- Tool Executor ----------
 export async function executeAiChatTool(toolName, rawArgs, ctx) {
   if (!ctx || ctx.isCustomer) {
@@ -992,54 +1112,26 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
     // 4. Search Leads
     if (toolName === 'search_leads' || toolName === 'search_my_leads') {
       const q = String(args.query || '').trim();
-      const cleanDigits = q.replace(/[^0-9]/g, '');
-      const is15Digit = /^\d{15}$/.test(q);
-      const selectCols = 'lead_ref_id, name, company, phone, business_contact_1, business_contact_2, business_alt_1, cp1_name, cp1_mobile_2, cp2_name, cp2_mobile_1, city_name, district_name, state_name, status, assigned_to, entry_by, follow_up_date, requirement, tenant_id, our_company';
-
-      const res = await safeTenantQuery(supabase, 'leads', selectCols, ctx, (query) => {
-        if (isUuid(q)) return query.eq('id', q);
-        if (is15Digit) return query.eq('lead_ref_id', q);
-        const orConds = [
-          `name.ilike.%${q}%`,
-          `company.ilike.%${q}%`,
-          `lead_ref_id.ilike.%${q}%`,
-          `phone.ilike.%${q}%`,
-          `business_contact_1.ilike.%${q}%`,
-          `business_contact_2.ilike.%${q}%`,
-          `business_alt_1.ilike.%${q}%`,
-          `cp1_name.ilike.%${q}%`,
-          `cp1_mobile_2.ilike.%${q}%`,
-          `cp2_name.ilike.%${q}%`,
-          `cp2_mobile_1.ilike.%${q}%`,
-          `city_name.ilike.%${q}%`,
-          `district_name.ilike.%${q}%`
-        ];
-        if (cleanDigits.length >= 4 && cleanDigits !== q) {
-          orConds.push(
-            `phone.ilike.%${cleanDigits}%`,
-            `business_contact_1.ilike.%${cleanDigits}%`,
-            `business_contact_2.ilike.%${cleanDigits}%`,
-            `cp1_mobile_2.ilike.%${cleanDigits}%`,
-            `cp2_mobile_1.ilike.%${cleanDigits}%`
-          );
-        }
-        return query.or(orConds.join(',')).limit(25);
-      });
-
-      let rows = (res.data || []).filter(l => leadMatchesScope(l, ctx, scope)).slice(0, 15);
-      if (rows.length === 0 && cleanDigits.length >= 7) {
-        const partial = cleanDigits.slice(-7);
-        const fbRes = await safeTenantQuery(supabase, 'leads', selectCols, ctx, (query) =>
-          query.or([
-            `phone.ilike.%${partial}%`,
-            `business_contact_1.ilike.%${partial}%`,
-            `business_contact_2.ilike.%${partial}%`,
-            `cp1_mobile_2.ilike.%${partial}%`,
-            `cp2_mobile_1.ilike.%${partial}%`
-          ].join(',')).limit(15)
-        );
-        rows = (fbRes.data || []).filter(l => leadMatchesScope(l, ctx, scope)).slice(0, 10);
+      if (!maySearchLeads(ctx)) return JSON.stringify({ error: 'Lead search access denied.' });
+      if (!q) return JSON.stringify({ error: 'Please provide a search term.' });
+      const numbers = leadPhones(q);
+      if (numbers.length && !isUuid(q)) {
+        return JSON.stringify(await lookupLeadPhones(ctx, scope, numbers));
       }
+
+      const selectCols = 'lead_ref_id, name, company, phone, business_contact_1, business_contact_2, business_alt_1, cp1_name, cp1_mobile_2, cp2_name, cp2_mobile_1, city_name, district_name, state_name, status, assigned_to, entry_by, follow_up_date, requirement, tenant_id, our_company';
+      let query = leadSearchQuery(ctx, selectCols);
+      if (isUuid(q)) query = query.eq('id', q);
+      else if (/^\d{13,15}$/.test(q)) query = query.eq('lead_ref_id', q);
+      else {
+        const term = q.replace(/[,()"\\%*]/g, ' ').trim();
+        if (!term) return JSON.stringify({ error: 'Please provide a search term.' });
+        const fields = ['name', 'company', 'lead_ref_id', 'cp1_name', 'cp2_name', 'city_name', 'district_name', ...LEAD_PHONE_FIELDS];
+        query = query.or(fields.map(key => `${key}.ilike.%${term}%`).join(',')).limit(25);
+      }
+      const { data, error } = await query;
+      if (error || !data) return JSON.stringify({ error: 'CRM lead search failed. Please retry.' });
+      const rows = data.filter(row => visibleSearchLead(row, ctx, scope)).slice(0, 15);
 
       return JSON.stringify({
         scope_applied: scope,
