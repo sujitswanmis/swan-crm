@@ -768,13 +768,65 @@ export function normalizeCityName(rawCity) {
   return res;
 }
 
+export const LEAD_CONTACT_PHONE_FIELDS = [
+  'phone',
+  'business_contact_1', 'business_contact_2', 'business_alt_1', 'business_alt_2',
+  'cp1_mobile_1', 'cp1_mobile_2', 'cp1_alt_1', 'cp1_alt_2',
+  'cp2_mobile_1', 'cp2_mobile_2', 'cp2_alt_1', 'cp2_alt_2',
+  'cp3_mobile_1', 'cp3_mobile_2', 'cp3_alt_1', 'cp3_alt_2'
+];
+
+const LEAD_CONTACT_EMAIL_FIELDS = [
+  'email', 'cp1_email_2',
+  'business_email_1', 'business_email_2', 'business_alt_email_1', 'business_alt_email_2',
+  'cp2_email_1', 'cp2_email_2',
+  'cp3_email_1', 'cp3_email_2'
+];
+
 /**
- * Applies complete data standardization across all employee and location fields of a lead object.
+ * Cleans and normalizes a contact/phone field before saving so leading/trailing/internal
+ * accidental spaces (e.g. " 8873037370") never break duplicate lookups.
+ */
+export function cleanContactFieldForSave(rawVal) {
+  if (rawVal === null || rawVal === undefined) return rawVal;
+  if (typeof rawVal !== 'string' && typeof rawVal !== 'number') return rawVal;
+  const trimmed = String(rawVal).trim();
+  if (!trimmed) return '';
+  const parts = trimmed.split(/[,;/|]+/).map(part => {
+    const token = part.trim();
+    if (!token) return '';
+    const digits = token.replace(/\D/g, '');
+    if (digits.length === 10) return digits;
+    if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+    if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+    return token.replace(/\s+/g, ' ');
+  }).filter(Boolean);
+  return Array.from(new Set(parts)).join(', ');
+}
+
+/**
+ * Applies complete data standardization across all employee, contact, and location fields of a lead object.
  */
 export function normalizeLeadRecord(lead, teamMembers = []) {
   if (!lead || typeof lead !== 'object') return lead;
 
   const normalized = { ...lead };
+
+  if (typeof normalized.company === 'string') normalized.company = normalized.company.trim();
+  if (typeof normalized.name === 'string') normalized.name = normalized.name.trim();
+  if (typeof normalized.business_gst === 'string') normalized.business_gst = normalized.business_gst.trim().toUpperCase();
+
+  for (const phoneKey of LEAD_CONTACT_PHONE_FIELDS) {
+    if (normalized[phoneKey] !== undefined && normalized[phoneKey] !== null) {
+      normalized[phoneKey] = cleanContactFieldForSave(normalized[phoneKey]);
+    }
+  }
+
+  for (const emailKey of LEAD_CONTACT_EMAIL_FIELDS) {
+    if (typeof normalized[emailKey] === 'string') {
+      normalized[emailKey] = normalized[emailKey].trim();
+    }
+  }
 
   if (normalized.state_name || normalized.state || normalized.business_state) {
     const cleanState = normalizeStateName(normalized.state_name || normalized.state || normalized.business_state);

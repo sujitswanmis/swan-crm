@@ -1,5 +1,7 @@
 'use client';
 
+import { MobileTableView, useComplianceView, ComplianceBranch, branchLabel } from './ComplianceRecordTiles';
+
 import React, { useState, useMemo } from 'react';
 import {
   FileText,
@@ -81,6 +83,8 @@ const inputStyle = {
 
 export default function ComplianceVaultTab({
   tenantId,
+  draftOwner,
+  defaultBranchName = '',
   mode = 'licenses', // 'licenses' | 'contracts'
   items = [],
   renewals = [],
@@ -94,16 +98,16 @@ export default function ComplianceVaultTab({
   onReload,
   onToast,
 }) {
+  const vaultView = useComplianceView(mode);
   const isContracts = mode === 'contracts';
   const [search, setSearch] = useState('');
   const [tierFilter, setTierFilter] = useState('ALL');
-  const [branchFilter, setBranchFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [kindFilter, setKindFilter] = useState('ALL');
   const [modalItem, setModalItem] = useState(null);
-  const [customBranchMode, setCustomBranchMode] = useState(false);
+  const draftScope = `${draftOwner}::${mode}`;
   const [draftsOpen, setDraftsOpen] = useState(false);
-  const [drafts, setDrafts] = useState(() => readComplianceDrafts(tenantId, mode));
+  const [drafts, setDrafts] = useState(() => readComplianceDrafts(tenantId, draftScope));
   const [renewModal, setRenewModal] = useState(null);
   const [historyItem, setHistoryItem] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -123,24 +127,6 @@ export default function ComplianceVaultTab({
   );
 
   const todayIso = useMemo(() => getISTTodayISO(), []);
-
-  const branchOptions = useMemo(() => {
-    const set = new Set();
-    for (const b of branches || []) {
-      const name = String(b?.branch_name || b?.name || b?.location_name || '').trim();
-      if (name) set.add(name);
-    }
-    set.add('Head Office');
-    for (const e of employees || []) {
-      const name = String(e?.branch_name || '').trim();
-      if (name) set.add(name);
-    }
-    for (const it of items || []) {
-      const b = String(it?.branch_name || '').trim();
-      if (b) set.add(b);
-    }
-    return Array.from(set);
-  }, [branches, employees, items]);
 
   const formProfile = useMemo(
     () => getComplianceItemFormProfile(modalItem?.record_kind || (isContracts ? 'CONTRACT' : 'LICENSE'), modalItem?.category),
@@ -182,7 +168,6 @@ export default function ComplianceVaultTab({
       .map((it) => ({ ...it, health: evaluateExpiryHealth(it.expiry_date, it.workflow_status, todayIso) }))
       .filter((it) => {
         if (tierFilter !== 'ALL' && it.health.tier !== tierFilter) return false;
-        if (branchFilter !== 'ALL' && it.branch_name !== branchFilter) return false;
         if (categoryFilter !== 'ALL' && it.category !== categoryFilter) return false;
         if (isContracts && kindFilter !== 'ALL' && it.record_kind !== kindFilter) return false;
         if (!q) return true;
@@ -194,7 +179,7 @@ export default function ComplianceVaultTab({
           String(it.branch_name || '').toLowerCase().includes(q)
         );
       });
-  }, [items, isContracts, search, tierFilter, branchFilter, categoryFilter, kindFilter, todayIso]);
+  }, [items, isContracts, search, tierFilter, categoryFilter, kindFilter, todayIso]);
 
   const {
     currentPage,
@@ -205,7 +190,7 @@ export default function ComplianceVaultTab({
     onPageSizeChange,
   } = useComplianceTablePagination(
     filteredItems,
-    `${mode}|${search}|${tierFilter}|${branchFilter}|${categoryFilter}|${kindFilter}`
+    `${mode}|${search}|${tierFilter}|${categoryFilter}|${kindFilter}`
   );
   const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
     `crm_comp_vault_${mode}_widths`,
@@ -240,7 +225,6 @@ export default function ComplianceVaultTab({
   };
 
   const openNew = () => {
-    setCustomBranchMode(false);
     const defaultKind = isContracts ? 'CONTRACT' : 'LICENSE';
     const defaultCats = getCategoriesForRecordKind({
       recordKind: defaultKind,
@@ -257,7 +241,7 @@ export default function ComplianceVaultTab({
       reference_number: '',
       issuing_authority: '',
       counterparty_name: '',
-      branch_name: branchOptions[0] || 'Head Office',
+      branch_name: defaultBranchName,
       issue_date: getISTTodayISO(),
       expiry_date: '',
       lock_in_date: '',
@@ -316,6 +300,9 @@ export default function ComplianceVaultTab({
   const handleSave = async (e) => {
     e.preventDefault();
     if (!modalItem) return;
+    if (!modalItem.branch_name) return onToast('Choose a branch first.', 'error');
+    if (!parsedReminderDays.length || unsupportedReminderDays.length) return onToast('Select supported reminder days.', 'error');
+    if (!modalItem.expiry_date && modalItem.renewal_frequency !== 'ONE_TIME') return onToast('Add an expiry date or choose One Time.', 'error');
     if (modalItem.issue_date && modalItem.expiry_date && modalItem.expiry_date < modalItem.issue_date) {
       onToast('Expiry / Renewal Date cannot be earlier than Issue / Start Date.', 'error');
       return;
@@ -351,7 +338,7 @@ export default function ComplianceVaultTab({
       );
       if (res.success) {
         if (modalItem._draftId) {
-          setDrafts(deleteComplianceDraft(tenantId, mode, modalItem._draftId));
+          setDrafts(deleteComplianceDraft(tenantId, draftScope, modalItem._draftId));
         }
         onToast(`Saved "${modalItem.title}"`, 'success');
         setModalItem(null);
@@ -366,7 +353,8 @@ export default function ComplianceVaultTab({
 
   const handleSaveDraft = () => {
     if (!modalItem) return;
-    const nextList = saveComplianceDraft(tenantId, mode, modalItem, modalItem.title || modalItem.category || 'Draft');
+    const nextList = saveComplianceDraft(tenantId, draftScope, modalItem, modalItem.title || modalItem.category || 'Draft');
+    if (!nextList) return onToast('Draft could not be saved. Check available browser storage.', 'error');
     setDrafts(nextList);
     setModalItem(null);
     onToast(`Saved draft "${modalItem.title || modalItem.category || 'Untitled'}" locally.`, 'success');
@@ -375,6 +363,9 @@ export default function ComplianceVaultTab({
   const handleRenewSubmit = async (e) => {
     e.preventDefault();
     if (!renewModal) return;
+    if (renewModal.newExpiryDate <= (renewModal.item.expiry_date || '')) {
+      return onToast('New expiry must be later than the previous expiry.', 'error');
+    }
     setSaving(true);
     try {
       const res = await renewComplianceItem(
@@ -419,10 +410,6 @@ export default function ComplianceVaultTab({
               placeholder="Search title, ref, branch..."
               style={{ ...inputStyle, width: 200 }}
             />
-            <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} style={{ ...inputStyle, width: 150 }}>
-              <option value="ALL">All Branches</option>
-              {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
             {isContracts && (
               <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
                 <option value="ALL">All Types</option>
@@ -483,6 +470,7 @@ export default function ComplianceVaultTab({
                 <Plus size={14} /> {isContracts ? 'Add Contract / Policy' : 'Add License / Compliance'}
               </button>
             )}
+            {vaultView.toggle}
           </div>
         </div>
 
@@ -492,8 +480,9 @@ export default function ComplianceVaultTab({
           </div>
         ) : (
           <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
-              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+            <div style={vaultView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+              <MobileTableView {...vaultView.props}>
+              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
                     <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.title, minWidth: VAULT_MIN_WIDTHS.title }}>
@@ -524,9 +513,8 @@ export default function ComplianceVaultTab({
                       Health
                       <ColumnResizer colKey="health" isResizing={resizingCol === 'health'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.actions, minWidth: VAULT_MIN_WIDTHS.actions }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', minWidth: VAULT_MIN_WIDTHS.actions }}>
                       Actions
-                      <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
                   </tr>
                 </thead>
@@ -548,7 +536,7 @@ export default function ComplianceVaultTab({
                         <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{it.counterparty_name || it.issuing_authority || '—'}</div>
                       </td>
                       <td style={{ padding: '9px 10px' }}>
-                        <div>{it.branch_name}</div>
+                        <div>{branchLabel(it.branch_name, branches)}</div>
                         <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{it.owner_name || it.owner_email || 'Unassigned'}</div>
                       </td>
                       <td style={{ padding: '9px 10px' }}>
@@ -606,7 +594,6 @@ export default function ComplianceVaultTab({
                             <button
                               type="button"
                               onClick={() => {
-                                setCustomBranchMode(Boolean(it.branch_name && !branchOptions.includes(it.branch_name)));
                                 setModalItem({ ...it });
                               }}
                               title="Edit Record"
@@ -655,6 +642,7 @@ export default function ComplianceVaultTab({
                 })}
                 </tbody>
               </table>
+              </MobileTableView>
             </div>
             <StandardTablePagination
               currentPage={currentPage}
@@ -768,27 +756,8 @@ export default function ComplianceVaultTab({
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700 }}>Branch / Plant / Entity</label>
-                {customBranchMode ? (
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <input value={modalItem.branch_name || ''} onChange={(e) => setModalItem((p) => ({ ...p, branch_name: e.target.value }))} placeholder="Enter branch name" style={inputStyle} />
-                    <button type="button" onClick={() => setCustomBranchMode(false)} title="Pick from branch list" style={{ padding: '0 8px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', fontSize: 11, cursor: 'pointer' }}>List</button>
-                  </div>
-                ) : (
-                  <select
-                    value={branchOptions.includes(modalItem.branch_name || 'Head Office') ? (modalItem.branch_name || 'Head Office') : '__CUSTOM__'}
-                    onChange={(e) => {
-                      if (e.target.value === '__CUSTOM__') {
-                        setCustomBranchMode(true);
-                      } else {
-                        setModalItem((p) => ({ ...p, branch_name: e.target.value }));
-                      }
-                    }}
-                    style={inputStyle}
-                  >
-                    {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
-                    <option value="__CUSTOM__">+ Other Branch...</option>
-                  </select>
-                )}
+                <ComplianceBranch branches={branches} value={modalItem.branch_name}
+                  onChange={name => setModalItem(prev => ({ ...prev, branch_name: name }))} />
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.issueDateLabel}</label>
@@ -995,7 +964,6 @@ export default function ComplianceVaultTab({
                       <button
                         type="button"
                         onClick={() => {
-                          setCustomBranchMode(Boolean(d.branch_name && !branchOptions.includes(d.branch_name)));
                           setModalItem({ ...d });
                           setDraftsOpen(false);
                         }}
@@ -1006,7 +974,7 @@ export default function ComplianceVaultTab({
                       <button
                         type="button"
                         title="Delete Draft"
-                        onClick={() => setDrafts(deleteComplianceDraft(tenantId, mode, d._draftId))}
+                        onClick={() => setDrafts(deleteComplianceDraft(tenantId, draftScope, d._draftId))}
                         style={{ padding: '5px 8px', borderRadius: 7, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
                       >
                         <Trash2 size={12} />

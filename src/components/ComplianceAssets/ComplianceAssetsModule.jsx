@@ -1,5 +1,8 @@
 'use client';
 
+import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
+
+import styles from './ComplianceAssets.module.css';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   ShieldCheck,
@@ -71,6 +74,7 @@ const TABS = [
 
 export default function ComplianceAssetsModule({
   tenantId = null,
+  adminCompanyFilter = 'All',
   userEmail = '',
   userRole = '',
   moduleAccess = {},
@@ -79,6 +83,7 @@ export default function ComplianceAssetsModule({
   activeSubTab = null,
   onSubTabChange = null,
 }) {
+  const auditView = useComplianceView('audit');
   const [subTab, setSubTab] = useState(activeSubTab || initialSubTab || 'dashboard');
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -91,9 +96,16 @@ export default function ComplianceAssetsModule({
   const [qrAsset, setQrAsset] = useState(null);
   const [historyAsset, setHistoryAsset] = useState(null);
   const [holderReceipt, setHolderReceipt] = useState(null);
+  const [qrOptions, setQrOptions] = useState(null);
   const [qrAutoSign, setQrAutoSign] = useState(false);
+  const [initialExitFilter] = useState(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('exitFilter') === '1'
+  );
   const qrHandledRef = useRef(false);
   const [importDataset, setImportDataset] = useState(null);
+  const [auditFrom, setAuditFrom] = useState('');
+  const [auditTo, setAuditTo] = useState('');
+  const [auditActor, setAuditActor] = useState('');
   const [auditSearch, setAuditSearch] = useState('');
   const [auditActionFilter, setAuditActionFilter] = useState('ALL');
 
@@ -119,6 +131,8 @@ export default function ComplianceAssetsModule({
   useEffect(() => {
     workspaceRef.current = workspace;
   }, [workspace]);
+  const syncSeqRef = useRef(0);
+  const lastAutoSyncAtRef = useRef(0);
 
   const userEmailHint = String(userEmail || moduleAccess?._userEmail || '').trim().toLowerCase();
 
@@ -129,7 +143,10 @@ export default function ComplianceAssetsModule({
 
   const filteredAuditLogs = useMemo(() => {
     const q = auditSearch.trim().toLowerCase();
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
     return (workspace.auditLogs || []).filter((log) => {
+      const day = log.created_at && (auditFrom || auditTo) ? date.format(new Date(log.created_at)) : '';
+      if ((auditFrom && day < auditFrom) || (auditTo && day > auditTo) || (auditActor && log.actor_name !== auditActor)) return false;
       if (auditActionFilter !== 'ALL' && log.action !== auditActionFilter) return false;
       if (!q) return true;
       return (
@@ -139,9 +156,9 @@ export default function ComplianceAssetsModule({
         String(log.entity_type || '').toLowerCase().includes(q)
       );
     });
-  }, [workspace.auditLogs, auditSearch, auditActionFilter]);
+  }, [workspace.auditLogs, auditSearch, auditActionFilter, auditFrom, auditTo, auditActor]);
 
-  const auditPag = useComplianceTablePagination(filteredAuditLogs, `audit|${auditSearch}|${auditActionFilter}`);
+  const auditPag = useComplianceTablePagination(filteredAuditLogs, `audit|${auditFrom}|${auditTo}|${auditActor}|${auditSearch}|${auditActionFilter}`);
   const auditResize = useTableColumnResize(
     'crm_comp_audit_widths',
     AUDIT_DEFAULT_WIDTHS,
@@ -160,10 +177,12 @@ export default function ComplianceAssetsModule({
   }, []);
 
   const runFullSync = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++syncSeqRef.current;
     if (!silent) setLoading(true);
     setSyncing(true);
     try {
-      const res = await getComplianceAssetsWorkspace({ requestedTenantId: tenantId });
+      const res = await getComplianceAssetsWorkspace({ requestedTenantId: tenantId, branch: adminCompanyFilter });
+      if (seq !== syncSeqRef.current) return;
       if (!res?.success) {
         setSchemaPending(Boolean(res?.schemaPending));
         setErrorMsg(res?.error || 'Could not load Compliance & Assets.');
@@ -172,29 +191,38 @@ export default function ComplianceAssetsModule({
       setSchemaPending(false);
       setErrorMsg('');
       setWorkspace(res);
+      lastAutoSyncAtRef.current = Date.now();
       setSyncMode('full');
-      saveComplianceLocalSnapshot(tenantId || 'default', userEmailHint, res, res.serverSyncedAt).catch(() => {});
+      if (res.allowDelta && adminCompanyFilter === 'All' && userEmailHint) saveComplianceLocalSnapshot(tenantId || 'default', userEmailHint, res, res.serverSyncedAt).catch(() => {});
       if (res.perms?.selfOnly && typeof onSubTabChangeRef.current === 'function') {
         onSubTabChangeRef.current('asset_custody');
       }
     } catch (err) {
-      setErrorMsg(err?.message || 'Unexpected error.');
+      if (seq === syncSeqRef.current) setErrorMsg(err?.message || 'Unexpected error.');
     } finally {
-      setLoading(false);
-      setSyncing(false);
+      if (seq === syncSeqRef.current) {
+        setLoading(false);
+        setSyncing(false);
+      }
     }
-  }, [tenantId, userEmailHint]);
+  }, [tenantId, userEmailHint, adminCompanyFilter]);
 
-  const runDeltaOrFullSync = useCallback(async (baseState = null) => {
+  const runDeltaOrFullSync = useCallback(async (baseState = null, { silent = false } = {}) => {
     const current = baseState || workspaceRef.current;
     const cursor = current?.serverSyncedAt;
-    if (!cursor) {
-      await runFullSync({ silent: Boolean(current?.items?.length || current?.assets?.length) });
+    if (!cursor || !current.allowDelta || adminCompanyFilter !== 'All') {
+      await runFullSync({ silent: silent || Boolean(current?.items?.length || current?.assets?.length) });
       return;
     }
+    const seq = ++syncSeqRef.current;
     setSyncing(true);
     try {
-      const deltaRes = await getComplianceAssetsDelta({ requestedTenantId: tenantId, since: cursor });
+      const deltaRes = await getComplianceAssetsDelta({ requestedTenantId: tenantId, since: cursor, viewerId: current.actor?.userId });
+      if (seq !== syncSeqRef.current) return;
+      if (deltaRes?.success && deltaRes.tenantId !== current.tenantId) {
+        await runFullSync({ silent });
+        return;
+      }
       if (!deltaRes?.success) {
         if (deltaRes?.requiresFullSync) {
           await runFullSync({ silent: true });
@@ -217,6 +245,7 @@ export default function ComplianceAssetsModule({
       };
       const nextState = {
         ...baseNext,
+        perms: deltaRes.perms,
         billingAccounts: mergeBillingRows(
           current.billingAccounts,
           deltaRes.billingAccounts,
@@ -235,16 +264,19 @@ export default function ComplianceAssetsModule({
       setSchemaPending(false);
       setErrorMsg('');
       setWorkspace(nextState);
+      lastAutoSyncAtRef.current = Date.now();
       setLastDeltaCount(Number(deltaRes.changedCount || 0));
       setSyncMode('delta');
       saveComplianceLocalSnapshot(tenantId || 'default', userEmailHint, nextState, nextState.serverSyncedAt).catch(() => {});
     } catch {
-      await runFullSync({ silent: true });
+      if (seq === syncSeqRef.current) await runFullSync({ silent: true });
     } finally {
-      setLoading(false);
-      setSyncing(false);
+      if (seq === syncSeqRef.current) {
+        setLoading(false);
+        setSyncing(false);
+      }
     }
-  }, [tenantId, userEmailHint, runFullSync]);
+  }, [tenantId, userEmailHint, adminCompanyFilter, runFullSync]);
 
   const loadWorkspace = useCallback(async () => {
     setErrorMsg('');
@@ -259,7 +291,7 @@ export default function ComplianceAssetsModule({
     const signEmpCode = String(params.get('signEmp') || '').trim().toLowerCase();
     if (!signAssetTag && !signEmpCode) return undefined;
 
-    const pool = [...(workspace.assets || []), ...(workspace.myAssets || [])];
+    const pool = Array.from(new Map([...workspace.assets, ...workspace.myAssets].map(a => [a.id, a])).values());
     if (pool.length === 0) return undefined;
 
     const timer = setTimeout(() => {
@@ -304,10 +336,8 @@ export default function ComplianceAssetsModule({
     (async () => {
       try {
         const cached = await readComplianceLocalSnapshot(tenantId || 'default', userEmailHint);
-        if (active && cached?.data?.perms) {
-          setWorkspace(cached.data);
-          setSchemaPending(false);
-          setLoading(false);
+        if (active && cached?.data?.allowDelta && adminCompanyFilter === 'All') {
+          // Do not render a cached workspace before server-side access is rechecked.
           setHydratedFromLocal(true);
           setSyncMode('local');
           await runDeltaOrFullSync(cached.data);
@@ -319,7 +349,38 @@ export default function ComplianceAssetsModule({
       }
     })();
     return () => { active = false; };
-  }, [tenantId, userEmailHint, runDeltaOrFullSync, runFullSync]);
+  }, [tenantId, userEmailHint, adminCompanyFilter, runDeltaOrFullSync, runFullSync]);
+
+  // Auto incremental Delta Sync on tab focus / visibility return and active 25s interval
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+    const triggerBackgroundDelta = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (adminCompanyFilter !== 'All') return;
+      const cur = workspaceRef.current;
+      if (!cur?.allowDelta || !cur?.serverSyncedAt) return;
+      if (Date.now() - lastAutoSyncAtRef.current < 3500) return;
+      runDeltaOrFullSync(cur, { silent: true });
+    };
+    const onFocusOrVis = () => triggerBackgroundDelta();
+    window.addEventListener('focus', onFocusOrVis);
+    document.addEventListener('visibilitychange', onFocusOrVis);
+    const intervalId = window.setInterval(triggerBackgroundDelta, 25000);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVis);
+      document.removeEventListener('visibilitychange', onFocusOrVis);
+      window.clearInterval(intervalId);
+    };
+  }, [adminCompanyFilter, runDeltaOrFullSync]);
+
+  const liveQrAsset = useMemo(
+    () => (qrAsset?.id ? workspace.assets.find((a) => a.id === qrAsset.id) || qrAsset : null),
+    [qrAsset, workspace.assets]
+  );
+  const liveHistoryAsset = useMemo(
+    () => (historyAsset?.id ? workspace.assets.find((a) => a.id === historyAsset.id) || historyAsset : null),
+    [historyAsset, workspace.assets]
+  );
 
   const visibleTabs = useMemo(() => {
     if (workspace.perms?.selfOnly) return TABS.filter((t) => t.id === 'asset_custody');
@@ -356,36 +417,53 @@ export default function ComplianceAssetsModule({
   }, [workspace.perms, moduleAccess, userRole]);
 
   const canExport = Boolean(workspace.perms?.export !== false);
-  const canMasterExport = Boolean(!workspace.perms?.selfOnly && canExport);
-  const canImportAny = Boolean(
-    !workspace.perms?.selfOnly &&
-      (canWriteTab('compliance_vault') ||
-        canWriteTab('contracts_renewals') ||
-        canWriteTab('monthly_billing') ||
-        canWriteTab('assets_register') ||
-        canWriteTab('asset_custody') ||
-        canWriteTab('maintenance_logs'))
-  );
+  const canMasterExport = Boolean(!workspace.perms?.selfOnly && canExport && workspace.perms?.subTabs?.audit_export?.view);
+  const canExportSection = !workspace.perms?.selfOnly && canExport;
+  const defaultBranch = branches.find(b => [b.branch_name, b.custom_code, b.branch_code, b.legacy_code, b.name].includes(adminCompanyFilter))
+    || branches.find(b => b.is_active !== false);
+  const branchName = defaultBranch?.branch_name || defaultBranch?.name || '';
+  const allowedImportDatasets = Object.entries({
+    licenses: 'compliance_vault',
+    contracts: 'contracts_renewals',
+    assets: 'assets_register',
+    custody: 'asset_custody',
+    maintenance: 'maintenance_logs',
+    monthly_billing: 'monthly_billing',
+  })
+    .filter(([, tab]) => canWriteTab(tab))
+    .map(([key]) => key);
+  const canImportAny = !workspace.perms?.selfOnly && allowedImportDatasets.length > 0;
+  const defaultImportDataset = allowedImportDatasets.length === 6 ? 'master' : (allowedImportDatasets[0] || 'master');
 
   const handleExportMaster = async () => {
     if (!canMasterExport) {
       showToast('You do not have permission to export Compliance & Assets data.', 'error');
       return;
     }
-    await exportComplianceAndAssetsExcel({
-      items: workspace.items,
-      assets: workspace.assets,
-      maintenanceLogs: workspace.maintenanceLogs,
-      custodyLogs: workspace.custodyLogs,
-      auditLogs: workspace.auditLogs,
-      billingAccounts: workspace.billingAccounts || [],
-      monthlyInvoices: workspace.monthlyInvoices || [],
-    });
-    showToast('Downloaded Compliance & Assets Excel Workbook.', 'success');
+    try {
+      const fresh = await getComplianceAssetsWorkspace({ requestedTenantId: tenantId, branch: adminCompanyFilter });
+      if (!fresh.success || !fresh.perms?.export || !fresh.perms?.subTabs?.audit_export?.view) {
+        showToast(fresh.error || 'Export access changed. Please refresh.', 'error');
+        return;
+      }
+      await exportComplianceAndAssetsExcel({
+        items: fresh.items,
+        assets: fresh.perms.subTabs.assets_register?.view ? fresh.assets : [],
+        maintenanceLogs: fresh.maintenanceLogs,
+        custodyLogs: fresh.custodyLogs,
+        auditLogs: fresh.auditLogs,
+        billingAccounts: fresh.billingAccounts || [],
+        monthlyInvoices: fresh.monthlyInvoices || [],
+      });
+      showToast('Downloaded Compliance & Assets Excel Workbook.', 'success');
+    } catch {
+      showToast('Could not download the workbook. Please try again.', 'error');
+    }
   };
 
   return (
     <div
+      className={styles.workspace}
       data-spc-module-theme
       style={{
         display: 'flex',
@@ -410,7 +488,7 @@ export default function ComplianceAssetsModule({
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'nowrap', overflowX: 'auto', maxWidth: '100%', paddingBottom: 2 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', flex: '1 1 680px', maxWidth: '100%', paddingBottom: 2 }}>
           {visibleTabs.map((t) => {
             const isActive = effectiveSubTab === t.id;
             return (
@@ -468,7 +546,7 @@ export default function ComplianceAssetsModule({
           )}
           <button
             type="button"
-            onClick={loadWorkspace}
+            onClick={() => runFullSync()}
             disabled={loading || syncing}
             style={{
               flexShrink: 0,
@@ -521,7 +599,7 @@ export default function ComplianceAssetsModule({
           <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: 16, color: '#991b1b', fontSize: 13 }}>
             {errorMsg}
           </div>
-        ) : loading && workspace.items.length === 0 && workspace.assets.length === 0 ? (
+        ) : loading ? (
           <div style={{ padding: 36, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
             Loading Compliance Vault & Company Assets...
           </div>
@@ -533,19 +611,23 @@ export default function ComplianceAssetsModule({
           <>
             {effectiveSubTab === 'dashboard' && visibleTabs.some((t) => t.id === 'dashboard') && (
               <ComplianceDashboardTab
+                availableTabs={visibleTabs.map(t => t.id)}
+                branches={branches}
                 items={workspace.items}
-                assets={workspace.assets}
+                assets={workspace.perms.subTabs.assets_register?.view ? workspace.assets : []}
                 billingAccounts={workspace.billingAccounts || []}
                 monthlyInvoices={workspace.monthlyInvoices || []}
                 exitClearanceAlerts={workspace.exitClearanceAlerts}
                 onGoTab={handleChangeTab}
                 onExportExcel={canMasterExport ? handleExportMaster : null}
-                onImportExcel={canImportAny ? () => setImportDataset('master') : null}
+                onImportExcel={canImportAny ? () => setImportDataset(defaultImportDataset) : null}
               />
             )}
 
             {effectiveSubTab === 'compliance_vault' && visibleTabs.some((t) => t.id === 'compliance_vault') && (
               <ComplianceVaultTab
+                defaultBranchName={branchName}
+                draftOwner={workspace.actor?.userId}
                 tenantId={workspace.tenantId || tenantId}
                 mode="licenses"
                 items={workspace.items}
@@ -555,7 +637,7 @@ export default function ComplianceAssetsModule({
                 customCategories={workspace.customCategories?.licenses || []}
                 customCategoriesByKind={workspace.customCategories?.byKind || {}}
                 canWrite={canWriteTab('compliance_vault')}
-                canExport={canMasterExport}
+                canExport={canExportSection}
                 onOpenImport={canWriteTab('compliance_vault') ? () => setImportDataset('licenses') : null}
                 onReload={loadWorkspace}
                 onToast={showToast}
@@ -564,6 +646,8 @@ export default function ComplianceAssetsModule({
 
             {effectiveSubTab === 'contracts_renewals' && visibleTabs.some((t) => t.id === 'contracts_renewals') && (
               <ContractsRenewalsTab
+                defaultBranchName={branchName}
+                draftOwner={workspace.actor?.userId}
                 tenantId={workspace.tenantId || tenantId}
                 items={workspace.items}
                 renewals={workspace.renewals}
@@ -572,7 +656,7 @@ export default function ComplianceAssetsModule({
                 customCategories={workspace.customCategories?.contracts || []}
                 customCategoriesByKind={workspace.customCategories?.byKind || {}}
                 canWrite={canWriteTab('contracts_renewals')}
-                canExport={canMasterExport}
+                canExport={canExportSection}
                 onOpenImport={canWriteTab('contracts_renewals') ? () => setImportDataset('contracts') : null}
                 onReload={loadWorkspace}
                 onToast={showToast}
@@ -581,15 +665,17 @@ export default function ComplianceAssetsModule({
 
             {effectiveSubTab === 'monthly_billing' && visibleTabs.some((t) => t.id === 'monthly_billing') && (
               <MonthlyBillingTab
+                defaultBranchName={branchName}
                 tenantId={workspace.tenantId || tenantId}
                 billingAccounts={workspace.billingAccounts || []}
                 monthlyInvoices={workspace.monthlyInvoices || []}
                 billingSchemaPending={Boolean(workspace.billingSchemaPending)}
                 assets={workspace.assets}
+                exitClearanceAlerts={workspace.exitClearanceAlerts}
                 branches={branches}
                 employees={workspace.employees}
                 canWrite={canWriteTab('monthly_billing')}
-                canExport={canMasterExport}
+                canExport={canExportSection}
                 onOpenImport={canWriteTab('monthly_billing') ? () => setImportDataset('monthly_billing') : null}
                 onReload={loadWorkspace}
                 onToast={showToast}
@@ -600,11 +686,11 @@ export default function ComplianceAssetsModule({
               <AlertsCalendarTab
                 tenantId={workspace.tenantId || tenantId}
                 items={workspace.items}
-                assets={workspace.assets}
+                assets={workspace.perms.subTabs.assets_register?.view ? workspace.assets : []}
                 monthlyInvoices={workspace.monthlyInvoices || []}
                 alertLogs={workspace.alertLogs}
                 canWrite={canWriteTab('alerts_calendar')}
-                canExport={canMasterExport}
+                canExport={canExportSection}
                 onOpenImport={
                   canWriteTab('compliance_vault') || canWriteTab('contracts_renewals')
                     ? () => setImportDataset('contracts')
@@ -618,13 +704,16 @@ export default function ComplianceAssetsModule({
 
             {effectiveSubTab === 'assets_register' && visibleTabs.some((t) => t.id === 'assets_register') && (
               <AssetsRegisterTab
+                defaultBranchName={branchName}
+                draftOwner={workspace.actor?.userId}
                 tenantId={workspace.tenantId || tenantId}
                 assets={workspace.assets}
+                exitClearanceAlerts={workspace.exitClearanceAlerts}
                 branches={branches}
                 employees={workspace.employees}
                 customAssetCategories={workspace.customCategories?.assets || []}
                 canWrite={canWriteTab('assets_register')}
-                canExport={canMasterExport}
+                canExport={canExportSection}
                 onOpenImport={canWriteTab('assets_register') ? () => setImportDataset('assets') : null}
                 onReload={loadWorkspace}
                 onOpenQr={setQrAsset}
@@ -641,14 +730,23 @@ export default function ComplianceAssetsModule({
                 custodyLogs={workspace.custodyLogs}
                 employees={workspace.employees}
                 exitClearanceAlerts={workspace.exitClearanceAlerts}
-                isSelfOnly={workspace.perms?.selfOnly}
+                initialExitFilter={initialExitFilter}
+                isSelfOnly={workspace.perms?.custodySelfOnly}
                 canWrite={canWriteTab('asset_custody')}
                 canExport={canExport}
                 onOpenImport={canWriteTab('asset_custody') ? () => setImportDataset('custody') : null}
                 onReload={loadWorkspace}
-                onOpenQr={setQrAsset}
+                onOpenQr={(assetObj, opts = null) => {
+                  setQrAsset(assetObj);
+                  setQrOptions(opts);
+                  setQrAutoSign(Boolean(opts?.autoOpenSign));
+                }}
                 onOpenHistory={setHistoryAsset}
-                onOpenHolderReceipt={setHolderReceipt}
+                onOpenHolderReceipt={(groupObj, opts = null) => {
+                  setHolderReceipt(opts?.receiptMode ? { ...groupObj, receiptMode: opts.receiptMode } : groupObj);
+                  setQrOptions(opts);
+                  setQrAutoSign(Boolean(opts?.autoOpenSign));
+                }}
                 onToast={showToast}
               />
             )}
@@ -659,7 +757,7 @@ export default function ComplianceAssetsModule({
                 assets={workspace.assets}
                 maintenanceLogs={workspace.maintenanceLogs}
                 canWrite={canWriteTab('maintenance_logs')}
-                canExport={canMasterExport}
+                canExport={canExportSection}
                 onOpenImport={canWriteTab('maintenance_logs') ? () => setImportDataset('maintenance') : null}
                 onReload={loadWorkspace}
                 onToast={showToast}
@@ -718,7 +816,31 @@ export default function ComplianceAssetsModule({
                             placeholder="Search user, asset, summary..."
                             style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, width: 210, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
                           />
+                          <input
+                            type="date"
+                            title="Audit from (IST)"
+                            value={auditFrom}
+                            onChange={e => setAuditFrom(e.target.value)}
+                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                          />
+                          <input
+                            type="date"
+                            title="Audit to (IST)"
+                            value={auditTo}
+                            min={auditFrom}
+                            onChange={e => setAuditTo(e.target.value)}
+                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                          />
                           <select
+                            aria-label="Audit employee"
+                            value={auditActor}
+                            onChange={e => setAuditActor(e.target.value)}
+                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                          >
+                            <option value="">All employees</option>
+                            {[...new Set(workspace.auditLogs.map(row => row.actor_name).filter(Boolean))].sort().map(name => <option key={name}>{name}</option>)}
+                          </select>
+                    <select
                             value={auditActionFilter}
                             onChange={(e) => setAuditActionFilter(e.target.value)}
                             style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
@@ -740,6 +862,7 @@ export default function ComplianceAssetsModule({
                               <Download size={13} /> Export Audit Logs
                             </button>
                           )}
+                          {auditView.toggle}
                         </div>
                       </div>
 
@@ -749,8 +872,9 @@ export default function ComplianceAssetsModule({
                         </div>
                       ) : (
                         <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-                          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: 200 }}>
-                            <table data-column-resize-managed="true" style={{ width: '100%', minWidth: auditTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                          <div style={auditView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: 200 }}>
+                            <MobileTableView {...auditView.props}>
+                            <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: auditTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
                               <thead>
                                 <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
                                   <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.idx, minWidth: AUDIT_MIN_WIDTHS.idx }}>
@@ -773,9 +897,8 @@ export default function ComplianceAssetsModule({
                                     Entity
                                     <ColumnResizer colKey="entity" isResizing={auditResize.resizingCol === 'entity'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
                                   </th>
-                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.summary, minWidth: AUDIT_MIN_WIDTHS.summary }}>
+                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', minWidth: AUDIT_MIN_WIDTHS.summary }}>
                                     Summary / Details
-                                    <ColumnResizer colKey="summary" isResizing={auditResize.resizingCol === 'summary'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
                                   </th>
                                 </tr>
                               </thead>
@@ -815,6 +938,7 @@ export default function ComplianceAssetsModule({
                                 })}
                               </tbody>
                             </table>
+                            </MobileTableView>
                           </div>
                           <StandardTablePagination
                             currentPage={auditPag.currentPage}
@@ -834,11 +958,13 @@ export default function ComplianceAssetsModule({
         )}
       </div>
 
-      {(qrAsset || holderReceipt) && (
+      {(liveQrAsset || holderReceipt) && (
         <AssetHandoverModal
-          key={`${qrAsset?.id || holderReceipt?.emp_code || holderReceipt?.emp_name || 'receipt'}:${qrAutoSign ? 'sign' : 'view'}`}
-          asset={qrAsset}
+          key={`${qrOptions?.receiptMode || holderReceipt?.receiptMode || 'handover'}:${liveQrAsset?.id || holderReceipt?.emp_code || holderReceipt?.emp_name || 'receipt'}:${qrAutoSign ? 'sign' : 'view'}`}
+          asset={liveQrAsset}
           holderGroup={holderReceipt}
+          receiptMode={qrOptions?.receiptMode || holderReceipt?.receiptMode || ''}
+          returnContext={qrOptions?.returnContext || null}
           tenantId={workspace.tenantId || tenantId}
           canIssuerSign={canWriteTab('asset_custody')}
           autoOpenSign={qrAutoSign}
@@ -847,17 +973,18 @@ export default function ComplianceAssetsModule({
           onClose={() => {
             setQrAsset(null);
             setHolderReceipt(null);
+            setQrOptions(null);
             setQrAutoSign(false);
           }}
         />
       )}
 
-      {historyAsset && (
+      {liveHistoryAsset && (
         <AssetCustodyHistoryModal
-          asset={historyAsset}
+          asset={liveHistoryAsset}
           tenantId={workspace.tenantId || tenantId}
           initialLogs={workspace.custodyLogs}
-          canExport={canMasterExport}
+          canExport={canExportSection}
           onClose={() => setHistoryAsset(null)}
         />
       )}
@@ -866,6 +993,7 @@ export default function ComplianceAssetsModule({
         <ComplianceExcelImportModal
           tenantId={workspace.tenantId || tenantId}
           initialDataset={importDataset}
+          allowedDatasets={allowedImportDatasets}
           branches={branches}
           employees={workspace.employees}
           assets={workspace.assets}

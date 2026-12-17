@@ -833,7 +833,10 @@ export default function ClientReport({
   initialData = [], 
   teamMembers = [], 
   userName,
+  userId = '',
+  userCompany = '',
   userRole = '',
+  stages = null,
   moduleAccess = {},
   canImportExport = false,
   onLeadsChange 
@@ -2049,6 +2052,12 @@ export default function ClientReport({
           onClose={() => setIsProfileOpen(false)} 
           mode="history"
           userName={userName}
+          userId={userId || teamMembers.find(m => m.emp_name === userName || m.email?.split('@')[0] === userName)?.user_id || ''}
+          userRole={userRole}
+          company={userCompany || selectedLead?.our_company || ''}
+          teamMembers={teamMembers}
+          stages={stages}
+          moduleAccess={moduleAccess}
           onLeadUpdate={handleLeadUpdated}
           onUpdateLead={handleLeadUpdated}
         />

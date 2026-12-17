@@ -335,14 +335,37 @@ export function suggestNextExpiryISO(currentExpiry, frequency = 'ANNUAL') {
     ? String(currentExpiry).slice(0, 10)
     : getISTTodayISO();
   const [y, m, d] = baseStr.split('-').map((x) => parseInt(x, 10));
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  if (frequency === 'MONTHLY') dt.setUTCMonth(dt.getUTCMonth() + 1);
-  else if (frequency === 'QUARTERLY') dt.setUTCMonth(dt.getUTCMonth() + 3);
-  else if (frequency === 'HALF_YEARLY') dt.setUTCMonth(dt.getUTCMonth() + 6);
-  else if (frequency === 'BIENNIAL') dt.setUTCFullYear(dt.getUTCFullYear() + 2);
-  else if (frequency === 'TRIENNIAL') dt.setUTCFullYear(dt.getUTCFullYear() + 3);
-  else dt.setUTCFullYear(dt.getUTCFullYear() + 1);
-  return dt.toISOString().slice(0, 10);
+  const months = { MONTHLY: 1, QUARTERLY: 3, HALF_YEARLY: 6, ANNUAL: 12, BIENNIAL: 24, TRIENNIAL: 36 }[frequency];
+  if (!months) return '';
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+export function complianceMilestones(item) {
+  if (!isContractKind(item.record_kind)) return [];
+  const dates = [['Lock-in', item.lock_in_date], ['Escalation', item.escalation_date]];
+  const notice = Number(item.notice_period_days);
+  if (item.expiry_date && notice > 0) {
+    const start = Date.parse(`${item.expiry_date}T00:00:00+05:30`);
+    if (Number.isFinite(start)) dates.push(['Notice deadline', new Intl.DateTimeFormat('en-CA', {
+      timeZone: IST_TIMEZONE,
+    }).format(new Date(start - notice * 86400000))]);
+  }
+  return dates.filter(([, date]) => date && (!item.issue_date || date >= item.issue_date));
+}
+
+export function invoiceAmounts(billAmount, paidAmount) {
+  const cents = (amount) => {
+    const value = Number(amount || 0);
+    if (!Number.isFinite(value) || value < 0 || !Number.isSafeInteger(Math.round(value * 100)) ||
+        Math.abs(value * 100 - Math.round(value * 100)) > 0.0001) {
+      throw new Error('Use a non-negative amount with at most two decimal places.');
+    }
+    return Math.round(value * 100);
+  };
+  const bill = cents(billAmount), paid = cents(paidAmount);
+  if (paid > bill) throw new Error('Payment cannot exceed the outstanding balance.');
+  return { bill: bill / 100, paid: paid / 100, outstanding: (bill - paid) / 100 };
 }
 
 export function isContractKind(kind) {
@@ -864,7 +887,8 @@ export function parseCustodySignatureMeta(raw) {
   return { photoPath: str };
 }
 
-export function extractLatestSignatureMetaFromLogs(logs = [], validIds = []) {
+export function extractLatestSignatureMetaFromLogs(logs = [], validIds = [], receiptMode = 'handover') {
+  const targetMode = receiptMode === 'return' ? 'return' : 'handover';
   const stoppedAssets = new Set();
   let merged = {};
   for (const row of logs || []) {
@@ -872,21 +896,64 @@ export function extractLatestSignatureMetaFromLogs(logs = [], validIds = []) {
     const actionType = String(row.action_type || '').toUpperCase();
     const meta = row.handover_photo_path ? parseCustodySignatureMeta(row.handover_photo_path) : null;
     if (meta) {
-      merged = {
-        issuerSignPath: merged.issuerSignPath || meta.issuerSignPath || '',
-        issuerName: merged.issuerName || meta.issuerName || '',
-        issuerSignedAt: merged.issuerSignedAt || meta.issuerSignedAt || '',
-        employeeSignPath: merged.employeeSignPath || meta.employeeSignPath || '',
-        employeeName: merged.employeeName || meta.employeeName || '',
-        employeeSignedAt: merged.employeeSignedAt || meta.employeeSignedAt || '',
-        photoPath: merged.photoPath || meta.photoPath || '',
-      };
+      const metaMode = String(meta.mode || (actionType === 'RETURN' ? 'return' : 'handover')).toLowerCase();
+      if (metaMode === targetMode) {
+        merged = {
+          mode: targetMode,
+          issuerSignPath: merged.issuerSignPath || meta.issuerSignPath || '',
+          issuerName: merged.issuerName || meta.issuerName || '',
+          issuerSignedAt: merged.issuerSignedAt || meta.issuerSignedAt || '',
+          employeeSignPath: merged.employeeSignPath || meta.employeeSignPath || '',
+          employeeName: merged.employeeName || meta.employeeName || '',
+          employeeSignedAt: merged.employeeSignedAt || meta.employeeSignedAt || '',
+          photoPath: merged.photoPath || meta.photoPath || '',
+        };
+      }
     }
-    if (actionType === 'ISSUE' || actionType === 'TRANSFER' || actionType === 'RETURN' || actionType === 'RETIRE') {
+    const isBoundary = targetMode === 'return'
+      ? (actionType === 'ISSUE' || actionType === 'TRANSFER')
+      : (actionType === 'ISSUE' || actionType === 'TRANSFER' || actionType === 'RETURN' || actionType === 'RETIRE');
+    if (isBoundary) {
       stoppedAssets.add(row.asset_id);
       if (stoppedAssets.size >= validIds.length) break;
     }
     if (merged.issuerSignPath && merged.employeeSignPath && merged.photoPath) break;
   }
   return merged;
+}
+
+// Never assign an ambiguous provider match to more than one Billable ID.
+export function groupBillingSims(assets, accounts) {
+  const normalize = value => String(value ?? '').trim().toLowerCase();
+  const words = value => normalize(value).replace(/\b(vodafone|idea)\b/g, 'vi').split(/[^a-z0-9]+/).filter(Boolean);
+  const providers = new Set(['airtel', 'vi', 'jio', 'bsnl', 'tata']);
+  const candidates = accounts.filter(a => a.status !== 'CLOSED' && (!a.account_type || a.account_type === 'TELECOM_POSTPAID'));
+  const groups = new Map(accounts.map(a => [a.id, []]));
+  const unlinked = [];
+  let total = 0;
+  for (const sim of assets) {
+    if (sim.is_archived || !/sim/i.test(sim.asset_category || '') || ['RETIRED','DEREGISTERED','INACTIVE','LOST'].includes(sim.status)) continue;
+    total++;
+    if (Object.hasOwn(sim, 'billing_match_id')) {
+      const group = groups.get(sim.billing_match_id);
+      (group || unlinked).push(sim);
+      continue;
+    }
+    const fields = Object.entries(sim.custom_fields_json || {});
+    const explicit = normalize(sim.billable_id || fields.find(([k]) => /^(billableid|billingaccountid)$/.test(normalize(k).replace(/[^a-z]/g, '')))?.[1]);
+    const tokens = new Set(words([sim.asset_name, sim.brand_model, sim.vendor_name, sim.notes,
+      ...fields.filter(([k]) => /operator|carrier|provider/i.test(k)).map(([, v]) => v)].join(' ')));
+    let matches = candidates.filter(account => {
+      if (explicit) return normalize(account.billable_id) === explicit;
+      const hint = words(account.linked_sim_provider || account.provider_name);
+      const brand = hint.find(token => providers.has(token));
+      return brand ? tokens.has(brand) : hint.length > 0 && hint.every(token => tokens.has(token));
+    });
+    if (!explicit && matches.length > 1 && sim.branch_name) {
+      matches = matches.filter(a => normalize(a.branch_name) === normalize(sim.branch_name));
+    }
+    if (matches.length === 1) groups.get(matches[0].id).push(sim);
+    else unlinked.push(sim);
+  }
+  return { total, groups, unlinked };
 }

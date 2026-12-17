@@ -1,5 +1,7 @@
 'use client';
 
+import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, History, Users, X } from 'lucide-react';
 import { formatEmployeeDisplay, formatISTDate, formatISTDateTime } from '@/lib/complianceAssets';
@@ -44,6 +46,7 @@ export default function AssetCustodyHistoryModal({
   canExport = false,
   onClose,
 }) {
+  const historyView = useComplianceView('history');
   const assetId = asset?.id || '';
   const [remoteLogs, setRemoteLogs] = useState(null);
 
@@ -132,6 +135,7 @@ export default function AssetCustodyHistoryModal({
                 <Download size={13} /> Export Excel
               </button>
             )}
+            {historyView.toggle}
             <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
               <X size={18} />
             </button>
@@ -193,8 +197,9 @@ export default function AssetCustodyHistoryModal({
           </div>
         ) : (
           <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{ overflow: 'auto', maxHeight: 340, minHeight: 160 }}>
-              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: histTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+            <div style={historyView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 340, minHeight: 160 }}>
+              <MobileTableView {...historyView.props}>
+              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: histTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
                     <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: histResize.colWidths.idx, minWidth: HISTORY_MIN_WIDTHS.idx }}>
@@ -221,9 +226,8 @@ export default function AssetCustodyHistoryModal({
                       Accessories
                       <ColumnResizer colKey="acc" isResizing={histResize.resizingCol === 'acc'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: histResize.colWidths.remarks, minWidth: HISTORY_MIN_WIDTHS.remarks }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', minWidth: HISTORY_MIN_WIDTHS.remarks }}>
                       By &amp; Remarks
-                      <ColumnResizer colKey="remarks" isResizing={histResize.resizingCol === 'remarks'} onResizeStart={histResize.handleResizeStart} onReset={histResize.resetColWidth} />
                     </th>
                   </tr>
                 </thead>
@@ -257,6 +261,7 @@ export default function AssetCustodyHistoryModal({
                   })}
                 </tbody>
               </table>
+              </MobileTableView>
             </div>
             <StandardTablePagination
               currentPage={histPag.currentPage}

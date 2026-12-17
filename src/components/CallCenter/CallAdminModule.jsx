@@ -1,6 +1,6 @@
 'use client';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
-import CallCenterPagination, { stickyHeader, tableScroll } from './CallCenterPagination';
+import CallCenterPagination, { stickyHeader } from './CallCenterPagination';
 import { viewScope, readViewCache, writeViewCache, clearViewCache, fetchPageData, mergeEndpointLists } from './callCenterViewCache';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
@@ -81,25 +81,18 @@ const CALL_ADMIN_PLIVO_MIN_COL_WIDTHS = {
   cost: 80
 };
 
-const CALL_ADMIN_AGENTS_DEFAULT_COL_WIDTHS = {
-  agent: 200,
-  calling_mode: 160,
-  sip_endpoint: 200,
-  assigned_caller_id: 200,
-  password_set: 130,
-  status: 120,
-  actions: 170
-};
-
-const CALL_ADMIN_AGENTS_MIN_COL_WIDTHS = {
-  agent: 130,
-  calling_mode: 120,
-  sip_endpoint: 140,
-  assigned_caller_id: 150,
-  password_set: 90,
-  status: 80,
-  actions: 110
-};
+const AGENT_COLUMNS = [
+  { key: 'agent', label: 'Agent', width: 216, min: 130, share: 0.4 },
+  { key: 'calling_mode', label: 'Calling Mode', width: 156, min: 120, share: 0.1 },
+  { key: 'sip_endpoint', label: 'SIP Endpoint', width: 192, min: 140, share: 0.3 },
+  { key: 'assigned_caller_id', label: 'Outgoing Caller ID', width: 188, min: 150, share: 0.2 },
+  { key: 'password_set', label: 'Password', width: 104, min: 90 },
+  { key: 'status', label: 'Status', width: 104, min: 96 },
+  { key: 'actions', label: 'Actions', width: 120, min: 120 }
+];
+const CALL_ADMIN_AGENTS_DEFAULT_COL_WIDTHS = Object.fromEntries(AGENT_COLUMNS.map(c => [c.key, c.width]));
+const CALL_ADMIN_AGENTS_MIN_COL_WIDTHS = Object.fromEntries(AGENT_COLUMNS.map(c => [c.key, c.min]));
+const AGENT_BASE_WIDTH = AGENT_COLUMNS.reduce((total, col) => total + col.width, 0);
 
 const CALL_ADMIN_ENDPOINTS_DEFAULT_COL_WIDTHS = {
   alias: 180,
@@ -243,9 +236,14 @@ const getISTDateRange = (preset, customStart, customEnd) => {
 };
 
 // ─── Sub-components ─────────────────────────────────────────
+function getCallAdminStyles() {
+  const css = require('./CallAdminAgents.module.css');
+  return css.default ?? css;
+}
 
 // ── Tab: Agents ──────────────────────────────────────────────
 function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh, onAgentChange, updateCallAgentAdmin, addCallAgentAdmin, userCompany = '', tenantId = null, defaultCallerId = '', seatQuota = null }) {
+  const styles = getCallAdminStyles();
   const [agentView, setAgentView] = useTableViewPreference('CallCenter/CallAdminModule-1');
   const [saving, setSaving] = useState({});
   const [rowFeedback, setRowFeedback] = useState({});
@@ -406,13 +404,15 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
     colWidths,
     resizingCol,
     handleResizeStart,
-    resetColWidth,
-    getTotalTableWidth
+    resetColWidth
   } = useTableColumnResize(
     'calladmin_agents_col_widths_v2',
     CALL_ADMIN_AGENTS_DEFAULT_COL_WIDTHS,
     CALL_ADMIN_AGENTS_MIN_COL_WIDTHS
   );
+  // Keep saved widths as the resize baseline. Only the data columns share spare room.
+  const widths = AGENT_COLUMNS.map(col => Math.max(col.min, Number(colWidths[col.key]) || col.width));
+  const tableMinWidth = widths.reduce((total, width) => total + width, 0);
 
   const handleAdd = async () => {
     if (adding || !selectedUser) return;
@@ -501,36 +501,18 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
   };
 
   return (
-    <div>
-      {/* Add Agent */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.5rem', marginBottom:'1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)' }}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'1rem', flexWrap:'wrap', gap:'0.5rem' }}>
-          <h3 style={{ fontSize:'1rem', fontWeight:600, margin:0, display:'flex', alignItems:'center', gap:'0.5rem', color:'var(--spc-view-text)' }}>
-            <UserPlus size={18} color="#3b82f6" /> Add User to Call Center
-          </h3>
-          {seatQuota && (
-            <div style={{
-              display:'flex', alignItems:'center', gap:'0.5rem',
-              background: seatQuota.canAdd ? 'var(--spc-view-success-bg)' : 'var(--spc-view-danger-bg)',
-              border: `1px solid ${seatQuota.canAdd ? 'var(--spc-view-success-border)' : 'var(--spc-view-danger-border)'}`,
-              padding:'0.35rem 0.85rem', borderRadius:'8px', fontSize:'0.82rem'
-            }}>
-              <Users size={15} color={seatQuota.canAdd ? '#16a34a' : '#dc2626'} />
-              <span style={{ fontWeight: 600, color: seatQuota.canAdd ? 'var(--spc-view-success)' : 'var(--spc-view-danger)' }}>
-                Calling Seats: {seatQuota.used} / {seatQuota.total} Used (HQ + Branches)
-              </span>
-              {!seatQuota.canAdd && (
-                <span style={{ color: 'var(--spc-view-danger)', fontWeight: 700, marginLeft: '0.25rem', fontSize:'0.75rem' }}>
-                  (Limit Reached)
-                </span>
-              )}
-            </div>
-          )}
+    <div className={styles.panel}>
+      <div className={styles.addBar}>
+        <div className={styles.intro}>
+          <label htmlFor="calladmin-agent-select" className={styles.title}>
+            <UserPlus size={17} aria-hidden="true" /> Add agent
+          </label>
+          <div id="calladmin-agent-counts" role="status" className={styles.counts}>
+            {activeUsers.length} active employees · {unassigned.length} available · {activeUsers.length - unassigned.length} authorized
+            {userSearch.trim() && ` · ${filteredUsers.length} matching`}
+          </div>
         </div>
-        <label htmlFor="calladmin-agent-select" style={{ display:'block', fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-muted)', marginBottom:'0.4rem' }}>
-          Select active employee
-        </label>
-        <div style={{ display:'flex', gap:'1rem', alignItems:'center', flexWrap:'wrap' }}>
+        <div className={styles.addControls}>
           <div
             ref={userPickerRef}
             onBlur={event => {
@@ -539,10 +521,10 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                 setHighlightedUserIndex(-1);
               }
             }}
-            style={{ position:'relative', flex:'1 1 260px', minWidth:0, maxWidth:'100%' }}
+            className={styles.picker}
           >
-            <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', padding:'0.2rem 0.5rem 0.2rem 0.85rem', border:`1px solid ${userPickerOpen ? 'var(--spc-view-info-border)' : 'var(--spc-view-border)'}`, borderRadius:'8px', background:'var(--spc-view-surface)', boxShadow:userPickerOpen ? '0 0 0 2px #dbeafe' : 'none' }}>
-              <Search size={17} color="#64748b" aria-hidden="true" />
+            <div className={styles.field}>
+              <Search size={16} aria-hidden="true" />
               <input
                 ref={userInputRef}
                 id="calladmin-agent-select"
@@ -566,7 +548,6 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                 aria-controls={userPickerOpen ? 'calladmin-agent-options' : undefined}
                 aria-activedescendant={userPickerOpen && highlightedUserIndex >= 0 ? `calladmin-agent-option-${highlightedUserIndex}` : undefined}
                 aria-describedby="calladmin-agent-counts"
-                style={{ flex:1, width:'100%', minWidth:0, padding:'0.5rem 0', border:'none', outline:'none', fontSize:'0.9rem', background:'transparent', color:'var(--spc-view-text)' }}
               />
               <button
                 type="button"
@@ -591,7 +572,7 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                 id="calladmin-agent-options"
                 role="listbox"
                 aria-label="Active employees"
-                style={{ position:'absolute', top:'calc(100% + 4px)', left:0, right:0, zIndex:50, maxHeight:'280px', overflowY:'auto', background:'var(--spc-view-surface)', border:'1px solid var(--spc-view-border)', borderRadius:'8px', boxShadow:'0 8px 24px rgba(15,23,42,0.15)' }}
+                className={styles.options}
               >
                 {filteredUsers.length === 0 && (
                   <div role="status" style={{ padding:'1rem', fontSize:'0.85rem', color:'var(--spc-view-muted)' }}>
@@ -626,102 +607,62 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
             )}
           </div>
           <button
+            type="button"
             onClick={handleAdd}
             disabled={adding || !selectedUser || (seatQuota && !seatQuota.canAdd)}
-            style={{
-              padding:'0.65rem 1.5rem',
-              background: (seatQuota && !seatQuota.canAdd) ? '#94a3b8' : 'var(--spc-view-action)',
-              color:'white', border:'none', borderRadius:'8px', fontWeight:600,
-              cursor: (seatQuota && !seatQuota.canAdd) ? 'not-allowed' : 'pointer',
-              display:'flex', alignItems:'center', gap:'0.5rem',
-              opacity: (adding || !selectedUser || (seatQuota && !seatQuota.canAdd)) ? 0.6 : 1
-            }}
+            className={styles.authorize}
           >
             {adding ? <Loader2 size={16} className="spin" /> : <UserPlus size={16} />}
             Authorize
           </button>
         </div>
-        <p id="calladmin-agent-counts" role="status" style={{ color:'var(--spc-view-muted)', fontSize:'0.82rem', marginTop:'0.75rem', marginBottom:0 }}>
-          {activeUsers.length} active employees • {unassigned.length} available • {activeUsers.length - unassigned.length} already authorized
-          {userSearch.trim() && ` • ${filteredUsers.length} matching`}
-        </p>
+        {seatQuota && (
+          <div className={styles.seats} data-full={!seatQuota.canAdd} title="Calling seats used across HQ and branches">
+            <Users size={15} aria-hidden="true" />
+            <span>Seats used <strong>{seatQuota.used} / {seatQuota.total}</strong></span>
+          </div>
+        )}
         {seatQuota && !seatQuota.canAdd && (
-          <p style={{ color:'var(--spc-view-danger)', fontSize:'0.82rem', marginTop:'0.75rem', fontWeight: 500 }}>
-            ⚠️ Calling seat allocation full ({seatQuota.used}/{seatQuota.total}). To add more agents, increase the calling seat quota under Settings.
-          </p>
+          <p className={styles.warning}>Calling seat limit reached. Increase the quota in Settings to add agents.</p>
         )}
         {activeUsers.length > 0 && unassigned.length === 0 && (!seatQuota || seatQuota.canAdd) && (
-          <p style={{ color:'var(--spc-view-muted)', fontSize:'0.85rem', marginTop:'0.75rem' }}>All active employees are already authorized in the call center.</p>
+          <p className={styles.counts}>All active employees are already authorized in the call center.</p>
         )}
       </div>
 
-      {/* Agents Table */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', overflow:'hidden' }}>
-        <div data-call-toolbar="agents" style={{ padding:'0.9rem 1.25rem', borderBottom:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:'0.75rem' }}>
-          <h3 style={{ margin:0, fontSize:'1rem', fontWeight:600, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem', flexShrink:0 }}>
-            <Phone size={18} color="#3b82f6" /> Call Agents ({filteredAgents.length}{agentSearch.trim() ? ` / ${employeeAgents.length}` : ''})
-          </h3>
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'flex-end', gap:'0.65rem', flex:'1 1 440px', minWidth:0, flexWrap:'wrap' }}>
-          <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', flex:'1 1 240px', maxWidth:480, minWidth:0, height:38, boxSizing:'border-box', border:'1px solid var(--spc-view-border)', borderRadius:'8px', padding:'0 0.75rem' }}>
-            <Search size={17} color="#64748b" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search call agents"
-              placeholder="Search agents, employee ID, email, SIP or caller ID…"
-              value={agentSearch}
-              onChange={event => { setAgentSearch(event.target.value); setPage(0); }}
-              style={{ width:'100%', minWidth:0, minHeight:0, padding:0, margin:0, border:'none', outline:'none', boxShadow:'none', lineHeight:1.3, fontSize:'0.85rem', background:'transparent', color:'var(--spc-view-text)' }}
-            />
-          </div>
-          <TableViewToggle view={agentView} onChange={setAgentView} style={{ marginLeft:0, height:38, boxSizing:'border-box' }} />
-          </div>
+      <div data-call-toolbar="agents" className={styles.toolbar}>
+        <h3 className={styles.title}>
+          <Phone size={16} aria-hidden="true" /> Call Agents
+          <span className={styles.count}>{filteredAgents.length}{agentSearch.trim() ? ` / ${employeeAgents.length}` : ''}</span>
+        </h3>
+        <div className={`${styles.field} ${styles.search}`}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search call agents"
+            placeholder="Search agents, ID, email, SIP or caller ID"
+            value={agentSearch}
+            onChange={event => { setAgentSearch(event.target.value); setPage(0); }}
+          />
         </div>
-        <div id="calladmin-agents-scroll" role="region" aria-label="Call agents table" tabIndex={0} style={tableScroll}>
-          <MobileTableView id="CallCenter/CallAdminModule-1" view={agentView} hideToggle={true}><table style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, borderCollapse:'separate', borderSpacing:0, tableLayout: 'fixed' }}>
+        <TableViewToggle view={agentView} onChange={setAgentView} style={{ marginLeft:0, height:36, boxSizing:'border-box' }} />
+      </div>
+      <div id="calladmin-agents-scroll" role="region" aria-label="Call agents table" tabIndex={0} className={styles.viewport}>
+        <MobileTableView id="CallCenter/CallAdminModule-1" view={agentView} hideToggle={true}>
+          <table data-column-resize-managed="true" className={styles.table}
+            style={{ '--extra': `max(0px, 100cqi - ${AGENT_BASE_WIDTH}px)`, minWidth: `calc(${tableMinWidth}px + var(--extra))` }}>
             <thead style={stickyHeader}>
-              <tr style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.05em' }}>
-                <th style={{ width: `${colWidths.agent}px`, padding: '0.75rem 1rem', textAlign: 'left', fontWeight: 600, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Agent</span>
-                  </div>
-                  <ColumnResizer colKey="agent" isResizing={resizingCol === 'agent'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.calling_mode}px`, padding: '0.75rem 1rem', textAlign: 'left', fontWeight: 600, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Calling Mode</span>
-                  </div>
-                  <ColumnResizer colKey="calling_mode" isResizing={resizingCol === 'calling_mode'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.sip_endpoint}px`, padding: '0.75rem 1rem', textAlign: 'left', fontWeight: 600, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>SIP Endpoint</span>
-                  </div>
-                  <ColumnResizer colKey="sip_endpoint" isResizing={resizingCol === 'sip_endpoint'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.assigned_caller_id || 200}px`, padding: '0.75rem 1rem', textAlign: 'left', fontWeight: 600, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Outgoing Caller ID</span>
-                  </div>
-                  <ColumnResizer colKey="assigned_caller_id" isResizing={resizingCol === 'assigned_caller_id'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.password_set}px`, padding: '0.75rem 1rem', textAlign: 'left', fontWeight: 600, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Password Set</span>
-                  </div>
-                  <ColumnResizer colKey="password_set" isResizing={resizingCol === 'password_set'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.status}px`, padding: '0.75rem 1rem', textAlign: 'left', fontWeight: 600, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Status</span>
-                  </div>
-                  <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.actions}px`, padding: '0.75rem 1rem', textAlign: 'left', fontWeight: 600, ...stickyHeader, right: 0, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</span>
-                  </div>
-                  <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
+              <tr>
+                {AGENT_COLUMNS.map(({ key, label, min, share }, index) => {
+                  const last = index === AGENT_COLUMNS.length - 1;
+                  const width = share ? `calc(${widths[index]}px + var(--extra) * ${share})` : widths[index];
+                  return (
+                    <th key={key} scope="col" style={{ ...stickyHeader, minWidth: min, width: last ? undefined : width }}>
+                      {label}
+                      {!last && <ColumnResizer colKey={key} isResizing={resizingCol === key} onResizeStart={handleResizeStart} onReset={resetColWidth} />}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
@@ -732,99 +673,95 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                 const loc = u?.work_location_name || u?.work_location_type || 'Headquarter';
                 const dept = u?.emp_department || '';
                 return (
-                  <tr key={agent.id || `agent-${i}`} style={{ borderBottom:'1px solid var(--spc-view-border)', background: i%2===0?'var(--spc-view-surface)':'var(--spc-view-canvas)' }}>
-                    <td style={{ width: `${colWidths.agent}px`, padding:'1rem', fontWeight:600, fontSize:'0.9rem', color:'var(--spc-view-text)', boxSizing: 'border-box', verticalAlign: 'top' }} title={getAgentLabel(agent)}>
-                      <div style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>{getAgentLabel(agent)}</div>
-                      {agent.mobile_number && <div style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)', whiteSpace: 'normal', wordBreak: 'break-word', marginTop: '0.2rem' }}>{agent.mobile_number}</div>}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.3rem', flexWrap: 'wrap' }}>
-                        {dept && (
-                          <span style={{ fontSize: '0.72rem', background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>
-                            {dept}
-                          </span>
-                        )}
-                        <span style={{ fontSize: '0.72rem', background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', padding: '0.1rem 0.4rem', borderRadius: '4px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
-                          🏢 {loc}
-                        </span>
-                      </div>
-                    </td>
-                  <td style={{ width: `${colWidths.calling_mode}px`, padding:'1rem', boxSizing: 'border-box' }}>
+                  <tr key={agent.id || `agent-${i}`}>
+                  <td title={getAgentLabel(agent)}>
+                    <div className={styles.name}>{getAgentLabel(agent)}</div>
+                    <div className={styles.meta}>
+                      {agent.mobile_number && <span>{agent.mobile_number}</span>}
+                      {dept && <span>{dept}</span>}
+                      <span><Building2 size={12} aria-hidden="true" /> {loc}</span>
+                    </div>
+                  </td>
+                  <td>
                     <select
+                      aria-label={`Calling mode for ${getAgentLabel(agent)}`}
                       value={agent.default_calling_mode || 'browser_webrtc'}
                       disabled={saving[agent.id] || agent.is_active === false}
                       onChange={e => handleUpdate(agent.id, 'default_calling_mode', e.target.value)}
-                      style={{ padding:'0.4rem 0.6rem', borderRadius:'6px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-surface)', cursor:'pointer', width: '100%', maxWidth: '100%' }}
+                      className={styles.select}
                     >
-                      <option value="browser_webrtc">🖥️ Browser WebRTC</option>
-                      <option value="mobile">📱 Mobile Number</option>
-                      <option value="external_softphone">☎️ External Softphone</option>
+                      <option value="browser_webrtc">Browser WebRTC</option>
+                      <option value="mobile">Mobile Number</option>
+                      <option value="external_softphone">External Softphone</option>
                     </select>
                   </td>
-                  <td style={{ width: `${colWidths.sip_endpoint}px`, padding:'1rem', boxSizing: 'border-box' }}>
+                  <td>
                     <select
+                      aria-label={`SIP endpoint for ${getAgentLabel(agent)}`}
                       value={selectedEndpoint?.endpoint_id || selectedEndpoint?.endpoint_key || agent.plivo_endpoint_key || ''}
                       disabled={!endpointsReady || saving[agent.id] || agent.is_active === false}
                       onChange={e => handleEndpoint(agent.id, e.target.value)}
-                      style={{ padding:'0.4rem 0.6rem', borderRadius:'6px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-surface)', width: '100%', maxWidth: '100%', cursor:'pointer' }}
+                      className={styles.select}
                     >
-                      <option value="">— No Endpoint —</option>
+                      <option value="">No endpoint</option>
                       {endpoints.map((ep, epIdx) => {
                         const epKey = ep.endpoint_id || ep.endpoint_key || `ep-${epIdx}`;
                         return <option key={epKey} value={epKey}>{ep.alias || ep.username || epKey}</option>;
                       })}
                     </select>
                     {agent.plivo_sip_uri && (
-                      <div style={{ fontSize:'0.7rem', color:'var(--spc-view-muted)', marginTop:'0.2rem', fontFamily:'monospace', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.25 }} title={agent.plivo_sip_uri}>
+                      <div className={styles.uri} title={agent.plivo_sip_uri}>
                         {agent.plivo_sip_uri}
                       </div>
                     )}
                   </td>
-                  <td style={{ width: `${colWidths.assigned_caller_id || 190}px`, padding:'1rem', boxSizing: 'border-box' }}>
+                  <td>
                     <select
+                      aria-label={`Outgoing caller ID for ${getAgentLabel(agent)}`}
                       value={Object.hasOwn(callerIdDrafts, agent.id) ? callerIdDrafts[agent.id] : getCallerId(agent)}
                       disabled={saving[agent.id] || agent.is_active === false}
                       onChange={e => handleCallerId(agent.id, e.target.value)}
-                      style={{ padding:'0.4rem 0.6rem', borderRadius:'6px', border:'1px solid var(--spc-view-border)', fontSize:'0.82rem', background:'var(--spc-view-surface)', cursor:'pointer', width: '100%', maxWidth: '100%' }}
+                      className={styles.select}
                       title="Select specific Outgoing Caller ID for this agent"
                     >
-                      <option value="">🏢 Workspace Default ({defaultCallerId || '+918035340622'})</option>
+                      <option value="">Default ({defaultCallerId || '+918035340622'})</option>
                       {getCallerId(agent) && !workspaceNumbers.some(number => number.number === getCallerId(agent)) && (
                         <option value={getCallerId(agent)}>{getCallerId(agent)} (Saved caller ID)</option>
                       )}
                       {workspaceNumbers.map(n => (
                         <option key={n.number} value={n.number}>
-                          📞 {n.number} {n.alias ? `(${n.alias})` : ''}
+                          {n.number} {n.alias ? `(${n.alias})` : ''}
                         </option>
                       ))}
                     </select>
                   </td>
-                  <td style={{ width: `${colWidths.password_set}px`, padding:'1rem', boxSizing: 'border-box' }}>
+                  <td>
                     <div style={{ display:'flex', alignItems:'center', gap:'0.5rem' }}>
                       {(agent.plivo_password || agent.has_password)
-                        ? <CheckCircle size={18} color="#16a34a" />
-                        : <XCircle size={18} color="#dc2626" />}
+                        ? <CheckCircle size={16} color="var(--spc-view-success)" aria-label="Password set" />
+                        : <XCircle size={16} color="var(--spc-view-danger)" aria-label="Password missing" />}
                       <button
                         onClick={() => handleSetPassword(agent.id)}
                         disabled={saving[agent.id] || agent.is_active === false}
-                        style={{ padding:'0.2rem 0.5rem', fontSize:'0.75rem', borderRadius:'4px', border:'1px solid var(--spc-view-border)', background:'var(--spc-view-surface)', cursor:'pointer', color:'var(--spc-view-muted)' }}
+                        className={styles.edit}
                         title="Manually set or update SIP Password"
                       >
                         Edit
                       </button>
                     </div>
                   </td>
-                  <td style={{ width: `${colWidths.status}px`, padding:'1rem', boxSizing: 'border-box' }}>
+                  <td>
                     {agent.is_active === false ? <span style={{ color:'var(--spc-view-danger)', fontSize:'0.8rem', fontWeight:600 }}>Revoked</span> : statusBadge(agent.status)}
                   </td>
-                  <td style={{ width: `${colWidths.actions}px`, padding:'1rem', boxSizing: 'border-box', position:'sticky', right:0, zIndex:2, background:'var(--bg-surface, white)' }}>
+                  <td>
                     <button
                       type="button"
                       onClick={() => handleAuthorization(agent)}
                       disabled={saving[agent.id] || (agent.is_active === false && seatQuota?.canAdd === false)}
-                      style={{ width:'100%', padding:'0.4rem 0.5rem', border:'1px solid', borderColor:agent.is_active === false ? 'var(--spc-view-success-border)' : 'var(--spc-view-danger-border)', borderRadius:'6px', background:agent.is_active === false ? 'var(--spc-view-success-bg)' : 'var(--spc-view-danger-bg)', color:agent.is_active === false ? 'var(--spc-view-success)' : 'var(--spc-view-danger)', fontSize:'0.78rem', fontWeight:600, cursor:saving[agent.id] ? 'wait' : 'pointer' }}
+                      className={styles.revoke}
                     >
-                      {saving[agent.id] ? 'Saving…' : 'Unauthorize'}
+                      {saving[agent.id] ? <span role="status">Saving…</span> : 'Unauthorize'}
                     </button>
-                    {saving[agent.id] && <div role="status" style={{ display:'flex', alignItems:'center', gap:'0.3rem', marginTop:'0.4rem', fontSize:'0.75rem', color:'var(--spc-view-info)' }}><Loader2 size={13} className="spin" /> Saving…</div>}
                     {rowFeedback[agent.id] && (
                       <div role={rowFeedback[agent.id].success ? 'status' : 'alert'} style={{ marginTop:'0.4rem', fontSize:'0.75rem', color:rowFeedback[agent.id].success ? 'var(--spc-view-success)' : 'var(--spc-view-danger)', overflowWrap:'anywhere' }}>
                         {rowFeedback[agent.id].text}
@@ -835,13 +772,13 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
               );
             })}
               {filteredAgents.length === 0 && (
-                <tr><td colSpan="7" style={{ padding:'3rem', textAlign:'center', color:'var(--spc-view-muted)' }}>{agentSearch.trim() ? 'No call agents match your search.' : 'No call center agents yet. Add a team member above.'}</td></tr>
+                <tr><td colSpan={AGENT_COLUMNS.length} className={styles.empty}>{agentSearch.trim() ? 'No call agents match your search.' : 'No call center agents yet. Add a team member above.'}</td></tr>
               )}
             </tbody>
-          </table></MobileTableView>
-        </div>
-        <CallCenterPagination total={filteredAgents.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
+          </table>
+        </MobileTableView>
       </div>
+      <CallCenterPagination total={filteredAgents.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
     </div>
   );
 }
@@ -1063,30 +1000,26 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
   const registered = endpoints.filter(e => e.sip_registered === 'true').length;
 
   return (
-    <div>
+    <div data-admin-stack="table">
       {/* Stats bar */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'1rem', marginBottom:'1.5rem' }}>
+      <div data-admin-stats="sip">
         {[
           { label:'Total Endpoints', value: endpoints.length, color:'#3b82f6', icon: Server },
           { label:'Registered',      value: registered,       color:'#16a34a', icon: Wifi },
           { label:'Not Registered',  value: endpoints.length - registered, color:'#dc2626', icon: WifiOff },
         ].map(stat => (
-          <div key={stat.label} style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.25rem 1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', gap:'1rem' }}>
-            <div style={{ width:44, height:44, borderRadius:'10px', background: stat.color+'15', display:'flex', alignItems:'center', justifyContent:'center' }}>
-              <stat.icon size={22} color={stat.color} />
-            </div>
-            <div>
-              <div style={{ fontSize:'1.6rem', fontWeight:800, color:'var(--spc-view-text)' }}>{loading ? '…' : stat.value}</div>
-              <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', fontWeight:500 }}>{stat.label}</div>
-            </div>
+          <div key={stat.label}>
+            <stat.icon size={16} color={stat.color} />
+            <span>{stat.label}</span>
+            <strong>{loading ? '…' : stat.value}</strong>
           </div>
         ))}
       </div>
 
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', overflow:'hidden' }}>
-        <div data-call-toolbar="endpoints" style={{ padding:'0.9rem 1.25rem', borderBottom:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:'0.75rem' }}>
-          <div style={{ minWidth:0, flex:'0 1 220px' }}>
-            <h3 style={{ fontSize:'1rem', fontWeight:600, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem', margin:0 }}>
+      <div data-admin-list>
+        <div data-call-toolbar="endpoints" data-admin-bar>
+          <div data-endpoint-title>
+            <h3 style={{ fontSize:'0.92rem', fontWeight:600, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem', margin:0 }}>
               <Server size={18} color="#3b82f6" /> Plivo SIP Endpoints
             </h3>
             <div style={{ display:'flex', alignItems:'center', flexWrap:'wrap', gap:'0.4rem', marginTop:'0.3rem' }}>
@@ -1104,7 +1037,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
             {lastRefresh && <span style={{ fontSize:'0.68rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap' }}>Updated {lastRefresh.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>}
             </div>
           </div>
-          <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', flex:'1 1 190px', maxWidth:340, minWidth:0, height:38, boxSizing:'border-box', border:'1px solid var(--spc-view-border)', borderRadius:'8px', padding:'0 0.75rem' }}>
+          <div data-endpoint-search style={{ display:'flex', alignItems:'center', gap:'0.5rem', flex:'1 1 190px', minWidth:0, height:38, boxSizing:'border-box', border:'1px solid var(--spc-view-border)', borderRadius:'8px', padding:'0 0.75rem' }}>
             <Search size={17} color="#64748b" aria-hidden="true" />
             <input
               type="search"
@@ -1115,7 +1048,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
               style={{ width:'100%', minWidth:0, minHeight:0, padding:0, margin:0, border:'none', outline:'none', boxShadow:'none', lineHeight:1.3, fontSize:'0.82rem', background:'transparent', color:'var(--spc-view-text)' }}
             />
           </div>
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'flex-end', flexWrap:'wrap', gap:'0.5rem', minWidth:0 }}>
+          <div data-endpoint-actions>
             <button
               disabled={!verified || loading || savingPassword}
               onClick={() => {
@@ -1144,15 +1077,15 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
             <button disabled={loading} onClick={fetchEndpoints} style={{ display:'flex', alignItems:'center', gap:'0.4rem', padding:'0 0.75rem', height:38, whiteSpace:'nowrap', background:'var(--spc-view-raised)', border:'none', borderRadius:'8px', cursor:'pointer', fontSize:'0.85rem', fontWeight:500 }}>
               <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
             </button>
-            <TableViewToggle view={endpointView} onChange={setEndpointView} style={{ marginLeft:0, height:38, boxSizing:'border-box' }} />
+            <TableViewToggle view={endpointView} onChange={setEndpointView} style={{ marginLeft:'auto', height:38, boxSizing:'border-box' }} />
           </div>
         </div>
         {endpointError && <div role="alert" style={{ padding: '0.75rem 1rem', color: 'var(--spc-view-danger)' }}>{endpointError}</div>}
         {passwordFeedback && <div role="status" style={{ padding: '0.75rem 1rem' }}>{passwordFeedback}</div>}
         {savingPassword && <div role="status" style={{ padding: '0.5rem 1rem' }}>Saving password…</div>}
-        <fieldset disabled={!verified || savingPassword} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <div style={tableScroll}>
-          <MobileTableView id="CallCenter/CallAdminModule-2" view={endpointView} hideToggle={true}><table style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <div data-admin-scroll role="region" aria-label="SIP endpoints" tabIndex={0}>
+          <fieldset disabled={!verified || savingPassword} data-endpoint-fields>
+          <MobileTableView id="CallCenter/CallAdminModule-2" view={endpointView} hideToggle={true}><table data-column-resize-managed="true" style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
             <thead style={stickyHeader}>
               <tr style={{ fontSize:'0.78rem', textTransform:'uppercase', color:'var(--text-secondary)' }}>
                 {[
@@ -1166,8 +1099,9 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                   <th
                     key={col.key}
                     style={{
-                      width: `${col.width}px`,
-                      padding: '0.75rem 1rem',
+                      width: col.key === 'status' ? undefined : col.width,
+                    minWidth: CALL_ADMIN_ENDPOINTS_MIN_COL_WIDTHS[col.key],
+                      padding:'8px 10px',
                       textAlign: 'left',
                       fontWeight: 600,
                       ...stickyHeader,
@@ -1185,22 +1119,22 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                     }}>
                       <span>{col.label}</span>
                     </div>
-                    <ColumnResizer
+                    {col.key !== 'status' && <ColumnResizer
                       colKey={col.key}
                       isResizing={resizingCol === col.key}
                       onResizeStart={handleResizeStart}
                       onReset={resetColWidth}
-                    />
+                    />}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {loading && !endpoints.length ? (
-                <tr><td colSpan="6" style={{ padding:'3rem', textAlign:'center', color:'var(--spc-view-muted)' }}><Loader2 className="spin" size={24} /></td></tr>
+                <tr><td colSpan="6" style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}><Loader2 className="spin" size={24} /></td></tr>
               ) : filteredEndpoints.slice(safePage * pageSize, (safePage + 1) * pageSize).map((ep, i) => (
                 <tr key={ep.endpoint_id || ep.endpoint_key || ep.id || `ep-row-${i}`} style={{ borderBottom:'1px solid var(--spc-view-border)', background: i%2===0?'var(--spc-view-surface)':'var(--spc-view-canvas)' }}>
-                  <td style={{ width: `${colWidths.alias}px`, padding:'0.85rem 1rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                  <td style={{ padding:'8px 10px', boxSizing: 'border-box', verticalAlign: 'top' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
                       <span style={{ fontWeight: 600, color: 'var(--spc-view-text)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }} title={ep.alias}>
                         {ep.alias}
@@ -1228,10 +1162,10 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                       </button>
                     </div>
                   </td>
-                  <td style={{ width: `${colWidths.username}px`, padding:'1rem', fontFamily:'monospace', fontSize:'0.8rem', color:'var(--spc-view-muted)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3, verticalAlign: 'top' }} title={ep.endpoint_id || 'Endpoint ID unavailable'}>{ep.endpoint_id || '—'}</td>
-                  <td style={{ width: `${colWidths.sip_uri}px`, padding:'1rem', fontFamily:'monospace', fontSize:'0.78rem', color:'var(--spc-view-muted)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3, verticalAlign: 'top' }} title={ep.sip_uri}>{ep.sip_uri}</td>
-                  <td style={{ width: `${colWidths.password}px`, padding:'1rem', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', justifyContent: 'space-between' }}>
+                  <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.8rem', color:'var(--spc-view-muted)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3, verticalAlign: 'top' }} title={ep.endpoint_id || 'Endpoint ID unavailable'}>{ep.endpoint_id || '—'}</td>
+                  <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.78rem', color:'var(--spc-view-muted)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3, verticalAlign: 'top' }} title={ep.sip_uri}>{ep.sip_uri}</td>
+                  <td style={{ padding:'8px 10px', boxSizing: 'border-box', verticalAlign: 'middle' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem', justifyContent: 'space-between' }}>
                       <span style={{ fontFamily: 'monospace', fontSize: '0.82rem', color: ep.password ? 'var(--spc-view-text)' : 'var(--spc-view-muted)' }}>
                         {(ep.password || ep.has_password)
                           ? (visiblePasswords[ep.endpoint_id || ep.endpoint_key] ? ep.password : '••••••••')
@@ -1269,20 +1203,20 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                       </div>
                     </div>
                   </td>
-                  <td style={{ width: `${colWidths.app_linked}px`, padding:'1rem', boxSizing: 'border-box' }}>
+                  <td style={{ padding:'8px 10px', boxSizing: 'border-box' }}>
                     {ep.application
                       ? <span style={{ color:'var(--spc-view-success)', fontSize:'0.8rem', display:'flex', alignItems:'center', gap:'0.3rem' }}><CheckCircle size={13}/>Linked</span>
                       : <span style={{ color:'var(--spc-view-danger)', fontSize:'0.8rem', display:'flex', alignItems:'center', gap:'0.3rem' }}><XCircle size={13}/>No App</span>}
                   </td>
-                  <td style={{ width: `${colWidths.status}px`, padding:'1rem', boxSizing: 'border-box' }}>{sipBadge(ep.sip_registered)}</td>
+                  <td style={{ padding:'8px 10px', boxSizing: 'border-box' }}>{sipBadge(ep.sip_registered)}</td>
                 </tr>
               ))}
               {filteredEndpoints.length === 0 && endpoints.length > 0 && !loading && (
-                <tr><td colSpan="6" style={{ padding:'2rem', textAlign:'center', color:'var(--spc-view-muted)' }}>No SIP endpoints match your search.</td></tr>
+                <tr><td colSpan="6" style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>No SIP endpoints match your search.</td></tr>
               )}
               {endpoints.length === 0 && !loading && (
                 <tr>
-                  <td colSpan="6" style={{ padding:'3.5rem 2rem', textAlign:'center', color:'var(--spc-view-muted)' }}>
+                  <td colSpan="6" style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>
                     <div style={{ maxWidth: '440px', margin: '0 auto' }}>
                       <Server size={36} color="#94a3b8" style={{ margin: '0 auto 0.75rem' }} />
                       <div style={{ fontWeight: 700, color: 'var(--spc-view-text)', fontSize: '1rem', marginBottom: '0.35rem' }}>
@@ -1311,7 +1245,8 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
               )}
             </tbody>
           </table></MobileTableView>
-        </div></fieldset>
+          </fieldset>
+        </div>
         <CallCenterPagination total={filteredEndpoints.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
       </div>
 
@@ -1799,24 +1734,24 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
   };
 
   return (
-    <div>
+    <div data-admin-stack="table">
       {/* Controls */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1rem 1.25rem', marginBottom:'1.25rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', gap:'0.75rem', alignItems:'center', flexWrap:'wrap' }}>
+      <div data-admin-bar data-call-toolbar="logs">
         {/* Source Switcher */}
         <div style={{ display:'flex', background:'var(--spc-view-raised)', borderRadius:'8px', padding:'0.25rem' }}>
-          {[{v:'db',l:'📂 DB Records'},{v:'plivo',l:'☁️ Plivo CDR'}].map(opt => (
-            <button key={opt.v} onClick={() => { setSource(opt.v); setPage(0); setCalls([]); }}
-              style={{ padding:'0.45rem 0.9rem', borderRadius:'6px', border:'none', cursor:'pointer', fontWeight:600, fontSize:'0.82rem', background: source===opt.v?'var(--spc-view-surface)':'transparent', color: source===opt.v?'var(--spc-view-text)':'var(--spc-view-muted)', boxShadow: source===opt.v?'0 1px 3px rgba(0,0,0,0.1)':'none' }}>
+          {[{v:'db',l:'DB Records'},{v:'plivo',l:'Plivo CDR'}].map(opt => (
+            <button key={opt.v} aria-pressed={source === opt.v} onClick={() => { setSource(opt.v); setPage(0); setCalls([]); }}
+              style={{ padding:'7px 10px', borderRadius:'6px', border:'none', cursor:'pointer', fontWeight:600, fontSize:'0.82rem', background: source===opt.v?'var(--spc-view-surface)':'transparent', color: source===opt.v?'var(--spc-view-text)':'var(--spc-view-muted)', boxShadow: source===opt.v?'0 1px 3px rgba(0,0,0,0.1)':'none' }}>
               {opt.l}
             </button>
           ))}
         </div>
 
         {/* Search Input */}
-        <div style={{ position:'relative', flex:1, minWidth:'180px' }}>
+        <div style={{ position:'relative', flex:'1 1 160px', minWidth:0 }}>
           <Search size={15} style={{ position:'absolute', left:'0.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--spc-view-muted)' }} />
           <input
-            placeholder="Search calls…"
+            type="search" aria-label="Search calls" placeholder="Search calls…"
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(0); }}
             style={{ width:'100%', padding:'0.55rem 1rem 0.55rem 2.25rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-surface)', boxSizing:'border-box' }}
@@ -1843,7 +1778,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
           onClick={exportToExcel} 
           disabled={exportingExcel}
           style={{ 
-            display:'flex', alignItems:'center', gap:'0.4rem', padding:'0.55rem 0.9rem', 
+            display:'flex', alignItems:'center', gap:'0.4rem', padding:'9px 11px',
             background:'var(--spc-view-action)', color:'white', border:'none', borderRadius:'8px', cursor:'pointer',
             fontWeight:600, fontSize:'0.82rem', boxShadow:'0 1px 2px rgba(0,0,0,0.05)'
           }}
@@ -1852,14 +1787,12 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
           <FileSpreadsheet size={14} /> {exportingExcel ? 'Exporting...' : 'Export Excel'}
         </button>
 
-        {/* View Toggle (Table / Tiles) */}
-        <TableViewToggle view={logsView} onChange={setLogsView} style={{ marginLeft: 0, height: 38, boxSizing: 'border-box' }} />
 
         {/* Refresh Button */}
         <button 
           onClick={() => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search)}
           style={{ 
-            display:'flex', alignItems:'center', gap:'0.4rem', padding:'0.55rem 0.9rem', 
+            display:'flex', alignItems:'center', gap:'0.4rem', padding:'9px 11px',
             background:'var(--spc-view-action)', color:'white', border:'none', borderRadius:'8px', cursor:'pointer',
             fontWeight:600, fontSize:'0.82rem', boxShadow:'0 1px 2px rgba(0,0,0,0.05)'
           }}
@@ -1871,6 +1804,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         <span style={{ color:'var(--spc-view-muted)', fontSize:'0.82rem', background:'var(--spc-view-raised)', padding:'0.4rem 0.75rem', borderRadius:'6px' }}>
           Total: <strong style={{ color:'var(--spc-view-text)' }}>{total}</strong>
         </span>
+      <TableViewToggle view={logsView} onChange={setLogsView} style={{ height: 36, boxSizing: 'border-box' }} />
       </div>
 
       {logsError && <div role="alert" style={{ padding: 12, color: "var(--spc-view-danger)" }}>{logsError}</div>}
@@ -1954,13 +1888,13 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
       )}
 
         {/* Main Table */}
-        <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', overflow:'hidden' }}>
-          <div style={tableScroll}>
-            <MobileTableView id="CallCenter/CallAdminModule-3" view={logsView} hideToggle={true}><table style={{ width: '100%', minWidth: source === 'db' ? `${Math.max(1400, dbColResize.getTotalTableWidth() + 40)}px` : `${Math.max(900, plivoColResize.getTotalTableWidth())}px`, tableLayout: 'fixed', borderCollapse:'collapse' }}>
+        <div data-admin-list>
+          <div data-admin-scroll role="region" aria-label="Call records" tabIndex={0}>
+            <MobileTableView id="CallCenter/CallAdminModule-3" view={logsView} hideToggle={true}><table data-column-resize-managed="true" style={{ width: '100%', minWidth: source === 'db' ? `${Math.max(1400, dbColResize.getTotalTableWidth() + 40)}px` : `${Math.max(900, plivoColResize.getTotalTableWidth())}px`, tableLayout: 'fixed', borderCollapse:'collapse' }}>
               <thead style={stickyHeader}>
                 <tr style={{ fontSize:'0.78rem', textTransform:'uppercase', color:'var(--text-secondary, #64748b)', borderBottom:'1px solid var(--spc-view-border)' }}>
                   {source === 'db' && (
-                    <th style={{ ...stickyHeader, padding:'0.75rem 1rem', width:'40px', textAlign:'center', boxSizing:'border-box' }}>
+                    <th style={{ ...stickyHeader, padding:'8px 10px', width:'40px', textAlign:'center', boxSizing:'border-box' }}>
                       <input 
                         type="checkbox" 
                         checked={isAllCurrentPageSelected} 
@@ -1985,11 +1919,11 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     { id: 'recording', label: 'Recording' },
                     { id: 'room', label: 'Room' }
                   ].map(h => (
-                    <th key={h.id} style={{ width: `${dbColResize.colWidths[h.id]}px`, padding:'0.65rem 0.75rem', textAlign:'left', fontWeight:700, ...stickyHeader, boxSizing:'border-box', verticalAlign:'middle' }}>
+                    <th key={h.id} style={{ width: h.id === 'room' ? undefined : dbColResize.colWidths[h.id], minWidth: CALL_ADMIN_DB_MIN_COL_WIDTHS[h.id], padding:'8px 10px', textAlign:'left', fontWeight:700, ...stickyHeader, boxSizing:'border-box', verticalAlign:'middle' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
                         <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>{h.label}</span>
                       </div>
-                      <ColumnResizer colKey={h.id} isResizing={dbColResize.resizingCol === h.id} onResizeStart={dbColResize.handleResizeStart} onReset={dbColResize.resetColWidth} />
+                      {h.id !== 'room' && <ColumnResizer colKey={h.id} isResizing={dbColResize.resizingCol === h.id} onResizeStart={dbColResize.handleResizeStart} onReset={dbColResize.resetColWidth} />}
                     </th>
                   )) : [
                     { id: 'time', label: 'Time (IST)' },
@@ -2000,26 +1934,26 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     { id: 'hangup', label: 'Hangup Cause' },
                     { id: 'cost', label: 'Cost' }
                   ].map(h => (
-                    <th key={h.id} style={{ width: `${plivoColResize.colWidths[h.id]}px`, padding:'0.65rem 0.75rem', textAlign:'left', fontWeight:700, ...stickyHeader, boxSizing:'border-box', verticalAlign:'middle' }}>
+                    <th key={h.id} style={{ width: h.id === 'cost' ? undefined : plivoColResize.colWidths[h.id], minWidth: CALL_ADMIN_PLIVO_MIN_COL_WIDTHS[h.id], padding:'8px 10px', textAlign:'left', fontWeight:700, ...stickyHeader, boxSizing:'border-box', verticalAlign:'middle' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
                         <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>{h.label}</span>
                       </div>
-                      <ColumnResizer colKey={h.id} isResizing={plivoColResize.resizingCol === h.id} onResizeStart={plivoColResize.handleResizeStart} onReset={plivoColResize.resetColWidth} />
+                      {h.id !== 'cost' && <ColumnResizer colKey={h.id} isResizing={plivoColResize.resizingCol === h.id} onResizeStart={plivoColResize.handleResizeStart} onReset={plivoColResize.resetColWidth} />}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {loading && !calls.length ? (
-                  <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'3rem', textAlign:'center' }}><Loader2 className="spin" size={24} color="#3b82f6" /></td></tr>
+                  <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'8px 10px', textAlign:'center' }}><Loader2 className="spin" size={24} color="#3b82f6" /></td></tr>
                 ) : filtered.length === 0 ? (
-                  <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'3rem', textAlign:'center', color:'var(--spc-view-muted)' }}>No call records found.</td></tr>
+                  <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>No call records found.</td></tr>
                 ) : source === 'db' ? filtered.map((c, i) => {
                   const rowSelectId = c.id || c.call_uuid || `row-${i}`;
                   const rowKey = `db-${c.id || c.agent_call_uuid || c.customer_call_uuid || i}`;
                   return (
                     <tr key={rowKey} style={{ borderBottom:'1px solid var(--spc-view-border)', background: i%2===0?'var(--spc-view-surface)':'var(--spc-view-canvas)' }}>
-                      <td style={{ padding:'0.85rem 1rem', textAlign:'center', width:'40px', boxSizing:'border-box' }}>
+                      <td style={{ padding:'8px 10px', textAlign:'center', width:'40px', boxSizing:'border-box' }}>
                         <input 
                           type="checkbox" 
                           checked={selectedCallsMap.has(rowSelectId)} 
@@ -2027,18 +1961,18 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                           style={{ cursor:'pointer' }}
                         />
                       </td>
-                      <td style={{ width: `${dbColResize.colWidths.time}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.created_at)}</td>
-                      <td style={{ width: `${dbColResize.colWidths.call_uuid}px`, padding:'0.85rem 1rem', fontFamily:'monospace', fontSize:'0.72rem', color:'var(--spc-view-muted)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }} title={c.agent_call_uuid}>{c.agent_call_uuid || '—'}</td>
-                      <td style={{ width: `${dbColResize.colWidths.agent}px`, padding:'0.85rem 1rem', fontSize:'0.85rem', fontWeight:600, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.call_agents?.display_name || '—'}</td>
-                      <td style={{ width: `${dbColResize.colWidths.customer}px`, padding:'0.85rem 1rem', fontFamily:'monospace', fontSize:'0.82rem', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.customer_number || '—'}</td>
-                      <td style={{ width: `${dbColResize.colWidths.direction}px`, padding:'0.85rem 1rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>{directionBadge(c.direction || 'outbound')}</td>
-                      <td style={{ width: `${dbColResize.colWidths.status}px`, padding:'0.85rem 1rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>{callStatusBadge(c.status)}</td>
-                      <td style={{ width: `${dbColResize.colWidths.start_time}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.start_time)}</td>
-                      <td style={{ width: `${dbColResize.colWidths.answer_time}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.agent_answer_time || c.customer_answer_time)}</td>
-                      <td style={{ width: `${dbColResize.colWidths.end_time}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.end_time)}</td>
-                      <td style={{ width: `${dbColResize.colWidths.ringing}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.ringing_duration_sec != null ? `${c.ringing_duration_sec}s` : '—'}</td>
-                      <td style={{ width: `${dbColResize.colWidths.talk}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.talk_duration_sec != null ? `${c.talk_duration_sec}s` : '—'}</td>
-                      <td style={{ width: `${dbColResize.colWidths.recording}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.created_at)}</td>
+                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.72rem', color:'var(--spc-view-muted)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }} title={c.agent_call_uuid}>{c.agent_call_uuid || '—'}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.85rem', fontWeight:600, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.call_agents?.display_name || '—'}</td>
+                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.82rem', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.customer_number || '—'}</td>
+                      <td style={{ padding:'8px 10px', whiteSpace:'nowrap', boxSizing:'border-box' }}>{directionBadge(c.direction || 'outbound')}</td>
+                      <td style={{ padding:'8px 10px', whiteSpace:'nowrap', boxSizing:'border-box' }}>{callStatusBadge(c.status)}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.start_time)}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.agent_answer_time || c.customer_answer_time)}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.end_time)}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.ringing_duration_sec != null ? `${c.ringing_duration_sec}s` : '—'}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.talk_duration_sec != null ? `${c.talk_duration_sec}s` : '—'}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>
                         {c.recording_url ? (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <button 
@@ -2088,20 +2022,20 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                           </div>
                         ) : '—'}
                       </td>
-                      <td style={{ width: `${dbColResize.colWidths.room}px`, padding:'0.85rem 1rem', fontFamily:'monospace', fontSize:'0.72rem', color:'var(--spc-view-muted)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.room_name || '—'}</td>
+                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.72rem', color:'var(--spc-view-muted)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.room_name || '—'}</td>
                     </tr>
                   );
                 }) : filtered.map((c, i) => {
                   const rowKey = `plivo-${c.call_uuid || c.id || i}`;
                   return (
                     <tr key={rowKey} style={{ borderBottom:'1px solid var(--spc-view-border)', background: i%2===0?'var(--spc-view-surface)':'var(--spc-view-canvas)' }}>
-                      <td style={{ width: `${plivoColResize.colWidths.time}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.initiation_time)}</td>
-                      <td style={{ width: `${plivoColResize.colWidths.from}px`, padding:'0.85rem 1rem', fontFamily:'monospace', fontSize:'0.82rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.from_number || '—'}</td>
-                      <td style={{ width: `${plivoColResize.colWidths.to}px`, padding:'0.85rem 1rem', fontFamily:'monospace', fontSize:'0.82rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.to_number || '—'}</td>
-                      <td style={{ width: `${plivoColResize.colWidths.direction}px`, padding:'0.85rem 1rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>{directionBadge(c.call_direction)}</td>
-                      <td style={{ width: `${plivoColResize.colWidths.duration}px`, padding:'0.85rem 1rem', fontSize:'0.82rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>{fmtDur(c.call_duration)}</td>
-                      <td style={{ width: `${plivoColResize.colWidths.hangup}px`, padding:'0.85rem 1rem', fontSize:'0.8rem', color:'var(--spc-view-danger)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.hangup_cause_name || '—'}</td>
-                      <td style={{ width: `${plivoColResize.colWidths.cost}px`, padding:'0.85rem 1rem', fontSize:'0.8rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.total_amount ? `₹${c.total_amount}` : '₹0.00'}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.initiation_time)}</td>
+                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.82rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.from_number || '—'}</td>
+                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.82rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.to_number || '—'}</td>
+                      <td style={{ padding:'8px 10px', whiteSpace:'nowrap', boxSizing:'border-box' }}>{directionBadge(c.call_direction)}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>{fmtDur(c.call_duration)}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.8rem', color:'var(--spc-view-danger)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.hangup_cause_name || '—'}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.8rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.total_amount ? `₹${c.total_amount}` : '₹0.00'}</td>
                     </tr>
                   );
                 })}
@@ -2293,13 +2227,13 @@ function TabMonitor({ agents, onRefresh }) {
   };
 
   return (
-    <div>
+    <div data-admin-stack>
       {/* Header controls */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1rem 1.5rem', marginBottom:'1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.75rem' }}>
-          <div style={{ width:10, height:10, borderRadius:'50%', background:'var(--spc-view-success-fill)', boxShadow:'0 0 0 3px #bbf7d0', animation:'pulse 2s infinite' }} />
+      <div data-admin-bar>
+        <div style={{ display:'flex', alignItems:'center', gap:'0.6rem', flexWrap:'wrap' }}>
+          <div style={{ width:10, height:10, borderRadius:'50%', background:autoRefresh ? 'var(--spc-view-success-fill)' : 'var(--spc-view-muted)', boxShadow:'0 0 0 3px #bbf7d0', animation:'pulse 2s infinite' }} />
           <span style={{ fontWeight:600, color:'var(--spc-view-text)' }}>Live Agent Monitor</span>
-          <span style={{ fontSize:'0.8rem', color:'var(--spc-view-muted)' }}>Auto-refresh every 10s</span>
+          <span style={{ fontSize:'0.8rem', color:'var(--spc-view-muted)' }}>{autoRefresh ? 'Every 10s' : 'Auto refresh off'}</span>
         </div>
         <div style={{ display:'flex', gap:'0.75rem', alignItems:'center' }}>
           <label style={{ display:'flex', alignItems:'center', gap:'0.5rem', cursor:'pointer', fontSize:'0.85rem', color:'var(--spc-view-muted)' }}>
@@ -2313,44 +2247,44 @@ function TabMonitor({ agents, onRefresh }) {
       </div>
 
       {/* Stats */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'1rem', marginBottom:'1.5rem' }}>
+      <div data-admin-stats="monitor">
         {[
           { label:'Total Agents', value: agents.length,      color:'#3b82f6', bg:'#eff6ff' },
           { label:'Available',    value: groups.available.length, color:'#16a34a', bg:'#f0fdf4' },
           { label:'On Call',      value: groups.on_call.length,   color:'#7c3aed', bg:'#f5f3ff' },
           { label:'Offline',      value: groups.offline.length,   color:'#64748b', bg:'#f8fafc' },
         ].map(stat => (
-          <div key={stat.label} style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.25rem', border:`2px solid ${stat.color}20`, textAlign:'center', boxShadow:'0 1px 3px rgba(0,0,0,0.05)' }}>
-            <div style={{ fontSize:'2rem', fontWeight:800, color: stat.color }}>{stat.value}</div>
-            <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', fontWeight:500, marginTop:'0.25rem' }}>{stat.label}</div>
+          <div key={stat.label}>
+            <span>{stat.label}</span>
+            <strong style={{ color:stat.color }}>{stat.value}</strong>
           </div>
         ))}
       </div>
 
       {/* Agent cards */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(280px, 1fr))', gap:'1rem' }}>
+      <div data-monitor-grid>
         {agents.map((agent, aIdx) => {
           const statusColor = agent.status === 'available' ? '#16a34a' : agent.status === 'on_call' || agent.status === 'busy' ? '#7c3aed' : '#94a3b8';
           return (
-            <div key={agent.id || `agent-card-${aIdx}`} style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.25rem', border:`1px solid ${statusColor}30`, boxShadow:'0 1px 3px rgba(0,0,0,0.06)', borderLeft:`4px solid ${statusColor}` }}>
-              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:'0.75rem' }}>
+            <div key={agent.id || `agent-card-${aIdx}`} style={{borderLeftColor:statusColor}}>
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:'6px' }}>
                 <div>
-                  <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.95rem' }}>{agent.display_name}</div>
-                  <div style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)', marginTop:'0.15rem' }}>{agent.default_calling_mode === 'browser_webrtc' ? '🖥️ Browser' : agent.default_calling_mode === 'mobile' ? '📱 Mobile' : '☎️ External'}</div>
+                  <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.88rem' }}>{agent.display_name}</div>
+                  <div style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)', marginTop:'0.15rem' }}>{agent.default_calling_mode === 'browser_webrtc' ? 'Browser' : agent.default_calling_mode === 'mobile' ? 'Mobile' : 'External'}</div>
                 </div>
                 {statusBadge(agent.status)}
               </div>
-              <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', fontFamily:'monospace', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+              <div title={agent.plivo_sip_uri} style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', fontFamily:'monospace', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
                 {agent.plivo_sip_uri || 'No SIP endpoint assigned'}
               </div>
               {agent.mobile_number && (
-                <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem' }}>📱 {agent.mobile_number}</div>
+                <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem' }}>{agent.mobile_number}</div>
               )}
             </div>
           );
         })}
         {agents.length === 0 && (
-          <div style={{ gridColumn:'1/-1', textAlign:'center', color:'var(--spc-view-muted)', padding:'3rem' }}>No agents to monitor.</div>
+          <div style={{ gridColumn:'1/-1', textAlign:'center', color:'var(--spc-view-muted)', padding:'1rem' }}>No agents to monitor.</div>
         )}
       </div>
     </div>
@@ -2452,19 +2386,14 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
   if (loading) return <PremiumProgressLoader message="Loading Telephony Gateway" active={loading} />;
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', gap:'1.5rem', maxWidth:'1280px', margin:'0 auto' }}>
+    <div data-admin-stack>
       
       {/* Top Banner & Save Action */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.25rem 1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:'1rem' }}>
+      <div data-admin-bar>
         <div>
-          <h2 style={{ fontSize:'1.2rem', fontWeight:800, color:'var(--spc-view-text)', margin:0, display:'flex', alignItems:'center', gap:'0.6rem' }}>
-            <KeyRound size={22} color="#2563eb" /> Telephony Gateway &amp; Workspace Authorization
-          </h2>
-          <p style={{ color:'var(--spc-view-muted)', fontSize:'0.85rem', margin:'0.25rem 0 0 0' }}>
-            Authorize Plivo credentials (BYOC vs Managed), set Caller ID, and manage active concurrent calling seats.
-          </p>
+          <h2><KeyRound size={18} /> Workspace telephony &amp; seats</h2>
         </div>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.75rem' }}>
+        <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:'0.75rem' }}>
           {saveSuccess && (
             <span style={{ display:'flex', alignItems:'center', gap:'0.35rem', color:'var(--spc-view-success)', fontSize:'0.85rem', fontWeight:600, background:'var(--spc-view-success-bg)', padding:'0.4rem 0.85rem', borderRadius:'6px' }}>
               <CheckCircle size={16} /> Telephony Settings Saved!
@@ -2488,32 +2417,27 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
       </div>
 
       {/* Telephony Gateway & BYOC Configuration Card */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', flexDirection:'column', gap:'1.25rem' }}>
+      <div data-admin-card>
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:'0.75rem' }}>
           <div>
-            <h3 style={{ fontSize:'1.05rem', fontWeight:700, margin:0, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
-              <ShieldCheck size={18} color="#2563eb" /> Telephony Connection Mode
-            </h3>
-            <p style={{ color:'var(--spc-view-muted)', fontSize:'0.82rem', marginTop:'0.25rem' }}>
-              Configure how this client workspace connects to Plivo (Shared Platform Gateway vs Client BYOC).
-            </p>
+            <h3><ShieldCheck size={17} /> Connection mode</h3>
           </div>
           {seatQuota && (
             <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', background:'var(--spc-view-info-bg)', border:'1px solid var(--spc-view-info-border)', padding:'0.4rem 0.85rem', borderRadius:'8px', fontSize:'0.82rem' }}>
               <Users size={16} color="#2563eb" />
               <span style={{ fontWeight:700, color:'var(--spc-view-info)' }}>
-                Calling Seats: {seatQuota.used} / {seatQuota.total} Used (Across Headquarter &amp; Branches)
+                Seats used across HQ and branches · {seatQuota.used} / {seatQuota.total}
               </span>
             </div>
           )}
         </div>
 
         {/* Telephony Mode Selection */}
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(260px, 1fr))', gap:'1rem' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap:'10px' }}>
           <label
             onClick={() => setTelephonyMode('managed')}
             style={{
-              display:'flex', alignItems:'flex-start', gap:'0.85rem', padding:'1rem',
+              display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
               borderRadius:'10px',
               border: telephonyMode === 'managed' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
               background: telephonyMode === 'managed' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
@@ -2533,7 +2457,7 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
                 <Cpu size={16} color="#2563eb" /> Managed Telephony (Platform)
               </div>
               <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
-                Uses platform&apos;s managed Plivo gateway and pre-allotted SIP endpoints. Ideal for turnkey calling without customer-provided Plivo keys.
+                Use the platform’s Plivo account and assigned SIP endpoints.
               </div>
             </div>
           </label>
@@ -2541,7 +2465,7 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
           <label
             onClick={() => setTelephonyMode('byoc')}
             style={{
-              display:'flex', alignItems:'flex-start', gap:'0.85rem', padding:'1rem',
+              display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
               borderRadius:'10px',
               border: telephonyMode === 'byoc' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
               background: telephonyMode === 'byoc' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
@@ -2561,7 +2485,7 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
                 <ShieldCheck size={16} color="#16a34a" /> BYOC (Bring Your Own Plivo)
               </div>
               <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
-                Client workspace uses their own Plivo Auth ID, Auth Token, and rented caller numbers. Full billing isolation and independent endpoints.
+                Use your own Plivo credentials, numbers and billing account.
               </div>
             </div>
           </label>
@@ -2569,8 +2493,8 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
 
         {/* BYOC Credentials Form (shown when BYOC is active) */}
         {telephonyMode === 'byoc' && (
-          <div style={{ padding:'1.25rem', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', flexDirection:'column', gap:'1rem' }}>
-            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+          <div style={{ padding:'10px 12px', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', flexDirection:'column', gap:'10px' }}>
+            <div style={{ display:'flex', flexWrap:'wrap', justifyContent:'space-between', alignItems:'center' }}>
               <div style={{ fontSize:'0.88rem', fontWeight:700, color:'var(--spc-view-text)' }}>
                 Plivo API Credentials &amp; Caller ID
               </div>
@@ -2579,7 +2503,7 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
               </span>
             </div>
 
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))', gap:'1rem' }}>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap:'10px' }}>
               <div>
                 <label style={{ display:'block', fontSize:'0.8rem', fontWeight:600, color:'var(--spc-view-muted)', marginBottom:'0.3rem' }}>
                   Plivo Auth ID *
@@ -2635,7 +2559,7 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
               </div>
             </div>
 
-            <div style={{ display:'flex', alignItems:'center', gap:'1rem', marginTop:'0.5rem', flexWrap:'wrap' }}>
+            <div style={{ display:'flex', alignItems:'center', gap:'10px', marginTop:'0.5rem', flexWrap:'wrap' }}>
               <button
                 type="button"
                 onClick={handleTestConnection}
@@ -2667,19 +2591,19 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
         )}
 
         {/* Calling Seat Quota Setting */}
-        <div style={{ padding:'1rem 1.25rem', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:'1rem' }}>
+        <div style={{ padding:'10px 12px', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:'10px' }}>
           <div>
             <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem', display:'flex', alignItems:'center', gap:'0.4rem' }}>
               <Users size={16} color="#7c3aed" /> Workspace Calling Seat Allocation
             </div>
             <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.2rem', lineHeight:1.4 }}>
-              Set maximum number of telecallers allowed to use the Softphone concurrently across Headquarter and all Branches.
+              Maximum concurrent agents across HQ and all branches.
             </div>
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:'0.75rem' }}>
             <span style={{ fontSize:'0.82rem', color:'var(--spc-view-muted)', fontWeight:600 }}>Seat Limit:</span>
             <input
-              type="number"
+              type="number" aria-label="Calling seat limit"
               min="1"
               max="500"
               value={callingSeatLimit}
@@ -2704,7 +2628,8 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'managed' | 'byoc'
   const [filterStatus, setFilterStatus] = useState('all');
-
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(getCrmDefaultPageSize);
   // Edit Modal State
   const [editingTenant, setEditingTenant] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -2879,44 +2804,13 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
     }
     return true;
   });
+  const safePage = Math.min(page, Math.max(0, Math.ceil(filteredTenants.length / pageSize) - 1));
+  const pageTenants = filteredTenants.slice(safePage * pageSize, (safePage + 1) * pageSize);
 
   if (loading) return <PremiumProgressLoader message="Loading SaaS Multi-Tenant Telephony & Seats" active={loading} />;
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', gap:'1.5rem', width:'100%' }}>
-      {/* Header Banner */}
-      <div style={{
-        background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.25rem 1.5rem',
-        boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)',
-        display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:'1rem'
-      }}>
-        <div>
-          <div style={{ display:'flex', alignItems:'center', gap:'0.6rem' }}>
-            <span style={{ background:'var(--spc-view-info-bg)', color:'var(--spc-view-info)', padding:'0.2rem 0.55rem', borderRadius:'6px', fontSize:'0.75rem', fontWeight:800, textTransform:'uppercase' }}>
-              Master Admin Control
-            </span>
-            <h2 style={{ fontSize:'1.2rem', fontWeight:800, color:'var(--spc-view-text)', margin:0, display:'flex', alignItems:'center', gap:'0.5rem' }}>
-              <Globe size={22} color="#2563eb" /> Multi-Tenant Telephony &amp; Cloud Calling Seats
-            </h2>
-          </div>
-          <p style={{ color:'var(--spc-view-muted)', fontSize:'0.85rem', margin:'0.35rem 0 0 0' }}>
-            Configure and assign Plivo credentials, caller IDs, fallback forwarding numbers, and calling seat limits across all client workspaces.
-          </p>
-        </div>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.75rem' }}>
-          <button
-            onClick={fetchAllTenantsTelephony}
-            style={{
-              display:'flex', alignItems:'center', gap:'0.4rem',
-              padding:'0.55rem 1rem', background:'var(--spc-view-canvas)', border:'1px solid var(--spc-view-border)',
-              borderRadius:'8px', fontSize:'0.85rem', fontWeight:600, color:'var(--spc-view-text)', cursor:'pointer'
-            }}
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh List
-          </button>
-        </div>
-      </div>
-
+    <div data-admin-stack="tenants">
       {/* Global Notice Toast */}
       {testNotice && (
         <div style={{
@@ -2933,35 +2827,31 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
       )}
 
       {/* Stats Cards */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(210px, 1fr))', gap:'1rem' }}>
+      <div data-admin-stats="tenants">
         {[
           { label: 'Registered Tenants', value: totalTenants, color: '#3b82f6', icon: Building2 },
           { label: 'BYOC Direct Plivo', value: byocCount, color: '#8b5cf6', icon: KeyRound },
           { label: 'Managed Gateway', value: managedCount, color: '#06b6d4', icon: Cpu },
           { label: 'Total Calling Seats', value: totalSeats, color: '#10b981', icon: Users },
         ].map(stat => (
-          <div key={stat.label} style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.1rem 1.35rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', gap:'1rem' }}>
-            <div style={{ width:42, height:42, borderRadius:'10px', background: stat.color+'15', display:'flex', alignItems:'center', justifyContent:'center' }}>
-              <stat.icon size={20} color={stat.color} />
-            </div>
-            <div>
-              <div style={{ fontSize:'1.45rem', fontWeight:800, color:'var(--spc-view-text)' }}>{stat.value}</div>
-              <div style={{ fontSize:'0.76rem', color:'var(--spc-view-muted)', fontWeight:500 }}>{stat.label}</div>
-            </div>
+          <div key={stat.label}>
+            <stat.icon size={16} color={stat.color} />
+            <span>{stat.label}</span>
+            <strong>{stat.value}</strong>
           </div>
         ))}
       </div>
 
       {/* Filter & Search Bar */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1rem 1.25rem', border:'1px solid var(--spc-view-border)', display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:'0.85rem' }}>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.75rem', flex:1, minWidth:'260px' }}>
+      <div data-admin-bar>
+        <div style={{ display:'flex', alignItems:'center', gap:'0.75rem', flex:'1 1 240px', minWidth:0 }}>
           <div style={{ position:'relative', width:'100%', maxWidth:'360px' }}>
             <Search size={16} color="#94a3b8" style={{ position:'absolute', left:'10px', top:'50%', transform:'translateY(-50%)' }} />
             <input
               type="text"
-              placeholder="Search tenant name, code, auth ID, phone..."
+              aria-label="Search tenants" placeholder="Search tenant name, code, auth ID, phone..."
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={e => { setSearchQuery(e.target.value); setPage(0); }}
               style={{
                 width:'100%', padding:'0.5rem 0.75rem 0.5rem 2.2rem', borderRadius:'8px',
                 border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-canvas)'
@@ -2970,35 +2860,35 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
           </div>
         </div>
         <div style={{ display:'flex', alignItems:'center', gap:'0.75rem', flexWrap:'wrap' }}>
-          <select
+          <select aria-label="Telephony mode"
             value={filterMode}
-            onChange={e => setFilterMode(e.target.value)}
+            onChange={e => { setFilterMode(e.target.value); setPage(0); }}
             style={{ padding:'0.5rem 0.75rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-surface)' }}
           >
             <option value="all">All Telephony Modes</option>
             <option value="managed">Managed Platform</option>
             <option value="byoc">Client BYOC</option>
           </select>
-          <select
+          <select aria-label="Tenant status"
             value={filterStatus}
-            onChange={e => setFilterStatus(e.target.value)}
+            onChange={e => { setFilterStatus(e.target.value); setPage(0); }}
             style={{ padding:'0.5rem 0.75rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-surface)' }}
           >
             <option value="all">All Statuses</option>
             <option value="ACTIVE">Active</option>
             <option value="TRIAL">Trial</option>
           </select>
-          <span style={{ fontSize:'0.8rem', color:'var(--spc-view-muted)', fontWeight:500 }}>
-            Showing {filteredTenants.length} of {totalTenants}
-          </span>
+          <button type="button" onClick={fetchAllTenantsTelephony} data-refresh-tenants>
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
         </div>
       </div>
 
       {/* Main Table with Interactive Column Resizing (Lead Data Pattern) */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', overflow:'hidden' }}>
-        <div style={{ overflowX:'auto' }}>
-          <table style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-            <thead style={{ backgroundColor: 'var(--spc-view-canvas)', borderBottom:'1px solid var(--spc-view-border)' }}>
+      <div data-admin-list>
+        <div data-admin-scroll role="region" aria-label="Tenant telephony" tabIndex={0}>
+          <table data-column-resize-managed="true" style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+            <thead style={stickyHeader}>
               <tr style={{ fontSize:'0.76rem', textTransform:'uppercase', color:'var(--spc-view-muted)', letterSpacing:'0.05em' }}>
                 {[
                   { key: 'tenant', label: 'Tenant / Workspace', width: colWidths.tenant || 200 },
@@ -3015,23 +2905,24 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                   <th
                     key={col.key}
                     style={{
-                      width: `${col.width}px`,
-                      padding: '0.85rem 1rem',
+                      width: col.key === 'actions' ? undefined : col.width,
+                    minWidth: CALL_ADMIN_TELEPHONY_MIN_COL_WIDTHS[col.key],
+                      padding:'8px 10px',
                       textAlign: 'left',
                       fontWeight: 700,
-                      position: 'relative',
+                      ...stickyHeader,
                       boxSizing: 'border-box'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
                       <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>{col.label}</span>
                     </div>
-                    <ColumnResizer
+                    {col.key !== 'actions' && <ColumnResizer
                       colKey={col.key}
                       isResizing={resizingCol === col.key}
                       onResizeStart={handleResizeStart}
                       onReset={resetColWidth}
-                    />
+                    />}
                   </th>
                 ))}
               </tr>
@@ -3039,12 +2930,12 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
             <tbody>
               {filteredTenants.length === 0 ? (
                 <tr>
-                  <td colSpan={10} style={{ padding:'3rem', textAlign:'center', color:'var(--spc-view-muted)' }}>
+                  <td colSpan={10} style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>
                     No tenants found matching criteria.
                   </td>
                 </tr>
               ) : (
-                filteredTenants.map((t, idx) => {
+                pageTenants.map((t, idx) => {
                   const isByoc = t.calling_mode === 'byoc';
                   const seatsUsed = t.seatQuota?.used || 0;
                   const seatsTotal = t.calling_seats_limit || 5;
@@ -3060,22 +2951,22 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       }}
                     >
                       {/* Tenant Name & Code */}
-                      <td style={{ width: `${colWidths.tenant || 200}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem', wordBreak:'break-word' }}>
-                          {t.name}
-                        </div>
-                        <div style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)', fontFamily:'monospace', marginTop:'0.2rem' }}>
                           {t.tenant_code}
                         </div>
+                        <div style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)', overflowWrap:'anywhere', marginTop:'0.2rem' }}>
+                          {t.name}
+                        </div>
                         {t.primary_contact_email && (
-                          <div style={{ fontSize:'0.74rem', color:'var(--spc-view-muted)', marginTop:'0.2rem' }}>
+                          <div style={{ fontSize:'0.74rem', color:'var(--spc-view-muted)', overflowWrap:'anywhere', marginTop:'0.2rem' }}>
                             {t.primary_contact_email}
                           </div>
                         )}
                       </td>
 
                       {/* Status */}
-                      <td style={{ width: `${colWidths.status || 100}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         <span style={{
                           display:'inline-block', padding:'0.2rem 0.55rem', borderRadius:'6px',
                           fontSize:'0.72rem', fontWeight:700,
@@ -3087,7 +2978,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       </td>
 
                       {/* Mode */}
-                      <td style={{ width: `${colWidths.mode || 130}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         <span style={{
                           display:'inline-flex', alignItems:'center', gap:'0.3rem',
                           padding:'0.25rem 0.6rem', borderRadius:'6px',
@@ -3102,7 +2993,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       </td>
 
                       {/* Plivo Wallet Balance */}
-                      <td style={{ width: `${colWidths.wallet || 165}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         {t.wallet ? (
                           <div style={{ display:'flex', flexDirection:'column', gap:'0.2rem' }}>
                             <span style={{
@@ -3129,7 +3020,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       </td>
 
                       {/* Plivo Auth ID */}
-                      <td style={{ width: `${colWidths.auth_id || 170}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         {t.plivoAuthId ? (
                           <div style={{ fontFamily:'monospace', fontSize:'0.78rem', color:'var(--spc-view-text)', wordBreak:'break-all', background:'var(--spc-view-raised)', padding:'0.2rem 0.45rem', borderRadius:'4px' }}>
                             {t.plivoAuthId}
@@ -3142,7 +3033,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       </td>
 
                       {/* Auth Token (Masked) */}
-                      <td style={{ width: `${colWidths.auth_token || 130}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         {t.hasCustomToken || t.plivoAuthToken ? (
                           <span style={{ fontFamily:'monospace', fontSize:'0.8rem', color:'var(--spc-view-success)', fontWeight:700 }}>
                             ••••••••••••
@@ -3155,14 +3046,14 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       </td>
 
                       {/* Caller ID */}
-                      <td style={{ width: `${colWidths.caller_id || 150}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         <div style={{ fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-text)' }}>
                           {t.callerId || process.env.PLIVO_FROM_NUMBER || '+918035340622'}
                         </div>
                       </td>
 
                       {/* Default Forward */}
-                      <td style={{ width: `${colWidths.default_forward || 150}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         {t.defaultForward ? (
                           <div style={{ fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-info)' }}>
                             {t.defaultForward}
@@ -3175,7 +3066,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       </td>
 
                       {/* Calling Seats Quota */}
-                      <td style={{ width: `${colWidths.seats || 150}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         <div style={{ display:'flex', flexDirection:'column', gap:'0.3rem' }}>
                           <span style={{
                             display:'inline-flex', alignItems:'center', gap:'0.35rem',
@@ -3198,7 +3089,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       </td>
 
                       {/* Actions */}
-                      <td style={{ width: `${colWidths.actions || 170}px`, padding:'0.9rem 1rem', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
                         <div style={{ display:'flex', gap:'0.4rem', flexWrap:'wrap' }}>
                           <button
                             onClick={() => handleOpenEdit(t)}
@@ -3239,6 +3130,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
             </tbody>
           </table>
         </div>
+        <CallCenterPagination total={filteredTenants.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
       </div>
 
       {/* Edit Tenant Telephony Modal */}
@@ -3516,18 +3408,11 @@ function TabTelephonyGateway({ userCompany = '', tenantId = null, onRefresh = nu
   const [viewMode, setViewMode] = useState(isMasterAdmin ? 'all_tenants' : 'single_workspace');
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', gap:'1.5rem', maxWidth:'1440px', margin:'0 auto', width:'100%' }}>
+    <div data-admin-stack="gateway">
       {isMasterAdmin && (
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', background:'var(--spc-view-surface)', padding:'0.75rem 1.25rem', borderRadius:'10px', border:'1px solid var(--spc-view-border)', flexWrap:'wrap', gap:'0.75rem' }}>
-          <div style={{ display:'flex', alignItems:'center', gap:'0.6rem' }}>
-            <span style={{ fontSize:'0.75rem', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.05em', color:'var(--spc-view-info)', background:'var(--spc-view-info-bg)', border:'1px solid var(--spc-view-info-border)', padding:'0.25rem 0.55rem', borderRadius:'6px' }}>
-              🛡️ Master Admin View
-            </span>
-            <span style={{ fontSize:'0.82rem', color:'var(--spc-view-muted)' }}>
-              Manage multi-tenant telephony credentials or switch to active workspace view
-            </span>
-          </div>
-          <div style={{ display:'flex', gap:'0.5rem' }}>
+        <div data-admin-bar>
+          <h2><ShieldCheck size={17} /> Master admin</h2>
+          <div style={{ display:'flex', flexWrap:'wrap', gap:'0.5rem' }}>
             <button
               type="button"
               onClick={() => setViewMode('all_tenants')}
@@ -3540,7 +3425,7 @@ function TabTelephonyGateway({ userCompany = '', tenantId = null, onRefresh = nu
                 fontWeight: viewMode === 'all_tenants' ? 700 : 500, fontSize:'0.82rem', cursor:'pointer'
               }}
             >
-              <Globe size={14} /> All Tenants (SaaS Master)
+              <Globe size={14} /> All tenants
             </button>
             <button
               type="button"
@@ -3554,7 +3439,7 @@ function TabTelephonyGateway({ userCompany = '', tenantId = null, onRefresh = nu
                 fontWeight: viewMode === 'single_workspace' ? 700 : 500, fontSize:'0.82rem', cursor:'pointer'
               }}
             >
-              <Building2 size={14} /> Single Workspace ({userCompany || 'Active'})
+              <Building2 size={14} /> Workspace ({userCompany || 'Active'})
             </button>
           </div>
         </div>
@@ -3707,19 +3592,14 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
   if (loading) return <PremiumProgressLoader message="Loading Call Settings" active={loading} />;
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', gap:'1.5rem', maxWidth:'1280px', margin:'0 auto' }}>
+    <div data-admin-stack>
       
       {/* Top Banner & Save Action */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.25rem 1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:'1rem' }}>
+      <div data-admin-bar>
         <div>
-          <h2 style={{ fontSize:'1.2rem', fontWeight:800, color:'var(--spc-view-text)', margin:0, display:'flex', alignItems:'center', gap:'0.6rem' }}>
-            <PhoneIncoming size={22} color="#3b82f6" /> Inbound Call Routing & Softphone Distribution
-          </h2>
-          <p style={{ color:'var(--spc-view-muted)', fontSize:'0.85rem', margin:'0.25rem 0 0 0' }}>
-            Control how incoming customer calls to <strong>{settings?.fromNumber || '+918035340622'}</strong> ring on agents&apos; CRM Softphone screens.
-          </p>
+          <h2><PhoneIncoming size={18} /> Inbound routing <span>{settings?.fromNumber || '+918035340622'}</span></h2>
         </div>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.75rem' }}>
+        <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:'0.75rem' }}>
           {saveSuccess && (
             <span style={{ display:'flex', alignItems:'center', gap:'0.35rem', color:'var(--spc-view-success)', fontSize:'0.85rem', fontWeight:600, background:'var(--spc-view-success-bg)', padding:'0.4rem 0.85rem', borderRadius:'6px' }}>
               <CheckCircle size={16} /> Settings Saved!
@@ -3742,17 +3622,12 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
         </div>
       </div>
 
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(520px, 1fr))', gap:'1.5rem' }}>
+      <div data-routing-grid>
         
         {/* Card 1: Routing Mode / Strategy */}
-        <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', flexDirection:'column', gap:'1.25rem' }}>
+        <div data-admin-card>
           <div>
-            <h3 style={{ fontSize:'1rem', fontWeight:700, margin:0, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
-              <Radio size={18} color="#3b82f6" /> 1. Inbound Ringing Strategy
-            </h3>
-            <p style={{ color:'var(--spc-view-muted)', fontSize:'0.8rem', marginTop:'0.25rem' }}>
-              Select how incoming calls should be dispatched among online softphones.
-            </p>
+            <h3><Radio size={17} /> Ring strategy</h3>
           </div>
 
           <div style={{ display:'flex', flexDirection:'column', gap:'0.75rem' }}>
@@ -3760,7 +3635,7 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
             <label
               onClick={() => setRoutingMode('simultaneous')}
               style={{
-                display:'flex', alignItems:'flex-start', gap:'0.85rem', padding:'0.9rem 1rem',
+                display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
                 borderRadius:'10px', border: routingMode === 'simultaneous' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
                 background: routingMode === 'simultaneous' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
                 cursor:'pointer', transition:'all 0.15s'
@@ -3775,12 +3650,12 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
                 style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
               />
               <div style={{ flex:1 }}>
-                <div style={{ display:'flex', alignItems:'center', gap:'0.5rem' }}>
-                  <span style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>Simultaneous Ring (Blast All)</span>
+                <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:'0.5rem' }}>
+                  <span style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>Simultaneous ring</span>
                   <span style={{ fontSize:'0.7rem', fontWeight:700, padding:'0.15rem 0.5rem', background:'var(--spc-view-success-bg)', color:'var(--spc-view-success)', borderRadius:'999px' }}>Recommended</span>
                 </div>
                 <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
-                  All online softphones ring simultaneously on their screens. The first telecaller to click <strong>Answer</strong> connects immediately; Plivo cancels ringing on everyone else. <em>Best to prevent missed customer calls.</em>
+                  Ring all eligible agents. The first to answer takes the call.
                 </div>
               </div>
             </label>
@@ -3789,7 +3664,7 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
             <label
               onClick={() => setRoutingMode('round_robin')}
               style={{
-                display:'flex', alignItems:'flex-start', gap:'0.85rem', padding:'0.9rem 1rem',
+                display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
                 borderRadius:'10px', border: routingMode === 'round_robin' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
                 background: routingMode === 'round_robin' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
                 cursor:'pointer', transition:'all 0.15s'
@@ -3804,9 +3679,9 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
                 style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
               />
               <div style={{ flex:1 }}>
-                <span style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>Round Robin (Equal Distribution)</span>
+                <span style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>Round robin</span>
                 <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
-                  Distributes incoming customer calls evenly one-by-one in circular rotation across eligible online agents.
+                  Rotate calls evenly among eligible online agents.
                 </div>
               </div>
             </label>
@@ -3815,7 +3690,7 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
             <label
               onClick={() => setRoutingMode('first_available')}
               style={{
-                display:'flex', alignItems:'flex-start', gap:'0.85rem', padding:'0.9rem 1rem',
+                display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
                 borderRadius:'10px', border: routingMode === 'first_available' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
                 background: routingMode === 'first_available' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
                 cursor:'pointer', transition:'all 0.15s'
@@ -3832,24 +3707,24 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
               <div style={{ flex:1 }}>
                 <span style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>First Available Agent</span>
                 <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
-                  Routes the call straight to the first available telecaller currently in ready status.
+                  Send each call to the first agent who is ready.
                 </div>
               </div>
             </label>
           </div>
 
           {/* Sticky Agent Toggle */}
-          <div style={{ marginTop:'0.5rem', padding:'1rem', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', justifyContent:'space-between', gap:'1rem' }}>
+          <div style={{ marginTop:'0.5rem', padding:'10px 12px', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', justifyContent:'space-between', gap:'10px' }}>
             <div>
               <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.88rem', display:'flex', alignItems:'center', gap:'0.4rem' }}>
-                <PhoneCall size={16} color="#7c3aed" /> Sticky Agent Routing (Returning Leads)
+                <PhoneCall size={16} color="#7c3aed" /> Sticky agent routing
               </div>
               <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.2rem', lineHeight:1.4 }}>
-                If an existing CRM lead calls back, prioritize ringing the specific telecaller assigned to that lead or who last spoke with them. If offline, auto-falls back to the inbound group.
+                Try the assigned or last agent first. If offline, ring the inbound group.
               </div>
             </div>
             <button
-              type="button"
+              type="button" aria-label="Sticky agent routing" aria-pressed={stickyAgent}
               onClick={() => setStickyAgent(!stickyAgent)}
               style={{ background:'none', border:'none', cursor:'pointer', padding:0, flexShrink:0 }}
             >
@@ -3859,15 +3734,10 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
         </div>
 
         {/* Card 2: Option 4 - Dedicated Inbound Telecallers Selection */}
-        <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', flexDirection:'column', gap:'1rem' }}>
+        <div data-admin-card>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:'0.5rem' }}>
             <div>
-              <h3 style={{ fontSize:'1rem', fontWeight:700, margin:0, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
-                <Users size={18} color="#3b82f6" /> 2. Inbound Agent Selection List
-              </h3>
-              <p style={{ color:'var(--spc-view-muted)', fontSize:'0.8rem', marginTop:'0.25rem' }}>
-                Choose specific telecallers (e.g. 1, 2, or 3) to receive new inbound calls so other team members are not disturbed.
-              </p>
+              <h3><Users size={17} /> Inbound agents</h3>
             </div>
             <div style={{ display:'flex', alignItems:'center', gap:'0.5rem' }}>
               <button
@@ -3888,11 +3758,11 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
           </div>
 
           {/* Selection summary badge */}
-          <div style={{ padding:'0.6rem 0.85rem', borderRadius:'8px', background: inboundAgentIds.length === 0 ? 'var(--spc-view-success-bg)' : 'var(--spc-view-info-bg)', border: inboundAgentIds.length === 0 ? '1px solid var(--spc-view-success-border)' : '1px solid var(--spc-view-info-border)', fontSize:'0.8rem', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+          <div style={{ padding:'0.6rem 0.85rem', borderRadius:'8px', background: inboundAgentIds.length === 0 ? 'var(--spc-view-success-bg)' : 'var(--spc-view-info-bg)', border: inboundAgentIds.length === 0 ? '1px solid var(--spc-view-success-border)' : '1px solid var(--spc-view-info-border)', fontSize:'0.8rem', display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between' }}>
             <span style={{ color: inboundAgentIds.length === 0 ? 'var(--spc-view-success)' : 'var(--spc-view-info)', fontWeight:600 }}>
               {inboundAgentIds.length === 0
-                ? '🌐 All Online Agents Eligible (No filter applied)'
-                : `🎯 ${inboundAgentIds.length} Dedicated Agent(s) Selected for Inbound Calls`}
+                ? 'All online agents eligible'
+                : `${inboundAgentIds.length} selected for inbound calls`}
             </span>
             <span style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)' }}>
               Total: {humanAgents.length} Agents
@@ -3915,7 +3785,7 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
           </div>
 
           {/* Agent Checkbox List */}
-          <div style={{ maxHeight:'280px', overflowY:'auto', border:'1px solid var(--spc-view-border)', borderRadius:'8px', padding:'0.5rem', display:'flex', flexDirection:'column', gap:'0.4rem', background:'var(--spc-view-canvas)' }}>
+          <div style={{ maxHeight:'250px', overflowY:'auto', border:'1px solid var(--spc-view-border)', borderRadius:'8px', padding:'0.5rem', display:'flex', flexDirection:'column', gap:'0.4rem', background:'var(--spc-view-canvas)' }}>
             {filteredAgents.map((agent, aIdx) => {
               const isChecked = inboundAgentIds.includes(agent.id);
               const isOnline = agent.status === 'available' || agent.status === 'on_call';
@@ -3924,13 +3794,13 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
                   key={agent.id || `filter-agent-${aIdx}`}
                   style={{
                     display:'flex', alignItems:'center', justifyContent:'space-between',
-                    padding:'0.5rem 0.75rem', borderRadius:'6px',
+                    padding:'6px 8px', borderRadius:'6px',
                     background: isChecked ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
                     border: isChecked ? '1px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
                     cursor:'pointer', transition:'background 0.15s'
                   }}
                 >
-                  <div style={{ display:'flex', alignItems:'center', gap:'0.65rem' }}>
+                  <div style={{ display:'flex', minWidth:0, alignItems:'center', gap:'0.65rem' }}>
                     <input
                       type="checkbox"
                       checked={isChecked}
@@ -3938,7 +3808,7 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
                       style={{ width:'16px', height:'16px', accentColor:'#2563eb', cursor:'pointer' }}
                     />
                     <div>
-                      <div style={{ fontSize:'0.85rem', fontWeight:600, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.4rem' }}>
+                      <div style={{ fontSize:'0.85rem', fontWeight:600, color:'var(--spc-view-text)', display:'flex', flexWrap:'wrap', alignItems:'center', gap:'0.4rem' }}>
                         {agent.display_name}
                         {agent.agent_code && (
                           <span style={{ fontSize:'0.7rem', color:'var(--spc-view-muted)', background:'var(--spc-view-raised)', padding:'0.1rem 0.4rem', borderRadius:'4px' }}>
@@ -3978,23 +3848,18 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
       </div>
 
       {/* Central Telephony Link Notice & Plivo Webhooks */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)', display:'flex', flexDirection:'column', gap:'1.25rem' }}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:'0.75rem', paddingBottom:'1rem', borderBottom:'1px solid var(--spc-view-border)' }}>
+      <div data-admin-card>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:'0.75rem', paddingBottom:'8px', borderBottom:'1px solid var(--spc-view-border)' }}>
           <div>
-            <h3 style={{ fontSize:'1rem', fontWeight:700, margin:0, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
-              <Radio size={18} color="#3b82f6" /> Plivo Webhook Applications
-            </h3>
-            <p style={{ color:'var(--spc-view-muted)', fontSize:'0.8rem', margin:'0.25rem 0 0 0' }}>
-              Registered Plivo XML webhook endpoints handling inbound call routing and real-time audio bridging.
-            </p>
+            <h3><Radio size={17} /> Plivo webhook applications</h3>
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', background:'var(--spc-view-info-bg)', border:'1px solid var(--spc-view-info-border)', padding:'0.45rem 0.85rem', borderRadius:'8px', fontSize:'0.78rem', color:'var(--spc-view-info)', fontWeight:600 }}>
-            <KeyRound size={14} /> Telephony Gateway, Caller ID &amp; Fallback Mobile are managed under <strong>Telephony &amp; Seats</strong>
+            <KeyRound size={14} /> Manage caller ID and fallback numbers in <strong>Telephony &amp; Seats</strong>
           </div>
         </div>
 
         {settings?.apps?.length > 0 ? (
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(320px, 1fr))', gap:'0.75rem' }}>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap:'0.75rem' }}>
             {settings.apps.map(app => (
               <div key={app.app_id} style={{ padding:'0.75rem 1rem', background:'var(--spc-view-canvas)', borderRadius:'8px', borderLeft:'3px solid var(--spc-view-info-border)' }}>
                 <div style={{ fontWeight:600, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>{app.app_name}</div>
@@ -4009,8 +3874,8 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
       </div>
 
       {/* Routing Rules Diagram */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)' }}>
-        <h3 style={{ fontSize:'1rem', fontWeight:700, marginBottom:'1.25rem', color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
+      <div data-admin-card>
+        <h3 style={{ fontSize:'1rem', fontWeight:700, marginBottom:'8px', color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
           <ArrowRight size={18} color="#3b82f6" /> Live Inbound Call Routing Flow
         </h3>
         <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', flexWrap:'wrap' }}>
@@ -4035,17 +3900,17 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
       </div>
 
       {/* Widget Preferences */}
-      <div style={{ background:'var(--spc-view-surface)', borderRadius:'12px', padding:'1.5rem', boxShadow:'0 1px 3px rgba(0,0,0,0.07)', border:'1px solid var(--spc-view-border)' }}>
-        <h3 style={{ fontSize:'1rem', fontWeight:700, marginBottom:'1.25rem', color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
+      <div data-admin-card>
+        <h3 style={{ fontSize:'1rem', fontWeight:700, marginBottom:'8px', color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
           <Settings size={18} color="#3b82f6" /> Softphone Preferences (Browser Local)
         </h3>
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'1rem', background:'var(--spc-view-canvas)', borderRadius:'8px', border:'1px solid var(--spc-view-border)' }}>
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'10px 12px', background:'var(--spc-view-canvas)', borderRadius:'8px', border:'1px solid var(--spc-view-border)' }}>
           <div>
             <div style={{ fontWeight:600, color:'var(--spc-view-text)', fontSize:'0.95rem' }}>Auto-Answer Outbound Calls</div>
             <div style={{ fontSize:'0.8rem', color:'var(--spc-view-muted)', marginTop:'0.25rem' }}>When dialing a number, connect immediately without requiring the agent to click &quot;Accept&quot;.</div>
           </div>
           <button 
-            onClick={() => {
+            aria-label="Auto-answer outbound calls" onClick={() => {
               const current = localStorage.getItem('CRM_AUTO_ANSWER_OUTBOUND') !== 'false';
               localStorage.setItem('CRM_AUTO_ANSWER_OUTBOUND', (!current).toString());
               setSettings({...settings});
@@ -4066,11 +3931,13 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
 
 // ─── Main Component ──────────────────────────────────────────
 export default function CallAdminModule(props) {
+  const styles = getCallAdminStyles();
   const scope = viewScope(props.userId, props.tenantId, props.userCompany, JSON.stringify([props.userRole, props.moduleAccess]));
-  return <CallAdminPage key={scope} {...props} />;
+  return <CallAdminPage key={scope} {...props} adminClass={styles.admin} />;
 }
 
 function CallAdminPage({
+  adminClass,
   userId = '',
   moduleAccess = {}, 
   userRole = '', 
@@ -4201,43 +4068,25 @@ function CallAdminPage({
   }
 
   return (
-    <div data-spc-module-theme style={{ height:'100%', display:'flex', flexDirection:'column', background:'var(--spc-view-canvas)' }}>
-      {/* Header */}
-      <div style={{ padding:'1.5rem 2rem 0', background:'var(--spc-view-surface)', borderBottom:'1px solid var(--spc-view-border)', flexShrink:0 }}>
-        <div style={{ marginBottom:'1.25rem' }}>
-          <h1 style={{ fontSize:'1.6rem', fontWeight:800, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.6rem', margin:0 }}>
-            <Settings size={26} color="#3b82f6" /> Call Center Administration
-          </h1>
-          <p style={{ color:'var(--spc-view-muted)', fontSize:'0.88rem', marginTop:'0.25rem' }}>Manage agents, endpoints, call logs, and routing settings</p>
-        </div>
-
-        {/* Tabs */}
-        <div style={{ display:'flex', gap:'0', borderBottom:'2px solid var(--spc-view-border)', overflowX: 'auto' }}>
-          {visibleTabs.map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => handleTabClick(tab.id)}
-                style={{
-                  display:'flex', alignItems:'center', gap:'0.5rem',
-                  padding:'0.75rem 1.25rem',
-                  border:'none', background:'transparent', cursor:'pointer',
-                  fontSize:'0.88rem', fontWeight: isActive ? 700 : 500,
-                  color: isActive ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                  borderBottom: isActive ? '2px solid var(--spc-view-info-border)' : '2px solid transparent',
-                  marginBottom:'-2px',
-                  transition:'all 0.15s', whiteSpace:'nowrap'
-                }}
-              >
-                <Icon size={16} />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <div className={adminClass} data-spc-module-theme style={{ height:'100%', minWidth:0, display:'flex', flexDirection:'column', background:'var(--spc-view-canvas)' }}>
+      <nav aria-label="Call admin" data-admin-nav>
+        <h1 data-admin-heading>Call Center Administration</h1>
+        {visibleTabs.map(tab => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => handleTabClick(tab.id)}
+              type="button"
+            >
+              <Icon size={16} />
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
 
       {loadError && <div role="alert" style={{ padding: '0.75rem 2rem', color: 'var(--spc-view-danger)' }}>{loadError} <button type="button" onClick={fetchData}>Retry</button></div>}
       {needsData && loading && <div role="status" style={{ padding: '0.35rem 2rem', color: 'var(--spc-view-muted)', fontSize: '0.8rem' }}>Refreshing call administration…</div>}
@@ -4245,9 +4094,9 @@ function CallAdminPage({
         {endpointListError || 'Loading complete SIP endpoint list…'} {endpointListError && <button type="button" onClick={fetchAgentEndpoints}>Retry SIP list</button>}
       </div>}
       {/* Tab Content */}
-      <div style={{ flex:1, overflowY:'auto', padding:'1.5rem 2rem' }}>
+      <div data-admin-content>
         {activeTab === 'agents' && (
-          <fieldset disabled={!verified} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}><TabAgents
+          <fieldset disabled={!verified} style={{ border: 0, margin: 0, padding: 0, minWidth: 0, height:'100%' }}><TabAgents
             agents={agents}
             onAgentChange={onAgentChange}
             endpoints={endpoints}

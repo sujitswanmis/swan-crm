@@ -471,17 +471,22 @@ const fastSnapshotKey = (userId, stage, displayFields) =>
 const isLeadPreviewRecordId = id => typeof id === 'string' &&
   (id.startsWith(LEGACY_LEAD_PREVIEW_PREFIX) || id.startsWith(LEAD_DISPLAY_PREVIEW_PREFIX));
 
-// Keep the preview predicate identical to the table's stage filter.
+// Keep the preview predicate identical to the table's stage filter and getLeadStageKey.
+const LEGACY_S07_STATUS_PATTERN = /converted|order received|closed|won|lost/i;
 export function matchesLeadPreviewStage(lead, stage) {
   if (lead?.status === 'DRAFT') return false;
   if (!normalizePreviewStage(stage)) return true;
   const prefix = stage.split(' - ')[0].replace(/^0/, '') + ';';
-  const status = lead.status || '';
+  const status = (lead?.status || '').trim();
   const isS08Stage = stage.toLowerCase().includes('transfer to party') || prefix === '8;';
   if (isS08Stage) {
     return status.startsWith('8;') || status.toLowerCase().includes('transfer to party');
   }
-  return (prefix === '1;' && (!status || status.startsWith('1;') || (!/^[1-9];/.test(status) && !status.toLowerCase().includes('transfer to party')))) ||
+  if (prefix === '7;') {
+    return status.startsWith('7;') || status === stage ||
+      (!/^[1-8];/.test(status) && !status.toLowerCase().includes('transfer to party') && LEGACY_S07_STATUS_PATTERN.test(status));
+  }
+  return (prefix === '1;' && (!status || status.startsWith('1;') || (!/^[1-9];/.test(status) && !status.toLowerCase().includes('transfer to party') && !LEGACY_S07_STATUS_PATTERN.test(status)))) ||
     status.startsWith(prefix) || status === stage;
 }
 

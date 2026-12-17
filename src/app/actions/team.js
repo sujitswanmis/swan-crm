@@ -981,17 +981,54 @@ export async function updateEmpStatus(userId, empStatus, meta = {}) {
     throw new Error(error.message);
   }
 
+  let pendingRecoveryAssets = { count: 0, totalValue: 0, tags: [] };
+  if (!isActivating && user) {
+    try {
+      const uid = String(user.user_id || userId || '').trim();
+      const empCode = String(user.emp_code || '').trim().toUpperCase();
+      const empEmails = new Set(
+        [user.email, user.emp_official_mail_id]
+          .map((e) => String(e || '').trim().toLowerCase())
+          .filter(Boolean)
+      );
+      const tId = user.tenant_id || user.module_access?._tenantId;
+      let q = adminClient
+        .from('company_assets')
+        .select('id, asset_tag, asset_name, current_value, purchase_cost, assigned_user_id, assigned_email, assigned_emp_code')
+        .eq('is_archived', false)
+        .eq('status', 'ASSIGNED');
+      if (tId) q = q.eq('tenant_id', tId);
+      const { data: assignedAssets } = await q;
+      const held = (assignedAssets || []).filter(
+        (a) =>
+          (uid && a.assigned_user_id && String(a.assigned_user_id) === uid) ||
+          (empCode && a.assigned_emp_code && String(a.assigned_emp_code).trim().toUpperCase() === empCode) ||
+          (a.assigned_email && empEmails.has(String(a.assigned_email).trim().toLowerCase()))
+      );
+      if (held.length > 0) {
+        pendingRecoveryAssets = {
+          count: held.length,
+          totalValue: held.reduce((s, a) => s + Number(a.current_value ?? a.purchase_cost ?? 0), 0),
+          tags: held.map((a) => a.asset_tag).filter(Boolean),
+        };
+      }
+    } catch {}
+  }
+
   try {
     const actorInfo = user?.emp_name || user?.email || userId;
-    const auditMsg = remarks 
-      ? `Changed status of user ${actorInfo} to "${empStatus}" (Effective: ${effectiveDate || 'Immediate'}, Remarks: "${remarks}") by ${updatedByName}`
-      : `Changed status of user ${actorInfo} to "${empStatus}" by ${updatedByName}`;
+    const assetNote = pendingRecoveryAssets.count > 0
+      ? ` · Exit Clearance Pending: ${pendingRecoveryAssets.count} asset(s) (${pendingRecoveryAssets.tags.slice(0, 5).join(', ')})`
+      : '';
+    const auditMsg = remarks
+      ? `Changed status of user ${actorInfo} to "${empStatus}" (Effective: ${effectiveDate || 'Immediate'}, Remarks: "${remarks}") by ${updatedByName}${assetNote}`
+      : `Changed status of user ${actorInfo} to "${empStatus}" by ${updatedByName}${assetNote}`;
     await logAuditAction('Update User Status', auditMsg);
   } catch (e) {
     console.error('Audit Log failed', e);
   }
 
-  return { success: true };
+  return { success: true, pendingRecoveryAssets };
 }
 
 export async function updateModuleAccess(userId, accessData) {
@@ -1887,51 +1924,132 @@ export async function getRecentCalls(agentId, options = {}) {
   }
 }
 
-export async function getLeadCallHistory(phoneNumbers = []) {
+export async function getLeadCallHistory(phoneNumbers = [], options = {}) {
   try {
-    await requireAuthenticatedUser();
-    if (!Array.isArray(phoneNumbers) || phoneNumbers.length === 0) {
-      return { success: true, data: [] };
-    }
-
+    const actor = await requireAuthenticatedUser();
+    const leadId = options?.leadId ? String(options.leadId).trim() : '';
     const digitsSet = new Set();
-    phoneNumbers.forEach(item => {
-      if (!item) return;
-      const tokens = String(item).split(/[,;\/\s]+/);
-      tokens.forEach(tok => {
-        const d = tok.replace(/\D/g, '');
-        if (d.length >= 10) {
-          digitsSet.add(d.slice(-10));
-        }
+
+    if (Array.isArray(phoneNumbers)) {
+      phoneNumbers.forEach(item => {
+        if (!item) return;
+        // Split only on real multi-number delimiters (NOT spaces, so "+91 98765 43210" stays intact)
+        const tokens = String(item).split(/[,;|/\r\n]+/);
+        tokens.forEach(tok => {
+          const d = tok.replace(/\D/g, '');
+          if (d.length >= 10) {
+            digitsSet.add(d.slice(-10));
+          }
+        });
       });
-    });
+    }
 
     const unique10Digits = Array.from(digitsSet);
-    if (unique10Digits.length === 0) {
+    if (unique10Digits.length === 0 && !leadId) {
       return { success: true, data: [] };
     }
 
-    const searchPatterns = unique10Digits.flatMap(d => [
-      `+91${d}`,
-      d,
-      `91${d}`,
-      `0${d}`
-    ]);
-
     const adminClient = getAdminClient();
-    const { data, error } = await adminClient
-      .from('call_sessions')
-      .select('id, room_name, customer_number, status, start_time, end_time, customer_answer_time, talk_duration_sec, ringing_duration_sec, hangup_cause, recording_url, created_at, call_agents(display_name)')
-      .in('customer_number', searchPatterns)
-      .order('created_at', { ascending: false })
-      .limit(50);
+    let plivoCalls = [];
 
-    if (error) {
-      console.error('Error fetching lead call history:', error);
-      return { success: false, error: error.message, data: [] };
+    if (unique10Digits.length > 0) {
+      const ilikeOr = unique10Digits.map(d => `customer_number.ilike.%${d}%`).join(',');
+      let query = adminClient
+        .from('call_sessions')
+        .select('id, room_name, customer_number, call_direction, status, start_time, end_time, customer_answer_time, talk_duration_sec, ringing_duration_sec, hangup_cause, recording_url, created_at, user_id, call_agents(display_name, user_id)')
+        .or(ilikeOr)
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      const { data, error } = await query;
+      if (error) {
+        console.error('Error fetching lead call history:', error);
+        return { success: false, error: error.message, data: [] };
+      }
+
+      const targetSet = new Set(unique10Digits);
+      const rawMatched = (data || []).filter(row => {
+        const cleanCust = String(row.customer_number || '').replace(/\D/g, '').slice(-10);
+        return Boolean(cleanCust && targetSet.has(cleanCust));
+      });
+
+      let agentTenantMap = new Map();
+      if (!actor?.isMaster && actor?.tenantId && rawMatched.length > 0) {
+        const agentUserIds = Array.from(new Set(
+          rawMatched.map(r => r.call_agents?.user_id || r.user_id).filter(Boolean)
+        ));
+        if (agentUserIds.length > 0) {
+          const { data: agentRoles } = await adminClient
+            .from('user_roles')
+            .select('user_id, email, company, tenant_id, module_access')
+            .in('user_id', agentUserIds);
+          (agentRoles || []).forEach(r => {
+            if (r?.user_id) {
+              agentTenantMap.set(String(r.user_id), resolveUserTenantId(r, r.email));
+            }
+          });
+        }
+      }
+
+      plivoCalls = rawMatched.filter(row => {
+        if (!actor?.isMaster && actor?.tenantId) {
+          const agentUid = row.call_agents?.user_id || row.user_id;
+          const resolvedTenant = agentUid ? agentTenantMap.get(String(agentUid)) : null;
+          if (resolvedTenant && String(resolvedTenant) !== String(actor.tenantId)) {
+            return false;
+          }
+        }
+        return true;
+      });
     }
 
-    return { success: true, data: data || [] };
+    // Also merge AI Voice Call Center logs if any exist for this lead or phone numbers
+    let aiCalls = [];
+    if (leadId || unique10Digits.length > 0) {
+      try {
+        const aiOrParts = [];
+        if (leadId) aiOrParts.push(`lead_id.eq.${leadId}`);
+        unique10Digits.forEach(d => {
+          aiOrParts.push(`receiver_number.ilike.%${d}%`);
+          aiOrParts.push(`caller_number.ilike.%${d}%`);
+        });
+        if (aiOrParts.length > 0) {
+          let aiQuery = adminClient
+            .from('ai_call_logs')
+            .select('id, lead_id, caller_number, receiver_number, call_status, call_result, duration_seconds, ai_summary, recording_url, created_at, tenant_id')
+            .or(aiOrParts.join(','))
+            .order('created_at', { ascending: false })
+            .limit(30);
+          if (!actor?.isMaster && actor?.tenantId) {
+            aiQuery = aiQuery.eq('tenant_id', actor.tenantId);
+          }
+          const { data: aiRows } = await aiQuery;
+          if (Array.isArray(aiRows)) {
+            aiCalls = aiRows.map(ai => ({
+              id: `ai_${ai.id}`,
+              customer_number: ai.receiver_number || ai.caller_number || '',
+              call_direction: 'ai_outbound',
+              status: ai.call_status || ai.call_result || 'completed',
+              start_time: ai.created_at,
+              talk_duration_sec: Number(ai.duration_seconds) || 0,
+              ringing_duration_sec: 0,
+              hangup_cause: ai.call_result || ai.call_status || 'ai_call',
+              recording_url: ai.recording_url || null,
+              created_at: ai.created_at,
+              is_ai_call: true,
+              ai_summary: ai.ai_summary || '',
+              call_agents: { display_name: 'AI Voice Agent' }
+            }));
+          }
+        }
+      } catch (_) {}
+    }
+
+    const merged = [...plivoCalls, ...aiCalls].sort(
+      (a, b) => new Date(b.created_at || b.start_time || 0) - new Date(a.created_at || a.start_time || 0)
+    );
+
+    return { success: true, data: merged };
   } catch (err) {
     console.error('Exception in getLeadCallHistory:', err);
     return { success: false, error: err.message, data: [] };

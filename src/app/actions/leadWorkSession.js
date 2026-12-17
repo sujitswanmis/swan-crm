@@ -154,9 +154,12 @@ export async function startLeadWorkSession({
       .eq('status', 'active');
 
     if (cleanUserId) {
-      closeQuery = closeQuery.or(`user_id.eq.${cleanUserId},user_name.eq.${cleanUserName}`);
+      closeQuery = closeQuery.or(`user_id.eq.${JSON.stringify(cleanUserId)},user_name.eq.${JSON.stringify(cleanUserName)}`);
     } else {
       closeQuery = closeQuery.eq('user_name', cleanUserName);
+    }
+    if (cleanTenant && !actor?.isMaster) {
+      closeQuery = closeQuery.eq('tenant_id', cleanTenant);
     }
 
     const { error: closeErr } = await closeQuery;
@@ -401,10 +404,14 @@ export async function getLeadWorkSessions({ leadId, tenantId, limit = 50 }) {
       };
     }
 
-    const { data, error } = await admin
+    let sessionsQuery = admin
       .from('lead_work_sessions')
       .select('*')
-      .eq('lead_id', String(leadId))
+      .eq('lead_id', String(leadId));
+    if (!actor?.isMaster && tenantId) {
+      sessionsQuery = sessionsQuery.eq('tenant_id', normalizeTenantCode(tenantId));
+    }
+    const { data, error } = await sessionsQuery
       .order('check_in_at', { ascending: false })
       .limit(Math.min(100, Math.max(1, Number(limit) || 50)));
     if (error) {
@@ -575,11 +582,14 @@ export async function getLeadWorkSessionSummariesForLeads({ leadIds = [], tenant
 
     for (let i = 0; i < cleanIds.length; i += CHUNK_SIZE) {
       const chunk = cleanIds.slice(i, i + CHUNK_SIZE);
-      const { data, error } = await admin
+      let chunkQuery = admin
         .from('lead_work_sessions')
         .select('lead_id, check_in_at, check_out_at, total_seconds, active_seconds, status, checkout_reason')
-        .in('lead_id', chunk)
-        .order('check_in_at', { ascending: false });
+        .in('lead_id', chunk);
+      if (!actor?.isMaster && tenantId) {
+        chunkQuery = chunkQuery.eq('tenant_id', normalizeTenantCode(tenantId));
+      }
+      const { data, error } = await chunkQuery.order('check_in_at', { ascending: false });
       if (error) {
         return {
           success: false,

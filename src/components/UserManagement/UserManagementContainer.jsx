@@ -37,6 +37,7 @@ import ApprovalStatusModal from './modals/ApprovalStatusModal';
 
 import { isFeatureEntitled } from '@/utils/saasEntitlements';
 import { getOwnTenantBillingSummary } from '@/app/actions/saasSubscription';
+import { getEmployeePendingRecoveryAssets } from '@/app/actions/complianceAssets';
 import { DEFAULT_DEPARTMENTS } from './utils/userManagementUtils';
 import { filterVisibleSubTabs, getSubItemPermissions, enforcePolicyPlatformSafety } from '@/utils/permissionUtils';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
@@ -775,17 +776,34 @@ export default function UserManagementContainer({
   };
 
   // Handler: Change Status (prompts StatusChangeModal for Effective Date & Remarks)
+  const [statusChangePendingAssets, setStatusChangePendingAssets] = useState(null);
+
   const handleChangeStatus = (targetUser, newStatus) => {
     if (!targetUser?.user_id) return;
     const current = targetUser.emp_status || (targetUser.module_access?.emp_status) || 'Active';
     const nextStatus = newStatus || (current.toLowerCase() === 'active' ? 'InActive' : 'Active');
     if (current === nextStatus) return;
 
+    setStatusChangePendingAssets(null);
     setStatusChangeModal({
       isOpen: true,
       user: targetUser,
       targetStatus: nextStatus
     });
+
+    const stLower = String(nextStatus || '').toLowerCase();
+    if (['inactive', 'hold', 'resigned', 'terminated', 'trash'].includes(stLower)) {
+      getEmployeePendingRecoveryAssets({
+        targetUserId: targetUser.user_id,
+        targetEmail: targetUser.email || targetUser.emp_official_mail_id || '',
+        targetEmpCode: targetUser.emp_code || '',
+        requestedTenantId: targetUser.tenant_id || targetUser.module_access?._tenantId || null,
+      })
+        .then((res) => {
+          if (res?.success && res.count > 0) setStatusChangePendingAssets(res);
+        })
+        .catch(() => {});
+    }
   };
 
   const handleConfirmStatusChange = async ({ status, effectiveDate, remarks }) => {
@@ -793,7 +811,7 @@ export default function UserManagementContainer({
     setStatusChangeLoading(true);
     try {
       const actorName = resolveCurrentActorName();
-      await updateEmpStatus(statusChangeModal.user.user_id, status, {
+      const statusRes = await updateEmpStatus(statusChangeModal.user.user_id, status, {
         effectiveDate,
         remarks,
         updatedByName: actorName,
@@ -824,7 +842,15 @@ export default function UserManagementContainer({
         }
       } : member));
 
-      showToast(`Status updated to "${status}" for ${statusChangeModal.user.emp_name || statusChangeModal.user.email}`, 'success');
+      const recCount = Number(statusRes?.pendingRecoveryAssets?.count || 0);
+      const recTags = (statusRes?.pendingRecoveryAssets?.tags || []).slice(0, 3).join(', ');
+      showToast(
+        recCount > 0
+          ? `Status updated to "${status}" · ⚠️ Exit Clearance Due: ${recCount} asset(s) (${recTags}) pending recovery in Compliance & Assets!`
+          : `Status updated to "${status}" for ${statusChangeModal.user.emp_name || statusChangeModal.user.email}`,
+        recCount > 0 ? 'warning' : 'success'
+      );
+      setStatusChangePendingAssets(null);
       setStatusChangeModal({ isOpen: false, user: null, targetStatus: 'InActive' });
       fetchUsers(false);
     } catch (error) {
@@ -1367,6 +1393,7 @@ export default function UserManagementContainer({
         isOpen={statusChangeModal.isOpen}
         onClose={() => {
           if (!statusChangeLoading) {
+            setStatusChangePendingAssets(null);
             setStatusChangeModal(prev => ({ ...prev, isOpen: false }));
           }
         }}
@@ -1374,6 +1401,7 @@ export default function UserManagementContainer({
         user={statusChangeModal.user}
         targetStatus={statusChangeModal.targetStatus}
         loading={statusChangeLoading}
+        pendingAssets={statusChangePendingAssets}
       />
 
       <ApprovalStatusModal

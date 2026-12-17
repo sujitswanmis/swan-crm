@@ -370,9 +370,12 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
         };
       }
     } else {
-      // If this is the new Stage 08 (Transfer to Party) in leads and not explicitly disabled, inherit parent view access
+      // Stage 08 (Transfer to Party) in leads: when granular sub_items is configured, only auto-grant to Admins/Managers or users granted Stage 07
       if (moduleId === 'leads' && (subItemId === '08 - Transfer to Party' || subItemId.includes('Transfer to Party') || subItemId.startsWith('08'))) {
-        return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
+        const s07Sub = subItems['07 - Final Stage'];
+        const hasS07 = s07Sub === true || (typeof s07Sub === 'object' && s07Sub?.view !== false);
+        const allowS08 = Boolean(isAdmin || parentPerms.is_manager === true || hasS07);
+        return { view: allowS08 && parentPerms.view, add: allowS08 && parentPerms.add, edit: allowS08 && parentPerms.edit, delete: false };
       }
       // If this is my_leaves in attendance, inherit from my_attendance if not explicitly disabled
       if (moduleId === 'attendance' && subItemId === 'my_leaves') {
@@ -493,7 +496,9 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
     const isAssigned = m.assigned_steps.includes(subItemId);
     if (!isAssigned) {
       if (moduleId === 'leads' && (subItemId === '08 - Transfer to Party' || subItemId.includes('Transfer to Party') || subItemId.startsWith('08'))) {
-        return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
+        const hasS07Step = m.assigned_steps.some(st => String(st || '').trim().startsWith('07') || String(st || '').toLowerCase().includes('final stage'));
+        const allowS08 = Boolean(isAdmin || parentPerms.is_manager === true || hasS07Step);
+        return { view: allowS08 && parentPerms.view, add: allowS08 && parentPerms.add, edit: allowS08 && parentPerms.edit, delete: false };
       }
       return { view: false, add: false, edit: false, delete: false };
     }

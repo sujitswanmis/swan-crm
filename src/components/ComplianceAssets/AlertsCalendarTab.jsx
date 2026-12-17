@@ -1,5 +1,9 @@
 'use client';
 
+import styles from './ComplianceAssets.module.css';
+import { complianceMilestones } from '@/lib/complianceAssets';
+import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
+
 import React, { useState, useMemo } from 'react';
 import { Bell, PlayCircle, Calendar, Clock, Download, Upload, CreditCard } from 'lucide-react';
 import { exportAlertsCalendarExcel } from './ComplianceAssetsExcelExport';
@@ -34,13 +38,20 @@ export default function AlertsCalendarTab({
   onReload,
   onToast,
 }) {
+  const watchView = useComplianceView('watch');
+  const dispatchView = useComplianceView('dispatch');
   const [running, setRunning] = useState(false);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [logSearch, setLogSearch] = useState('');
   const todayIso = useMemo(() => getISTTodayISO(), []);
 
-  const upcomingTimeline = useMemo(() => {
+  const [month, setMonth] = useState(todayIso.slice(0, 7));
+  const [day, setDay] = useState('');
+  const [year, number] = month.split('-').map(Number);
+  const count = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  const offset = new Date(Date.UTC(year, number - 1, 1)).getUTCDay();
+  const timeline = useMemo(() => {
     const comp = items
       .filter((it) => Boolean(it.expiry_date))
       .map((it) => ({ ...it, _kindTag: 'COMPLIANCE', health: evaluateExpiryHealth(it.expiry_date, it.workflow_status, todayIso) }));
@@ -72,8 +83,14 @@ export default function AlertsCalendarTab({
       });
 
     const q = search.trim().toLowerCase();
-    return [...comp, ...assetAlerts, ...billAlerts]
-      .filter((it) => it.health.daysLeft !== null && it.health.daysLeft <= 90)
+    const milestones = items.flatMap(item => complianceMilestones(item)
+      .filter(([, date]) => date >= todayIso)
+      .map(([kind, date]) => ({
+        ...item, id: `${item.id}-${kind}`, title: `${kind} · ${item.title}`,
+        _kindTag: 'COMPLIANCE', _milestone: true, expiry_date: date, health: evaluateExpiryHealth(date, 'ACTIVE', todayIso),
+      })));
+    return [...comp, ...assetAlerts, ...billAlerts, ...milestones]
+      .filter((it) => it.health.daysLeft !== null)
       .filter((it) => {
         if (typeFilter !== 'ALL' && it._kindTag !== typeFilter) return false;
         if (!q) return true;
@@ -86,6 +103,12 @@ export default function AlertsCalendarTab({
       .sort((a, b) => (a.health.daysLeft ?? 9999) - (b.health.daysLeft ?? 9999));
   }, [items, assets, monthlyInvoices, todayIso, search, typeFilter]);
 
+  const upcomingTimeline = useMemo(() => timeline.filter(it => day ? it.expiry_date === day : it.health.daysLeft <= 90), [day, timeline]);
+  const counts = useMemo(() => {
+    const map = new Map();
+    for (const it of timeline) map.set(it.expiry_date, 1 + (map.get(it.expiry_date) || 0));
+    return map;
+  }, [timeline]);
   const filteredAlertLogs = useMemo(() => {
     const q = logSearch.trim().toLowerCase();
     if (!q) return alertLogs || [];
@@ -96,7 +119,7 @@ export default function AlertsCalendarTab({
     );
   }, [alertLogs, logSearch]);
 
-  const watchPag = useComplianceTablePagination(upcomingTimeline, `watch|${search}|${typeFilter}`);
+  const watchPag = useComplianceTablePagination(upcomingTimeline, `watch|${day}|${search}|${typeFilter}`);
   const logPag = useComplianceTablePagination(filteredAlertLogs, `alog|${logSearch}`);
   const watchResize = useTableColumnResize('crm_comp_alerts_watch_widths', WATCH_DEFAULT_WIDTHS, WATCH_MIN_WIDTHS);
   const logResize = useTableColumnResize('crm_comp_alerts_log_widths', LOG_DEFAULT_WIDTHS, LOG_MIN_WIDTHS);
@@ -145,7 +168,7 @@ export default function AlertsCalendarTab({
             <button
               type="button"
               onClick={async () => {
-                await exportAlertsCalendarExcel({ upcomingTimeline, alertLogs });
+                await exportAlertsCalendarExcel({ upcomingTimeline, alertLogs: filteredAlertLogs });
                 onToast('Exported 90-Day Watchlist & Alert Logs Excel.', 'success');
               }}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
@@ -176,9 +199,32 @@ export default function AlertsCalendarTab({
       </div>
 
       {/* 90-Day Watchlist */}
+      <section style={{ padding: 12, border: '1px solid var(--border-light, #dbe2ea)', borderRadius: 12 }}>
+        <div className={styles.toolbar}>
+          <strong>Monthly calendar · IST</strong>
+          <input type="month" aria-label="Calendar month" value={month} onChange={e => {
+            if (e.target.value) { setMonth(e.target.value); setDay(''); }
+          }} />
+          <span>Choose a date to filter the list</span>
+          {day && <button type="button" onClick={() => setDay('')}>Show 90 days</button>}
+        </div>
+        <div className={styles.calendar}>
+          {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(label => <strong key={label}>{label}</strong>)}
+          {Array.from({ length: offset }, (_, i) => <span key={`gap${i}`} />)}
+          {Array.from({ length: count }, (_, i) => {
+            const key = `${month}-${String(i + 1).padStart(2, '0')}`;
+            const total = counts.get(key);
+            return <button type="button" key={key} disabled={!total} aria-pressed={key === day}
+              aria-label={`${key} · ${total || 0} due`} onClick={() => setDay(key === day ? '' : key)}>
+              {i + 1}{total ? <strong style={{ display: 'block' }}>{total} due</strong> : null}
+            </button>;
+          })}
+        </div>
+      </section>
+
       <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Due Within 90 Days / Overdue ({upcomingTimeline.length})</h3>
+          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>{day ? formatISTDate(day) : 'Due within 90 days / overdue'} ({upcomingTimeline.length})</h3>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
               value={search}
@@ -196,16 +242,18 @@ export default function AlertsCalendarTab({
               <option value="ASSET">Assets / SIM Due</option>
               <option value="MONTHLY_BILL">Monthly Bills Due</option>
             </select>
+            {watchView.toggle}
           </div>
         </div>
         {upcomingTimeline.length === 0 ? (
           <div style={{ padding: 20, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
-            All clear! No renewals or bills due within 90 days.
+            No matching renewals or bills for this period.
           </div>
         ) : (
           <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 360px)', minHeight: 180 }}>
-              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: watchTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+            <div style={watchView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 360px)', minHeight: 180 }}>
+              <MobileTableView {...watchView.props}>
+              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: watchTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
                     <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: watchResize.colWidths.item, minWidth: WATCH_MIN_WIDTHS.item }}>
@@ -228,9 +276,8 @@ export default function AlertsCalendarTab({
                       Health
                       <ColumnResizer colKey="status" isResizing={watchResize.resizingCol === 'status'} onResizeStart={watchResize.handleResizeStart} onReset={watchResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', textAlign: 'right', width: watchResize.colWidths.actions, minWidth: WATCH_MIN_WIDTHS.actions }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', textAlign: 'right', minWidth: WATCH_MIN_WIDTHS.actions }}>
                       Quick Action
-                      <ColumnResizer colKey="actions" isResizing={watchResize.resizingCol === 'actions'} onResizeStart={watchResize.handleResizeStart} onReset={watchResize.resetColWidth} />
                     </th>
                   </tr>
                 </thead>
@@ -259,7 +306,7 @@ export default function AlertsCalendarTab({
                           <button type="button" onClick={() => onGoTab('monthly_billing')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 9px', borderRadius: 7, border: '1px solid #047857', background: '#ecfdf5', color: '#047857', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
                             <CreditCard size={11} /> Pay Bill
                           </button>
-                        ) : canWrite && !it._isAsset && !it._isMonthlyBill && it.workflow_status !== 'RENEWAL_IN_PROGRESS' ? (
+                        ) : canWrite && !it._milestone && !it._isAsset && !it._isMonthlyBill && it.workflow_status !== 'RENEWAL_IN_PROGRESS' ? (
                           <button type="button" onClick={() => handleMarkInProgress(it)} style={{ padding: '4px 9px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
                             Mark In-Progress
                           </button>
@@ -271,6 +318,7 @@ export default function AlertsCalendarTab({
                   ))}
                 </tbody>
               </table>
+              </MobileTableView>
             </div>
             <StandardTablePagination
               currentPage={watchPag.currentPage}
@@ -290,19 +338,23 @@ export default function AlertsCalendarTab({
             <Bell size={15} color="#4f46e5" />
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Alert Dispatch Log ({filteredAlertLogs.length})</h3>
           </div>
-          <input
-            value={logSearch}
-            onChange={(e) => setLogSearch(e.target.value)}
-            placeholder="Search dispatched alerts..."
-            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, width: 210, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
-          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <input
+              value={logSearch}
+              onChange={(e) => setLogSearch(e.target.value)}
+              placeholder="Search dispatched alerts..."
+              style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, width: 210, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+            />
+            {dispatchView.toggle}
+          </div>
         </div>
         {filteredAlertLogs.length === 0 ? (
           <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)' }}>No matching alert logs recorded yet.</div>
         ) : (
           <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{ overflow: 'auto', maxHeight: 300, minHeight: 140 }}>
-              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: logTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+            <div style={dispatchView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 300, minHeight: 140 }}>
+              <MobileTableView {...dispatchView.props}>
+              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: logTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
                     <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: logResize.colWidths.target, minWidth: LOG_MIN_WIDTHS.target }}>
@@ -321,9 +373,8 @@ export default function AlertsCalendarTab({
                       Recipient
                       <ColumnResizer colKey="recipient" isResizing={logResize.resizingCol === 'recipient'} onResizeStart={logResize.handleResizeStart} onReset={logResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: logResize.colWidths.sent, minWidth: LOG_MIN_WIDTHS.sent }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', minWidth: LOG_MIN_WIDTHS.sent }}>
                       Sent On (IST)
-                      <ColumnResizer colKey="sent" isResizing={logResize.resizingCol === 'sent'} onResizeStart={logResize.handleResizeStart} onReset={logResize.resetColWidth} />
                     </th>
                   </tr>
                 </thead>
@@ -332,13 +383,14 @@ export default function AlertsCalendarTab({
                     <tr key={log.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
                       <td style={{ padding: '8px 10px', fontWeight: 600 }}>{log.message_preview || log.target_title}</td>
                       <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.trigger_stage}</td>
-                      <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.channel}</td>
+                      <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.channel} · {log.delivery_status}</td>
                       <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.recipient_name || log.recipient_email || 'Admin'}</td>
                       <td style={{ padding: '8px 10px', fontSize: 11, whiteSpace: 'nowrap' }}>{formatISTDate(log.sent_at)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </MobileTableView>
             </div>
             <StandardTablePagination
               currentPage={logPag.currentPage}

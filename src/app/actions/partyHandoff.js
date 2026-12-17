@@ -3,6 +3,49 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createPartyMaster, updatePartyMeta } from './partyMaster';
 import { requireAuthenticatedUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
+import { getUserBranchAccess, matchesCompanyToken } from '@/utils/branchAccess';
+
+function getActorBranchAccess(actor) {
+  return getUserBranchAccess({
+    moduleAccess: actor?.roleRow?.module_access || {},
+    userCompany: actor?.company || actor?.roleRow?.company || '',
+    userRole: actor?.role || actor?.roleRow?.role || ''
+  });
+}
+
+function assertPartyTransferWriteAccess(actor, { requireAdminOrPartyWrite = false } = {}) {
+  if (!actor) throw new Error('Authentication required');
+  if (actor.isMaster || actor.isAdmin) return;
+  if (actor.roleRow?.can_write === false) {
+    throw new Error('Permission Denied: Read-only users cannot modify party transfers.');
+  }
+  if (requireAdminOrPartyWrite) {
+    const partyAccess = actor.roleRow?.module_access?.party || {};
+    const canPurge =
+      partyAccess.is_manager === true ||
+      partyAccess.edit === true ||
+      partyAccess.sub_items?.s00?.edit === true ||
+      partyAccess.sub_items?.s00?.delete === true;
+    if (!canPurge) {
+      throw new Error('Permission Denied: Admin, Party Manager, or S00 edit permission is required to confirm and purge a lead.');
+    }
+  }
+}
+
+function assertLeadTenantScope(actor, lead, branchAccess, errMessage = 'Cross-tenant lead transfer is not permitted') {
+  if (actor.isMaster || !lead) return;
+  if (lead.tenant_id) {
+    if (lead.tenant_id !== actor.tenantId) {
+      throw new Error(errMessage);
+    }
+    return;
+  }
+  if (Array.isArray(branchAccess?.allowedCompanies) && branchAccess.allowedCompanies.length > 0 && lead.our_company) {
+    if (!matchesCompanyToken(lead.our_company, branchAccess.allowedCompanies)) {
+      throw new Error(errMessage);
+    }
+  }
+}
 
 function parsePartyMeta(businessNature) {
   if (!businessNature || typeof businessNature !== 'string') return {};
@@ -33,6 +76,8 @@ const getAdminClient = () => {
 
 export async function sendLeadToParty(leadId, userId, tenantId = null) {
   const actor = await requireAuthenticatedUser();
+  assertPartyTransferWriteAccess(actor);
+  const branchAccess = getActorBranchAccess(actor);
   const adminClient = getAdminClient();
 
   // 1. Fetch Lead
@@ -44,9 +89,7 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
 
   if (leadErr || !lead) throw new Error('Lead not found');
 
-  if (!actor.isMaster && lead.tenant_id && lead.tenant_id !== actor.tenantId) {
-    throw new Error('Cross-tenant lead transfer is not permitted');
-  }
+  assertLeadTenantScope(actor, lead, branchAccess, 'Cross-tenant lead transfer is not permitted');
 
   const effectiveTenantId = actor.isMaster
     ? (tenantId || lead.tenant_id || DEFAULT_TENANT_ID)
@@ -88,10 +131,17 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
     if (byGst && byGst.length > 0) existingParties = byGst;
   }
 
-  const leadFirmName = lead.company || lead.name || 'Draft Party';
-  const leadLegalName = lead.company || lead.name;
-  const leadPrimaryPhone = lead.phone || lead.business_contact_1 || '0000000000';
-  const leadEmail = lead.email || lead.business_email_1 || null;
+  const leadFirmName = String(lead.company || lead.name || '').trim();
+  const leadLegalName = leadFirmName;
+  const leadPrimaryPhone = String(lead.phone || lead.business_contact_1 || lead.cp1_mobile_1 || '').trim();
+  const leadEmail = String(lead.email || lead.business_email_1 || lead.cp1_email_1 || '').trim() || null;
+
+  if (!leadFirmName) {
+    throw new Error('Business Name or Contact Name is required before transferring to Party Master.');
+  }
+  if (!leadPrimaryPhone && !leadEmail) {
+    throw new Error('At least one phone number or email address is required before transferring to Party Master.');
+  }
 
   // Determine party tier from lead business_type, preserving custom tenant types (Wholesaler, Retailer, Broker, etc.)
   let pType = 'Dealer';
@@ -105,24 +155,26 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
     pType = rawBType;
   }
 
+  const fallbackCompany = String(actor.company || '').trim();
+
   const partyMasterPayload = {
     firm_name: leadFirmName,
     legal_name: leadLegalName,
     party_type: pType,
-    our_company: lead.our_company || 'NSMLR',
-    primary_mobile: leadPrimaryPhone,
+    our_company: lead.our_company || fallbackCompany || null,
+    primary_mobile: leadPrimaryPhone || null,
     official_email: leadEmail,
     gstin: lead.business_gst || lead.gstin || lead.gst_no || null,
     pan: lead.pan || lead.pan_no || null,
     address: lead.address || null,
-    state_name: lead.state_name || lead.state || 'Punjab',
+    state_name: lead.state_name || lead.state || null,
     district_name: lead.district_name || lead.district || null,
     tehsil: lead.tehsil_name || lead.tehsil || null,
     block_name: lead.block_name || null,
     city_village: lead.city_name || lead.city || null,
     sales_target_location_id: lead.sales_target_location_id || null,
     pincode: lead.pin_code || lead.pincode || null,
-    order_category: lead.requirement || 'Rotavator',
+    order_category: lead.requirement || null,
     product_interest: lead.requirement || null,
     owner_name: lead.name || leadFirmName,
     contact_person: lead.name || null,
@@ -147,8 +199,9 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
     contact_mobile_1_2: lead.cp1_mobile_2 || null,
     contact_alt_mobile_1_1: lead.cp1_alt_1 || null,
     contact_alt_mobile_1_2: lead.cp1_alt_2 || null,
-    contact_email_1_2: lead.cp1_email_2 || lead.email || null,
-    contact_alt_email_1_1: lead.cp1_alt_1 || null,
+    contact_email_1_1: lead.email || lead.cp1_email_1 || null,
+    contact_email_1_2: lead.cp1_email_2 || null,
+    contact_alt_email_1_1: lead.cp1_alt_email_1 || null,
 
     // Contact person 2
     contact_person_name_2: lead.cp2_name || null,
@@ -156,8 +209,9 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
     contact_mobile_2_2: lead.cp2_mobile_2 || null,
     contact_alt_mobile_2_1: lead.cp2_alt_1 || null,
     contact_alt_mobile_2_2: lead.cp2_alt_2 || null,
+    contact_email_2_1: lead.cp2_email_1 || null,
     contact_email_2_2: lead.cp2_email_2 || null,
-    contact_alt_email_2_1: lead.cp2_email_1 || null,
+    contact_alt_email_2_1: null,
 
     // Contact person 3
     contact_person_name_3: lead.cp3_name || null,
@@ -167,7 +221,7 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
     contact_alt_mobile_3_2: lead.cp3_alt_2 || null,
     contact_email_3_1: lead.cp3_email_1 || null,
     contact_email_3_2: lead.cp3_email_2 || null,
-    contact_alt_email_3_1: lead.cp3_email_2 || null
+    contact_alt_email_3_1: null
   };
 
   let party;
@@ -187,7 +241,7 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
 
     try {
       await updatePartyMeta(adminClient, party.id, {
-        our_company: lead.our_company || 'NSMLR',
+        ...(lead.our_company || fallbackCompany ? { our_company: lead.our_company || fallbackCompany } : {}),
         ...(lead.city_name && !party.city_village ? { city_village: lead.city_name } : {}),
         ...(lead.sales_target_location_id && !party.sales_target_location_id ? { sales_target_location_id: lead.sales_target_location_id } : {})
       });
@@ -247,17 +301,15 @@ export async function sendLeadToParty(leadId, userId, tenantId = null) {
 
   // 5. Move lead status to Stage 08 (Frozen in Lead Data)
   const frozenStatus = '8;02>Transfer to Party>Transferred to Party Master';
-  try {
-    await adminClient
-      .from('leads')
-      .update({
-        status: frozenStatus,
-        last_status: lead.status,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', lead.id);
-  } catch (stErr) {
-    console.warn('Lead status update warning in handoff:', stErr.message);
+  const { error: freezeErr } = await adminClient
+    .from('leads')
+    .update({
+      status: frozenStatus,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', lead.id);
+  if (freezeErr) {
+    throw new Error(`Party draft created (${party.party_universal_code || party.id}), but failed to freeze lead in Stage 08: ${freezeErr.message}`);
   }
 
   // 6. Update lead note without deleting lead
@@ -343,11 +395,15 @@ export async function getTransferredLeads(tenantId = DEFAULT_TENANT_ID, enableAu
     if (enableAutoHeal) {
       try {
         // Use exact status matches instead of table-wide '%...%' ilike scans
-        const { data: markedLeads } = await adminClient
+        let healQuery = adminClient
           .from('leads')
           .select('id')
           .in('status', ['Transfer to Party Master', 'Transfer to Party Master (S00)'])
           .limit(50);
+        if (tenantId) {
+          healQuery = healQuery.eq('tenant_id', tenantId);
+        }
+        const { data: markedLeads } = await healQuery;
 
         if (markedLeads && markedLeads.length > 0) {
           const { data: existingHandoffs } = await adminClient
@@ -425,7 +481,7 @@ export async function getTransferredLeads(tenantId = DEFAULT_TENANT_ID, enableAu
         const isConfirmed = h.handoff_status === 'APPROVED' || h.handoff_status === 'ACTIVATED' || (party.party_status && party.party_status !== 'Draft_From_Lead');
 
         const partyMeta = parsePartyMeta(party.business_nature);
-        const rawComp = lead.our_company || party.our_company || partyMeta.our_company || 'NSMLR';
+        const rawComp = lead.our_company || party.our_company || partyMeta.our_company || actor.company || '';
         const effectiveCompany = (rawComp === 'NSTL' || rawComp === 'NSTLP') ? 'NSTLP' : rawComp;
 
         return {
@@ -448,10 +504,10 @@ export async function getTransferredLeads(tenantId = DEFAULT_TENANT_ID, enableAu
           lead_status: lead.status || '08 - Transfer to Party',
           lead_source: lead.source,
           city: lead.city_name || lead.city || '',
-          state: lead.state_name || lead.state || 'Punjab',
-          state_name: lead.state_name || lead.state || 'Punjab',
+          state: lead.state_name || lead.state || '',
+          state_name: lead.state_name || lead.state || '',
           district_name: lead.district_name || lead.district || '',
-          order_category: lead.requirement || 'Rotavator',
+          order_category: lead.requirement || '',
           handoff_status: isConfirmed ? 'CONFIRMED' : 'PENDING_CONFIRMATION',
           transfer_status: isConfirmed ? 'CONFIRMED' : 'PENDING_CONFIRMATION',
           transfer_type: h.transfer_type,
@@ -501,7 +557,7 @@ export async function getTransferredLeads(tenantId = DEFAULT_TENANT_ID, enableAu
       const lead = leadMap.get(p.source_lead_id) || {};
       const isConfirmed = p.party_status !== 'Draft_From_Lead';
       const partyMeta = parsePartyMeta(p.business_nature);
-      const rawComp = lead.our_company || p.our_company || partyMeta.our_company || 'NSMLR';
+      const rawComp = lead.our_company || p.our_company || partyMeta.our_company || actor.company || '';
       const effectiveCompany = (rawComp === 'NSTL' || rawComp === 'NSTLP') ? 'NSTLP' : rawComp;
 
       return {
@@ -524,10 +580,10 @@ export async function getTransferredLeads(tenantId = DEFAULT_TENANT_ID, enableAu
         lead_status: lead.status || '08 - Transfer to Party',
         lead_source: lead.source || p.acquisition_source,
         city: lead.city_name || lead.city || '',
-        state: lead.state_name || lead.state || 'Punjab',
-        state_name: lead.state_name || lead.state || 'Punjab',
+        state: lead.state_name || lead.state || '',
+        state_name: lead.state_name || lead.state || '',
         district_name: lead.district_name || lead.district || '',
-        order_category: lead.requirement || 'Rotavator',
+        order_category: lead.requirement || '',
         handoff_status: isConfirmed ? 'CONFIRMED' : 'PENDING_CONFIRMATION',
         transfer_status: isConfirmed ? 'CONFIRMED' : 'PENDING_CONFIRMATION',
         handoff_at: p.created_at,
@@ -547,7 +603,14 @@ export async function getTransferredLeads(tenantId = DEFAULT_TENANT_ID, enableAu
  */
 export async function confirmLeadTransfer(handoffId, partyId, userId) {
   const actor = await requireAuthenticatedUser();
+  assertPartyTransferWriteAccess(actor);
   const adminClient = getAdminClient();
+  if (!actor.isMaster && handoffId) {
+    const { data: hCheck } = await adminClient.from('lead_party_handoffs').select('tenant_id').eq('id', handoffId).maybeSingle();
+    if (hCheck?.tenant_id && hCheck.tenant_id !== actor.tenantId) {
+      throw new Error('Cross-tenant handoff confirmation is not permitted');
+    }
+  }
   if (!actor.isMaster && partyId) {
     const { data: pCheck } = await adminClient.from('party_master').select('tenant_id').eq('id', partyId).maybeSingle();
     if (pCheck?.tenant_id && pCheck.tenant_id !== actor.tenantId) {
@@ -608,6 +671,14 @@ export async function confirmAndPurgeLeadTransfer(handoffId, partyId, leadId, us
   const adminClient = getAdminClient();
   try {
     const actor = await requireAuthenticatedUser();
+    assertPartyTransferWriteAccess(actor, { requireAdminOrPartyWrite: true });
+    const branchAccess = getActorBranchAccess(actor);
+    if (!actor.isMaster && handoffId) {
+      const { data: hCheck } = await adminClient.from('lead_party_handoffs').select('tenant_id').eq('id', handoffId).maybeSingle();
+      if (hCheck?.tenant_id && hCheck.tenant_id !== actor.tenantId) {
+        return { success: false, error: 'Cross-tenant operation is not permitted' };
+      }
+    }
     if (!actor.isMaster && partyId) {
       const { data: pCheck } = await adminClient.from('party_master').select('tenant_id').eq('id', partyId).maybeSingle();
       if (pCheck?.tenant_id && pCheck.tenant_id !== actor.tenantId) {
@@ -623,6 +694,7 @@ export async function confirmAndPurgeLeadTransfer(handoffId, partyId, leadId, us
         .eq('id', leadId)
         .maybeSingle();
       lead = lData;
+      assertLeadTenantScope(actor, lead, branchAccess, 'Cross-tenant operation is not permitted');
     }
 
     // 2. Fetch current party
@@ -638,20 +710,20 @@ export async function confirmAndPurgeLeadTransfer(handoffId, partyId, leadId, us
 
     if (party && lead) {
       const currentMeta = parsePartyMeta(party.business_nature);
-      const rawCompany = lead.our_company || party.our_company || currentMeta.our_company || 'NSMLR';
+      const rawCompany = lead.our_company || party.our_company || currentMeta.our_company || actor.company || '';
       const effectiveCompany = ['NSTL', 'NSTLP'].includes(rawCompany) ? 'NSTLP' : rawCompany;
 
       const enrichedMeta = {
         ...currentMeta,
         our_company: effectiveCompany,
         party_type: currentMeta.party_type || 'Dealer',
-        state_name: lead.state_name || currentMeta.state_name || 'Punjab',
+        state_name: lead.state_name || currentMeta.state_name || '',
         district_name: lead.district_name || currentMeta.district_name || '',
         city_village: lead.city_name || currentMeta.city_village || '',
         tehsil: lead.tehsil_name || currentMeta.tehsil || '',
         address: lead.address || currentMeta.address || '',
         pincode: lead.pin_code || currentMeta.pincode || '',
-        order_category: lead.requirement || currentMeta.order_category || 'Rotavator',
+        order_category: lead.requirement || currentMeta.order_category || '',
         contact_person_name_1: lead.name || lead.cp1_name || currentMeta.contact_person_name_1 || party.firm_name,
         contact_mobile_1_1: lead.phone || lead.cp1_mobile_1 || currentMeta.contact_mobile_1_1 || party.primary_mobile || '',
         biz_contact_no_1: lead.business_contact_1 || lead.phone || currentMeta.biz_contact_no_1 || party.primary_mobile || '',
@@ -720,6 +792,14 @@ export async function revertLeadTransferToStage08(handoffId, partyId, leadId, us
   const adminClient = getAdminClient();
   try {
     const actor = await requireAuthenticatedUser();
+    assertPartyTransferWriteAccess(actor);
+    const branchAccess = getActorBranchAccess(actor);
+    if (!actor.isMaster && handoffId) {
+      const { data: hCheck } = await adminClient.from('lead_party_handoffs').select('tenant_id').eq('id', handoffId).maybeSingle();
+      if (hCheck?.tenant_id && hCheck.tenant_id !== actor.tenantId) {
+        return { success: false, error: 'Cross-tenant operation is not permitted' };
+      }
+    }
     if (!actor.isMaster && partyId) {
       const { data: pCheck } = await adminClient.from('party_master').select('tenant_id').eq('id', partyId).maybeSingle();
       if (pCheck?.tenant_id && pCheck.tenant_id !== actor.tenantId) {
@@ -728,13 +808,20 @@ export async function revertLeadTransferToStage08(handoffId, partyId, leadId, us
     }
     // 1. Reset status in leads table back to Pending Confirmation in Stage 08
     if (leadId) {
-      await adminClient
+      if (!actor.isMaster) {
+        const { data: lCheck } = await adminClient.from('leads').select('tenant_id, our_company').eq('id', leadId).maybeSingle();
+        assertLeadTenantScope(actor, lCheck, branchAccess, 'Cross-tenant operation is not permitted');
+      }
+      const { error: revertLeadErr } = await adminClient
         .from('leads')
         .update({
           status: '8;01>Transfer to Party>Pending Confirmation',
           updated_at: new Date().toISOString()
         })
         .eq('id', leadId);
+      if (revertLeadErr) {
+        return { success: false, error: `Failed to revert lead to Stage 08: ${revertLeadErr.message}` };
+      }
 
       // Log note in lead_notes
       try {

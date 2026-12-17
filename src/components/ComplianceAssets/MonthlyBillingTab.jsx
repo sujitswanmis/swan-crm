@@ -1,5 +1,8 @@
 'use client';
 
+import { groupBillingSims } from '@/lib/complianceAssets';
+import { MobileTableView, useComplianceView, ComplianceBranch, branchLabel, DetailGrid } from './ComplianceRecordTiles';
+
 import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
@@ -93,7 +96,8 @@ function addDaysISTISO(isoStr, days) {
 function addMonthsISTISO(isoStr, months = 1) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoStr || '').slice(0, 10))) return '';
   const [y, m, d] = String(isoStr).slice(0, 10).split('-').map((n) => parseInt(n, 10));
-  const dt = new Date(Date.UTC(y, m - 1 + months, d));
+  const last = new Date(Date.UTC(y, m + months, 0)).getUTCDate();
+  const dt = new Date(Date.UTC(y, m - 1 + months, Math.min(last, d)));
   return dt.toISOString().slice(0, 10);
 }
 
@@ -113,6 +117,7 @@ export default function MonthlyBillingTab({
   billingSchemaPending = false,
   assets = [],
   branches = [],
+  defaultBranchName = '',
   employees = [],
   canWrite = false,
   canExport = false,
@@ -120,6 +125,7 @@ export default function MonthlyBillingTab({
   onReload,
   onToast,
 }) {
+  const billsView = useComplianceView('bills');
   const [search, setSearch] = useState('');
   const [accountFilter, setAccountFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -132,39 +138,9 @@ export default function MonthlyBillingTab({
 
   const todayIso = useMemo(() => getISTTodayISO(), []);
 
-  const branchOptions = useMemo(() => {
-    const set = new Set(['Head Office']);
-    for (const b of branches || []) {
-      const name = String(b?.branch_name || b?.name || b?.location_name || '').trim();
-      if (name) set.add(name);
-    }
-    for (const a of billingAccounts || []) {
-      if (a?.branch_name) set.add(a.branch_name);
-    }
-    return Array.from(set);
-  }, [branches, billingAccounts]);
-
-  const activeSimsByProvider = useMemo(() => {
-    const sims = (assets || []).filter(
-      (a) =>
-        String(a.asset_category || '').toLowerCase().includes('sim') &&
-        !['RETIRED', 'DEREGISTERED', 'INACTIVE', 'LOST'].includes(String(a.status || '').toUpperCase())
-    );
-    const listForProvider = (providerHint = '') => {
-      const clean = String(providerHint || '').trim().toLowerCase();
-      if (!clean) return [];
-      const token = clean.split(/\s+/)[0];
-      return sims.filter((s) => {
-        const text = `${s.asset_name || ''} ${s.brand_model || ''} ${s.vendor_name || ''} ${s.notes || ''}`.toLowerCase();
-        return text.includes(clean) || (token.length >= 2 && text.includes(token));
-      });
-    };
-    return {
-      total: sims.length,
-      listForProvider,
-      countForProvider: (providerHint = '') => listForProvider(providerHint).length,
-    };
-  }, [assets]);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const simIndex = useMemo(() => groupBillingSims(assets, billingAccounts), [assets, billingAccounts]);
 
   const accountById = useMemo(
     () => new Map((billingAccounts || []).map((a) => [a.id, a])),
@@ -176,7 +152,7 @@ export default function MonthlyBillingTab({
       const accInvoices = (monthlyInvoices || []).filter((iv) => iv.account_id === acc.id);
       const totalOutstanding = accInvoices.reduce((s, iv) => s + Number(iv.outstanding_amount || 0), 0);
       const latestInv = accInvoices[0] || null;
-      const linkedSimCount = activeSimsByProvider.countForProvider(acc.linked_sim_provider || acc.provider_name);
+      const linkedSimCount = (simIndex.groups.get(acc.id)?.length || 0);
       return {
         ...acc,
         invoiceCount: accInvoices.length,
@@ -185,7 +161,7 @@ export default function MonthlyBillingTab({
         linkedSimCount,
       };
     });
-  }, [billingAccounts, monthlyInvoices, activeSimsByProvider]);
+  }, [billingAccounts, monthlyInvoices, simIndex]);
 
   const enrichedInvoices = useMemo(() => {
     return (monthlyInvoices || []).map((iv) => {
@@ -207,13 +183,31 @@ export default function MonthlyBillingTab({
     });
   }, [monthlyInvoices, accountById, todayIso]);
 
+  const filteredInvoices = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return enrichedInvoices.filter((iv) => {
+      const day = iv.cycle_end_date || iv.due_date || iv.cycle_start_date || '';
+      if ((startDate && day < startDate) || (endDate && (!day || day > endDate))) return false;
+      if (accountFilter !== 'ALL' && iv.account_id !== accountFilter) return false;
+      if (statusFilter !== 'ALL' && iv.effectiveStatus !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        String(iv.invoice_id || '').toLowerCase().includes(q) ||
+        String(iv.billable_id || '').toLowerCase().includes(q) ||
+        String(iv.account_name || '').toLowerCase().includes(q) ||
+        String(iv.provider_name || '').toLowerCase().includes(q) ||
+        String(iv.payment_ref || '').toLowerCase().includes(q) || iv.payment_history?.some(p => String(p.ref || '').toLowerCase().includes(q))
+      );
+    });
+  }, [enrichedInvoices, search, accountFilter, statusFilter, startDate, endDate]);
+
   const kpis = useMemo(() => {
     let totalOutstanding = 0;
     let totalPaid = 0;
     let dueSoonCount = 0;
     let dueSoonAmt = 0;
     let unpaidCount = 0;
-    for (const iv of enrichedInvoices) {
+    for (const iv of filteredInvoices) {
       totalPaid += Number(iv.paid_amount || 0);
       const outAmt = Number(iv.outstanding_amount || 0);
       if (outAmt > 0 && iv.effectiveStatus !== 'PAID') {
@@ -226,11 +220,11 @@ export default function MonthlyBillingTab({
       }
     }
     return { totalOutstanding, totalPaid, dueSoonCount, dueSoonAmt, unpaidCount };
-  }, [enrichedInvoices]);
+  }, [filteredInvoices]);
 
   const monthlySpendBars = useMemo(() => {
     const buckets = new Map();
-    for (const iv of enrichedInvoices) {
+    for (const iv of filteredInvoices) {
       if (accountFilter !== 'ALL' && iv.account_id !== accountFilter) continue;
       const refDate = String(iv.cycle_end_date || iv.cycle_start_date || iv.due_date || '').slice(0, 7);
       if (!/^\d{4}-\d{2}$/.test(refDate)) continue;
@@ -243,23 +237,9 @@ export default function MonthlyBillingTab({
     const list = Array.from(buckets.values()).sort((a, b) => a.ym.localeCompare(b.ym)).slice(-12);
     const maxVal = Math.max(1, ...list.map((x) => x.bill));
     return { list, maxVal };
-  }, [enrichedInvoices, accountFilter]);
+  }, [filteredInvoices, accountFilter]);
 
-  const filteredInvoices = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return enrichedInvoices.filter((iv) => {
-      if (accountFilter !== 'ALL' && iv.account_id !== accountFilter) return false;
-      if (statusFilter !== 'ALL' && iv.effectiveStatus !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        String(iv.invoice_id || '').toLowerCase().includes(q) ||
-        String(iv.billable_id || '').toLowerCase().includes(q) ||
-        String(iv.account_name || '').toLowerCase().includes(q) ||
-        String(iv.provider_name || '').toLowerCase().includes(q) ||
-        String(iv.payment_ref || '').toLowerCase().includes(q)
-      );
-    });
-  }, [enrichedInvoices, search, accountFilter, statusFilter]);
+
 
   const {
     currentPage,
@@ -270,7 +250,7 @@ export default function MonthlyBillingTab({
     onPageSizeChange,
   } = useComplianceTablePagination(
     filteredInvoices,
-    `monthly_bill|${search}|${accountFilter}|${statusFilter}`
+    `monthly_bill|${startDate}|${endDate}|${search}|${accountFilter}|${statusFilter}`
   );
   const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
     'crm_comp_monthly_billing_widths',
@@ -285,8 +265,8 @@ export default function MonthlyBillingTab({
       provider_name: 'Airtel',
       billable_id: '',
       account_type: 'TELECOM_POSTPAID',
-      branch_name: branchOptions[0] || 'Head Office',
-      linked_sim_provider: 'Airtel',
+      branch_name: defaultBranchName,
+      linked_sim_provider: '',
       billing_cycle_day: 5,
       due_day_offset: 19,
       expected_monthly_budget: 0,
@@ -305,17 +285,20 @@ export default function MonthlyBillingTab({
     let endIso = '';
     let dueIso = '';
     if (prev?.cycle_start_date) {
-      startIso = addMonthsISTISO(prev.cycle_start_date, 1);
-      endIso = prev.cycle_end_date ? addMonthsISTISO(prev.cycle_end_date, 1) : addDaysISTISO(addMonthsISTISO(startIso, 1), -1);
+      startIso = prev.cycle_end_date ? addDaysISTISO(prev.cycle_end_date, 1) : addMonthsISTISO(prev.cycle_start_date, 1);
+      const nextMonth = addMonthsISTISO(startIso, 1).slice(0, 7);
+      const [year, month] = nextMonth.split('-').map(Number);
+      const nextDay = Math.min(Number(acc.billing_cycle_day || 1), new Date(Date.UTC(year, month, 0)).getUTCDate());
+      endIso = addDaysISTISO(`${nextMonth}-${String(nextDay).padStart(2, '0')}`, -1);
       dueIso = prev.due_date ? addMonthsISTISO(prev.due_date, 1) : addDaysISTISO(endIso, Number(acc?.due_day_offset || 19));
     } else {
       const todayParts = todayIso.split('-');
-      const dayStr = String(Math.min(28, Number(acc?.billing_cycle_day || 5))).padStart(2, '0');
+      const dayStr = String(Math.min(new Date(Date.UTC(Number(todayParts[0]), Number(todayParts[1]), 0)).getUTCDate(), Number(acc?.billing_cycle_day || 5))).padStart(2, '0');
       startIso = `${todayParts[0]}-${todayParts[1]}-${dayStr}`;
       endIso = addDaysISTISO(addMonthsISTISO(startIso, 1), -1);
       dueIso = addDaysISTISO(endIso, Number(acc?.due_day_offset || 19));
     }
-    const simCount = acc ? activeSimsByProvider.countForProvider(acc.linked_sim_provider || acc.provider_name) : 0;
+    const simCount = acc ? (simIndex.groups.get(acc.id)?.length || 0) : 0;
     return {
       account_id: accId || '',
       billable_id: acc?.billable_id || '',
@@ -385,6 +368,7 @@ export default function MonthlyBillingTab({
   const handleSaveAccount = async (e) => {
     e.preventDefault();
     if (!accountModal) return;
+    if (!accountModal.branch_name) return onToast('Choose a branch first.', 'error');
     setSaving(true);
     try {
       const res = await saveBillingAccount(accountModal, tenantId);
@@ -425,6 +409,7 @@ export default function MonthlyBillingTab({
     try {
       const res = await recordMonthlyInvoicePayment({
         invoiceRecordId: payModal.invoice.id,
+        expectedUpdatedAt: payModal.invoice.updated_at,
         paidAmountNow: payModal.paidAmountNow,
         paymentDate: payModal.payment_date,
         paymentMode: payModal.payment_mode,
@@ -477,14 +462,16 @@ export default function MonthlyBillingTab({
         <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid #bbf7d0', borderRadius: 12, padding: 14 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: '#047857', textTransform: 'uppercase' }}>Total Paid Recorded</div>
           <div style={{ fontSize: 22, fontWeight: 900, color: '#059669', marginTop: 4 }}>{formatINR(kpis.totalPaid, 2)}</div>
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{enrichedInvoices.length} total invoice cycle(s)</div>
+          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{filteredInvoices.length} total invoice cycle(s)</div>
         </div>
         <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid #c7d2fe', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#3730a3', textTransform: 'uppercase' }}>Accounts &amp; Active SIMs</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#3730a3', textTransform: 'uppercase' }}>Accounts &amp; Registered SIMs</div>
           <div style={{ fontSize: 22, fontWeight: 900, color: '#4f46e5', marginTop: 4 }}>
-            {billingAccounts.length} <span style={{ fontSize: 13, fontWeight: 700 }}>Accts · {activeSimsByProvider.total} SIMs</span>
+            {billingAccounts.length} <span style={{ fontSize: 13, fontWeight: 700 }}>{billingAccounts.length === 1 ? 'Account' : 'Accounts'} · {simIndex.total} SIMs</span>
           </div>
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>Auto-linked from Corporate SIM Register</div>
+          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{simIndex.total - simIndex.unlinked.length} linked · <button type="button" disabled={!simIndex.unlinked.length}
+            style={{ color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
+            onClick={() => setSimDrillAccount({ unlinked: true, account_name: 'Unlinked SIMs' })}>{simIndex.unlinked.length} unlinked</button></div>
         </div>
       </div>
 
@@ -559,7 +546,7 @@ export default function MonthlyBillingTab({
                         color: acc.totalOutstanding > 0 ? '#dc2626' : '#047857',
                       }}
                     >
-                      {acc.totalOutstanding > 0 ? `Due ${formatINR(acc.totalOutstanding)}` : 'All Clear'}
+                      {acc.totalOutstanding > 0 ? `Outstanding ${formatINR(acc.totalOutstanding, 2)}` : 'All Clear'}
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#64748b' }}>
@@ -569,12 +556,12 @@ export default function MonthlyBillingTab({
                         e.stopPropagation();
                         setSimDrillAccount(acc);
                       }}
-                      title="Click to inspect linked active Corporate SIMs"
+                      title="View registered SIMs linked to this account"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#eef2ff', color: '#3730a3', border: '1px solid #c7d2fe', borderRadius: 99, padding: '2px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                     >
-                      <Smartphone size={11} /> {acc.linkedSimCount} Active SIMs
+                      <Smartphone size={11} /> {acc.linkedSimCount} Linked SIMs
                     </button>
-                    <span>{acc.invoiceCount} Invoice(s) · {acc.branch_name}</span>
+                    <span>{acc.invoiceCount} Invoice(s) · {branchLabel(acc.branch_name, branches)}</span>
                   </div>
                   {canWrite && (
                     <div style={{ display: 'flex', gap: 6, marginTop: 2 }} onClick={(e) => e.stopPropagation()}>
@@ -632,7 +619,7 @@ export default function MonthlyBillingTab({
             {monthlySpendBars.list.map((b) => {
               const pct = Math.max(12, Math.round((b.bill / monthlySpendBars.maxVal) * 84));
               return (
-                <div key={b.ym} title={`${b.ym}: Bill ${formatINR(b.bill, 0)} · Due ${formatINR(b.outstanding, 0)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                <div key={b.ym} title={`${b.ym}: Bill ${formatINR(b.bill, 2)} · Due ${formatINR(b.outstanding, 2)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
                   <div style={{ fontSize: 10, fontWeight: 700, color: b.outstanding > 0 ? '#dc2626' : '#0f172a', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
                     ₹{b.bill >= 1000 ? `${(b.bill / 1000).toFixed(1)}k` : Math.round(b.bill)}
                   </div>
@@ -669,6 +656,33 @@ export default function MonthlyBillingTab({
                 <option key={a.id} value={a.id}>{a.account_name} ({a.billable_id})</option>
               ))}
             </select>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted, #475569)' }}>
+              Cycle from
+              <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} style={{ ...inputStyle, width: 136 }} />
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted, #475569)' }}>
+              To
+              <input type="date" min={startDate} value={endDate} onChange={e => setEndDate(e.target.value)} style={{ ...inputStyle, width: 136 }} />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                const year = Number(todayIso.slice(0,4)) - (Number(todayIso.slice(5,7)) < 4 ? 1 : 0);
+                setStartDate(`${year}-04-01`); setEndDate(`${year + 1}-03-31`);
+              }}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+            >
+              Current FY
+            </button>
+            {(startDate || endDate) && (
+              <button
+                type="button"
+                onClick={() => { setStartDate(''); setEndDate(''); }}
+                style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+              >
+                All dates
+              </button>
+            )}
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
               <option value="ALL">All Statuses</option>
               <option value="OUTSTANDING">Outstanding</option>
@@ -707,17 +721,19 @@ export default function MonthlyBillingTab({
                 <Plus size={14} /> Log Monthly Bill
               </button>
             )}
+            {billsView.toggle}
           </div>
         </div>
 
         {filteredInvoices.length === 0 ? (
           <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
-            No monthly invoices recorded yet. Click <strong>Log Monthly Bill</strong> or <strong>Import Portal Sheet</strong>.
+            {monthlyInvoices.length ? 'No records match these filters.' : 'No monthly invoices recorded yet.'} Click <strong>Log Monthly Bill</strong> or <strong>Import Portal Sheet</strong>.
           </div>
         ) : (
           <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: 200 }}>
-              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+            <div style={billsView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: 200 }}>
+              <MobileTableView {...billsView.props}>
+              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
                     <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.invoice, minWidth: BILLING_MIN_WIDTHS.invoice }}>
@@ -760,9 +776,8 @@ export default function MonthlyBillingTab({
                       Updated By (IST)
                       <ColumnResizer colKey="updated" isResizing={resizingCol === 'updated'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.actions, minWidth: BILLING_MIN_WIDTHS.actions }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', minWidth: BILLING_MIN_WIDTHS.actions }}>
                       Actions
-                      <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
                   </tr>
                 </thead>
@@ -803,6 +818,13 @@ export default function MonthlyBillingTab({
                           {formatINR(iv.outstanding_amount, 2)}
                         </td>
                         <td style={{ padding: '9px 10px', fontSize: 11 }}>
+                          {iv.payment_history?.length > 0 && <details>
+                            <summary style={{ cursor: 'pointer' }}>{iv.payment_history.length} payment entries</summary>
+                            {iv.payment_history.map((p, i) => <div key={i} style={{ marginBlock: 6 }}>
+                              <strong>{formatINR(p.amount, 2)}</strong> · {p.opening ? 'Opening balance' : p.mode} · {formatISTDate(p.date)} {p.ref}
+                              {p.path && <button type="button" onClick={() => openDocument(p.path)}>Receipt</button>}
+                            </div>)}
+                          </details>}
                           {iv.payment_ref || iv.payment_date ? (
                             <div>
                               <span style={{ fontWeight: 700 }}>{iv.payment_mode || 'Paid'}</span>
@@ -885,6 +907,7 @@ export default function MonthlyBillingTab({
                   })}
                 </tbody>
               </table>
+              </MobileTableView>
             </div>
             <StandardTablePagination
               currentPage={currentPage}
@@ -910,7 +933,7 @@ export default function MonthlyBillingTab({
                 <button
                   key={p}
                   type="button"
-                  onClick={() => setAccountModal((prev) => ({ ...prev, provider_name: p, linked_sim_provider: /airtel|vi|jio|bsnl/i.test(p) ? p.split(' ')[0] : prev.linked_sim_provider }))}
+                  onClick={() => setAccountModal((prev) => ({ ...prev, provider_name: p, linked_sim_provider: '' }))}
                   style={{ padding: '3px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, border: accountModal.provider_name === p ? '1px solid #4f46e5' : '1px solid #cbd5e1', background: accountModal.provider_name === p ? '#eef2ff' : 'transparent', color: accountModal.provider_name === p ? '#3730a3' : 'inherit', cursor: 'pointer' }}
                 >
                   {p}
@@ -938,9 +961,8 @@ export default function MonthlyBillingTab({
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700 }}>Branch / Plant</label>
-                <select value={accountModal.branch_name} onChange={(e) => setAccountModal((p) => ({ ...p, branch_name: e.target.value }))} style={inputStyle}>
-                  {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
-                </select>
+                <ComplianceBranch branches={branches} value={accountModal.branch_name}
+                  onChange={name => setAccountModal(prev => ({ ...prev, branch_name: name }))} />
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700 }}>Linked SIM Provider Keyword</label>
@@ -1031,7 +1053,7 @@ export default function MonthlyBillingTab({
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700 }}>Paid Amount (₹)</label>
-                <input type="number" min={0} step="0.01" value={invoiceModal.paid_amount} onChange={(e) => setInvoiceModal((p) => ({ ...p, paid_amount: e.target.value }))} style={inputStyle} />
+                <input type="number" min={0} step="0.01" readOnly={Boolean(invoiceModal.id)} max={invoiceModal.bill_amount} value={invoiceModal.paid_amount} onChange={(e) => setInvoiceModal((p) => ({ ...p, paid_amount: e.target.value }))} style={inputStyle} />
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700 }}>Active SIMs (Snapshot)</label>
@@ -1068,49 +1090,25 @@ export default function MonthlyBillingTab({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
-                  Active Corporate SIMs — {simDrillAccount.account_name}
+                  Corporate SIMs — {simDrillAccount.account_name}
                 </h3>
                 <div style={{ fontSize: 11, color: '#64748b' }}>
-                  Provider Filter: <strong>{simDrillAccount.linked_sim_provider || simDrillAccount.provider_name}</strong> · Billable ID: {simDrillAccount.billable_id}
+                   {simDrillAccount.unlinked ? 'Set Billable ID in Company Assets → Custom Fields to link these SIMs.' :
+                    `${simDrillAccount.provider_name} · Billable ID ${simDrillAccount.billable_id}`}
                 </div>
               </div>
               <button type="button" onClick={() => setSimDrillAccount(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
             </div>
             {(() => {
-              const matchedSims = activeSimsByProvider.listForProvider(simDrillAccount.linked_sim_provider || simDrillAccount.provider_name);
-              if (matchedSims.length === 0) {
-                return (
-                  <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: '#64748b', border: '1px dashed #cbd5e1', borderRadius: 10 }}>
-                    No matching active Corporate SIMs found for &quot;{simDrillAccount.linked_sim_provider || simDrillAccount.provider_name}&quot; in Company Assets.
-                  </div>
-                );
-              }
-              return (
-                <div style={{ overflowX: 'auto', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10 }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                    <thead>
-                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#64748b' }}>
-                        <th style={{ padding: '8px 10px' }}>Asset Tag &amp; Plan</th>
-                        <th style={{ padding: '8px 10px' }}>Mobile / SIM ICCID</th>
-                        <th style={{ padding: '8px 10px' }}>Current Holder</th>
-                        <th style={{ padding: '8px 10px' }}>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {matchedSims.map((s) => (
-                        <tr key={s.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                          <td style={{ padding: '8px 10px', fontWeight: 700 }}>{s.asset_tag} · {s.asset_name}</td>
-                          <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>{s.serial_or_imei || '—'}</td>
-                          <td style={{ padding: '8px 10px' }}>
-                            {s.assigned_emp_name ? formatEmployeeDisplay(s.assigned_emp_name, s.assigned_emp_code, 'name_code') : 'Company Pool'}
-                          </td>
-                          <td style={{ padding: '8px 10px', fontWeight: 700 }}>{s.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              );
+              const matchedSims = simDrillAccount.unlinked ? simIndex.unlinked : simIndex.groups.get(simDrillAccount.id) || [];
+              if (!matchedSims.length) return <p>No linked SIMs. Check the operator or set the Billable ID on the asset.</p>;
+              return <DetailGrid name="sim-links" title={`${matchedSims.length} connections`} rows={matchedSims}
+                columns={[
+                  { key: 'asset_tag', header: 'Asset & plan', render: s => `${s.asset_tag} · ${s.asset_name}` },
+                  { key: 'serial_or_imei', header: 'Mobile / ICCID' },
+                  { key: 'assigned_emp_name', header: 'Holder', render: s => s.assigned_emp_name ? formatEmployeeDisplay(s.assigned_emp_name, s.assigned_emp_code, 'name_code') : '—' },
+                  { key: 'status', header: 'Status' },
+                ]} />;
             })()}
           </div>
         </div>
@@ -1132,7 +1130,7 @@ export default function MonthlyBillingTab({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700 }}>Paid Amount Now (₹) *</label>
-                  <input type="number" min={0.01} step="0.01" required value={payModal.paidAmountNow} onChange={(e) => setPayModal((p) => ({ ...p, paidAmountNow: e.target.value }))} style={inputStyle} />
+                  <input type="number" min={0.01} max={payModal.invoice.outstanding_amount} step="0.01" required value={payModal.paidAmountNow} onChange={(e) => setPayModal((p) => ({ ...p, paidAmountNow: e.target.value }))} style={inputStyle} />
                 </div>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700 }}>Payment Date (IST) *</label>

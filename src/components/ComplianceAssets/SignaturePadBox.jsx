@@ -212,6 +212,11 @@ export default function SignaturePadBox({
           <PenTool size={12} color="#0f766e" /> {label}
         </span>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+          {disabled && existingUrl && (
+            <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: '#dcfce7', color: '#166534', border: '1px solid #86efac' }}>
+              Locked ✓
+            </span>
+          )}
           {!disabled && (
             <button
               type="button"

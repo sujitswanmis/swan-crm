@@ -554,9 +554,9 @@
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
       "activeSeconds": 10329,
-      "idleSeconds": 73346,
+      "idleSeconds": 74870,
       "firstSeen": "2026-12-14T18:30:47.784875+00:00",
-      "lastSeen": "2026-12-15T18:12:30.135Z",
+      "lastSeen": "2026-12-15T18:24:48.813Z",
       "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
       "lastIp": "::1"
@@ -569,6 +569,48 @@
       "idleSeconds": 16889,
       "firstSeen": "2026-12-14T19:09:39.947913+00:00",
       "lastSeen": "2026-12-15T18:10:48.591Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-16": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 6110,
+      "idleSeconds": 33203,
+      "firstSeen": "2026-12-15T19:24:11.055313+00:00",
+      "lastSeen": "2026-12-16T18:29:29.421Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-17": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 11890,
+      "idleSeconds": 70809,
+      "firstSeen": "2026-12-16T18:30:02.7599+00:00",
+      "lastSeen": "2026-12-17T13:13:59.751Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-18": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 1734,
+      "idleSeconds": 1938,
+      "firstSeen": "2026-12-17T19:01:32.777837+00:00",
+      "lastSeen": "2026-12-17T20:02:51.023Z",
       "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
       "lastIp": "::1"

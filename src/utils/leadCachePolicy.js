@@ -1,4 +1,5 @@
 const FULL_RECONCILE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
 
 export function matchesLeadCacheContext(meta, { userId, userCompany, userRole }) {
   return Boolean(meta && meta.userId === userId &&
@@ -30,7 +31,7 @@ export function isCompleteLeadCache(meta, leads, context) {
   const fullSyncTime = Date.parse(meta.fullSyncedAt);
   const syncTime = Date.parse(meta.syncedAt);
   return Number.isFinite(fullSyncTime) && Number.isFinite(syncTime) &&
-    fullSyncTime <= syncTime && syncTime <= now &&
+    fullSyncTime <= syncTime && syncTime <= now + CLOCK_SKEW_TOLERANCE_MS &&
     now - fullSyncTime < FULL_RECONCILE_INTERVAL_MS;
 }
 
@@ -43,9 +44,14 @@ export function mergeLeadCacheForDisplay(cached, current, {
     if (!live?.id || removedIds.has(live.id)) continue;
     const stored = rows.get(live.id);
     const protectedRow = live.is_offline_pending || protectedIds.has(live.id);
+    const liveTs = Date.parse(live.updated_at || live.created_at || '');
+    const storedTs = Date.parse(stored?.updated_at || stored?.created_at || '');
+    const liveIsNewerOrUndated = Number.isFinite(liveTs)
+      ? (!Number.isFinite(storedTs) || liveTs > storedTs)
+      : true;
     if (!stored) {
       if (keepMissing || protectedRow) rows.set(live.id, live);
-    } else if (protectedRow || Date.parse(live.updated_at) > Date.parse(stored.updated_at || stored.created_at)) {
+    } else if (protectedRow || liveIsNewerOrUndated) {
       rows.set(live.id, { ...stored, ...live,
         lead_notes: live.lead_notes?.length ? live.lead_notes : stored.lead_notes || [] });
     }

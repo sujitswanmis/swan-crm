@@ -229,6 +229,7 @@ export default function LeadFormModal({
   onClose,
   userName = '',
   userId = '',
+  userRole = '',
   userCompany = '',
   fieldForceTenantId = '',
   teamMembers = [],
@@ -475,11 +476,14 @@ export default function LeadFormModal({
       try {
         setIsCheckingDuplicate(true);
         const filters = [];
-        const contactColumns = ['phone', 'business_contact_1', 'business_contact_2', 'cp1_mobile_2', 'cp2_mobile_1'];
+        const contactColumns = [
+          'phone', 'business_contact_1', 'business_contact_2', 'business_alt_1',
+          'cp1_mobile_1', 'cp1_mobile_2', 'cp2_mobile_1', 'cp3_mobile_1'
+        ];
 
         enteredNumbers.forEach(({ val, normVal }) => {
           contactColumns.forEach(col => {
-            filters.push(`${col}.eq.${normVal}`);
+            filters.push(`${col}.ilike.%${normVal}%`);
             if (val && val !== normVal) {
               filters.push(`${col}.eq.${val}`);
             }
@@ -488,12 +492,22 @@ export default function LeadFormModal({
 
         const { data, error } = await supabase
           .from('leads')
-          .select('id, lead_ref_id, name, company, phone, business_contact_1, status, created_at, created_by, entry_by, assigned_to')
+          .select(['id', 'lead_ref_id', 'name', 'company', 'status', 'created_at', 'created_by', 'entry_by', 'assigned_to', ...contactColumns].join(', '))
+          .is('registration_deleted_at', null)
           .or(filters.join(','))
-          .limit(1);
+          .limit(10);
 
-        if (!error && data && data.length > 0) {
-          const match = data[0];
+        const enteredSet = new Set(enteredNumbers.map(e => e.normVal));
+        const verifiedMatches = (data || []).filter(row => {
+          if (!row || row.status === 'DRAFT') return false;
+          return contactColumns.some(col => {
+            if (!row[col]) return false;
+            return String(row[col]).split(/[,;/|]+/).some(part => enteredSet.has(normalizePhone(part)));
+          });
+        });
+
+        if (!error && verifiedMatches.length > 0) {
+          const match = verifiedMatches[0];
           setDuplicateInfo({
             id: match.id,
             lead_ref_id: match.lead_ref_id || match.id,
@@ -513,7 +527,7 @@ export default function LeadFormModal({
         console.warn('Duplicate check note:', err);
         setIsCheckingDuplicate(false);
       }
-    }, 300);
+    }, 180);
 
     return () => clearTimeout(timer);
   }, [isOpen, formData.phone, formData.business_contact_1, supabase]);
@@ -571,21 +585,62 @@ export default function LeadFormModal({
       return;
     }
 
-    // Duplicate Lead Warning Confirmation Guard
-    if (duplicateInfo) {
-      const proceed = window.confirm(
-        `⚠️ Duplicate Lead Alert!\n\nA lead with matching phone number (${duplicateInfo.matchedNumber}) is already registered in CRM:\n\n` +
-        `  • Lead ID: #${duplicateInfo.lead_ref_id}\n` +
-        `  • Business Name: ${duplicateInfo.company || 'N/A'}\n` +
-        `  • Contact Person: ${duplicateInfo.name || 'N/A'}\n` +
-        `  • Current Status: ${duplicateInfo.status || 'Active'}\n` +
-        `  • Assigned Agent: ${getAssigneeLabel(duplicateInfo.assigned_to)}\n` +
-        `  • Created By: ${duplicateInfo.created_by}\n\n` +
-        `Do you still want to register this duplicate lead?`
-      );
-      if (!proceed) {
+    const isAdminModalUser = ['admin', 'super_admin', 'superadmin', 'master_admin', 'masteradmin', 'tenant_admin'].includes(String(userRole || '').toLowerCase().trim());
+
+    // Awaited fresh duplicate check right on submit to eliminate debounce races
+    let activeDup = duplicateInfo;
+    if (!activeDup && typeof supabase?.from === 'function') {
+      const clean10 = (v) => {
+        const d = String(v || '').replace(/\D/g, '');
+        return d.length >= 10 ? d.slice(-10) : '';
+      };
+      const n1 = clean10(formData.phone);
+      const n2 = clean10(formData.business_contact_1);
+      const nums = [n1, n2].filter(Boolean);
+      if (nums.length > 0) {
+        try {
+          const cols = ['phone', 'business_contact_1', 'business_contact_2', 'business_alt_1', 'cp1_mobile_1', 'cp1_mobile_2', 'cp2_mobile_1', 'cp3_mobile_1'];
+          const orList = nums.flatMap(n => cols.map(c => `${c}.ilike.%${n}%`));
+          const { data: rows } = await supabase
+            .from('leads')
+            .select(['id', 'lead_ref_id', 'name', 'company', 'status', 'created_by', 'entry_by', 'assigned_to', ...cols].join(', '))
+            .is('registration_deleted_at', null)
+            .or(orList.join(','))
+            .limit(10);
+          const hit = (rows || []).find(r => r && r.status !== 'DRAFT' && cols.some(c => r[c] && String(r[c]).split(/[,;/|]+/).some(p => nums.includes(clean10(p)))));
+          if (hit) {
+            activeDup = {
+              id: hit.id,
+              lead_ref_id: hit.lead_ref_id || hit.id,
+              name: hit.name,
+              company: hit.company,
+              status: hit.status,
+              created_by: hit.created_by || hit.entry_by || 'Staff',
+              assigned_to: hit.assigned_to,
+              matchedNumber: formData.phone?.trim() || formData.business_contact_1?.trim() || ''
+            };
+            setDuplicateInfo(activeDup);
+          }
+        } catch (_) {}
+      }
+    }
+
+    // Duplicate Lead Block / Admin Override Guard
+    if (activeDup) {
+      const msg =
+        `⚠️ Duplicate Lead Alert!\n\nA lead with matching phone number (${activeDup.matchedNumber}) is already registered in CRM:\n\n` +
+        `  • Lead ID: #${activeDup.lead_ref_id}\n` +
+        `  • Business Name: ${activeDup.company || 'N/A'}\n` +
+        `  • Contact Person: ${activeDup.name || 'N/A'}\n` +
+        `  • Current Status: ${activeDup.status || 'Active'}\n` +
+        `  • Assigned Agent: ${getAssigneeLabel(activeDup.assigned_to)}\n` +
+        `  • Created By: ${activeDup.created_by}`;
+      if (!isAdminModalUser) {
+        alert(`${msg}\n\nDuplicate lead entry is blocked. Please update the existing lead instead.`);
         return;
       }
+      const proceed = window.confirm(`${msg}\n\n[Admin Override] Do you still want to register this duplicate lead?`);
+      if (!proceed) return;
     }
 
     setIsSubmitting(true);
@@ -593,12 +648,23 @@ export default function LeadFormModal({
     try {
       const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
       const nowIso = new Date().toISOString();
+      const cleanSinglePhone = (v) => {
+        const t = String(v || '').trim();
+        if (!t) return '';
+        const d = t.replace(/\D/g, '');
+        if (d.length === 10) return d;
+        if (d.length === 11 && d.startsWith('0')) return d.slice(1);
+        if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+        return t;
+      };
       
       const payload = {
         ...formData,
         name: formData.name?.trim() || formData.company?.trim() || 'New Lead',
         company: formData.company?.trim() || '',
-        phone: formData.phone?.trim() || '',
+        phone: cleanSinglePhone(formData.phone),
+        business_contact_1: cleanSinglePhone(formData.business_contact_1),
+        business_email_1: formData.business_email_1?.trim() || '',
         email: formData.email?.trim() || '',
         pin_code: formData.pin_code?.trim() || '',
         address: formData.address?.trim() || '',

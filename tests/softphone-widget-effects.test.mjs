@@ -77,13 +77,19 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
     }
   };
   const Draggable = () => null, ActiveCallPanel = () => null;
+  let sessionListener;
+  const channel = {
+    on(_event, _filter, listener) { sessionListener = listener; return channel; },
+    subscribe() { return channel; }
+  };
+  const supabase = { channel: () => channel, removeChannel() { sessionListener = undefined; } };
   const dependencies = {
     react: hooks, 'lucide-react': require('lucide-react'), 'react-draggable': Draggable,
     './ActiveCallPanel': ActiveCallPanel,
     './Softphone.module.css': { __esModule: true, default: new Proxy({}, { get: (_, key) => key }) },
     './useSoftphoneContacts': { useSoftphoneContacts: () => () => ({ name: 'Test contact' }) },
     './useIncomingRingtone': { useIncomingRingtone: () => ({ enabled: true }) },
-    '@/utils/supabase/client': { createClient: () => ({}) },
+    '@/utils/supabase/client': { createClient: () => supabase },
     '@/app/actions/team': { getRecentCalls: async () => ({ data: [] }) },
     '@/app/api/plivo/phone-number': { normalizeIndianPhoneNumber },
     '@/app/api/plivo/outbound-intent': { incomingMatchesOutboundRoom: () => false, shouldAutoAnswerOutbound: () => false },
@@ -109,6 +115,7 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
   const effectPatterns = {
     position: /window\.requestAnimationFrame/,
     polling: /const initialRefresh/,
+    realtime: /agent_call_sessions_/,
     duration: /let timerInterval/,
     ringing: /if \(hasActiveSession/,
     launcher: /LAUNCHER_(?:STATE|REQUEST|RETRY)_EVENT/,
@@ -124,6 +131,7 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
   const h = { state, requests, errors, tasks, storage, props, refs, bus: { listeners, events },
     emit(type, detail) { window.dispatchEvent(new CustomEvent(type, { detail })); },
     directCall(number, options) { window.__crm_direct_call(number, options); },
+    sessionUpdate(payload) { sessionListener(payload); },
     render() {
       stateAt = refAt = callbackAt = effectAt = 0;
       tree = flatten(component === 'header' ? loaded.exports.SoftphoneHeaderLauncher(props) : loaded.exports.default(props));
@@ -463,6 +471,69 @@ test('a new optimistic room refreshes immediately even when the poller is alread
   assert.match(h.requests[1].url, /room=replacement-room/);
   assert.equal(h.pending('interval').length, 1);
   h.unmount();
+});
+
+test('late realtime events from the previous call leave the next Lead Data call active', async () => {
+  const previous = connectedSession({ created_at: '2026-11-07T11:59:30+05:30' });
+  const ended = { ...previous, status: 'ended', hangup_cause: 'agent_hangup' };
+  let finishStart;
+  const h = fixture({ effects: ['chooser', 'realtime'], session: previous, fetcher: (url, init) => {
+    assert.equal(url, '/api/plivo/start-call');
+    const { roomName } = JSON.parse(init.body);
+    return new Promise(resolve => {
+      finishStart = () => resolve({ ok: true, headers: { get: () => 'application/json' },
+        json: async () => ({ session: { id: 'session-b', room_name: roomName, status: 'initiated' } }) });
+    });
+  } });
+  h.render().find(node => typeof node.props?.onCallEnded === 'function').props.onCallEnded(ended);
+  h.render();
+  h.directCall('9876543210', { source: 'lead-data' });
+  const pendingRoom = h.state[slots.optimisticCall].roomName;
+  h.sessionUpdate({ eventType: 'UPDATE', new: ended });
+  assert.equal(h.state[slots.optimisticCall]?.roomName, pendingRoom);
+
+  finishStart();
+  await flush();
+  h.render();
+  h.sessionUpdate({ eventType: 'UPDATE', new: ended });
+  h.sessionUpdate({ eventType: 'UPDATE', new: previous });
+  h.sessionUpdate({ eventType: 'DELETE', old: { id: previous.id } });
+  assert.equal(h.state[slots.session]?.room_name, pendingRoom);
+  assert.equal(h.requests.length, 1);
+
+  h.sessionUpdate({ eventType: 'UPDATE', new: { ...h.state[slots.session], status: 'ended', hangup_cause: 'agent_hangup' } });
+  assert.equal(h.state[slots.session], null, 'A terminal update can still end the matching call');
+  h.unmount();
+});
+
+test('a delayed status response from a previous call cannot replace or end the new room', async () => {
+  for (const status of ['ended', 'connected', null]) {
+    const previous = connectedSession();
+    const current = connectedSession({ id: 'session-b', room_name: 'room-b', status: 'initiated', customer_answer_time: null });
+    let finishPreviousPoll;
+    const h = fixture({ effects: ['polling'], session: previous, fetcher: (url) => {
+      const createResponse = (session, isEnded) => ({ ok: true, headers: { get: () => 'application/json' },
+        json: async () => ({ activeSession: session, isEnded }) });
+      if (url.endsWith('room=room-a')) {
+        return new Promise(resolve => {
+          finishPreviousPoll = () => resolve(createResponse(status && { ...previous, status }, status === 'ended'));
+        });
+      }
+      assert.match(url, /room=room-b$/);
+      return createResponse({ ...current, status: 'ended', hangup_cause: 'agent_hangup' }, true);
+    } });
+    h.advance(0);
+    h.state[slots.session] = current;
+    h.render();
+    finishPreviousPoll();
+    await flush();
+    assert.equal(h.state[slots.session]?.room_name, current.room_name);
+
+    h.advance(0);
+    await flush();
+    assert.equal(h.state[slots.session], null, 'The current room still processes its own status');
+    h.unmount();
+  }
 });
 
 test('unmount and agent replacement cancel queued initial session requests', async () => {

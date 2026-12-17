@@ -15,6 +15,8 @@ import {
   parseSpreadsheetImportFile,
 } from './ComplianceAssetsExcelExport';
 
+import { DetailGrid } from './ComplianceRecordTiles';
+
 const DATASET_OPTIONS = [
   { key: 'licenses', label: 'Licenses & Compliance' },
   { key: 'contracts', label: 'Contracts & Renewals' },
@@ -28,6 +30,7 @@ const DATASET_OPTIONS = [
 export default function ComplianceExcelImportModal({
   tenantId,
   initialDataset = 'assets',
+  allowedDatasets = [],
   branches = [],
   employees = [],
   assets = [],
@@ -36,7 +39,8 @@ export default function ComplianceExcelImportModal({
   onImported,
   onToast,
 }) {
-  const [datasetKey, setDatasetKey] = useState(initialDataset || 'assets');
+  const options = DATASET_OPTIONS.filter(opt => opt.key === 'master' ? allowedDatasets.length === 6 : allowedDatasets.includes(opt.key));
+  const [datasetKey, setDatasetKey] = useState(options.some(opt => opt.key === initialDataset) ? initialDataset : options[0]?.key);
   const [fileName, setFileName] = useState('');
   const [parsed, setParsed] = useState(null); // { isMaster, datasets }
   const [parseErr, setParseErr] = useState('');
@@ -219,7 +223,7 @@ export default function ComplianceExcelImportModal({
               }}
               style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 13, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
             >
-              {DATASET_OPTIONS.map((opt) => (
+              {options.map((opt) => (
                 <option key={opt.key} value={opt.key}>{opt.label}</option>
               ))}
             </select>
@@ -280,34 +284,12 @@ export default function ComplianceExcelImportModal({
               const cols = COMPLIANCE_IMPORT_SCHEMAS[grp.key]?.columns?.slice(0, 6) || [];
               return (
                 <div key={grp.key} style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-                  <div style={{ padding: '8px 12px', background: '#f8fafc', fontWeight: 800, fontSize: 12, borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                    {grp.label} — {grp.validRows.length} valid / {grp.rows.length} total
-                  </div>
-                  <div style={{ maxHeight: 220, overflow: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: '#64748b' }}>
-                          <th style={{ padding: '6px 8px' }}>Row</th>
-                          {cols.map((c) => <th key={c.key} style={{ padding: '6px 8px' }}>{c.header}</th>)}
-                          <th style={{ padding: '6px 8px' }}>Validation</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {grp.rows.slice(0, 25).map((r) => {
-                          const hasErr = r._errors && r._errors.length > 0;
-                          return (
-                            <tr key={r._rowNumber} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)', background: hasErr ? '#fef2f2' : 'transparent' }}>
-                              <td style={{ padding: '5px 8px', fontWeight: 700 }}>{r._rowNumber}</td>
-                              {cols.map((c) => <td key={c.key} style={{ padding: '5px 8px' }}>{String(r[c.key] ?? '—').slice(0, 32)}</td>)}
-                              <td style={{ padding: '5px 8px', fontWeight: 700, color: hasErr ? '#b91c1c' : '#15803d' }}>
-                                {hasErr ? r._errors.join(', ') : 'OK'}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DetailGrid key={fileName + grp.key} name={`preview-${grp.key}`}
+                    title={`${grp.label} · ${grp.validRows.length} valid / ${grp.rows.length} total`}
+                    rows={grp.rows} columns={[
+                      { key: '_rowNumber', header: 'Row', width: 74 }, ...cols,
+                      { key: '_errors', header: 'Validation', render: row => row._errors?.length ? row._errors.join(', ') : 'OK' },
+                    ]} />
                 </div>
               );
             })}

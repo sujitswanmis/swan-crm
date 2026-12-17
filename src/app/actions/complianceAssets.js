@@ -12,14 +12,20 @@ import {
 import { createHandoverSignToken, verifyHandoverSignToken } from '@/lib/complianceHandoverToken';
 import {
   collectAssetExpiryAlerts,
+  complianceMilestones,
+  invoiceAmounts,
+  groupBillingSims,
+  SUPPORTED_REMINDER_STAGES,
   daysUntilIST,
   extractLatestSignatureMetaFromLogs,
+  formatEmployeeDisplay,
   getISTTodayISO,
   isContractKind,
   parseCustodySignatureMeta,
   resolveAlertTriggerStage,
 } from '@/lib/complianceAssets';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
+import { getUserBranchAccess, matchesCompanyToken } from '@/utils/branchAccess';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 
 const STORAGE_BUCKET = 'compliance_asset_docs';
@@ -49,17 +55,53 @@ function normCode(v) {
   return String(v || '').trim().toUpperCase();
 }
 
+// User Manage owns emp_id. emp_code is only the fallback for profiles without it.
+function employeeCode(user) {
+  return String(user?.emp_id ?? '').trim() || String(user?.emp_code ?? '').trim();
+}
+
+function holderProfile(user) {
+  const emp_code = employeeCode(user);
+  const name = String(user?.emp_name || '').trim();
+  // Old display names can still end in " - 12345" after an ID-only change.
+  const label = String(user?.emp_id ?? '').trim() ? name.replace(/\s+[-–]\s+\d{3,10}$/, '') : name;
+  const emp_name = label ? formatEmployeeDisplay(label, emp_code, 'clean_name') : '';
+  return { emp_code, emp_name };
+}
+
+// Project the current identity on linked assets only. Custody logs remain snapshots.
+function currentHolder(asset, profile) {
+  if (!asset?.assigned_user_id || !profile) return asset;
+  return {
+    ...asset,
+    assigned_emp_code: profile.emp_code || asset.assigned_emp_code,
+    assigned_emp_name: profile.emp_name || asset.assigned_emp_name,
+  };
+}
+
+async function linkedProfile(db, tenantId, userId, required = false) {
+  if (!userId) return null;
+  const { data, error } = await db.from('user_roles')
+    .select('emp_id, emp_code, emp_name')
+    .eq('tenant_id', tenantId).eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  if (!data && required) throw new Error('Employee not found in this workspace. Refresh and select the employee again.');
+  return data ? holderProfile(data) : null;
+}
+
 function getActorIds(actor) {
   return {
     userId: actor.user?.id ? String(actor.user.id) : null,
-    empCode: normCode(actor.roleRow?.emp_code),
+    empCode: normCode(employeeCode(actor.roleRow)),
+    legacyCode: normCode(actor.roleRow?.emp_code),
     email: normEmail(actor.user?.email || actor.roleRow?.email || actor.roleRow?.emp_official_mail_id),
   };
 }
 
 function isAssetAssignedToIds(asset, ids) {
   if (!asset) return false;
-  if (ids.userId && asset.assigned_user_id && String(asset.assigned_user_id) === ids.userId) return true;
+  if (ids.userId && asset.assigned_user_id) return String(asset.assigned_user_id) === ids.userId;
+  if (!asset.assigned_user_id && ids.legacyCode && normCode(asset.assigned_emp_code) === ids.legacyCode) return true;
   if (ids.empCode && asset.assigned_emp_code && normCode(asset.assigned_emp_code) === ids.empCode) return true;
   if (ids.email && asset.assigned_email && normEmail(asset.assigned_email) === ids.email) return true;
   return false;
@@ -67,8 +109,8 @@ function isAssetAssignedToIds(asset, ids) {
 
 function findInactiveForAsset(asset, inactiveMap) {
   if (!asset || !inactiveMap) return null;
-  if (asset.assigned_user_id && inactiveMap.has(`uid:${asset.assigned_user_id}`)) {
-    return inactiveMap.get(`uid:${asset.assigned_user_id}`);
+  if (asset.assigned_user_id) {
+    return inactiveMap.get(`uid:${asset.assigned_user_id}`) || null;
   }
   const code = normCode(asset.assigned_emp_code);
   if (code && inactiveMap.has(`code:${code}`)) {
@@ -302,6 +344,19 @@ const COMPLIANCE_SUBTAB_IDS = [
   'audit_export',
 ];
 
+// Stable ordering avoids losing records that have the same timestamp.
+async function readPages(query, key = 'id') {
+  const rows = [];
+  const size = 400;
+  const ordered = query.order(key, { ascending: true });
+  for (let offset = 0; ; offset += size) {
+    const { data, error } = await ordered.range(offset, offset + size - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < size) return { data: rows, error: null };
+  }
+}
+
 async function fetchMonthlyBillingSafe(db, tenantId, safeSince = null, directoryUserNames = {}) {
   try {
     let accQ = db
@@ -314,14 +369,14 @@ async function fetchMonthlyBillingSafe(db, tenantId, safeSince = null, directory
       .eq('tenant_id', tenantId);
 
     if (safeSince) {
-      accQ = accQ.gte('updated_at', safeSince).limit(200);
-      invQ = invQ.gte('updated_at', safeSince).limit(400);
+      accQ = accQ.gte('updated_at', safeSince);
+      invQ = invQ.gte('updated_at', safeSince);
     } else {
       accQ = accQ.eq('is_archived', false).order('account_name', { ascending: true });
-      invQ = invQ.eq('is_archived', false).order('due_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(500);
+      invQ = invQ.eq('is_archived', false).order('due_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false });
     }
 
-    const [accRes, invRes] = await Promise.all([accQ, invQ]);
+    const [accRes, invRes] = await Promise.all([readPages(accQ), readPages(invQ)]);
     if (accRes.error) throw accRes.error;
     if (invRes.error) throw invRes.error;
 
@@ -362,8 +417,8 @@ async function requireComplianceActor({ write = false, manage = false, exportAcc
     if (!canView) {
       throw new Error('You do not have permission to access Compliance & Assets.');
     }
-    if (subTabId && !isPrivileged) {
-      const hasExplicitSub = Boolean(moduleAccess?.compliance_assets?.sub_items?.[subTabId] || moduleAccess?.compliance_assets?.[subTabId]);
+    if (subTabId && !isPrivileged && mod !== true) {
+      const hasExplicitSub = (mod?.sub_items?.[subTabId] ?? mod?.[subTabId]) !== undefined;
       const effectiveSubId = subTabId === 'monthly_billing' && !hasExplicitSub ? 'contracts_renewals' : subTabId;
       const subPerm = getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', effectiveSubId);
       if (!subPerm.view) {
@@ -403,14 +458,14 @@ async function requireComplianceActor({ write = false, manage = false, exportAcc
 
   const subTabs = {};
   for (const tid of COMPLIANCE_SUBTAB_IDS) {
-    if (isPrivileged) {
+    if (isPrivileged || mod === true) {
       subTabs[tid] = { view: true, write: true };
     } else {
       const sp = getSubItemPermissions(moduleAccess, userRole, 'compliance_assets', tid);
       subTabs[tid] = { view: Boolean(sp.view), write: Boolean(sp.add || sp.edit) };
     }
   }
-  const hasExplicitMonthly = Boolean(moduleAccess?.compliance_assets?.sub_items?.monthly_billing || moduleAccess?.compliance_assets?.monthly_billing);
+  const hasExplicitMonthly = (mod?.sub_items?.monthly_billing ?? mod?.monthly_billing) !== undefined;
   if (!isPrivileged && !hasExplicitMonthly && subTabs.contracts_renewals) {
     subTabs.monthly_billing = { ...subTabs.contracts_renewals };
   }
@@ -441,7 +496,10 @@ async function requireComplianceActor({ write = false, manage = false, exportAcc
       edit: canWrite,
       export: canExport,
       manage: canManage,
-      selfOnly: !canWrite && !canManage && !isPrivileged,
+      selfOnly: !canWrite && !canManage && !isPrivileged &&
+        !COMPLIANCE_SUBTAB_IDS.some(key => key !== 'asset_custody' && subTabs[key].view),
+      custodySelfOnly: !canWrite && !canManage && !isPrivileged,
+      privileged: isPrivileged,
       subTabs,
     },
   };
@@ -466,26 +524,30 @@ async function writeComplianceAudit(actor, { action, entityType, entityId = null
 }
 
 async function fetchTenantDirectory(db, tenantId) {
-  const { data: users, error } = await db
+  const { data: users, error } = await readPages(db
     .from('user_roles')
-    .select('user_id, email, emp_official_mail_id, emp_name, emp_code, department, company, branch_name, role, emp_status, is_approved, tenant_id, module_access');
+    .select('user_id, email, emp_official_mail_id, emp_name, emp_id, emp_code, department, company, branch_name, role, emp_status, is_approved, tenant_id, module_access'), 'user_id');
   if (error) throw error;
 
   const active = [];
   const inactiveMap = new Map();
   const userNameById = new Map();
+  const holdersById = new Map();
+  const legacyCodes = new Map();
 
   for (const u of users || []) {
     if (String(u.role || '').trim().toLowerCase() === 'customer') continue;
-    const displayName = String(u.emp_name || u.emp_code || u.email || u.emp_official_mail_id || '').trim();
+    if (resolveUserTenantId(u, u.email || u.emp_official_mail_id || '') !== tenantId) continue;
+    const profile = holderProfile(u);
+    if (u.user_id) holdersById.set(u.user_id, profile);
+    const displayName = String(u.emp_name || profile.emp_code || u.email || u.emp_official_mail_id || '').trim();
     if (u.user_id && displayName) {
       userNameById.set(String(u.user_id), displayName);
     }
-    const resolvedTenant = resolveUserTenantId(u, u.email || u.emp_official_mail_id || '');
-    if (resolvedTenant !== tenantId) continue;
+
 
     const email = normEmail(u.email || u.emp_official_mail_id);
-    const empCode = String(u.emp_code || '').trim();
+    const empCode = profile.emp_code;
     const empKey = u.user_id ? String(u.user_id) : (normCode(empCode) ? `code:${normCode(empCode)}` : email);
     if (!empKey) continue;
 
@@ -494,7 +556,7 @@ async function fetchTenantDirectory(db, tenantId) {
 
     if (isInactive) {
       const info = {
-        emp_name: u.emp_name || empCode || email || 'Staff',
+        emp_name: profile.emp_name || empCode || email || 'Staff',
         emp_code: empCode,
         emp_status: u.emp_status || 'Inactive',
         department: u.department || 'General',
@@ -503,12 +565,13 @@ async function fetchTenantDirectory(db, tenantId) {
       if (normCode(empCode)) inactiveMap.set(`code:${normCode(empCode)}`, info);
       if (email) inactiveMap.set(`email:${email}`, info);
     } else if (st !== 'draft') {
+      if (u.emp_code && normCode(u.emp_code) !== normCode(empCode)) legacyCodes.set(empKey, normCode(u.emp_code));
       active.push({
         emp_key: empKey,
         user_id: u.user_id || null,
         email,
         emp_code: empCode,
-        emp_name: u.emp_name || empCode || (email ? email.split('@')[0] : 'Employee'),
+        emp_name: profile.emp_name || empCode || (email ? email.split('@')[0] : 'Employee'),
         department: u.department || 'General',
         branch_name: u.branch_name || u.company || 'Head Office',
       });
@@ -516,7 +579,7 @@ async function fetchTenantDirectory(db, tenantId) {
   }
 
   active.sort((a, b) => a.emp_name.localeCompare(b.emp_name));
-  return { active, inactiveMap, userNameById };
+  return { active, inactiveMap, userNameById, holdersById, legacyCodes };
 }
 
 const VALID_CUSTOM_CATEGORY_KINDS = new Set([
@@ -592,23 +655,24 @@ function enrichAuditActorNames(rows = [], userNameById = new Map(), fallbackName
 /**
  * 1. Load complete Compliance & Assets Workspace snapshot
  */
-export async function getComplianceAssetsWorkspace({ requestedTenantId = null } = {}) {
+export async function getComplianceAssetsWorkspace({ requestedTenantId = null, branch = 'All' } = {}) {
   try {
     const actor = await requireComplianceActor({ requestedTenantId });
     const { db, tenantId } = actor;
     const ids = getActorIds(actor);
     const serverSyncedAt = new Date().toISOString();
 
-    if (actor.perms.selfOnly) {
-      const { data: allAssigned, error: aErr } = await db
+    if (actor.perms.selfOnly && (!branch || branch === "All" || branch === "All Branches")) {
+      const { data: allAssigned, error: aErr } = await readPages(db
         .from('company_assets')
         .select('*')
         .eq('tenant_id', tenantId)
         .eq('is_archived', false)
         .eq('status', 'ASSIGNED')
-        .order('assigned_at', { ascending: false });
+        .order('assigned_at', { ascending: false }));
       if (aErr) throw aErr;
-      const myAssets = (allAssigned || []).filter((a) => isAssetAssignedToIds(a, ids)).map(hydrateAssetRow);
+      const myAssets = (allAssigned || []).filter((a) => isAssetAssignedToIds(a, ids))
+        .map(row => currentHolder(hydrateAssetRow(row), holderProfile(actor.roleRow)));
 
       return {
         success: true,
@@ -641,14 +705,14 @@ export async function getComplianceAssetsWorkspace({ requestedTenantId = null } 
       customCatRes,
       directory,
     ] = await Promise.all([
-      db.from('compliance_items').select('*').eq('tenant_id', tenantId).eq('is_archived', false).order('expiry_date', { ascending: true, nullsFirst: false }),
-      db.from('compliance_renewal_history').select('*').eq('tenant_id', tenantId).order('renewed_at', { ascending: false }).limit(200),
-      db.from('compliance_alert_logs').select('*').eq('tenant_id', tenantId).order('sent_at', { ascending: false }).limit(150),
-      db.from('company_assets').select('*').eq('tenant_id', tenantId).eq('is_archived', false).order('created_at', { ascending: false }),
-      db.from('asset_custody_logs').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false }).limit(250),
-      db.from('asset_maintenance_logs').select('*').eq('tenant_id', tenantId).order('service_date', { ascending: false }).limit(200),
-      db.from('compliance_assets_audit_logs').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false }).limit(100),
-      db.from('compliance_assets_audit_logs').select('entity_type, summary').eq('tenant_id', tenantId).eq('action', 'ADD_CUSTOM_CATEGORY').order('created_at', { ascending: true }),
+      readPages(db.from('compliance_items').select('*').eq('tenant_id', tenantId).eq('is_archived', false).order('expiry_date', { ascending: true, nullsFirst: false })),
+      readPages(db.from('compliance_renewal_history').select('*').eq('tenant_id', tenantId).order('renewed_at', { ascending: false })),
+      readPages(db.from('compliance_alert_logs').select('*').eq('tenant_id', tenantId).order('sent_at', { ascending: false })),
+      readPages(db.from('company_assets').select('*').eq('tenant_id', tenantId).eq('is_archived', false).order('updated_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })),
+      readPages(db.from('asset_custody_logs').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false })),
+      readPages(db.from('asset_maintenance_logs').select('*').eq('tenant_id', tenantId).order('service_date', { ascending: false })),
+      readPages(db.from('compliance_assets_audit_logs').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false })),
+      readPages(db.from('compliance_assets_audit_logs').select('entity_type, summary').eq('tenant_id', tenantId).eq('action', 'ADD_CUSTOM_CATEGORY').order('created_at', { ascending: true })),
       fetchTenantDirectory(db, tenantId),
     ]);
 
@@ -663,10 +727,57 @@ export async function getComplianceAssetsWorkspace({ requestedTenantId = null } 
 
     const billingData = await fetchMonthlyBillingSafe(db, tenantId, null, directory.userNameById);
 
-    const items = enrichAuditActorNames(itemsRes.data || [], directory.userNameById);
-    const assets = enrichAuditActorNames(assetsRes.data || [], directory.userNameById).map(hydrateAssetRow);
+    const { subTabs, privileged, custodySelfOnly } = actor.perms;
+    const allowed = key => actor.perms.selfOnly ? key === 'asset_custody' : subTabs[key]?.view === true;
+    const access = getUserBranchAccess({ ...actor.roleRow, isMasterAdmin: privileged }, tenantId);
+    const restricted = !privileged && !access.isAllBranches;
+    const filter = branch && branch !== 'All' && branch !== 'All Branches' ? String(branch) : '';
+    const branches = filter || restricted ? (await getTenantBranches(tenantId))?.branches || [] : [];
+    const aliasMap = new Map();
+    for (const b of branches) {
+      const values = [b.branch_name, b.branch_code, b.custom_code, b.legacy_code, b.name].filter(Boolean);
+      for (const v of values) aliasMap.set(normCode(v), values);
+    }
+    const aliases = value => aliasMap.get(normCode(value)) || [value];
+    const permitted = [...(access.allowedCompanies || []), ...(access.allowedBranchNames || []), ...(access.allowedBranchCodes || [])];
+    const inScope = row => {
+      const values = aliases(row.branch_name);
+      return (!filter || values.some(v => matchesCompanyToken(v, aliases(filter)))) &&
+        (!restricted || !permitted.length || values.some(v => matchesCompanyToken(v, permitted)));
+    };
+    const items = enrichAuditActorNames(itemsRes.data.filter(row => inScope(row) &&
+      allowed(isContractKind(row.record_kind) ? 'contracts_renewals' : 'compliance_vault')), directory.userNameById);
+    const itemIds = new Set(items.map(row => row.id));
+    const showRegister = allowed('assets_register') || (allowed('asset_custody') && !custodySelfOnly);
+    const billingAccounts = allowed('monthly_billing') ? billingData.billingAccounts.filter(inScope) : [];
+    const scopedAssets = enrichAuditActorNames(assetsRes.data.filter(row => inScope(row) && (showRegister ||
+      (allowed('asset_custody') && isAssetAssignedToIds(row, ids)) || allowed('maintenance_logs') ||
+      (allowed('monthly_billing') && /sim/i.test(row.asset_category)))), directory.userNameById)
+      .map(row => currentHolder(hydrateAssetRow(row), directory.holdersById.get(row.assigned_user_id)));
+    // Match before redaction so billing-only viewers get the same totals without private SIM fields.
+    const linkedAccounts = new Map();
+    if (!showRegister && billingAccounts.length) {
+      for (const [accountId, sims] of groupBillingSims(scopedAssets, billingAccounts).groups) {
+        for (const sim of sims) linkedAccounts.set(sim.id, accountId);
+      }
+    }
+    const assets = scopedAssets.map(row => showRegister || (allowed('asset_custody') && isAssetAssignedToIds(row, ids)) ? row : ({
+        billing_match_id: linkedAccounts.get(row.id) || null,
+        id: row.id, asset_name: row.asset_name, asset_tag: row.asset_tag, branch_name: row.branch_name,
+        asset_category: row.asset_category, status: row.status, vendor_name: row.vendor_name, brand_model: row.brand_model,
+      }));
+    const assetIds = new Set(assets.map(row => row.id));
+    const accountIds = new Set(billingAccounts.map(row => row.id));
+    const monthlyInvoices = billingData.monthlyInvoices.filter(row => accountIds.has(row.account_id));
+    const visibleIds = new Set([...itemIds, ...assetIds, ...accountIds, ...monthlyInvoices.map(row => row.id)]);
+    const unrestricted = !filter && !restricted && COMPLIANCE_SUBTAB_IDS.every(allowed) && !custodySelfOnly;
+    const history = (rows, key, ids) => rows.filter(row => ids.has(row[key]));
+    const auditLogs = allowed('audit_export') ? auditRes.data.filter(row => unrestricted || visibleIds.has(row.entity_id)) : [];
+    const alertLogs = allowed('alerts_calendar') ? alertsRes.data.filter(row => unrestricted ||
+      itemIds.has(row.item_id) || (showRegister && assetIds.has(row.asset_id)) ||
+      (row.invoice_id && visibleIds.has(row.invoice_id))) : [];
     const customCategories = extractCustomCategories({
-      customLogRows: customCatRes.data || [],
+      customLogRows: unrestricted ? customCatRes.data : [],
       itemRows: items,
       assetRows: assets,
     });
@@ -688,19 +799,20 @@ export async function getComplianceAssetsWorkspace({ requestedTenantId = null } 
       perms: actor.perms,
       actor: { name: actor.actorName, role: actor.actorRole, email: ids.email, userId: ids.userId, empCode: ids.empCode },
       items,
-      renewals: renewalsRes.data || [],
-      alertLogs: alertsRes.data || [],
+      renewals: history(renewalsRes.data, 'item_id', itemIds),
+      alertLogs,
       assets,
       myAssets,
-      custodyLogs: custodyRes.data || [],
-      maintenanceLogs: maintRes.data || [],
-      auditLogs: auditRes.data || [],
-      employees: directory.active,
-      inactiveDirectory,
+      custodyLogs: allowed('asset_custody') && !custodySelfOnly ? history(custodyRes.data, 'asset_id', assetIds) : [],
+      maintenanceLogs: allowed('maintenance_logs') ? history(maintRes.data, 'asset_id', assetIds) : [],
+      auditLogs,
+      employees: actor.perms.edit ? directory.active.filter(inScope) : [],
+      inactiveDirectory: showRegister && actor.perms.edit ? inactiveDirectory : {},
       exitClearanceAlerts,
       customCategories,
-      billingAccounts: billingData.billingAccounts,
-      monthlyInvoices: billingData.monthlyInvoices,
+      billingAccounts,
+      monthlyInvoices,
+      allowDelta: unrestricted && privileged,
       billingSchemaPending: billingData.billingSchemaPending,
     };
   } catch (err) {
@@ -718,7 +830,7 @@ export async function getComplianceAssetsWorkspace({ requestedTenantId = null } 
 /**
  * 1b. Incremental Delta Sync — fetches ONLY rows created/updated after `since`
  */
-export async function getComplianceAssetsDelta({ requestedTenantId = null, since = null } = {}) {
+export async function getComplianceAssetsDelta({ requestedTenantId = null, since = null, viewerId = null } = {}) {
   try {
     const actor = await requireComplianceActor({ requestedTenantId });
     const { db, tenantId } = actor;
@@ -731,23 +843,8 @@ export async function getComplianceAssetsDelta({ requestedTenantId = null, since
 
     const safeSince = new Date(Date.parse(since) - 2000).toISOString();
 
-    if (actor.perms.selfOnly) {
-      const { data: deltaAssets, error: aErr } = await db
-        .from('company_assets')
-        .select('*')
-        .eq('tenant_id', tenantId)
-        .gte('updated_at', safeSince);
-      if (aErr) throw aErr;
-      const mineDelta = (deltaAssets || []).filter((a) => isAssetAssignedToIds(a, ids) || a.status !== 'ASSIGNED');
-
-      return {
-        success: true,
-        tenantId,
-        serverSyncedAt,
-        changedCount: mineDelta.length,
-        hasChanges: mineDelta.length > 0,
-        delta: { assets: mineDelta },
-      };
+    if (!actor.perms.privileged || ids.userId !== viewerId) {
+      return { success: false, requiresFullSync: true };
     }
 
     const [
@@ -761,14 +858,14 @@ export async function getComplianceAssetsDelta({ requestedTenantId = null, since
       customCatRes,
       directory,
     ] = await Promise.all([
-      db.from('compliance_items').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince).limit(300),
-      db.from('compliance_renewal_history').select('*').eq('tenant_id', tenantId).gte('renewed_at', safeSince).limit(150),
-      db.from('compliance_alert_logs').select('*').eq('tenant_id', tenantId).gte('sent_at', safeSince).limit(150),
-      db.from('company_assets').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince).limit(300),
-      db.from('asset_custody_logs').select('*').eq('tenant_id', tenantId).gte('created_at', safeSince).limit(200),
-      db.from('asset_maintenance_logs').select('*').eq('tenant_id', tenantId).gte('created_at', safeSince).limit(150),
-      db.from('compliance_assets_audit_logs').select('*').eq('tenant_id', tenantId).gte('created_at', safeSince).limit(100),
-      db.from('compliance_assets_audit_logs').select('entity_type, summary, created_at').eq('tenant_id', tenantId).eq('action', 'ADD_CUSTOM_CATEGORY').order('created_at', { ascending: true }),
+      readPages(db.from('compliance_items').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince)),
+      readPages(db.from('compliance_renewal_history').select('*').eq('tenant_id', tenantId).gte('renewed_at', safeSince)),
+      readPages(db.from('compliance_alert_logs').select('*').eq('tenant_id', tenantId).gte('sent_at', safeSince)),
+      readPages(db.from('company_assets').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince)),
+      readPages(db.from('asset_custody_logs').select('*').eq('tenant_id', tenantId).gte('recorded_at', safeSince)),
+      readPages(db.from('asset_maintenance_logs').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince)),
+      readPages(db.from('compliance_assets_audit_logs').select('*').eq('tenant_id', tenantId).gte('created_at', safeSince)),
+      readPages(db.from('compliance_assets_audit_logs').select('entity_type, summary, created_at').eq('tenant_id', tenantId).eq('action', 'ADD_CUSTOM_CATEGORY').order('created_at', { ascending: true })),
       fetchTenantDirectory(db, tenantId),
     ]);
 
@@ -785,7 +882,7 @@ export async function getComplianceAssetsDelta({ requestedTenantId = null, since
       items: enrichAuditActorNames(itemsRes.data || [], directory.userNameById),
       renewals: renewalsRes.data || [],
       alertLogs: alertsRes.data || [],
-      assets: enrichAuditActorNames(assetsRes.data || [], directory.userNameById).map(hydrateAssetRow),
+      assets: enrichAuditActorNames(assetsRes.data || [], directory.userNameById).map(row => currentHolder(hydrateAssetRow(row), directory.holdersById.get(row.assigned_user_id))),
       custodyLogs: custodyRes.data || [],
       maintenanceLogs: maintRes.data || [],
       auditLogs: auditRes.data || [],
@@ -806,6 +903,7 @@ export async function getComplianceAssetsDelta({ requestedTenantId = null, since
       tenantId,
       serverSyncedAt,
       changedCount,
+      perms: actor.perms,
       hasChanges: changedCount > 0,
       employees: directory.active,
       inactiveDirectory: Object.fromEntries(directory.inactiveMap.entries()),
@@ -816,6 +914,15 @@ export async function getComplianceAssetsDelta({ requestedTenantId = null, since
       delta,
     };
   } catch (err) {
+    // The pre-upgrade logs have no reliable cursor for backdated issues or edited repairs.
+    // Retry via the tenant- and permission-scoped full read instead of dropping these rows.
+    if (err?.code === '42703' || err?.code === 'PGRST204') {
+      const message = String(err.message || '');
+      if ((/\basset_custody_logs\b/i.test(message) && /\brecorded_at\b/i.test(message)) ||
+          (/\basset_maintenance_logs\b/i.test(message) && /\bupdated_at\b/i.test(message))) {
+        return { success: false, requiresFullSync: true };
+      }
+    }
     if (isMissingTableError(err)) {
       return {
         success: false,
@@ -835,7 +942,10 @@ export async function uploadComplianceAssetDocument(formData) {
     const requestedTenantId = formData.get('tenantId') || null;
     const folder = String(formData.get('folder') || 'compliance').replace(/[^a-z0-9_-]/gi, '');
     const file = formData.get('file');
-    const actor = await requireComplianceActor({ write: true, requestedTenantId });
+    const section = { licenses: 'compliance_vault', contracts: 'contracts_renewals', assets: 'assets_register',
+      'monthly-bills': 'monthly_billing', maintenance: 'maintenance_logs' }[folder];
+    if (!section) throw new Error('Unknown document section.');
+    const actor = await requireComplianceActor({ write: true, subTabId: section, requestedTenantId });
 
     if (!file || typeof file.arrayBuffer !== 'function') {
       return { success: false, error: 'Please select a valid file.' };
@@ -873,6 +983,11 @@ export async function getComplianceAssetSignedUrl(storagePath, requestedTenantId
     if (!cleanPath || !cleanPath.startsWith(`${actor.tenantId}/`)) {
       return { success: false, error: 'Invalid or unauthorized document path.' };
     }
+    const section = { licenses: 'compliance_vault', contracts: 'contracts_renewals', assets: 'assets_register',
+      'monthly-bills': 'monthly_billing', maintenance: 'maintenance_logs' }[cleanPath.split('/')[1]];
+    if (!actor.perms.privileged && (!section || !actor.perms.subTabs[section]?.view || actor.perms.selfOnly)) {
+      throw new Error('You do not have access to this document.');
+    }
     const { data, error } = await actor.db.storage
       .from(STORAGE_BUCKET)
       .createSignedUrl(cleanPath, 600);
@@ -902,9 +1017,9 @@ async function fetchTenantContactDirectory(db, tenantId) {
   const adminEmails = [];
   const adminPhones = [];
   try {
-    const { data: users } = await db
+    const { data: users } = await readPages(db
       .from('user_roles')
-      .select('user_id, email, emp_official_mail_id, emp_name, emp_code, emp_mobile, emp_alt_mobile, role, emp_status, is_approved, tenant_id, module_access');
+      .select('user_id, email, emp_official_mail_id, emp_name, emp_id, emp_code, emp_mobile, emp_alt_mobile, role, emp_status, is_approved, tenant_id, module_access'), 'user_id');
     for (const u of users || []) {
       if (String(u.role || '').trim().toLowerCase() === 'customer') continue;
       const email = normEmail(u.email || u.emp_official_mail_id);
@@ -918,8 +1033,8 @@ async function fetchTenantContactDirectory(db, tenantId) {
       const entry = {
         user_id: u.user_id || null,
         email,
-        emp_code: normCode(u.emp_code),
-        emp_name: String(u.emp_name || u.emp_code || email || 'Staff').trim(),
+        emp_code: normCode(employeeCode(u)),
+        emp_name: String(u.emp_name || employeeCode(u) || email || 'Staff').trim(),
         phones,
       };
       if (entry.user_id) byUid.set(String(entry.user_id), entry);
@@ -974,6 +1089,8 @@ async function dispatchComplianceAutomationChannels({
   targets = [],
   itemId = null,
   assetId = null,
+  invoiceId = null,
+  eventKey = '',
   targetTitle = '',
   categoryOrTag = '',
   branchName = 'Head Office',
@@ -986,6 +1103,8 @@ async function dispatchComplianceAutomationChannels({
   preview = '',
   todayIso = getISTTodayISO(),
   existingChannelKeys = null,
+  existingDispatchKeys = null,
+  existingItemDedupeKeys = null,
 }) {
   if (!stageName) return { emailSent: 0, waSent: 0 };
   const dir = directory || (await fetchTenantContactDirectory(db, tenantId));
@@ -993,17 +1112,60 @@ async function dispatchComplianceAutomationChannels({
   if (emails.length === 0 && dir.adminEmails.length > 0) emails = dir.adminEmails.slice(0, 2);
   if (phones.length === 0 && dir.adminPhones.length > 0) phones = dir.adminPhones.slice(0, 2);
 
-  const entityKey = itemId || assetId || '';
+  const entityKey = itemId || assetId || invoiceId || '';
   const emailDedupeKey = `${entityKey}:${targetTitle}:${expiryDate || ''}:${triggerStage}:EMAIL`;
   const waDedupeKey = `${entityKey}:${targetTitle}:${expiryDate || ''}:${triggerStage}:WHATSAPP`;
 
   let emailSent = 0;
   let waSent = 0;
 
-  if (emails.length > 0 && (!existingChannelKeys || !existingChannelKeys.has(emailDedupeKey))) {
+  // Reserve before contacting a provider. A concurrent sweep cannot send the same event.
+  async function deliver(channel, send) {
+    const key = eventKey || `${entityKey}:${itemId ? 'expiry' : targetTitle}:${expiryDate}:${triggerStage}`;
+    const resolvedExpiry = expiryDate || todayIso;
+    const dispatchKey = existingChannelKeys ? `${key}:${channel}` : null;
+    const itemDedupeKey =
+      itemId && triggerStage !== 'OVERDUE_WEEKLY' && triggerStage !== 'MANUAL'
+        ? `${itemId}:${resolvedExpiry}:${triggerStage}:${channel}`
+        : null;
+    if ((dispatchKey && existingDispatchKeys?.has(dispatchKey)) || (itemDedupeKey && existingItemDedupeKeys?.has(itemDedupeKey))) {
+      return 0;
+    }
+    const { data, error } = await db.from('compliance_alert_logs').insert({
+      tenant_id: tenantId, item_id: itemId, asset_id: assetId, invoice_id: invoiceId,
+      target_title: targetTitle, expiry_date: resolvedExpiry, trigger_stage: triggerStage,
+      channel, dispatch_key: dispatchKey,
+      recipient_email: emails[0] || null, recipient_name: recipientName, sent_date_ist: todayIso,
+      delivery_status: 'SKIPPED', message_preview: 'Dispatch reserved',
+    }).select('id').single();
+    if (error?.code === '23505') return 0;
+    if (error) throw error;
+    let response;
     try {
+      response = await send();
+    } catch (err) {
+      response = { success: false, error: err?.message || 'Provider unavailable' };
+    }
+    const count = Number(response?.sentCount || 0);
+    const status = count > 0 ? 'SENT' : response?.error || response?.success === false ? 'FAILED' : 'SKIPPED';
+    const reason = status === 'SENT' ? '' : String(response?.error || response?.message || 'No matching automation').slice(0, 160);
+    const { error: logError } = await db.from('compliance_alert_logs').update({
+      delivery_status: status, sent_at: new Date().toISOString(),
+      message_preview: [preview || targetTitle, reason].filter(Boolean).join(' · '),
+      ...(status === 'SENT' ? {} : { dispatch_key: null, item_id: null }),
+    }).eq('tenant_id', tenantId).eq('id', data.id);
+    if (logError) throw logError;
+    if (status === 'SENT') {
+      if (dispatchKey) existingDispatchKeys?.add(dispatchKey);
+      if (itemDedupeKey) existingItemDedupeKeys?.add(itemDedupeKey);
+    }
+    return count;
+  }
+
+  if (emails.length > 0 && (!existingChannelKeys || !existingChannelKeys.has(emailDedupeKey))) {
+    emailSent = await deliver('EMAIL', async () => {
       const { triggerEmailAutomationForModule } = await import('@/app/actions/emailConfig');
-      const emailRes = await triggerEmailAutomationForModule({
+      return triggerEmailAutomationForModule({
         moduleId: 'compliance_assets',
         stageName,
         company: companyLabel,
@@ -1021,33 +1183,13 @@ async function dispatchComplianceAutomationChannels({
           company: companyLabel,
         },
       });
-      if ((emailRes?.sentCount || 0) > 0) {
-        emailSent = emailRes.sentCount;
-        await db.from('compliance_alert_logs').insert({
-          tenant_id: tenantId,
-          ...(itemId ? { item_id: itemId } : {}),
-          ...(assetId ? { asset_id: assetId } : {}),
-          target_title: targetTitle,
-          expiry_date: expiryDate || todayIso,
-          trigger_stage: triggerStage,
-          channel: 'EMAIL',
-          recipient_email: emails[0] || null,
-          recipient_name: recipientName,
-          delivery_status: 'SENT',
-          message_preview: preview || `${stageName}: ${targetTitle}`,
-          sent_date_ist: todayIso,
-        });
-        existingChannelKeys?.add(emailDedupeKey);
-      }
-    } catch (e) {
-      console.warn('[Compliance Email Automation]', e?.message || e);
-    }
+    });
   }
 
   if (phones.length > 0 && (!existingChannelKeys || !existingChannelKeys.has(waDedupeKey))) {
-    try {
+    waSent = await deliver('WHATSAPP', async () => {
       const { triggerWhatsappAutomationForModule } = await import('@/app/actions/whatsapp');
-      const waRes = await triggerWhatsappAutomationForModule({
+      return triggerWhatsappAutomationForModule({
         moduleId: 'compliance_assets',
         stageName,
         company: companyLabel,
@@ -1063,27 +1205,7 @@ async function dispatchComplianceAutomationChannels({
           recipientName || 'Responsible Owner',
         ],
       });
-      if ((waRes?.sentCount || 0) > 0) {
-        waSent = waRes.sentCount;
-        await db.from('compliance_alert_logs').insert({
-          tenant_id: tenantId,
-          ...(itemId ? { item_id: itemId } : {}),
-          ...(assetId ? { asset_id: assetId } : {}),
-          target_title: targetTitle,
-          expiry_date: expiryDate || todayIso,
-          trigger_stage: triggerStage,
-          channel: 'WHATSAPP',
-          recipient_email: emails[0] || null,
-          recipient_name: recipientName,
-          delivery_status: 'SENT',
-          message_preview: preview || `${stageName}: ${targetTitle}`,
-          sent_date_ist: todayIso,
-        });
-        existingChannelKeys?.add(waDedupeKey);
-      }
-    } catch (e) {
-      console.warn('[Compliance WhatsApp Automation]', e?.message || e);
-    }
+    });
   }
 
   return { emailSent, waSent };
@@ -1139,10 +1261,13 @@ export async function runComplianceAlertSweepForTenant({
   manualTrigger = false,
 } = {}) {
   const todayIso = getISTTodayISO();
-  const [{ data: items, error }, { data: assets, error: aErr }, { data: todayLogs }, companyLabel, directory, tenantDir] = await Promise.all([
-    db.from('compliance_items').select('*').eq('tenant_id', tenantId).eq('is_archived', false).not('expiry_date', 'is', null),
-    db.from('company_assets').select('*').eq('tenant_id', tenantId).eq('is_archived', false),
-    db.from('compliance_alert_logs').select('item_id, asset_id, target_title, expiry_date, trigger_stage, channel').eq('tenant_id', tenantId).eq('sent_date_ist', todayIso),
+  const [{ data: items, error }, { data: assets, error: aErr }, { data: todayLogs, error: logError },
+    billing, companyLabel, directory, tenantDir] = await Promise.all([
+    readPages(db.from('compliance_items').select('*').eq('tenant_id', tenantId).eq('is_archived', false).neq('workflow_status', 'ARCHIVED')),
+    readPages(db.from('company_assets').select('*').eq('tenant_id', tenantId).eq('is_archived', false)),
+    readPages(db.from('compliance_alert_logs').select('item_id, asset_id, invoice_id, target_title, expiry_date, trigger_stage, channel, delivery_status, dispatch_key')
+      .eq('tenant_id', tenantId)),
+    fetchMonthlyBillingSafe(db, tenantId, null, new Map()),
     resolveTenantCompanyLabel(db, tenantId),
     fetchTenantContactDirectory(db, tenantId),
     fetchTenantDirectory(db, tenantId),
@@ -1150,30 +1275,103 @@ export async function runComplianceAlertSweepForTenant({
   if (error) throw error;
   if (aErr) throw aErr;
 
-  const existingChannelKeys = new Set(
-    (todayLogs || []).map((l) => `${l.item_id || l.asset_id || ''}:${l.target_title}:${l.expiry_date}:${l.trigger_stage}:${l.channel || 'IN_APP'}`)
-  );
+  if (logError) throw logError;
+  const existingChannelKeys = new Set();
+  const existingDispatchKeys = new Set();
+  const existingItemDedupeKeys = new Set();
+  for (const l of todayLogs || []) {
+    if (l.delivery_status === 'SENT') {
+      existingChannelKeys.add(`${l.item_id || l.asset_id || l.invoice_id || ''}:${l.target_title}:${l.expiry_date}:${l.trigger_stage}:${l.channel || 'IN_APP'}`);
+    }
+    if (l.dispatch_key) {
+      existingDispatchKeys.add(String(l.dispatch_key));
+    }
+    if (l.item_id && l.trigger_stage !== 'OVERDUE_WEEKLY' && l.trigger_stage !== 'MANUAL') {
+      existingItemDedupeKeys.add(`${l.item_id}:${l.expiry_date}:${l.trigger_stage}:${l.channel || 'IN_APP'}`);
+    }
+  }
 
   let evaluated = 0;
   let alertsCreated = 0;
   let emailSent = 0;
   let waSent = 0;
 
+  async function remind({ item, invoice, account, title, date, stage, event, label }) {
+    const owner = item || account || {};
+    const daysLeft = daysUntilIST(date, todayIso);
+    const eventKey = `${item?.id || invoice.id}:${event}:${date}:${stage}`;
+    const dispatchKey = `${eventKey}:IN_APP`;
+    const inAppChannelKey = `${item?.id || invoice?.id || ''}:${title}:${date}:${stage}:IN_APP`;
+    const itemDedupeKey =
+      item?.id && stage !== 'OVERDUE_WEEKLY' && stage !== 'MANUAL'
+        ? `${item.id}:${date}:${stage}:IN_APP`
+        : null;
+    const preview = `${title} · ${label} · ${date}`;
+    if (
+      !existingChannelKeys.has(inAppChannelKey) &&
+      !existingDispatchKeys.has(dispatchKey) &&
+      !(itemDedupeKey && existingItemDedupeKeys.has(itemDedupeKey))
+    ) {
+      const { error: insertError } = await db.from('compliance_alert_logs').insert({
+        tenant_id: tenantId, item_id: item?.id || null, invoice_id: invoice?.id || null,
+        target_title: title, expiry_date: date, trigger_stage: stage, channel: 'IN_APP',
+        recipient_email: owner.owner_email || fallbackEmail, recipient_name: owner.owner_name || fallbackName,
+        delivery_status: 'SENT', message_preview: preview, sent_date_ist: todayIso, dispatch_key: dispatchKey,
+      });
+      if (!insertError) {
+        alertsCreated++;
+        existingChannelKeys.add(inAppChannelKey);
+        existingDispatchKeys.add(dispatchKey);
+        if (itemDedupeKey) existingItemDedupeKeys.add(itemDedupeKey);
+      } else if (insertError.code !== '23505') {
+        throw insertError;
+      }
+    }
+    const result = await dispatchComplianceAutomationChannels({
+      db, tenantId, companyLabel, directory, existingChannelKeys, existingDispatchKeys, existingItemDedupeKeys,
+      eventKey, todayIso, preview, daysLeft,
+      itemId: item?.id || null, invoiceId: invoice?.id || null, targetTitle: title, triggerStage: stage,
+      stageName: daysLeft < 0 ? 'Compliance / Contract Expired (Overdue)' : 'Compliance / Renewal Reminder (60/30/15/7/1 Days)',
+      stageSummary: label, categoryOrTag: event, branchName: owner.branch_name, recipientName: owner.owner_name || fallbackName,
+      expiryDate: date, targets: [{ userId: owner.owner_user_id, email: owner.owner_email },
+        { userId: owner.escalation_user_id, email: owner.escalation_email }],
+    });
+    emailSent += result.emailSent;
+    waSent += result.waSent;
+  }
+
+  const accounts = new Map(billing.billingAccounts.map(a => [a.id, a]));
+  for (const invoice of billing.monthlyInvoices) {
+    if (!invoice.due_date || ['PAID', 'DISPUTED'].includes(invoice.status) || Number(invoice.outstanding_amount) <= 0) continue;
+    evaluated++;
+    const stage = resolveAlertTriggerStage(invoice.due_date, [7, 1], todayIso);
+    if (stage) await remind({ invoice, account: accounts.get(invoice.account_id), date: invoice.due_date, stage,
+      title: `Monthly bill ${invoice.invoice_id} · ₹${Number(invoice.outstanding_amount).toFixed(2)}`, event: 'Monthly bill',
+      label: formatComplianceStageForLogs(daysUntilIST(invoice.due_date, todayIso), stage) });
+  }
+
   for (const item of items || []) {
     evaluated += 1;
     if (item.snoozed_until && daysUntilIST(item.snoozed_until, todayIso) > 0) continue;
+    for (const [event, date] of complianceMilestones(item)) {
+      if (date === todayIso) await remind({ item, date, event, stage: 'MANUAL', title: `${event} · ${item.title}`, label: 'Due today' });
+    }
     const stage = resolveAlertTriggerStage(item.expiry_date, item.reminder_days, todayIso);
     if (!stage) continue;
 
-    const triggerStage = manualTrigger ? 'MANUAL' : stage;
+    const triggerStage = stage;
     const inAppKey = `${item.id}:${item.title}:${item.expiry_date}:${triggerStage}:IN_APP`;
+    const itemInAppDedupeKey =
+      triggerStage !== 'OVERDUE_WEEKLY' && triggerStage !== 'MANUAL'
+        ? `${item.id}:${item.expiry_date}:${triggerStage}:IN_APP`
+        : null;
     const daysLeft = daysUntilIST(item.expiry_date, todayIso);
     const preview =
       daysLeft < 0
         ? `OVERDUE: "${item.title}" (${item.branch_name}) expired ${Math.abs(daysLeft)} day(s) ago (${item.expiry_date}).`
         : `RENEWAL ALERT (${stage}): "${item.title}" (${item.branch_name}) expires in ${daysLeft} day(s) on ${item.expiry_date}.`;
 
-    if (!existingChannelKeys.has(inAppKey)) {
+    if (!existingChannelKeys.has(inAppKey) && !(itemInAppDedupeKey && existingItemDedupeKeys.has(itemInAppDedupeKey))) {
       const { error: logErr } = await db.from('compliance_alert_logs').insert({
         tenant_id: tenantId,
         item_id: item.id,
@@ -1190,6 +1388,7 @@ export async function runComplianceAlertSweepForTenant({
       if (!logErr) {
         alertsCreated += 1;
         existingChannelKeys.add(inAppKey);
+        if (itemInAppDedupeKey) existingItemDedupeKeys.add(itemInAppDedupeKey);
       }
     }
 
@@ -1218,6 +1417,8 @@ export async function runComplianceAlertSweepForTenant({
       preview,
       todayIso,
       existingChannelKeys,
+      existingDispatchKeys,
+      existingItemDedupeKeys,
     });
     emailSent += dispatchRes.emailSent;
     waSent += dispatchRes.waSent;
@@ -1231,18 +1432,20 @@ export async function runComplianceAlertSweepForTenant({
     evaluated += 1;
     const stage = resolveAlertTriggerStage(ae.expiry_date, [60, 30, 15, 7, 1], todayIso);
     if (!stage) continue;
-    const triggerStage = manualTrigger ? 'MANUAL' : stage;
+    const triggerStage = stage;
     const inAppKey = `${ae.asset_id}:${ae.title}:${ae.expiry_date}:${triggerStage}:IN_APP`;
+    const assetDispatchKey = `${ae.asset_id}:${ae.fieldKey}:${ae.expiry_date}:${triggerStage}:IN_APP`;
     const daysLeft = ae.health.daysLeft;
     const preview =
       daysLeft < 0
         ? `ASSET OVERDUE: "${ae.title}" (${ae.branch_name}) expired ${Math.abs(daysLeft)} day(s) ago (${ae.expiry_date}).`
         : `ASSET ALERT (${stage}): "${ae.title}" (${ae.branch_name}) due in ${daysLeft} day(s) on ${ae.expiry_date}.`;
 
-    if (!existingChannelKeys.has(inAppKey)) {
+    if (!existingChannelKeys.has(inAppKey) && !existingDispatchKeys.has(assetDispatchKey)) {
       const { error: logErr } = await db.from('compliance_alert_logs').insert({
         tenant_id: tenantId,
         asset_id: ae.asset_id,
+        dispatch_key: assetDispatchKey,
         target_title: ae.title,
         expiry_date: ae.expiry_date,
         trigger_stage: triggerStage,
@@ -1256,6 +1459,7 @@ export async function runComplianceAlertSweepForTenant({
       if (!logErr) {
         alertsCreated += 1;
         existingChannelKeys.add(inAppKey);
+        existingDispatchKeys.add(assetDispatchKey);
       }
     }
 
@@ -1270,6 +1474,7 @@ export async function runComplianceAlertSweepForTenant({
         : [{ email: ae.owner_email }],
       assetId: ae.asset_id,
       targetTitle: ae.title,
+      eventKey: `${ae.asset_id}:${ae.fieldKey}:${ae.expiry_date}:${triggerStage}`,
       categoryOrTag: ae.asset_tag || ae.category || 'Company Asset',
       branchName: ae.branch_name || 'Head Office',
       expiryDate: ae.expiry_date,
@@ -1281,6 +1486,8 @@ export async function runComplianceAlertSweepForTenant({
       preview,
       todayIso,
       existingChannelKeys,
+      existingDispatchKeys,
+      existingItemDedupeKeys,
     });
     emailSent += dispatchRes.emailSent;
     waSent += dispatchRes.waSent;
@@ -1310,17 +1517,27 @@ export async function runComplianceAlertSweepForTenant({
       preview: `Exit Clearance Recovery: ${asset.asset_tag} (${asset.asset_name}) still assigned to inactive employee ${inactiveInfo.emp_name}.`,
       todayIso,
       existingChannelKeys,
+      existingDispatchKeys,
+      existingItemDedupeKeys,
     });
     emailSent += dispatchRes.emailSent;
     waSent += dispatchRes.waSent;
   }
 
-  return { evaluated, alertsCreated, emailSent, waSent };
+  return { evaluated, alertsCreated, emailSent, waSent, manualTrigger };
 }
 
 /**
  * 4. Create / Update Compliance License or Contract Item
  */
+async function assertItemAccess(actor, id) {
+  const { data, error } = await actor.db.from('compliance_items').select('record_kind')
+    .eq('tenant_id', actor.tenantId).eq('id', id).eq('is_archived', false).single();
+  if (error || !data) throw new Error('Active record not found.');
+  const key = isContractKind(data.record_kind) ? 'contracts_renewals' : 'compliance_vault';
+  if (!actor.perms.subTabs[key]?.write) throw new Error('No write permission for this section.');
+}
+
 export async function saveComplianceItem(payload = {}, requestedTenantId = null) {
   try {
     const subTabId = ['CONTRACT', 'INSURANCE', 'SUBSCRIPTION', 'RENT_LEASE', 'AMC'].includes(payload.record_kind)
@@ -1330,7 +1547,12 @@ export async function saveComplianceItem(payload = {}, requestedTenantId = null)
     const title = String(payload.title || '').trim();
     if (!title) return { success: false, error: 'Title is required.' };
 
+    if (payload.id) await assertItemAccess(actor, payload.id);
     const expiryDate = payload.expiry_date || null;
+    if (expiryDate && payload.issue_date && expiryDate < payload.issue_date) throw new Error('Expiry precedes issue date.');
+    if (payload.reminder_days?.some(d => !SUPPORTED_REMINDER_STAGES.includes(Number(d)))) {
+      throw new Error('Choose reminder days from 60, 30, 15, 7 and 1.');
+    }
     let workflowStatus = ['ACTIVE', 'RENEWAL_IN_PROGRESS', 'SNOOZED', 'EXPIRED', 'ARCHIVED'].includes(payload.workflow_status)
       ? payload.workflow_status
       : 'ACTIVE';
@@ -1441,7 +1663,11 @@ export async function renewComplianceItem({
       .single();
     if (iErr || !item) return { success: false, error: 'Compliance item not found.' };
 
-    await actor.db.from('compliance_renewal_history').insert({
+    await assertItemAccess(actor, itemId);
+    if ((item.expiry_date && newExpiryDate <= item.expiry_date) || (item.issue_date && newExpiryDate < item.issue_date)) {
+      throw new Error('Choose a later expiry date.');
+    }
+    const history = {
       tenant_id: actor.tenantId,
       item_id: item.id,
       previous_expiry_date: item.expiry_date || null,
@@ -1455,23 +1681,8 @@ export async function renewComplianceItem({
       remarks: String(remarks || '').trim() || null,
       renewed_by: actor.user.id,
       renewed_by_name: actor.actorName,
-    });
-
-    const { data: updated, error: uErr } = await actor.db
-      .from('compliance_items')
-      .update({
-        expiry_date: newExpiryDate,
-        workflow_status: 'ACTIVE',
-        snoozed_until: null,
-        document_path: newDocumentPath || item.document_path,
-        document_name: newDocumentName || item.document_name,
-        updated_by: actor.user.id,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', item.id)
-      .eq('tenant_id', actor.tenantId)
-      .select('*')
-      .single();
+    };
+    const { data: updated, error: uErr } = await actor.db.rpc('spc_compliance_renew', { entry: history });
     if (uErr) throw uErr;
 
     await writeComplianceAudit(actor, {
@@ -1490,6 +1701,10 @@ export async function renewComplianceItem({
 /**
  * 6. Save / Update Company Asset (Auto-generates sequential AST-0001 tag)
  */
+function custodyEvent(actor, type, remarks, accessories) {
+  return { id: crypto.randomUUID(), actor: actor.actorName, type, remarks, accessories };
+}
+
 export async function saveCompanyAsset(payload = {}, requestedTenantId = null) {
   try {
     const actor = await requireComplianceActor({ write: true, subTabId: 'assets_register', requestedTenantId });
@@ -1510,16 +1725,24 @@ export async function saveCompanyAsset(payload = {}, requestedTenantId = null) {
     const branchName = String(payload.branch_name || existingAsset?.branch_name || 'Head Office').trim() || 'Head Office';
     const customFields = normalizeCustomFieldsObject(payload.custom_fields_json);
 
-    let assetTag = String(payload.asset_tag || '').trim().toUpperCase();
-    if (!assetTag && existingAsset?.asset_tag) {
-      assetTag = existingAsset.asset_tag;
-    } else if (!assetTag) {
+    const rawIncomingTag = String(payload.asset_tag || '').trim().toUpperCase();
+    const branchChanged = existingAsset
+      ? String(existingAsset.branch_name || '').trim().toLowerCase() !== branchName.toLowerCase()
+      : false;
+    const shouldRegenerateForBranch = Boolean(existingAsset) && (
+      Boolean(payload.regenerate_for_branch) ||
+      !rawIncomingTag ||
+      (branchChanged && rawIncomingTag === String(existingAsset.asset_tag || '').trim().toUpperCase() && !payload.keep_existing_tag)
+    );
+
+    let assetTag = shouldRegenerateForBranch ? '' : rawIncomingTag;
+    if (!assetTag) {
       const [branchPrefixMap, { data: tagRows }] = await Promise.all([
         loadTenantBranchPrefixMap(actor.tenantId),
-        actor.db
+        readPages(actor.db
           .from('company_assets')
           .select('asset_tag')
-          .eq('tenant_id', actor.tenantId),
+          .eq('tenant_id', actor.tenantId)),
       ]);
       const tagBasePrefix = resolveTagBasePrefix({
         branchName,
@@ -1600,10 +1823,11 @@ export async function saveCompanyAsset(payload = {}, requestedTenantId = null) {
       record.acknowledged_at = null;
       record.accessories_json = [];
     } else if (hasIncomingAssignee) {
+      const profile = await linkedProfile(actor.db, actor.tenantId, incomingUserId, assigneeChanged);
       record.assigned_user_id = incomingUserId;
       record.assigned_email = incomingEmail || null;
-      record.assigned_emp_name = incomingEmpName || incomingEmpCode || incomingEmail || 'Employee';
-      record.assigned_emp_code = incomingEmpCode || null;
+      record.assigned_emp_name = profile?.emp_name || incomingEmpName || incomingEmpCode || incomingEmail || 'Employee';
+      record.assigned_emp_code = profile?.emp_code || incomingEmpCode || null;
       record.assigned_department = String(payload.assigned_department || existingAsset?.assigned_department || 'General').trim();
       const explicitAssignedAt = resolveIssuedTimestampIST(payload.assigned_at, existingAsset?.assigned_at, nowIso);
       if (assigneeChanged || !existingAsset?.assigned_at) {
@@ -1617,6 +1841,12 @@ export async function saveCompanyAsset(payload = {}, requestedTenantId = null) {
       }
     }
 
+    if (!shouldClearAssignee && assigneeChanged) {
+      record.custody_event = custodyEvent(actor, hadPrevAssignee ? 'TRANSFER' : 'ISSUE',
+        hadPrevAssignee ? `Reassigned from ${existingAsset.assigned_emp_name || existingAsset.assigned_emp_code}` : 'Assigned during registration');
+    } else if (shouldClearAssignee && hadPrevAssignee) {
+      record.custody_event = custodyEvent(actor, resolvedStatus === 'RETIRED' ? 'RETIRE' : 'RETURN', 'Unassigned via Asset Register');
+    }
     const saved = await persistAssetRecord(actor.db, {
       id: payload.id && UUID_RE.test(String(payload.id)) ? payload.id : null,
       tenantId: actor.tenantId,
@@ -1626,42 +1856,6 @@ export async function saveCompanyAsset(payload = {}, requestedTenantId = null) {
     });
 
     if (!shouldClearAssignee && assigneeChanged) {
-      const custodyType = hadPrevAssignee ? 'TRANSFER' : 'ISSUE';
-      await actor.db.from('asset_custody_logs').insert({
-        tenant_id: actor.tenantId,
-        asset_id: saved.id,
-        action_type: custodyType,
-        emp_user_id: saved.assigned_user_id || null,
-        emp_email: saved.assigned_email,
-        emp_name: saved.assigned_emp_name,
-        emp_code: saved.assigned_emp_code,
-        department: saved.assigned_department,
-        condition_grade: saved.condition_grade,
-        accessories_json: Array.isArray(saved.accessories_json) ? saved.accessories_json : [],
-        remarks: hadPrevAssignee ? `Reassigned from ${existingAsset?.assigned_emp_name || existingAsset?.assigned_emp_code || 'Previous Holder'} via Asset Register` : 'Assigned during Asset Registration',
-        actor_user_id: actor.user.id,
-        actor_name: actor.actorName,
-        ...(saved.assigned_at ? { created_at: saved.assigned_at } : {}),
-      });
-    } else if (shouldClearAssignee && hadPrevAssignee) {
-      await actor.db.from('asset_custody_logs').insert({
-        tenant_id: actor.tenantId,
-        asset_id: saved.id,
-        action_type: resolvedStatus === 'RETIRED' ? 'RETIRE' : 'RETURN',
-        emp_user_id: existingAsset?.assigned_user_id || null,
-        emp_email: existingAsset?.assigned_email || null,
-        emp_name: existingAsset?.assigned_emp_name || existingAsset?.assigned_emp_code || 'Employee',
-        emp_code: existingAsset?.assigned_emp_code || null,
-        department: existingAsset?.assigned_department || null,
-        condition_grade: saved.condition_grade,
-        accessories_json: [],
-        remarks: 'Unassigned via Asset Register',
-        actor_user_id: actor.user.id,
-        actor_name: actor.actorName,
-      });
-    }
-
-    if (!shouldClearAssignee && assigneeChanged) {
       await fireAssetIssuedAutomationNonBlocking({
         db: actor.db,
         tenantId: actor.tenantId,
@@ -1669,11 +1863,14 @@ export async function saveCompanyAsset(payload = {}, requestedTenantId = null) {
       });
     }
 
+    const tagChangedNote = existingAsset?.asset_tag && saved.asset_tag !== existingAsset.asset_tag
+      ? ` · Tag updated: ${existingAsset.asset_tag} -> ${saved.asset_tag}`
+      : '';
     await writeComplianceAudit(actor, {
       action: payload.id ? 'UPDATE_ASSET' : 'REGISTER_ASSET',
       entityType: 'company_assets',
       entityId: saved.id,
-      summary: `${payload.id ? 'Updated' : 'Registered'} asset ${saved.asset_tag} (${saved.asset_name}) · Status: ${saved.status}${saved.assigned_emp_name ? ` · Holder: ${saved.assigned_emp_name}` : ''}`,
+      summary: `${payload.id ? 'Updated' : 'Registered'} asset ${saved.asset_tag} (${saved.asset_name}) · Status: ${saved.status}${saved.assigned_emp_name ? ` · Holder: ${saved.assigned_emp_name}` : ''}${tagChangedNote}`,
     });
 
     return { success: true, asset: saved };
@@ -1698,6 +1895,9 @@ export async function recordAssetCustodyAction({
   nextStatusAfterReturn = 'AVAILABLE',
   issuedAt = null,
   remarks = '',
+  issuerSignDataUrl = '',
+  employeeSignDataUrl = '',
+  photoDataUrl = '',
   requestedTenantId = null,
 } = {}) {
   try {
@@ -1714,6 +1914,16 @@ export async function recordAssetCustodyAction({
 
     const nowIso = new Date().toISOString();
     const cleanAction = ['ISSUE', 'TRANSFER', 'RETURN', 'RETIRE'].includes(actionType) ? actionType : 'ISSUE';
+    const priorProfile = await linkedProfile(actor.db, actor.tenantId, asset.assigned_user_id);
+    const previousHolder = (asset.assigned_emp_name || asset.assigned_emp_code || asset.assigned_email || asset.assigned_user_id)
+      ? {
+          userId: asset.assigned_user_id || null,
+          email: asset.assigned_email || '',
+          empName: priorProfile?.emp_name || asset.assigned_emp_name || asset.assigned_emp_code || 'Employee',
+          empCode: priorProfile?.emp_code || asset.assigned_emp_code || '',
+          department: asset.assigned_department || 'General',
+        }
+      : null;
 
     let assetUpdate = {
       condition_grade: ['NEW', 'GOOD', 'FAIR', 'DAMAGED'].includes(conditionGrade) ? conditionGrade : asset.condition_grade,
@@ -1723,8 +1933,10 @@ export async function recordAssetCustodyAction({
 
     if (cleanAction === 'ISSUE' || cleanAction === 'TRANSFER') {
       const cleanEmail = normEmail(empEmail);
-      const cleanCode = String(empCode || '').trim();
       const validUserId = empUserId && UUID_RE.test(String(empUserId)) ? String(empUserId) : null;
+      const profile = await linkedProfile(actor.db, actor.tenantId, validUserId, true);
+      const cleanCode = profile?.emp_code || String(empCode || '').trim();
+      empName = profile?.emp_name || empName;
       if ((!validUserId && !cleanCode && !cleanEmail) || !empName) {
         return { success: false, error: 'Select an employee (Emp ID / Name) to issue/transfer the asset.' };
       }
@@ -1771,6 +1983,15 @@ export async function recordAssetCustodyAction({
       };
     }
 
+    const baseRemarks = String(remarks || '').trim();
+    const transferFromLabel = previousHolder
+      ? `${previousHolder.empName}${previousHolder.empCode ? ` (${previousHolder.empCode})` : ''}`
+      : '';
+    const enrichedRemarks = cleanAction === 'TRANSFER' && transferFromLabel && !baseRemarks.toLowerCase().includes('transferred from')
+      ? [`Transferred from ${transferFromLabel} to ${String(empName || '').trim() || 'Employee'}`, baseRemarks].filter(Boolean).join(' · ')
+      : baseRemarks;
+
+    assetUpdate.custody_event = custodyEvent(actor, cleanAction, enrichedRemarks, accessories);
     const { data: updatedAsset, error: uErr } = await actor.db
       .from('company_assets')
       .update(assetUpdate)
@@ -1780,24 +2001,48 @@ export async function recordAssetCustodyAction({
       .single();
     if (uErr) throw uErr;
 
-    await actor.db.from('asset_custody_logs').insert({
-      tenant_id: actor.tenantId,
-      asset_id: asset.id,
-      action_type: cleanAction,
-      emp_user_id: (cleanAction === 'RETURN' || cleanAction === 'RETIRE') ? asset.assigned_user_id : (assetUpdate.assigned_user_id || null),
-      emp_email: (cleanAction === 'RETURN' || cleanAction === 'RETIRE') ? asset.assigned_email : (assetUpdate.assigned_email || null),
-      emp_name: (cleanAction === 'RETURN' || cleanAction === 'RETIRE') ? asset.assigned_emp_name : (assetUpdate.assigned_emp_name || null),
-      emp_code: (cleanAction === 'RETURN' || cleanAction === 'RETIRE') ? asset.assigned_emp_code : (assetUpdate.assigned_emp_code || null),
-      department: (cleanAction === 'RETURN' || cleanAction === 'RETIRE') ? asset.assigned_department : (assetUpdate.assigned_department || null),
-      condition_grade: assetUpdate.condition_grade,
-      accessories_json: Array.isArray(accessories) ? accessories : [],
-      remarks: String(remarks || '').trim() || null,
-      actor_user_id: actor.user.id,
-      actor_name: actor.actorName,
-      ...((cleanAction === 'ISSUE' || cleanAction === 'TRANSFER') && assetUpdate.assigned_at
-        ? { created_at: assetUpdate.assigned_at }
-        : {}),
-    });
+    if ((cleanAction === 'RETURN' || cleanAction === 'TRANSFER') && (issuerSignDataUrl || employeeSignDataUrl || photoDataUrl)) {
+      try {
+        const sigMode = cleanAction === 'RETURN' ? 'return' : 'transfer_release';
+        const tagSlug = String(asset.asset_tag || 'ASSET').replace(/[^a-zA-Z0-9_-]/g, '');
+        const sigMeta = await uploadCustodySignatureMeta({
+          db: actor.db,
+          tenantId: actor.tenantId,
+          tagSlug,
+          mode: sigMode,
+          issuerDataUrl: issuerSignDataUrl,
+          employeeDataUrl: employeeSignDataUrl,
+          photoDataUrl,
+          issuerName: actor.actorName,
+          employeeName: previousHolder?.empName || 'Previous Holder',
+          actorName: actor.actorName,
+          canIssuerSign: true,
+          nowIso,
+        });
+        const { data: latestLogs } = await actor.db
+          .from('asset_custody_logs')
+          .select('id')
+          .eq('tenant_id', actor.tenantId)
+          .eq('asset_id', asset.id)
+          .eq('action_type', cleanAction)
+          .order('created_at', { ascending: false })
+          .limit(1);
+        const latestLogId = latestLogs?.[0]?.id;
+        if (latestLogId) {
+          await actor.db
+            .from('asset_custody_logs')
+            .update({
+              handover_photo_path: JSON.stringify(sigMeta),
+              acknowledged_by_emp: Boolean(sigMeta.employeeSignPath),
+              ...(cleanAction === 'TRANSFER' && sigMeta.employeeSignPath
+                ? { remarks: `${enrichedRemarks}${enrichedRemarks ? ' · ' : ''}Previous Holder Release Signed (${sigMeta.employeeName})` }
+                : {}),
+            })
+            .eq('id', latestLogId)
+            .eq('tenant_id', actor.tenantId);
+        }
+      } catch {}
+    }
 
     if (cleanAction === 'ISSUE' || cleanAction === 'TRANSFER') {
       await fireAssetIssuedAutomationNonBlocking({
@@ -1822,7 +2067,7 @@ export async function recordAssetCustodyAction({
       }`,
     });
 
-    return { success: true, asset: updatedAsset };
+    return { success: true, asset: updatedAsset, previousHolder };
   } catch (err) {
     return { success: false, error: err?.message || 'Custody action failed.' };
   }
@@ -1847,35 +2092,13 @@ export async function acknowledgeAssetReceipt(assetId, requestedTenantId = null)
       return { success: false, error: 'You can only acknowledge assets assigned to your account.' };
     }
 
-    const nowIso = new Date().toISOString();
-    const { data: updated, error: uErr } = await actor.db
-      .from('company_assets')
-      .update({ acknowledged_at: nowIso, updated_at: nowIso })
-      .eq('id', asset.id)
-      .select('*')
-      .single();
-    if (uErr) throw uErr;
-
-    await actor.db.from('asset_custody_logs').insert({
-      tenant_id: actor.tenantId,
-      asset_id: asset.id,
-      action_type: 'ACKNOWLEDGE',
-      emp_user_id: actor.user.id,
-      emp_email: ids.email || asset.assigned_email || null,
-      emp_name: actor.actorName,
-      emp_code: ids.empCode || asset.assigned_emp_code || null,
-      condition_grade: asset.condition_grade,
-      acknowledged_by_emp: true,
-      acknowledged_at: nowIso,
-      remarks: 'Employee digitally acknowledged asset receipt in SPC Workspace',
-      actor_user_id: actor.user.id,
-      actor_name: actor.actorName,
-      ...((cleanAction === 'ISSUE' || cleanAction === 'TRANSFER') && assetUpdate.assigned_at
-        ? { created_at: assetUpdate.assigned_at }
-        : {}),
+    const { data: updated, error } = await actor.db.rpc('spc_compliance_acknowledge', {
+      tenant: actor.tenantId, asset_ids: [asset.id], employee: actor.user.id,
+      employee_code: ids.empCode, employee_email: ids.email, employee_name: actor.actorName,
     });
-
-    return { success: true, asset: updated };
+    if (error) throw error;
+    if (!updated?.length) throw new Error('Asset already acknowledged or reassigned. Refresh your assets.');
+    return { success: true, asset: currentHolder(updated[0], holderProfile(actor.roleRow)) };
   } catch (err) {
     return { success: false, error: err?.message || 'Could not acknowledge asset.' };
   }
@@ -1901,34 +2124,13 @@ export async function acknowledgeMultipleAssets(assetIds = [], requestedTenantId
     const minePending = (rows || []).filter((a) => a.status === 'ASSIGNED' && !a.acknowledged_at && isAssetAssignedToIds(a, ids));
     if (minePending.length === 0) return { success: false, error: 'No unacknowledged assets found for your Emp ID.' };
 
-    const nowIso = new Date().toISOString();
-    const targetIds = minePending.map((a) => a.id);
-    const { error: uErr } = await actor.db
-      .from('company_assets')
-      .update({ acknowledged_at: nowIso, updated_at: nowIso })
-      .in('id', targetIds)
-      .eq('tenant_id', actor.tenantId);
-    if (uErr) throw uErr;
-
-    await actor.db.from('asset_custody_logs').insert(
-      minePending.map((a) => ({
-        tenant_id: actor.tenantId,
-        asset_id: a.id,
-        action_type: 'ACKNOWLEDGE',
-        emp_user_id: actor.user.id,
-        emp_email: ids.email || a.assigned_email || null,
-        emp_name: actor.actorName,
-        emp_code: ids.empCode || a.assigned_emp_code || null,
-        condition_grade: a.condition_grade,
-        acknowledged_by_emp: true,
-        acknowledged_at: nowIso,
-        remarks: 'Employee bulk-acknowledged asset receipt in SPC Workspace',
-        actor_user_id: actor.user.id,
-        actor_name: actor.actorName,
-      }))
-    );
-
-    return { success: true, count: minePending.length };
+    const { data, error } = await actor.db.rpc('spc_compliance_acknowledge', {
+      tenant: actor.tenantId, asset_ids: minePending.map(a => a.id), employee: actor.user.id,
+      employee_code: ids.empCode, employee_email: ids.email, employee_name: actor.actorName,
+    });
+    if (error) throw error;
+    if (!data?.length) throw new Error('Assignments changed. Refresh your assets.');
+    return { success: true, count: data.length };
   } catch (err) {
     return { success: false, error: err?.message || 'Bulk acknowledgement failed.' };
   }
@@ -1937,7 +2139,16 @@ export async function acknowledgeMultipleAssets(assetIds = [], requestedTenantId
 /**
  * 8c. Admin Bulk Return Multiple Assets (e.g. Exit Clearance)
  */
-export async function returnMultipleAssets({ assetIds = [], nextStatusAfterReturn = 'AVAILABLE', remarks = '', requestedTenantId = null } = {}) {
+export async function returnMultipleAssets({
+  assetIds = [],
+  nextStatusAfterReturn = 'AVAILABLE',
+  conditionGrade = '',
+  remarks = '',
+  issuerSignDataUrl = '',
+  employeeSignDataUrl = '',
+  photoDataUrl = '',
+  requestedTenantId = null,
+} = {}) {
   try {
     const actor = await requireComplianceActor({ write: true, subTabId: 'asset_custody', requestedTenantId });
     const validIds = (Array.isArray(assetIds) ? assetIds : []).filter((id) => UUID_RE.test(String(id)));
@@ -1953,55 +2164,98 @@ export async function returnMultipleAssets({ assetIds = [], nextStatusAfterRetur
     const assignedRows = (rows || []).filter((a) => a.status === 'ASSIGNED');
     if (assignedRows.length === 0) return { success: false, error: 'Selected assets are not currently assigned.' };
 
+    if (assignedRows.some(row => row.assigned_user_id !== assignedRows[0].assigned_user_id)) {
+      return { success: false, error: 'Select assets held by the same employee for a combined return.' };
+    }
+    const priorProfile = await linkedProfile(actor.db, actor.tenantId, assignedRows[0].assigned_user_id);
+    const previousHolder = {
+      userId: assignedRows[0]?.assigned_user_id || null,
+      email: assignedRows[0]?.assigned_email || '',
+      empName: priorProfile?.emp_name || assignedRows[0]?.assigned_emp_name || assignedRows[0]?.assigned_emp_code || 'Employee',
+      empCode: priorProfile?.emp_code || assignedRows[0]?.assigned_emp_code || '',
+      department: assignedRows[0]?.assigned_department || 'General',
+    };
+
     const nowIso = new Date().toISOString();
     const returnPoolAllowed = new Set(['AVAILABLE', 'IN_REPAIR', 'SAFE_CUSTODY', 'HOLD', 'INACTIVE', 'DEREGISTERED']);
     const normalizedBulkReturn = String(nextStatusAfterReturn || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
     const nextStatus = returnPoolAllowed.has(normalizedBulkReturn) ? normalizedBulkReturn : 'AVAILABLE';
+    const cleanCondition = ['NEW', 'GOOD', 'FAIR', 'DAMAGED'].includes(conditionGrade) ? conditionGrade : null;
+    const bulkPatch = {
+      custody_event: custodyEvent(actor, 'RETURN', remarks || 'Bulk return / Exit clearance'),
+      status: nextStatus,
+      assigned_user_id: null,
+      assigned_email: null,
+      assigned_emp_name: null,
+      assigned_emp_code: null,
+      assigned_department: null,
+      assigned_at: null,
+      acknowledged_at: null,
+      accessories_json: [],
+      updated_by: actor.user.id,
+      updated_at: nowIso,
+      ...(cleanCondition ? { condition_grade: cleanCondition } : {}),
+    };
+    const beforeReturnStamp = new Date(Date.now() - 5000).toISOString();
     const { error: uErr } = await actor.db
       .from('company_assets')
-      .update({
-        status: nextStatus,
-        assigned_user_id: null,
-        assigned_email: null,
-        assigned_emp_name: null,
-        assigned_emp_code: null,
-        assigned_department: null,
-        assigned_at: null,
-        acknowledged_at: null,
-        accessories_json: [],
-        updated_by: actor.user.id,
-        updated_at: nowIso,
-      })
+      .update(bulkPatch)
       .in('id', assignedRows.map((a) => a.id))
       .eq('tenant_id', actor.tenantId);
     if (uErr) throw uErr;
 
-    await actor.db.from('asset_custody_logs').insert(
-      assignedRows.map((a) => ({
-        tenant_id: actor.tenantId,
-        asset_id: a.id,
-        action_type: 'RETURN',
-        emp_user_id: a.assigned_user_id || null,
-        emp_email: a.assigned_email || null,
-        emp_name: a.assigned_emp_name || null,
-        emp_code: a.assigned_emp_code || null,
-        department: a.assigned_department || null,
-        condition_grade: a.condition_grade,
-        accessories_json: [],
-        remarks: String(remarks || 'Bulk return / Exit clearance').trim(),
-        actor_user_id: actor.user.id,
-        actor_name: actor.actorName,
-      }))
-    );
+    const holderLabel = previousHolder.empName || previousHolder.empCode || 'Employee';
+    if (issuerSignDataUrl || employeeSignDataUrl || photoDataUrl) {
+      try {
+        const tagSlug = String(assignedRows[0]?.asset_tag || 'BULK_RETURN').replace(/[^a-zA-Z0-9_-]/g, '');
+        const sigMeta = await uploadCustodySignatureMeta({
+          db: actor.db,
+          tenantId: actor.tenantId,
+          tagSlug,
+          mode: 'return',
+          issuerDataUrl: issuerSignDataUrl,
+          employeeDataUrl: employeeSignDataUrl,
+          photoDataUrl,
+          issuerName: actor.actorName,
+          employeeName: holderLabel,
+          actorName: actor.actorName,
+          canIssuerSign: true,
+          nowIso,
+        });
+        const { data: recentLogs } = await actor.db
+          .from('asset_custody_logs')
+          .select('id, asset_id')
+          .eq('tenant_id', actor.tenantId)
+          .in('asset_id', assignedRows.map((a) => a.id))
+          .eq('action_type', 'RETURN')
+          .gte('created_at', beforeReturnStamp)
+          .order('created_at', { ascending: false })
+          .limit(assignedRows.length * 2);
+        const latestByAsset = new Map();
+        for (const row of recentLogs || []) {
+          if (!latestByAsset.has(row.asset_id)) latestByAsset.set(row.asset_id, row.id);
+        }
+        const logIds = Array.from(latestByAsset.values());
+        if (logIds.length > 0) {
+          await actor.db
+            .from('asset_custody_logs')
+            .update({
+              handover_photo_path: JSON.stringify(sigMeta),
+              acknowledged_by_emp: Boolean(sigMeta.employeeSignPath),
+            })
+            .in('id', logIds)
+            .eq('tenant_id', actor.tenantId);
+        }
+      } catch {}
+    }
 
-    const holderLabel = assignedRows[0]?.assigned_emp_name || assignedRows[0]?.assigned_emp_code || 'Employee';
     await writeComplianceAudit(actor, {
       action: 'ASSET_BULK_RETURN',
       entityType: 'company_assets',
       summary: `Returned ${assignedRows.length} asset(s) from ${holderLabel} (${assignedRows.map((a) => a.asset_tag).join(', ')})`,
     });
 
-    return { success: true, count: assignedRows.length };
+    return { success: true, count: assignedRows.length, previousHolder };
   } catch (err) {
     return { success: false, error: err?.message || 'Bulk return failed.' };
   }
@@ -2029,8 +2283,10 @@ export async function issueMultipleAssets({
     if (validIds.length === 0) return { success: false, error: 'Select at least one asset to issue.' };
 
     const cleanEmail = normEmail(empEmail);
-    const cleanCode = String(empCode || '').trim();
     const validUserId = empUserId && UUID_RE.test(String(empUserId)) ? String(empUserId) : null;
+    const profile = await linkedProfile(actor.db, actor.tenantId, validUserId, true);
+    const cleanCode = profile?.emp_code || String(empCode || '').trim();
+    empName = profile?.emp_name || empName;
     if ((!validUserId && !cleanCode && !cleanEmail) || !String(empName || '').trim()) {
       return { success: false, error: 'Select an employee (Emp ID / Name) to issue selected assets.' };
     }
@@ -2065,6 +2321,7 @@ export async function issueMultipleAssets({
         acknowledged_at: null,
         condition_grade: nextCond,
         accessories_json: nextAcc,
+        custody_event: custodyEvent(actor, a.status === 'ASSIGNED' ? 'TRANSFER' : 'ISSUE', remarks),
         updated_by: actor.user.id,
         updated_at: nowIso,
       };
@@ -2075,25 +2332,6 @@ export async function issueMultipleAssets({
         .eq('tenant_id', actor.tenantId);
       if (uErr) throw uErr;
     }
-
-    await actor.db.from('asset_custody_logs').insert(
-      eligibleRows.map((a) => ({
-        tenant_id: actor.tenantId,
-        asset_id: a.id,
-        action_type: a.status === 'ASSIGNED' ? 'TRANSFER' : 'ISSUE',
-        emp_user_id: validUserId,
-        emp_email: cleanEmail || null,
-        emp_name: String(empName).trim(),
-        emp_code: cleanCode || null,
-        department: String(department || 'General').trim(),
-        condition_grade: cleanCond || a.condition_grade || 'GOOD',
-        accessories_json: Array.isArray(accessories) ? accessories : (Array.isArray(a.accessories_json) ? a.accessories_json : []),
-        remarks: String(remarks || '').trim() || `Bulk issued ${eligibleRows.length} item(s)`,
-        actor_user_id: actor.user.id,
-        actor_name: actor.actorName,
-        created_at: resolvedIssuedAt,
-      }))
-    );
 
     const tags = eligibleRows.map((a) => a.asset_tag);
     await fireAssetIssuedAutomationNonBlocking({
@@ -2166,19 +2404,6 @@ export async function addAssetMaintenanceLog(payload = {}, requestedTenantId = n
       .single();
     if (error) throw error;
 
-    // Auto-update asset next_service_due / insurance_expiry & repair status
-    const assetPatch = { updated_at: new Date().toISOString() };
-    if (record.next_due_date) {
-      if (record.service_type === 'INSURANCE_RENEWAL') assetPatch.insurance_expiry = record.next_due_date;
-      else assetPatch.next_service_due = record.next_due_date;
-    }
-    if (record.status === 'IN_PROGRESS') {
-      assetPatch.status = 'IN_REPAIR';
-    } else if (record.status === 'COMPLETED' && assetRow.status === 'IN_REPAIR') {
-      assetPatch.status = assetRow.assigned_email ? 'ASSIGNED' : 'AVAILABLE';
-    }
-    await actor.db.from('company_assets').update(assetPatch).eq('id', record.asset_id).eq('tenant_id', actor.tenantId);
-
     await writeComplianceAudit(actor, {
       action: 'ADD_MAINTENANCE_LOG',
       entityType: 'asset_maintenance_logs',
@@ -2221,27 +2446,6 @@ export async function updateAssetMaintenanceStatus({ logId, status = 'COMPLETED'
       .select('*')
       .single();
     if (uErr) throw uErr;
-
-    const { data: assetRow } = await actor.db
-      .from('company_assets')
-      .select('id, status, assigned_email')
-      .eq('id', logRow.asset_id)
-      .eq('tenant_id', actor.tenantId)
-      .maybeSingle();
-
-    if (assetRow) {
-      const assetPatch = { updated_at: new Date().toISOString() };
-      if (nextStatus === 'IN_PROGRESS') {
-        assetPatch.status = 'IN_REPAIR';
-      } else if (nextStatus === 'COMPLETED' && assetRow.status === 'IN_REPAIR') {
-        assetPatch.status = assetRow.assigned_email ? 'ASSIGNED' : 'AVAILABLE';
-      }
-      if (logPatch.next_due_date) {
-        if (logRow.service_type === 'INSURANCE_RENEWAL') assetPatch.insurance_expiry = logPatch.next_due_date;
-        else assetPatch.next_service_due = logPatch.next_due_date;
-      }
-      await actor.db.from('company_assets').update(assetPatch).eq('id', assetRow.id).eq('tenant_id', actor.tenantId);
-    }
 
     await writeComplianceAudit(actor, {
       action: 'UPDATE_MAINTENANCE_STATUS',
@@ -2324,7 +2528,7 @@ function normalizeImportDate(val) {
   return null;
 }
 
-function buildEmployeeLookup(activeEmployees = []) {
+function buildEmployeeLookup(activeEmployees = [], legacyCodes = new Map()) {
   const byCode = new Map();
   const byEmail = new Map();
   const byUid = new Map();
@@ -2334,6 +2538,11 @@ function buildEmployeeLookup(activeEmployees = []) {
     if (emp.email) byEmail.set(normEmail(emp.email), emp);
     if (emp.user_id) byUid.set(String(emp.user_id).toLowerCase(), emp);
     if (emp.emp_name) byName.set(String(emp.emp_name).trim().toLowerCase(), emp);
+  }
+  // Older Excel exports may still carry the old code. Never shadow a current ID.
+  for (const emp of activeEmployees) {
+    const oldCode = legacyCodes.get(emp.emp_key);
+    if (oldCode && !byCode.has(oldCode)) byCode.set(oldCode, emp);
   }
   return { byCode, byEmail, byUid, byName };
 }
@@ -2401,15 +2610,15 @@ export async function importComplianceItemsBulk({
     }
 
     const [{ data: existingRows }, directory] = await Promise.all([
-      actor.db
+      readPages(actor.db
         .from('compliance_items')
         .select('id, record_kind, title, category, branch_name, reference_number')
         .eq('tenant_id', actor.tenantId)
-        .eq('is_archived', false),
+        .eq('is_archived', false)),
       fetchTenantDirectory(actor.db, actor.tenantId),
     ]);
 
-    const empLookup = buildEmployeeLookup(directory.active);
+    const empLookup = buildEmployeeLookup(directory.active, directory.legacyCodes);
     const byRefKey = new Map();
     const byTitleKey = new Map();
     for (const ex of existingRows || []) {
@@ -2437,6 +2646,11 @@ export async function importComplianceItemsBulk({
 
       const rawKind = String(r.record_kind || defaultKind || 'LICENSE').trim().toUpperCase();
       const recordKind = VALID_COMPLIANCE_KINDS.has(rawKind) ? rawKind : (isContractDefault ? 'CONTRACT' : 'LICENSE');
+      if (!actor.perms.subTabs[isContractKind(recordKind) ? 'contracts_renewals' : 'compliance_vault']?.write) {
+        skippedCount++;
+        errors.push(`Row ${rowNum}: Section access denied.`);
+        continue;
+      }
       const branchName = String(r.branch_name || 'Head Office').trim() || 'Head Office';
       const refNo = String(r.reference_number || '').trim() || null;
       const issueDate = normalizeImportDate(r.issue_date);
@@ -2554,15 +2768,15 @@ export async function importCompanyAssetsBulk({
     }
 
     const [{ data: existingAssets }, directory, branchPrefixMap] = await Promise.all([
-      actor.db
+      readPages(actor.db
         .from('company_assets')
         .select('*')
-        .eq('tenant_id', actor.tenantId),
+        .eq('tenant_id', actor.tenantId)),
       fetchTenantDirectory(actor.db, actor.tenantId),
       loadTenantBranchPrefixMap(actor.tenantId),
     ]);
 
-    const empLookup = buildEmployeeLookup(directory.active);
+    const empLookup = buildEmployeeLookup(directory.active, directory.legacyCodes);
     const byTag = new Map();
     const existingTagSet = new Set();
     for (const ex of existingAssets || []) {
@@ -2715,6 +2929,11 @@ export async function importCompanyAssetsBulk({
 
       let saved = null;
       try {
+        if (assigneeChanged) {
+          record.custody_event = custodyEvent(actor, existing?.status === 'ASSIGNED' ? 'TRANSFER' : 'ISSUE', 'Assigned via Excel import');
+        } else if (existing?.status === 'ASSIGNED' && record.status !== 'ASSIGNED') {
+          record.custody_event = custodyEvent(actor, 'RETURN', 'Returned via Excel import');
+        }
         saved = await persistAssetRecord(actor.db, {
           id: existing?.id || null,
           tenantId: actor.tenantId,
@@ -2730,27 +2949,7 @@ export async function importCompanyAssetsBulk({
         continue;
       }
 
-      if (saved) {
-        byTag.set(assetTag, saved);
-        if (assigneeChanged) {
-          await actor.db.from('asset_custody_logs').insert({
-            tenant_id: actor.tenantId,
-            asset_id: saved.id,
-            action_type: prevHolderKey ? 'TRANSFER' : 'ISSUE',
-            emp_user_id: saved.assigned_user_id || null,
-            emp_email: saved.assigned_email,
-            emp_name: saved.assigned_emp_name,
-            emp_code: saved.assigned_emp_code,
-            department: saved.assigned_department,
-            condition_grade: saved.condition_grade,
-            accessories_json: Array.isArray(saved.accessories_json) ? saved.accessories_json : [],
-            remarks: 'Assigned via Bulk Excel Import',
-            actor_user_id: actor.user.id,
-            actor_name: actor.actorName,
-            ...(saved.assigned_at ? { created_at: saved.assigned_at } : {}),
-          });
-        }
-      }
+      if (saved) byTag.set(assetTag, saved);
     }
 
     await writeComplianceAudit(actor, {
@@ -2782,11 +2981,11 @@ export async function importAssetCustodyBulk({
     }
 
     const [{ data: existingAssets }, directory] = await Promise.all([
-      actor.db.from('company_assets').select('*').eq('tenant_id', actor.tenantId),
+      readPages(actor.db.from('company_assets').select('*').eq('tenant_id', actor.tenantId)),
       fetchTenantDirectory(actor.db, actor.tenantId),
     ]);
 
-    const empLookup = buildEmployeeLookup(directory.active);
+    const empLookup = buildEmployeeLookup(directory.active, directory.legacyCodes);
     const byTag = new Map((existingAssets || []).map((a) => [String(a.asset_tag || '').trim().toUpperCase(), a]));
 
     let importedCount = 0;
@@ -2907,7 +3106,7 @@ export async function importAssetCustodyBulk({
 
       const { data: updated, error: uErr } = await actor.db
         .from('company_assets')
-        .update(assetUpdate)
+        .update({ ...assetUpdate, custody_event: custodyEvent(actor, actionType, logPayload.remarks, accList) })
         .eq('id', asset.id)
         .eq('tenant_id', actor.tenantId)
         .select('*')
@@ -2918,7 +3117,6 @@ export async function importAssetCustodyBulk({
         continue;
       }
       byTag.set(assetTag, updated);
-      await actor.db.from('asset_custody_logs').insert(logPayload);
       updatedCount += 1;
       importedCount += 1;
     }
@@ -2951,10 +3149,10 @@ export async function importMaintenanceLogsBulk({
       return { success: false, error: 'No maintenance rows found to import.' };
     }
 
-    const { data: existingAssets } = await actor.db
+    const { data: existingAssets } = await readPages(actor.db
       .from('company_assets')
       .select('id, asset_tag, status, assigned_user_id, assigned_emp_code, assigned_email')
-      .eq('tenant_id', actor.tenantId);
+      .eq('tenant_id', actor.tenantId));
 
     const byTag = new Map((existingAssets || []).map((a) => [String(a.asset_tag || '').trim().toUpperCase(), a]));
 
@@ -3003,19 +3201,6 @@ export async function importMaintenanceLogsBulk({
         errors.push(`Row ${rowNum} (${assetTag}): ${insErr.message}`);
         continue;
       }
-
-      const assetPatch = { updated_at: new Date().toISOString() };
-      if (nextDueDate) {
-        if (serviceType === 'INSURANCE_RENEWAL') assetPatch.insurance_expiry = nextDueDate;
-        else assetPatch.next_service_due = nextDueDate;
-      }
-      if (status === 'IN_PROGRESS') {
-        assetPatch.status = 'IN_REPAIR';
-      } else if (status === 'COMPLETED' && asset.status === 'IN_REPAIR') {
-        const hasHolder = Boolean(asset.assigned_user_id || asset.assigned_emp_code || asset.assigned_email);
-        assetPatch.status = hasHolder ? 'ASSIGNED' : 'AVAILABLE';
-      }
-      await actor.db.from('company_assets').update(assetPatch).eq('id', asset.id).eq('tenant_id', actor.tenantId);
 
       importedCount += 1;
     }
@@ -3144,7 +3329,7 @@ async function signStoragePathSafe(db, tenantId, path) {
   return urlMap[clean] || '';
 }
 
-async function resolveLatestSignatureMeta(db, tenantId, validIds = []) {
+async function resolveLatestSignatureMeta(db, tenantId, validIds = [], receiptMode = 'handover') {
   if (!validIds.length) return {};
   const { data: logs } = await db
     .from('asset_custody_logs')
@@ -3154,17 +3339,17 @@ async function resolveLatestSignatureMeta(db, tenantId, validIds = []) {
     .order('created_at', { ascending: false })
     .limit(100);
 
-  return extractLatestSignatureMetaFromLogs(logs || [], validIds);
+  return extractLatestSignatureMetaFromLogs(logs || [], validIds, receiptMode);
 }
 
-export async function getAssetHandoverSignatureUrls({ assetIds = [], requestedTenantId = null } = {}) {
+export async function getAssetHandoverSignatureUrls({ assetIds = [], receiptMode = 'handover', requestedTenantId = null } = {}) {
   try {
     const actor = await requireComplianceActor({ allowSelfAssetAck: true, requestedTenantId });
     const ids = getActorIds(actor);
     const validIds = Array.from(new Set((Array.isArray(assetIds) ? assetIds : []).filter((id) => UUID_RE.test(String(id)))));
     if (validIds.length === 0) return { success: true, meta: {}, urls: {} };
 
-    const canWrite = Boolean(actor.perms.add || actor.perms.edit || actor.isMaster || actor.isAdmin);
+    const canWrite = Boolean(actor.perms.subTabs.asset_custody?.write);
     if (!canWrite) {
       const { data: rows } = await actor.db
         .from('company_assets')
@@ -3172,12 +3357,13 @@ export async function getAssetHandoverSignatureUrls({ assetIds = [], requestedTe
         .eq('tenant_id', actor.tenantId)
         .in('id', validIds);
       const unauthorized = (rows || []).some((r) => !isAssetAssignedToIds(r, ids));
-      if (unauthorized || !(rows || []).length) {
+      if (unauthorized || rows?.length !== validIds.length) {
         return { success: false, error: 'You do not have permission to view signatures for this asset.' };
       }
     }
 
-    const meta = await resolveLatestSignatureMeta(actor.db, actor.tenantId, validIds);
+    const cleanMode = receiptMode === 'return' ? 'return' : 'handover';
+    const meta = await resolveLatestSignatureMeta(actor.db, actor.tenantId, validIds, cleanMode);
     const urlMap = await signStoragePathsBatch(actor.db, actor.tenantId, [
       meta.issuerSignPath,
       meta.employeeSignPath,
@@ -3198,11 +3384,72 @@ export async function getAssetHandoverSignatureUrls({ assetIds = [], requestedTe
   }
 }
 
+async function uploadCustodySignatureMeta({
+  db,
+  tenantId,
+  tagSlug = 'ASSET',
+  baseMeta = {},
+  mode = 'handover',
+  issuerDataUrl = '',
+  employeeDataUrl = '',
+  photoDataUrl = '',
+  issuerName = '',
+  employeeName = '',
+  actorName = 'Admin / IT',
+  canIssuerSign = true,
+  nowIso = new Date().toISOString(),
+}) {
+  const stamp = Date.now();
+  const uploadImage = async (dataUrl, prefix) => {
+    const decoded = decodeBase64DataUrl(dataUrl);
+    if (!decoded) return null;
+    const storagePath = `${tenantId}/signatures/${tagSlug}_${prefix}_${stamp}.${decoded.ext}`;
+    const { error: uErr } = await db.storage
+      .from(STORAGE_BUCKET)
+      .upload(storagePath, decoded.buffer, { contentType: decoded.mime, upsert: false });
+    if (uErr) throw uErr;
+    return storagePath;
+  };
+
+  const nextMeta = { ...baseMeta, mode };
+  if (issuerDataUrl && canIssuerSign) {
+    const p = await uploadImage(issuerDataUrl, mode === 'return' ? 'recv' : 'issuer');
+    if (p) {
+      nextMeta.issuerSignPath = p;
+      nextMeta.issuerName = String(issuerName || actorName || 'Admin / IT').trim();
+      nextMeta.issuerSignedAt = nowIso;
+    }
+  }
+  if (employeeDataUrl) {
+    const p = await uploadImage(employeeDataUrl, mode === 'return' ? 'ret_emp' : mode === 'transfer_release' ? 'rel_emp' : 'emp');
+    if (p) {
+      nextMeta.employeeSignPath = p;
+      nextMeta.employeeName = String(employeeName || actorName || 'Employee').trim();
+      nextMeta.employeeSignedAt = nowIso;
+    }
+  }
+  if (photoDataUrl) {
+    const p = await uploadImage(photoDataUrl, 'photo');
+    if (p) {
+      nextMeta.photoPath = p;
+    }
+  }
+  return nextMeta;
+}
+
+function hasAssignedHolderForHandover(asset) {
+  if (!asset) return false;
+  const st = String(asset.status || '').toUpperCase();
+  if (['AVAILABLE', 'RETIRED', 'LOST', 'INACTIVE', 'SAFE_CUSTODY', 'DEREGISTERED'].includes(st)) return false;
+  return Boolean(asset.assigned_user_id || asset.assigned_emp_code || asset.assigned_emp_name);
+}
+
 async function persistDigitalSignatureAssets({
   db,
   tenantId,
   targetAssets = [],
   validIds = [],
+  receiptMode = 'handover',
   issuerDataUrl = '',
   employeeDataUrl = '',
   photoDataUrl = '',
@@ -3215,82 +3462,102 @@ async function persistDigitalSignatureAssets({
   empFallback = null,
   canIssuerSign = true,
   auditAction = 'ASSET_DIGITAL_SIGNATURE',
+  publicTokenJti = '',
 }) {
-  const prevMeta = await resolveLatestSignatureMeta(db, tenantId, validIds);
+  const cleanMode = receiptMode === 'return' ? 'return' : 'handover';
+  if (cleanMode === 'handover' && targetAssets.some((a) => !hasAssignedHolderForHandover(a))) {
+    return {
+      success: false,
+      error: 'Asset abhi Company Pool me hai (unassigned). Digital Handover Sign se pehle Issue & Custody se employee ko Issue karein.',
+    };
+  }
+  if (cleanMode === 'handover' && targetAssets[0]?.assigned_user_id) {
+    const userId = targetAssets[0].assigned_user_id;
+    const profile = await linkedProfile(db, tenantId, userId);
+    targetAssets = targetAssets.map(row => row.assigned_user_id === userId ? currentHolder(row, profile) : row);
+  }
+  const prevMeta = await resolveLatestSignatureMeta(db, tenantId, validIds, cleanMode);
   const nowIso = new Date().toISOString();
-  const stamp = Date.now();
   const tagSlug = String(targetAssets[0]?.asset_tag || 'ASSET').replace(/[^a-zA-Z0-9_-]/g, '');
 
-  const uploadImage = async (dataUrl, prefix) => {
-    const decoded = decodeBase64DataUrl(dataUrl);
-    if (!decoded) return null;
-    const storagePath = `${tenantId}/signatures/${tagSlug}_${prefix}_${stamp}.${decoded.ext}`;
-    const { error: uErr } = await db.storage
-      .from(STORAGE_BUCKET)
-      .upload(storagePath, decoded.buffer, { contentType: decoded.mime, upsert: false });
-    if (uErr) throw uErr;
-    return storagePath;
-  };
+  const nextMeta = await uploadCustodySignatureMeta({
+    db,
+    tenantId,
+    tagSlug,
+    baseMeta: prevMeta,
+    mode: cleanMode,
+    issuerDataUrl,
+    employeeDataUrl,
+    photoDataUrl,
+    issuerName,
+    employeeName: employeeName || targetAssets[0]?.assigned_emp_name || actorName || 'Employee',
+    actorName,
+    canIssuerSign,
+    nowIso,
+  });
 
-  const nextMeta = { ...prevMeta };
-  if (issuerDataUrl && canIssuerSign) {
-    const p = await uploadImage(issuerDataUrl, 'issuer');
-    if (p) {
-      nextMeta.issuerSignPath = p;
-      nextMeta.issuerName = String(issuerName || actorName || 'Admin / IT').trim();
-      nextMeta.issuerSignedAt = nowIso;
-    }
-  }
-  if (employeeDataUrl) {
-    const p = await uploadImage(employeeDataUrl, 'emp');
-    if (p) {
-      nextMeta.employeeSignPath = p;
-      nextMeta.employeeName = String(employeeName || targetAssets[0]?.assigned_emp_name || actorName || 'Employee').trim();
-      nextMeta.employeeSignedAt = nowIso;
-    }
-  }
-  if (photoDataUrl) {
-    const p = await uploadImage(photoDataUrl, 'photo');
-    if (p) {
-      nextMeta.photoPath = p;
-    }
+  if (publicTokenJti) {
+    const prevJtis = Array.isArray(prevMeta?.consumedTokenJtis) ? prevMeta.consumedTokenJtis : [];
+    nextMeta.signedTokenJti = publicTokenJti;
+    nextMeta.signedViaPublicLink = true;
+    nextMeta.consumedTokenJtis = Array.from(new Set([publicTokenJti, ...prevJtis])).slice(0, 20);
   }
 
   const metaJson = JSON.stringify(nextMeta);
   const hasEmployeeSignedNow = Boolean(employeeDataUrl && nextMeta.employeeSignPath);
+  const isReturnMode = cleanMode === 'return';
 
   await db.from('asset_custody_logs').insert(
     targetAssets.map((a) => ({
       tenant_id: tenantId,
       asset_id: a.id,
       action_type: 'ACKNOWLEDGE',
-      emp_user_id: a.assigned_user_id || (hasEmployeeSignedNow && empFallback?.userId ? empFallback.userId : null),
-      emp_email: a.assigned_email || (hasEmployeeSignedNow && empFallback?.email ? empFallback.email : null),
+      emp_user_id: a.assigned_user_id || (empFallback?.userId || null),
+      emp_email: a.assigned_email || (empFallback?.email || null),
       emp_name: a.assigned_emp_name || nextMeta.employeeName || actorName,
-      emp_code: a.assigned_emp_code || (hasEmployeeSignedNow && empFallback?.empCode ? empFallback.empCode : null),
+      emp_code: a.assigned_emp_code || (empFallback?.empCode || null),
       department: a.assigned_department || null,
       condition_grade: a.condition_grade || 'GOOD',
       accessories_json: Array.isArray(a.accessories_json) ? a.accessories_json : [],
       handover_photo_path: metaJson,
       acknowledged_by_emp: Boolean(nextMeta.employeeSignPath),
       acknowledged_at: hasEmployeeSignedNow ? nowIso : (a.acknowledged_at || null),
-      remarks: auditAction === 'PUBLIC_QR_HANDOVER_SIGN'
-        ? 'Digital signature & proof submitted via Temporary No-Login QR Link'
-        : 'Digital handover signature & proof recorded',
+      remarks: isReturnMode
+        ? auditAction === 'PUBLIC_QR_HANDOVER_SIGN'
+          ? 'Return clearance digital signature & proof submitted via Temporary No-Login QR Link'
+          : 'Return clearance digital signature & proof recorded'
+        : auditAction === 'PUBLIC_QR_HANDOVER_SIGN'
+          ? 'Digital signature & proof submitted via Temporary No-Login QR Link'
+          : 'Digital handover signature & proof recorded',
       actor_user_id: actorUserId,
       actor_name: actorName,
     }))
   );
 
-  if (hasEmployeeSignedNow) {
-    const pendingAckIds = targetAssets.filter((a) => a.status === 'ASSIGNED' && !a.acknowledged_at).map((a) => a.id);
+  if (hasEmployeeSignedNow && !isReturnMode) {
+    const assignedTargets = targetAssets.filter((a) => hasAssignedHolderForHandover(a));
+    const pendingAckIds = assignedTargets.filter((a) => !a.acknowledged_at).map((a) => a.id);
+    const alreadyAckIds = assignedTargets.filter((a) => Boolean(a.acknowledged_at)).map((a) => a.id);
     if (pendingAckIds.length > 0) {
       await db
         .from('company_assets')
-        .update({ acknowledged_at: nowIso, updated_at: nowIso })
+        .update({ acknowledged_at: nowIso, updated_at: nowIso, ...(actorUserId ? { updated_by: actorUserId } : {}) })
         .in('id', pendingAckIds)
         .eq('tenant_id', tenantId);
     }
+    if (alreadyAckIds.length > 0) {
+      await db
+        .from('company_assets')
+        .update({ updated_at: nowIso, ...(actorUserId ? { updated_by: actorUserId } : {}) })
+        .in('id', alreadyAckIds)
+        .eq('tenant_id', tenantId);
+    }
+  } else if (validIds.length > 0) {
+    await db
+      .from('company_assets')
+      .update({ updated_at: nowIso, ...(actorUserId ? { updated_by: actorUserId } : {}) })
+      .in('id', validIds)
+      .eq('tenant_id', tenantId);
   }
 
   const tags = targetAssets.map((a) => a.asset_tag).join(', ');
@@ -3304,7 +3571,7 @@ async function persistDigitalSignatureAssets({
       action: auditAction,
       entity_type: 'company_assets',
       entity_id: targetAssets[0]?.id || null,
-      summary: `Digital signature recorded for ${tags}${nextMeta.issuerName ? ` · Issued By: ${nextMeta.issuerName}` : ''}${nextMeta.employeeName ? ` · Employee: ${nextMeta.employeeName}` : ''}`,
+      summary: `${isReturnMode ? 'Return clearance signature' : 'Digital signature'} recorded for ${tags}${nextMeta.issuerName ? ` · ${isReturnMode ? 'Received By' : 'Issued By'}: ${nextMeta.issuerName}` : ''}${nextMeta.employeeName ? ` · Employee: ${nextMeta.employeeName}` : ''}`,
     });
   } catch {}
 
@@ -3320,6 +3587,7 @@ async function persistDigitalSignatureAssets({
   return {
     success: true,
     count: targetAssets.length,
+    linkLocked: Boolean(publicTokenJti),
     meta: nextMeta,
     urls: { issuerUrl, employeeUrl, photoUrl },
   };
@@ -3327,11 +3595,13 @@ async function persistDigitalSignatureAssets({
 
 export async function saveAssetDigitalSignatures({
   assetIds = [],
+  receiptMode = 'handover',
   issuerDataUrl = '',
   employeeDataUrl = '',
   photoDataUrl = '',
   issuerName = '',
   employeeName = '',
+  empCode = '',
   requestedTenantId = null,
 } = {}) {
   try {
@@ -3346,11 +3616,11 @@ export async function saveAssetDigitalSignatures({
       .eq('tenant_id', actor.tenantId)
       .in('id', validIds);
     if (aErr) throw aErr;
-    if (!targetAssets || targetAssets.length === 0) {
+    if (targetAssets?.length !== validIds.length) {
       return { success: false, error: 'Selected asset(s) not found.' };
     }
 
-    const canWrite = Boolean(actor.perms.add || actor.perms.edit || actor.isMaster || actor.isAdmin);
+    const canWrite = Boolean(actor.perms.subTabs.asset_custody?.write);
     if (!canWrite) {
       const allMine = targetAssets.every((a) => isAssetAssignedToIds(a, ids));
       if (!allMine) {
@@ -3358,8 +3628,16 @@ export async function saveAssetDigitalSignatures({
       }
     }
 
+    const cleanMode = receiptMode === 'return' ? 'return' : 'handover';
+    if (cleanMode === 'handover' && targetAssets.some((a) => !hasAssignedHolderForHandover(a))) {
+      return {
+        success: false,
+        error: 'Asset abhi Company Pool me hai (unassigned). Digital Handover Sign se pehle Issue & Custody se employee ko Issue karein.',
+      };
+    }
+
     if (!issuerDataUrl && !employeeDataUrl && !photoDataUrl) {
-      return { success: false, error: 'Draw at least one signature or attach a handover photo first.' };
+      return { success: false, error: 'Draw at least one signature or attach a condition photo first.' };
     }
 
     return await persistDigitalSignatureAssets({
@@ -3367,6 +3645,7 @@ export async function saveAssetDigitalSignatures({
       tenantId: actor.tenantId,
       targetAssets,
       validIds,
+      receiptMode: receiptMode === 'return' ? 'return' : 'handover',
       issuerDataUrl,
       employeeDataUrl,
       photoDataUrl,
@@ -3376,7 +3655,7 @@ export async function saveAssetDigitalSignatures({
       actorEmail: actor.user.email || null,
       actorName: actor.actorName,
       actorRole: actor.actorRole,
-      empFallback: !canWrite ? ids : null,
+      empFallback: !canWrite ? ids : { empCode: empCode || '' },
       canIssuerSign: canWrite,
       auditAction: 'ASSET_DIGITAL_SIGNATURE',
     });
@@ -3391,6 +3670,7 @@ export async function createPublicHandoverSignLink({
   empName = '',
   expiresHours = 24,
   allowIssuerSign = true,
+  receiptMode = 'handover',
   origin = '',
   requestedTenantId = null,
 } = {}) {
@@ -3402,24 +3682,34 @@ export async function createPublicHandoverSignLink({
 
     const { data: rows, error: fErr } = await actor.db
       .from('company_assets')
-      .select('id, asset_tag, assigned_user_id, assigned_emp_code, assigned_email, assigned_emp_name')
+      .select('id, asset_tag, status, assigned_user_id, assigned_emp_code, assigned_email, assigned_emp_name')
       .eq('tenant_id', actor.tenantId)
       .in('id', validIds);
     if (fErr) throw fErr;
     if (!rows || rows.length === 0) return { success: false, error: 'Selected asset(s) not found.' };
 
-    const canWrite = Boolean(actor.perms.add || actor.perms.edit || actor.isMaster || actor.isAdmin);
+    const cleanMode = receiptMode === 'return' ? 'return' : 'handover';
+    if (cleanMode === 'handover' && rows.some((r) => !hasAssignedHolderForHandover(r))) {
+      return {
+        success: false,
+        error: 'Asset abhi Company Pool me hai (unassigned). Pehle employee ko Issue karein, phir Handover Sign link banayein.',
+      };
+    }
+
+    const canWrite = Boolean(actor.perms.subTabs.asset_custody?.write);
     if (!canWrite && !rows.every((r) => isAssetAssignedToIds(r, ids))) {
       return { success: false, error: 'Unauthorized to generate signing link for this asset.' };
     }
 
+    const profile = receiptMode === 'return' ? null : await linkedProfile(actor.db, actor.tenantId, rows[0].assigned_user_id);
     const { token, expiresAt } = createHandoverSignToken({
       tenantId: actor.tenantId,
       assetIds: validIds,
-      empCode: empCode || rows[0]?.assigned_emp_code || '',
-      empName: empName || rows[0]?.assigned_emp_name || '',
+      empCode: profile?.emp_code || empCode || rows[0]?.assigned_emp_code || '',
+      empName: profile?.emp_name || empName || rows[0]?.assigned_emp_name || '',
       ttlHours: expiresHours,
       allowIssuerSign: Boolean(canWrite && allowIssuerSign),
+      mode: receiptMode === 'return' ? 'return' : 'handover',
     });
 
     const cleanOrigin = String(origin || '').trim().replace(/\/+$/, '');
@@ -3463,6 +3753,57 @@ function sanitizePublicAsset(row) {
   };
 }
 
+async function checkPublicHandoverTokenConsumed(db, tenantId, validIds = [], receiptMode = 'handover', payload = {}) {
+  if (!validIds.length) return false;
+  const targetMode = receiptMode === 'return' ? 'return' : 'handover';
+  const tokenJti = String(payload?.jti || '').trim();
+  const tokenIatMs = Number(payload?.iat || 0);
+  const { data: logs } = await db
+    .from('asset_custody_logs')
+    .select('asset_id, action_type, handover_photo_path, created_at')
+    .eq('tenant_id', tenantId)
+    .in('asset_id', validIds)
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  const stoppedAssets = new Set();
+  for (const row of logs || []) {
+    if (stoppedAssets.has(row.asset_id)) continue;
+    const actionType = String(row.action_type || '').toUpperCase();
+    const isBoundary =
+      targetMode === 'return'
+        ? actionType === 'ISSUE' || actionType === 'TRANSFER'
+        : actionType === 'ISSUE' || actionType === 'TRANSFER' || actionType === 'RETURN' || actionType === 'RETIRE';
+    if (isBoundary) {
+      stoppedAssets.add(row.asset_id);
+      if (stoppedAssets.size >= validIds.length) break;
+      continue;
+    }
+    let meta = null;
+    if (row.handover_photo_path) {
+      try {
+        meta =
+          typeof row.handover_photo_path === 'string'
+            ? JSON.parse(row.handover_photo_path)
+            : row.handover_photo_path;
+      } catch {
+        meta = null;
+      }
+    }
+    if (meta && String(meta.mode || 'handover').toLowerCase() === targetMode) {
+      const jtis = Array.isArray(meta.consumedTokenJtis) ? meta.consumedTokenJtis : [];
+      if (tokenJti && (meta.signedTokenJti === tokenJti || jtis.includes(tokenJti))) {
+        return true;
+      }
+      if (!tokenJti && meta.signedViaPublicLink && tokenIatMs > 0) {
+        const logMs = Date.parse(meta.employeeSignedAt || row.created_at || 0);
+        if (logMs >= tokenIatMs) return true;
+      }
+    }
+  }
+  return false;
+}
+
 export async function getPublicHandoverReceiptByToken(token = '') {
   try {
     const verified = verifyHandoverSignToken(token);
@@ -3487,8 +3828,18 @@ export async function getPublicHandoverReceiptByToken(token = '') {
       return { success: false, error: 'Assets for this handover receipt are no longer active.' };
     }
 
+    const receiptMode = payload.m === 'return' ? 'return' : 'handover';
+    if (receiptMode === 'handover' && !rows.every((r) => hasAssignedHolderForHandover(r))) {
+      return {
+        success: false,
+        error: 'This asset is currently in Company Pool (unassigned or already returned). Please issue the asset to an employee before capturing handover signature.',
+      };
+    }
     const companyLabel = await resolveTenantCompanyLabel(db, payload.tid);
-    const meta = await resolveLatestSignatureMeta(db, payload.tid, validIds);
+    const [meta, linkLocked] = await Promise.all([
+      resolveLatestSignatureMeta(db, payload.tid, validIds, receiptMode),
+      checkPublicHandoverTokenConsumed(db, payload.tid, validIds, receiptMode, payload),
+    ]);
     const [issuerUrl, employeeUrl, photoUrl] = await Promise.all([
       signStoragePathSafe(db, payload.tid, meta.issuerSignPath),
       signStoragePathSafe(db, payload.tid, meta.employeeSignPath),
@@ -3497,12 +3848,21 @@ export async function getPublicHandoverReceiptByToken(token = '') {
 
     return {
       success: true,
+      receiptMode,
+      linkLocked,
       companyName: companyLabel,
       expiresAt: new Date(Number(payload.exp)).toISOString(),
       allowIssuerSign: Boolean(payload.ais),
       empName: payload.en || rows[0]?.assigned_emp_name || 'Employee',
       empCode: payload.ec || rows[0]?.assigned_emp_code || '',
-      assets: rows.map(sanitizePublicAsset),
+      assets: rows.map(row => {
+        const asset = sanitizePublicAsset(row);
+        if (receiptMode === 'handover' && payload.ec && row.assigned_user_id && row.assigned_user_id === rows[0].assigned_user_id) {
+          asset.assigned_emp_code = payload.ec;
+          asset.assigned_emp_name = payload.en || asset.assigned_emp_name;
+        }
+        return asset;
+      }),
       meta,
       urls: { issuerUrl, employeeUrl, photoUrl },
     };
@@ -3548,6 +3908,21 @@ export async function savePublicHandoverSignatures({
       return { success: false, error: 'Handover assets not found.' };
     }
 
+    const receiptMode = payload.m === 'return' ? 'return' : 'handover';
+    if (receiptMode === 'handover' && !targetAssets.every((r) => hasAssignedHolderForHandover(r))) {
+      return {
+        success: false,
+        error: 'This asset is currently in Company Pool (unassigned or already returned). Please issue the asset to an employee before capturing handover signature.',
+      };
+    }
+    const alreadySubmitted = await checkPublicHandoverTokenConsumed(db, payload.tid, validIds, receiptMode, payload);
+    if (alreadySubmitted) {
+      return {
+        success: false,
+        linkLocked: true,
+        error: 'Yeh link pehle hi sign aur submit ho chuka hai. Reset ya dubara sign karne ke liye Admin / IT se naya link mangwayein.',
+      };
+    }
     const actorDisplay = String(
       employeeName || payload.en || targetAssets[0]?.assigned_emp_name || 'Employee (Temp QR)'
     ).trim();
@@ -3557,6 +3932,7 @@ export async function savePublicHandoverSignatures({
       tenantId: payload.tid,
       targetAssets,
       validIds,
+      receiptMode,
       issuerDataUrl: cleanIssuerUrl,
       employeeDataUrl,
       photoDataUrl,
@@ -3569,6 +3945,7 @@ export async function savePublicHandoverSignatures({
       empFallback: { empCode: payload.ec || '' },
       canIssuerSign,
       auditAction: 'PUBLIC_QR_HANDOVER_SIGN',
+      publicTokenJti: String(payload.jti || '').trim(),
     });
   } catch (err) {
     return { success: false, error: err?.message || 'Could not submit handover signature.' };
@@ -3577,17 +3954,17 @@ export async function savePublicHandoverSignatures({
 
 export async function getSingleAssetCustodyHistory({ assetId, requestedTenantId = null } = {}) {
   try {
-    const actor = await requireComplianceActor({ requestedTenantId });
+    const actor = await requireComplianceActor({ subTabId: 'asset_custody', requestedTenantId });
+    if (actor.perms.custodySelfOnly) throw new Error('Full custody history is restricted.');
     if (!assetId || !UUID_RE.test(String(assetId))) {
       return { success: false, error: 'Invalid asset ID.' };
     }
-    const { data, error } = await actor.db
+    const { data, error } = await readPages(actor.db
       .from('asset_custody_logs')
       .select('*')
       .eq('tenant_id', actor.tenantId)
       .eq('asset_id', assetId)
-      .order('created_at', { ascending: false })
-      .limit(500);
+      .order('created_at', { ascending: false }));
     if (error) throw error;
     return { success: true, logs: data || [] };
   } catch (err) {
@@ -3616,16 +3993,13 @@ const BILLING_INVOICE_STATUSES = new Set([
 ]);
 
 function computeInvoiceFinancials({ billAmount = 0, paidAmount = 0, dueDate = '', requestedStatus = '' }) {
-  const bill = Math.max(0, Number(billAmount || 0));
-  const rawPaid = Math.max(0, Number(paidAmount || 0));
-  const paid = Math.min(bill > 0 ? bill : rawPaid, rawPaid);
-  const outstanding = Math.max(0, Number((bill - paid).toFixed(2)));
+  const { bill, paid, outstanding } = invoiceAmounts(billAmount, paidAmount);
   const cleanReq = String(requestedStatus || '').trim().toUpperCase();
 
   if (cleanReq === 'DISPUTED' && outstanding > 0) {
     return { bill_amount: bill, paid_amount: paid, outstanding_amount: outstanding, status: 'DISPUTED' };
   }
-  if (bill > 0 && outstanding <= 0.01) {
+  if (bill > 0 && outstanding === 0) {
     return { bill_amount: bill, paid_amount: bill, outstanding_amount: 0, status: 'PAID' };
   }
   if (cleanReq === 'PAID' && bill === 0) {
@@ -3730,6 +4104,12 @@ export async function saveMonthlyInvoice(input = {}, requestedTenantId = null) {
       return { success: false, error: 'Selected Billing Account was not found.' };
     }
 
+    if (id) {
+      const { data: prior, error } = await actor.db.from('compliance_monthly_invoices')
+        .select('paid_amount,updated_at').eq('id', id).eq('tenant_id', actor.tenantId).single();
+      if (error || !prior || prior.updated_at !== input.updated_at) throw new Error('Refresh this invoice before editing.');
+      if (Number(input.paid_amount) !== Number(prior.paid_amount)) throw new Error('Use Record Payment to change the paid amount.');
+    }
     const fin = computeInvoiceFinancials({
       billAmount: input.bill_amount,
       paidAmount: input.paid_amount,
@@ -3766,7 +4146,7 @@ export async function saveMonthlyInvoice(input = {}, requestedTenantId = null) {
     };
 
     const query = id
-      ? actor.db.from('compliance_monthly_invoices').update(record).eq('id', id).eq('tenant_id', actor.tenantId).select('*').single()
+      ? actor.db.from('compliance_monthly_invoices').update(record).eq('updated_at', input.updated_at).eq('id', id).eq('tenant_id', actor.tenantId).select('*').single()
       : actor.db.from('compliance_monthly_invoices').insert({ ...record, created_by: actor.user.id }).select('*').single();
 
     const { data, error } = await query;
@@ -3792,6 +4172,7 @@ export async function saveMonthlyInvoice(input = {}, requestedTenantId = null) {
 
 export async function recordMonthlyInvoicePayment({
   invoiceRecordId,
+  expectedUpdatedAt = null,
   paidAmountNow = null,
   paymentDate = null,
   paymentMode = 'NEFT',
@@ -3817,9 +4198,10 @@ export async function recordMonthlyInvoicePayment({
       return { success: false, error: 'Invoice record not found.' };
     }
 
-    const increment = paidAmountNow !== null && paidAmountNow !== ''
-      ? Math.max(0, Number(paidAmountNow || 0))
-      : Number(current.outstanding_amount ?? current.bill_amount ?? 0);
+    const increment = Number(paidAmountNow ?? current.outstanding_amount);
+    if (!Number.isFinite(increment) || increment <= 0 || increment > Number(current.outstanding_amount)) {
+      return { success: false, error: 'Enter a payment above zero and within the outstanding balance.' };
+    }
     const totalPaid = Number(current.paid_amount || 0) + increment;
     const fin = computeInvoiceFinancials({
       billAmount: current.bill_amount,
@@ -3827,6 +4209,9 @@ export async function recordMonthlyInvoicePayment({
       dueDate: current.due_date,
       requestedStatus: '',
     });
+    if (expectedUpdatedAt && expectedUpdatedAt !== current.updated_at) {
+      throw new Error('Invoice changed. Refresh before recording a payment.');
+    }
     const nowIso = new Date().toISOString();
 
     const patch = {
@@ -3835,9 +4220,9 @@ export async function recordMonthlyInvoicePayment({
       status: fin.status,
       payment_date: paymentDate || getISTTodayISO(),
       payment_mode: String(paymentMode || current.payment_mode || 'NEFT').trim(),
-      payment_ref: String(paymentRef || current.payment_ref || '').trim() || null,
-      payment_doc_path: paymentDocPath || current.payment_doc_path || null,
-      payment_doc_name: paymentDocName || current.payment_doc_name || null,
+      payment_ref: String(paymentRef || '').trim() || null,
+      payment_doc_path: paymentDocPath || null,
+      payment_doc_name: paymentDocName || null,
       remarks: remarks ? String(remarks).trim() : current.remarks,
       updated_by: actor.user.id,
       updated_at: nowIso,
@@ -3848,8 +4233,12 @@ export async function recordMonthlyInvoicePayment({
       .update(patch)
       .eq('id', invoiceRecordId)
       .eq('tenant_id', actor.tenantId)
+      .eq('is_archived', false)
+      .eq('updated_at', current.updated_at)
+      .eq('paid_amount', current.paid_amount)
       .select('*')
       .single();
+    if (uErr?.code === 'PGRST116') throw new Error('Invoice changed. Refresh before recording a payment.');
     if (uErr) throw uErr;
 
     await writeComplianceAudit(actor, {
@@ -3872,11 +4261,11 @@ export async function importMonthlyBillingBulk({ rows = [], requestedTenantId = 
       return { success: false, error: 'No rows provided for import.' };
     }
 
-    const { data: existingAccs, error: accErr } = await actor.db
+    const { data: existingAccs, error: accErr } = await readPages(actor.db
       .from('compliance_billing_accounts')
       .select('*')
       .eq('tenant_id', actor.tenantId)
-      .eq('is_archived', false);
+      .eq('is_archived', false));
     if (accErr) {
       if (isMissingTableError(accErr)) {
         return { success: false, error: 'Please run migrations/77_compliance_monthly_billing.sql in Supabase SQL Editor first.' };
@@ -3889,11 +4278,11 @@ export async function importMonthlyBillingBulk({ rows = [], requestedTenantId = 
       accByBillable.set(String(a.billable_id || '').trim().toLowerCase(), a);
     }
 
-    const { data: existingInvs } = await actor.db
+    const { data: existingInvs } = await readPages(actor.db
       .from('compliance_monthly_invoices')
       .select('id, billable_id, invoice_id')
       .eq('tenant_id', actor.tenantId)
-      .eq('is_archived', false);
+      .eq('is_archived', false));
     const invKeyMap = new Map();
     for (const iv of existingInvs || []) {
       invKeyMap.set(`${String(iv.billable_id || '').trim().toLowerCase()}::${String(iv.invoice_id || '').trim().toLowerCase()}`, iv.id);
@@ -3945,7 +4334,12 @@ export async function importMonthlyBillingBulk({ rows = [], requestedTenantId = 
         accByBillable.set(bKey, acc);
       }
 
-      const billAmount = Math.max(0, Number(r.bill_amount || 0));
+      const billAmount = Number(r.bill_amount || 0);
+      if (![billAmount, Number(r.paid_amount || 0), Number(r.outstanding_amount || 0)].every(v => Number.isFinite(v) && v >= 0 && v <= billAmount)) {
+        skipped++;
+        errors.push(`Row ${i + 1}: Invalid payment or outstanding amount.`);
+        continue;
+      }
       const rawOut = r.outstanding_amount !== undefined && r.outstanding_amount !== '' && r.outstanding_amount !== null
         ? Math.max(0, Number(r.outstanding_amount || 0))
         : null;
@@ -4052,6 +4446,7 @@ export async function archiveComplianceRecord({ entityType, recordId, reason = '
     if (fErr || !existing) {
       return { success: false, error: `${meta.label} not found.` };
     }
+    if (entityType === 'compliance_items') await assertItemAccess(actor, recordId);
     if (entityType === 'company_assets' && existing.status === 'ASSIGNED') {
       return { success: false, error: 'Assigned asset cannot be archived directly. Please Return or Retire it first.' };
     }
@@ -4092,6 +4487,7 @@ export async function snoozeComplianceItem({ itemId, days = 7, requestedTenantId
     if (!itemId || !UUID_RE.test(String(itemId))) {
       return { success: false, error: 'Invalid compliance item ID.' };
     }
+    await assertItemAccess(actor, itemId);
     const safeDays = Math.min(90, Math.max(1, Number(days || 7)));
     const todayIso = getISTTodayISO();
     const snoozeMs = Date.parse(`${todayIso}T00:00:00+05:30`) + safeDays * 86400000;
@@ -4154,6 +4550,7 @@ export async function updateAssetMaintenanceLog(payload = {}, requestedTenantId 
         : null,
       cost_amount: Math.max(0, Number(payload.cost_amount || 0)),
       invoice_ref: String(payload.invoice_ref || '').trim() || null,
+      invoice_doc_path: payload.invoice_doc_path || current.invoice_doc_path || null,
       status: nextStatus,
       description: String(payload.description || '').trim() || null,
     };
@@ -4167,25 +4564,6 @@ export async function updateAssetMaintenanceLog(payload = {}, requestedTenantId 
       .single();
     if (uErr) throw uErr;
 
-    const { data: assetRow } = await actor.db
-      .from('company_assets')
-      .select('id, status, assigned_email')
-      .eq('id', updated.asset_id)
-      .eq('tenant_id', actor.tenantId)
-      .maybeSingle();
-    if (assetRow) {
-      const assetPatch = { updated_at: new Date().toISOString() };
-      if (nextStatus === 'IN_PROGRESS') assetPatch.status = 'IN_REPAIR';
-      else if (nextStatus === 'COMPLETED' && assetRow.status === 'IN_REPAIR') {
-        assetPatch.status = assetRow.assigned_email ? 'ASSIGNED' : 'AVAILABLE';
-      }
-      if (patch.next_due_date) {
-        if (serviceType === 'INSURANCE_RENEWAL') assetPatch.insurance_expiry = patch.next_due_date;
-        else assetPatch.next_service_due = patch.next_due_date;
-      }
-      await actor.db.from('company_assets').update(assetPatch).eq('id', assetRow.id).eq('tenant_id', actor.tenantId);
-    }
-
     await writeComplianceAudit(actor, {
       action: 'UPDATE_MAINTENANCE_LOG',
       entityType: 'asset_maintenance_logs',
@@ -4196,5 +4574,53 @@ export async function updateAssetMaintenanceLog(payload = {}, requestedTenantId 
     return { success: true, log: updated };
   } catch (err) {
     return { success: false, error: err?.message || 'Could not update maintenance log.' };
+  }
+}
+
+export async function getEmployeePendingRecoveryAssets({
+  targetUserId = null,
+  targetEmail = '',
+  targetEmpCode = '',
+  requestedTenantId = null,
+} = {}) {
+  try {
+    const auth = await getOptionalAuthenticatedUser({ allowCustomer: false });
+    if (!auth?.user?.id || auth.isCustomer) return { success: true, count: 0, totalValue: 0, assets: [] };
+    const db = auth.adminClient;
+    let tenantId = auth.tenantId;
+    if (auth.isMaster && requestedTenantId && UUID_RE.test(String(requestedTenantId).trim())) {
+      tenantId = String(requestedTenantId).trim();
+    }
+    const ids = {
+      userId: targetUserId ? String(targetUserId).trim() : null,
+      empCode: normCode(targetEmpCode),
+      email: normEmail(targetEmail),
+    };
+    if (!ids.userId && !ids.empCode && !ids.email) {
+      return { success: true, count: 0, totalValue: 0, assets: [] };
+    }
+    const { data, error } = await db
+      .from('company_assets')
+      .select('id, asset_tag, asset_name, asset_category, branch_name, current_value, purchase_cost, assigned_user_id, assigned_email, assigned_emp_code')
+      .eq('tenant_id', tenantId)
+      .eq('is_archived', false)
+      .eq('status', 'ASSIGNED');
+    if (error) return { success: true, count: 0, totalValue: 0, assets: [] };
+    const matched = (data || []).filter((a) => isAssetAssignedToIds(a, ids));
+    const totalValue = matched.reduce((sum, a) => sum + Number(a.current_value ?? a.purchase_cost ?? 0), 0);
+    return {
+      success: true,
+      count: matched.length,
+      totalValue,
+      assets: matched.map((a) => ({
+        id: a.id,
+        asset_tag: a.asset_tag,
+        asset_name: a.asset_name,
+        asset_category: a.asset_category,
+        value: Number(a.current_value ?? a.purchase_cost ?? 0),
+      })),
+    };
+  } catch {
+    return { success: true, count: 0, totalValue: 0, assets: [] };
   }
 }

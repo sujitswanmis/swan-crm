@@ -42,7 +42,7 @@ import ResponsiveTableResizer from './ResponsiveTableResizer';
 import GlobalSpotlightModal from './GlobalSearch/GlobalSpotlightModal';
 import SessionExpiryTracker from './SessionExpiryTracker';
 import OfflineSyncCenter from './OfflineSyncCenter';
-import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, markLeadStartupTiming, pruneStaleLeadSnapshotsFromLocalStorage } from '@/utils/offlineSync';
+import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, matchesLeadPreviewStage, markLeadStartupTiming, pruneStaleLeadSnapshotsFromLocalStorage } from '@/utils/offlineSync';
 import { getUserPendingAlerts } from '@/app/actions/userAlerts';
 import { storePendingModuleFilter, buildNotificationUrl, mapLeadStatusToStageCode } from '@/utils/notificationDeepLink';
 import UserNotificationPreferencesModal from '@/components/common/UserNotificationPreferencesModal';
@@ -2940,11 +2940,12 @@ export default function CRMContainer({
         // ⚡ PERF FIX & MULTI-TENANT ISOLATION:
         // Client tenants (e.g. SuPuja Creations) only download their own workspace leads.
         // New Swan Group admins download New Swan entities; agents download assigned + open leads.
-        const _scope = JSON.parse(branchScopeKey);
+        const _scope = typeof branchScopeKey !== 'undefined' && branchScopeKey ? JSON.parse(branchScopeKey) : {};
         const _isAllBranchesUser = _scope.scope === 'ALL';
         const _allowedLeadCompanies = Array.isArray(_scope.allowed) ? _scope.allowed : [];
         const SWAN_COMPANIES = ['nsmlr', 'nstlp', 'nstl', 'new swan group', 'swan agro', 'nse-1', 'nse-2', 'nse-6', 'nscpl', 'nsacpl'];
-        const _isSwanWorkspace = !userCompany || SWAN_COMPANIES.includes(String(userCompany).toLowerCase().trim()) || (userEmail && userEmail.toLowerCase().endsWith('@newswangroup.com'));
+        const _safeUserEmail = typeof userEmail !== 'undefined' ? userEmail : '';
+        const _isSwanWorkspace = !userCompany || SWAN_COMPANIES.includes(String(userCompany).toLowerCase().trim()) || (_safeUserEmail && _safeUserEmail.toLowerCase().endsWith('@newswangroup.com'));
 
         const _isAdminUser = userRole === 'admin' || userRole === 'Admin';
         const _isPrivilegedUser = _isAdminUser || Boolean(moduleAccess?.leads?.is_manager) || Boolean(globalRolePermissions?.viewAll);
@@ -2952,7 +2953,7 @@ export default function CRMContainer({
           ? _allowedLeadCompanies
           : null;
         const _agentAssignees = (!_isPrivilegedUser && (userId || userName))
-          ? JSON.parse(leadAssigneeScopeKey)
+          ? (typeof leadAssigneeScopeKey !== 'undefined' && leadAssigneeScopeKey ? JSON.parse(leadAssigneeScopeKey) : [userId, userName].filter(Boolean))
           : null;
 
         const applyLeadScope = (query) => {
@@ -3431,17 +3432,49 @@ export default function CRMContainer({
             }
           }
 
-          // 3. Background Recent Notes Hydration (Non-blocking: fetch latest 1,000 notes in ~200ms)
+          // 3. Background Scoped Notes Hydration (Non-blocking: hydrate latest notes in bounded batches across workspace leads)
           try {
-            const { data: recentNotes } = await supabase
-              .from('lead_notes')
-              .select('id, lead_id, created_at, note_text, created_by')
-              .order('created_at', { ascending: false })
-              .range(0, 999);
+            const loadedLeadIds = rawLeadsRef.current.map(l => l?.id).filter(Boolean);
+            const loadedLeadIdSet = new Set(loadedLeadIds);
+            const collectedNotes = [];
 
-            if (Array.isArray(recentNotes) && recentNotes.length > 0) {
+            if (loadedLeadIds.length > 0 && loadedLeadIds.length <= 800) {
+              // For smaller scoped agent lists, fetch exact notes for their visible leads in 200-ID chunks
+              for (let c = 0; c < loadedLeadIds.length; c += 200) {
+                if (!effectActive) break;
+                const idSlice = loadedLeadIds.slice(c, c + 200);
+                const { data: chunkNotes } = await supabase
+                  .from('lead_notes')
+                  .select('id, lead_id, created_at, note_text, created_by')
+                  .in('lead_id', idSlice)
+                  .order('created_at', { ascending: false })
+                  .range(0, 999);
+                if (Array.isArray(chunkNotes) && chunkNotes.length > 0) {
+                  collectedNotes.push(...chunkNotes);
+                }
+              }
+            } else {
+              // For large 50k+ workspaces, stream up to 15 pages (15,000 recent notes) non-blockingly
+              for (let nPage = 0; nPage < 15; nPage++) {
+                if (!effectActive) break;
+                const { data: recentNotes } = await supabase
+                  .from('lead_notes')
+                  .select('id, lead_id, created_at, note_text, created_by')
+                  .order('created_at', { ascending: false })
+                  .range(nPage * 1000, (nPage + 1) * 1000 - 1);
+                if (!Array.isArray(recentNotes) || recentNotes.length === 0) break;
+                for (const note of recentNotes) {
+                  if (loadedLeadIdSet.size === 0 || loadedLeadIdSet.has(note.lead_id)) {
+                    collectedNotes.push(note);
+                  }
+                }
+                if (recentNotes.length < 1000) break;
+              }
+            }
+
+            if (collectedNotes.length > 0) {
               const notesMap = new Map();
-              for (const note of recentNotes) {
+              for (const note of collectedNotes) {
                 if (!notesMap.has(note.lead_id)) notesMap.set(note.lead_id, []);
                 notesMap.get(note.lead_id).push(note);
               }
@@ -3702,7 +3735,7 @@ export default function CRMContainer({
     
     // 1. Apply Company Filter & Multi-Tenant Workspace Boundary (single / multi / all branches)
     const isAdminUser = userRole === 'admin' || userRole === 'Admin';
-    preFilteredLeads = rawLeads.filter(l => {
+    preFilteredLeads = preFilteredLeads.filter(l => {
       const { inCompanyScope, allowDirectAssignment } = evaluateLeadCompanyScope(l.our_company, {
         isSwanWorkspace,
         userCompany,
@@ -3735,6 +3768,9 @@ export default function CRMContainer({
     if (assignedSteps.length > 0) {
       const permittedStages = new Set(assignedSteps.map(step =>
         /^(?:S)?0?[1-8](?:\s*[-;:]|$)/i.test(String(step).trim()) ? getLeadStageKey(step) : step));
+      if (getSubItemPermissions(moduleAccess, userRole, 'leads', '08 - Transfer to Party').view) {
+        permittedStages.add('08 - Transfer to Party');
+      }
       const filteredLeads = preFilteredLeads.filter(lead => {
         const leadStage = getStageFromStatus(lead.status);
         return permittedStages.has(leadStage) &&
@@ -4478,24 +4514,45 @@ export default function CRMContainer({
     return () => window.removeEventListener('popstate', handlePopState);
   }, [moduleAccess, userRole]);
 
-  // Ensure active lead filter stage is allowed based on granular permissions
+  // Ensure active lead filter stage (including All Leads and S01-S08) is allowed based on granular permissions
   useEffect(() => {
-    if (activeTab === 'leads' && leadsFilterStage) {
-      if (leadsFilterStage === 'hourly_work') {
-        const canHourly = getSubItemPermissions(moduleAccess, userRole, 'leads', 'hourly_work').view;
-        if (!canHourly) {
-          const canDashboard = getSubItemPermissions(moduleAccess, userRole, 'leads', 'lead_dashboard').view;
-          handleStageChange(canDashboard ? 'lead_dashboard' : null);
-        }
-      } else if (leadsFilterStage === 'lead_dashboard' || leadsFilterStage === 'dashboard') {
-        const canDashboard = getSubItemPermissions(moduleAccess, userRole, 'leads', 'lead_dashboard').view;
-        if (!canDashboard) {
-          const canHourly = getSubItemPermissions(moduleAccess, userRole, 'leads', 'hourly_work').view;
-          handleStageChange(canHourly ? 'hourly_work' : null);
-        }
+    if (activeTab !== 'leads' || isMasterAdmin) return;
+    const leadsAccess = moduleAccess?.['leads'];
+    const isAdminUser = userRole === 'admin' || userRole === 'Admin';
+    const canSeeAllLeads = Boolean(isAdminUser || leadsAccess?.is_manager || leadsAccess?.sub_items?.all_leads?.view !== false);
+    const stageCandidates = (activePipelineStages && activePipelineStages.length > 0)
+      ? activePipelineStages
+      : ['01 - New Stage', '02 - Contact Stage', '03 - Qualification Stage', '04 - Follow Up Stage', '05 - Sales Process Stage', '06 - Conversion Stage', '07 - Final Stage', '08 - Transfer to Party'];
+
+    const pickFirstAllowedLeadView = () => {
+      if (canSeeAllLeads) return null;
+      const firstStage = stageCandidates.find(stg => getSubItemPermissions(moduleAccess, userRole, 'leads', stg).view);
+      if (firstStage) return firstStage;
+      if (getSubItemPermissions(moduleAccess, userRole, 'leads', 'lead_dashboard').view) return 'lead_dashboard';
+      if (getSubItemPermissions(moduleAccess, userRole, 'leads', 'hourly_work').view) return 'hourly_work';
+      return null;
+    };
+
+    if (!leadsFilterStage) {
+      if (!canSeeAllLeads) {
+        const fallback = pickFirstAllowedLeadView();
+        if (fallback) handleStageChange(fallback);
       }
+      return;
     }
-  }, [moduleAccess, userRole, activeTab, leadsFilterStage]);
+
+    if (leadsFilterStage === 'hourly_work') {
+      if (!getSubItemPermissions(moduleAccess, userRole, 'leads', 'hourly_work').view) {
+        handleStageChange(pickFirstAllowedLeadView());
+      }
+    } else if (leadsFilterStage === 'lead_dashboard' || leadsFilterStage === 'dashboard') {
+      if (!getSubItemPermissions(moduleAccess, userRole, 'leads', 'lead_dashboard').view) {
+        handleStageChange(pickFirstAllowedLeadView());
+      }
+    } else if (!getSubItemPermissions(moduleAccess, userRole, 'leads', leadsFilterStage).view) {
+      handleStageChange(pickFirstAllowedLeadView());
+    }
+  }, [moduleAccess, userRole, activeTab, leadsFilterStage, isMasterAdmin, activePipelineStages]);
 
   // Live Active Tab Access Guard: If current active tab is revoked or unauthorized (including platform restriction), immediately switch to allowed tab
   useEffect(() => {
@@ -4944,7 +5001,9 @@ export default function CRMContainer({
         if (mapped === 'leads') {
           const leadsAccess = ma?.['leads'];
           const canSeeAllLeads = Boolean(adm || leadsAccess?.is_manager || leadsAccess?.sub_items?.all_leads?.view !== false);
-          const assignedSteps = Array.isArray(leadsAccess?.steps) ? leadsAccess.steps : [];
+          const assignedSteps = Array.isArray(leadsAccess?.assigned_steps)
+            ? leadsAccess.assigned_steps
+            : (Array.isArray(leadsAccess?.steps) ? leadsAccess.steps : []);
           const permittedStageList = assignedSteps
             .map((st) => (/^(?:S)?0?[1-8](?:\s*[-;:]|$)/i.test(String(st).trim()) ? getLeadStageKey(st) : st))
             .filter(Boolean);
@@ -8521,38 +8580,40 @@ export default function CRMContainer({
                               {(() => {
                                 const leadsAccess = moduleAccess?.['leads'];
                                 const canSeeAllLeads = isAdmin || leadsAccess?.is_manager || leadsAccess?.sub_items?.all_leads?.view !== false;
-                                if (!canSeeAllLeads) return null;
+                                const stageListForMenu = (activePipelineStages && activePipelineStages.length > 0)
+                                  ? activePipelineStages
+                                  : ['01 - New Stage', '02 - Contact Stage', '03 - Qualification Stage', '04 - Follow Up Stage', '05 - Sales Process Stage', '06 - Conversion Stage', '07 - Final Stage', '08 - Transfer to Party'];
+
                                 return (
-                                  <button
-                                    onClick={() => { handleTabChange('leads'); handleStageChange(null); }}
-                                    className="submenu-item"
-                                    data-active={activeTab === 'leads' && leadsFilterStage === null}
-                                  >
-                                    All Leads
-                                  </button>
+                                  <>
+                                    {canSeeAllLeads && (
+                                      <button
+                                        onClick={() => { handleTabChange('leads'); handleStageChange(null); }}
+                                        className="submenu-item"
+                                        data-active={activeTab === 'leads' && leadsFilterStage === null}
+                                      >
+                                        All Leads
+                                      </button>
+                                    )}
+                                    {stageListForMenu.map(stage => {
+                                      const stagePerms = getSubItemPermissions(moduleAccess, userRole, 'leads', stage, ssrSafePlatformKey);
+                                      if (!stagePerms.view) {
+                                        return null;
+                                      }
+                                      return (
+                                        <button
+                                          key={stage}
+                                          onClick={() => { handleTabChange('leads'); handleStageChange(stage); }}
+                                          className="submenu-item"
+                                          data-active={activeTab === 'leads' && leadsFilterStage === stage}
+                                        >
+                                          {stage}
+                                        </button>
+                                      );
+                                    })}
+                                  </>
                                 );
                               })()}
-
-                              {(activePipelineStages && activePipelineStages.length > 0 
-                                ? activePipelineStages 
-                                : ['01 - New Stage', '02 - Contact Stage', '03 - Qualification Stage', '04 - Follow Up Stage', '05 - Sales Process Stage', '06 - Conversion Stage', '07 - Final Stage', '08 - Transfer to Party']
-                              ).map(stage => {
-                                const stagePerms = getSubItemPermissions(moduleAccess, userRole, 'leads', stage, ssrSafePlatformKey);
-                                if (!stagePerms.view) {
-                                  return null;
-                                }
-
-                                return (
-                                  <button
-                                    key={stage}
-                                    onClick={() => { handleTabChange('leads'); handleStageChange(stage); }}
-                                    className="submenu-item"
-                                    data-active={activeTab === 'leads' && leadsFilterStage === stage}
-                                  >
-                                    {stage}
-                                  </button>
-                                );
-                              })}
                             </div>
                           </div>
                         )}
@@ -13035,6 +13096,8 @@ export default function CRMContainer({
                     canImportExport={canImportExport} 
                     teamMembers={teamMembers} 
                     userName={userName} 
+                    userId={userId}
+                    userCompany={userCompany}
                     userRole={userRole}
                     moduleAccess={moduleAccess}
                   />
@@ -13322,6 +13385,8 @@ export default function CRMContainer({
               >
                 <ErrorBoundary>
                   <ComplianceAssetsModule
+                    key={JSON.stringify([effectiveTenantId, userEmail, userRole, moduleAccess?.compliance_assets, adminCompanyFilter])}
+                    adminCompanyFilter={adminCompanyFilter}
                     tenantId={effectiveTenantId}
                     userEmail={userEmail}
                     userRole={userRole}

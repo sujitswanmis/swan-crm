@@ -66,7 +66,8 @@ export default function StatusChangeModal({
   onConfirm,
   user,
   targetStatus = 'InActive',
-  loading = false
+  loading = false,
+  pendingAssets = null,
 }) {
   const titleId = useId();
   const [effectiveDate, setEffectiveDate] = useState(getTodayIST());
@@ -230,6 +231,33 @@ export default function StatusChangeModal({
               </span>
             </div>
           </div>
+
+          {/* Transition + Pending Exit Clearance Assets Warning */}
+          {isCriticalStatus && pendingAssets?.count > 0 && (
+            <div style={{
+              marginBottom: '1rem',
+              padding: '0.75rem 0.9rem',
+              borderRadius: '10px',
+              backgroundColor: '#fef2f2',
+              border: '1.5px solid #fca5a5',
+              color: '#991b1b',
+              fontSize: '0.78rem',
+              lineHeight: 1.45,
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, marginBottom: '0.3rem' }}>
+                <AlertTriangle size={15} color="#dc2626" />
+                Exit Clearance Alert: {pendingAssets.count} Company Asset(s) Held!
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#7f1d1d' }}>
+                Items: <strong>{(pendingAssets.assets || []).map((a) => `${a.asset_tag} (${a.asset_name})`).slice(0, 5).join(', ')}</strong>
+                {(pendingAssets.assets || []).length > 5 ? ` +${pendingAssets.assets.length - 5} more` : ''}
+                {Number(pendingAssets.totalValue || 0) > 0 ? ` · Total Value: ₹${Number(pendingAssets.totalValue).toLocaleString('en-IN')}` : ''}
+              </div>
+              <div style={{ fontSize: '0.72rem', color: '#b91c1c', marginTop: '0.25rem', fontWeight: 600 }}>
+                Status update karne ke baad Bell Notification &amp; Compliance &amp; Assets → Issue &amp; Custody me recovery alert show hoga.
+              </div>
+            </div>
+          )}
 
           {/* Effective Date */}
           <div style={{ marginBottom: '1rem' }}>

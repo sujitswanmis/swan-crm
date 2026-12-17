@@ -810,6 +810,12 @@ export async function getUserPendingAlerts({
   try {
     const modComp = uRow?.module_access?.compliance_assets;
     const isComplianceMgr = isTenantAdmin || modComp === true || modComp?.is_manager === true || modComp?.manage === true;
+    const canSeeCompliance = key => {
+      if (isTenantAdmin || modComp === true) return true;
+      const grant = modComp?.sub_items?.[key] ?? modComp?.[key];
+      if (key === 'monthly_billing' && grant === undefined) return canSeeCompliance('contracts_renewals');
+      return modComp?.view === true && (grant === true || grant?.view === true);
+    };
     const empCodeClean = String(uRow?.emp_code || '').trim().toUpperCase();
     const istTodayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const istTodayMs = Date.parse(`${istTodayStr}T00:00:00+05:30`);
@@ -830,7 +836,7 @@ export async function getUserPendingAlerts({
         .not('expiry_date', 'is', null),
       adminClient
         .from('company_assets')
-        .select('id, asset_tag, asset_name, asset_category, branch_name, status, assigned_user_id, assigned_email, assigned_emp_code, acknowledged_at, warranty_expiry, insurance_expiry, next_service_due')
+        .select('id, asset_tag, asset_name, asset_category, branch_name, status, assigned_user_id, assigned_email, assigned_emp_code, assigned_emp_name, purchase_cost, current_value, acknowledged_at, warranty_expiry, insurance_expiry, next_service_due')
         .eq('tenant_id', effectiveTenantId)
         .eq('is_archived', false),
     ]);
@@ -855,7 +861,7 @@ export async function getUserPendingAlerts({
         });
       }
 
-      if (isComplianceMgr && !['RETIRED', 'LOST', 'DEREGISTERED', 'INACTIVE'].includes(a.status)) {
+      if (isComplianceMgr && canSeeCompliance('assets_register') && !['RETIRED', 'LOST', 'DEREGISTERED', 'INACTIVE'].includes(a.status)) {
         const assetDates = [
           { key: 'warranty_expiry', label: 'Warranty' },
           { key: 'insurance_expiry', label: 'Insurance' },
@@ -878,13 +884,71 @@ export async function getUserPendingAlerts({
       }
     }
 
+    // Exit Clearance Asset Recovery Alerts for Resigned / Terminated / Inactive Staff
+    try {
+      const assignedCompAssets = (compAssets || []).filter((a) => a.status === 'ASSIGNED');
+      if (assignedCompAssets.length > 0 && (isComplianceMgr || canSeeCompliance('asset_custody'))) {
+        const { data: tenantUsers } = await adminClient
+          .from('user_roles')
+          .select('user_id, email, emp_official_mail_id, emp_name, emp_code, emp_status, is_approved, tenant_id, module_access');
+        const inactiveUid = new Map();
+        const inactiveCode = new Map();
+        const inactiveEmail = new Map();
+        for (const tu of tenantUsers || []) {
+          const uTenant = String(tu.tenant_id || tu.module_access?._tenantId || '').trim();
+          if (uTenant && uTenant !== String(effectiveTenantId)) continue;
+          const rawSt = String(tu.emp_status || tu.module_access?.emp_status || 'Active').trim();
+          const stLower = rawSt.toLowerCase();
+          const isExitStaff = tu.is_approved === false || ['inactive', 'in_active', 'terminated', 'resigned', 'hold', 'suspended', 'trash', 'deleted'].includes(stLower);
+          if (!isExitStaff) continue;
+          const info = {
+            name: tu.emp_name || tu.emp_code || tu.email || 'Inactive Staff',
+            code: String(tu.emp_code || '').trim(),
+            status: tu.is_approved === false && stLower === 'active' ? 'Unapproved' : rawSt,
+          };
+          if (tu.user_id) inactiveUid.set(String(tu.user_id), info);
+          if (info.code) inactiveCode.set(info.code.toUpperCase(), info);
+          const em1 = String(tu.email || '').trim().toLowerCase();
+          const em2 = String(tu.emp_official_mail_id || '').trim().toLowerCase();
+          if (em1) inactiveEmail.set(em1, info);
+          if (em2) inactiveEmail.set(em2, info);
+        }
+        const recoveryGroups = new Map();
+        for (const a of assignedCompAssets) {
+          const match =
+            (a.assigned_user_id && inactiveUid.get(String(a.assigned_user_id))) ||
+            (a.assigned_emp_code && inactiveCode.get(String(a.assigned_emp_code).trim().toUpperCase())) ||
+            (a.assigned_email && inactiveEmail.get(String(a.assigned_email).trim().toLowerCase()));
+          if (!match) continue;
+          const gKey = match.code ? `c:${match.code}` : `n:${match.name}`;
+          if (!recoveryGroups.has(gKey)) recoveryGroups.set(gKey, { info: match, tags: [], totalVal: 0 });
+          const g = recoveryGroups.get(gKey);
+          g.tags.push(a.asset_tag);
+          g.totalVal += Number(a.current_value ?? a.purchase_cost ?? 0);
+        }
+        for (const [gKey, grp] of recoveryGroups.entries()) {
+          collectedComp.push({
+            id: `exit_clear_${gKey}`,
+            kind: 'exit_clearance',
+            is_overdue: true,
+            days_left: -1,
+            title: `Exit Clearance Due: ${grp.info.name} (${grp.info.status})`,
+            subtitle: `${grp.tags.length} asset(s) pending recovery (${grp.tags.slice(0, 3).join(', ')}${grp.tags.length > 3 ? '…' : ''}) • ₹${grp.totalVal.toLocaleString('en-IN')}`,
+            badge: 'Recovery Due',
+            url: buildNotificationUrl('/compliance-assets/asset_custody', { exitFilter: '1' }),
+          });
+        }
+      }
+    } catch {}
+
     for (const it of compItems || []) {
       const snoozeLeft = it.snoozed_until ? calcDaysLeft(it.snoozed_until) : null;
       if (snoozeLeft !== null && snoozeLeft > 0) continue;
       const isAssignedUser =
         (currentUserId && (it.owner_user_id === currentUserId || it.escalation_user_id === currentUserId)) ||
         (emailClean && (String(it.owner_email || '').toLowerCase() === emailClean || String(it.escalation_email || '').toLowerCase() === emailClean));
-      if (!isComplianceMgr && !isAssignedUser) continue;
+      const section = ['LICENSE', 'VEHICLE_DOC'].includes(it.record_kind) ? 'compliance_vault' : 'contracts_renewals';
+      if (!canSeeCompliance(section) || (!isComplianceMgr && !isAssignedUser)) continue;
 
       const dl = calcDaysLeft(it.expiry_date);
       if (dl === null || dl > 30) continue;
@@ -911,7 +975,7 @@ export async function getUserPendingAlerts({
         .gt('outstanding_amount', 0)
         .not('due_date', 'is', null);
 
-      if (isComplianceMgr) {
+      if (isComplianceMgr && canSeeCompliance('monthly_billing')) {
         for (const inv of unpaidBills || []) {
           const dl = calcDaysLeft(inv.due_date);
           if (dl === null || dl > 7) continue;

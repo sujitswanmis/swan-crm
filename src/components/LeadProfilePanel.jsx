@@ -972,12 +972,14 @@ export default function LeadProfilePanel({
   const effectiveTeamMembers = (teamMembers && teamMembers.length > 0) ? teamMembers : internalTeamMembers;
 
   useEffect(() => {
-    if (lead?.id) {
-      getFieldHistoryForLead(lead.id).then(res => {
-        setFieldVisits(res || []);
-      }).catch(() => {});
-    }
-  }, [lead?.id]);
+    setFieldVisits([]);
+    if (!lead?.id || !isOpen) return;
+    let cancelled = false;
+    getFieldHistoryForLead(lead.id).then(res => {
+      if (!cancelled) setFieldVisits(res || []);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [lead?.id, isOpen]);
   const [newNote, setNewNote] = useState(restoredProfileDraft?.note ?? '');
   const [followUpDate, setFollowUpDate] = useState('');
   const [isEditing, setIsEditing] = useState(false);
@@ -1080,13 +1082,29 @@ export default function LeadProfilePanel({
       } else if (!isInput && e.key === 'ArrowRight') {
         if (hasNextLead) handleSafeNextLead();
       } else if (e.key === 'Escape') {
+        if (previewPhotoUrl) {
+          setPreviewPhotoUrl(null);
+          return;
+        }
+        if (editingFieldTask) {
+          setEditingFieldTask(null);
+          return;
+        }
+        if (showFieldAssignModal) {
+          setShowFieldAssignModal(false);
+          return;
+        }
+        if (fieldTaskSuccessModal) {
+          setFieldTaskSuccessModal(null);
+          return;
+        }
         handleSafeClose();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, hasNextLead, hasPrevLead, handleSafeNextLead, handleSafePrevLead, handleSafeClose]);
+  }, [isOpen, hasNextLead, hasPrevLead, handleSafeNextLead, handleSafePrevLead, handleSafeClose, previewPhotoUrl, editingFieldTask, showFieldAssignModal, fieldTaskSuccessModal]);
 
   useEffect(() => {
     const l = activeLead || lead;
@@ -1106,14 +1124,13 @@ export default function LeadProfilePanel({
   useEffect(() => {
     if (propStages && propStages.length > 0) {
       setStages(propStages);
-      return;
     }
     const loadConfig = () => {
       try {
         const saved = localStorage.getItem('crm_config');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed.stages && parsed.stages.length > 0 && typeof parsed.stages[0] === 'object' && parsed.stages[0].substages) {
+          if ((!propStages || propStages.length === 0) && parsed.stages && parsed.stages.length > 0 && typeof parsed.stages[0] === 'object' && parsed.stages[0].substages) {
             setStages(parsed.stages);
           }
           if (parsed.clientStatuses && Array.isArray(parsed.clientStatuses) && parsed.clientStatuses.length > 0) {
@@ -1447,7 +1464,8 @@ export default function LeadProfilePanel({
     const storedVal = (currentLead[fieldKey] !== undefined && currentLead[fieldKey] !== null) ? String(currentLead[fieldKey]).trim() : '';
     const cleanNewVal = (newValue !== undefined && newValue !== null) ? String(newValue).trim() : '';
 
-    if (storedVal === cleanNewVal && savingField !== fieldKey) return;
+    if (savingField === fieldKey) return;
+    if (storedVal === cleanNewVal) return;
     if (!requireWorkCheckIn(displayLabel || 'Lead Detail अपडेट')) return;
     workSessionBarRef.current?.recordAction?.('field_updated');
 
@@ -1542,52 +1560,95 @@ export default function LeadProfilePanel({
     }
   };
 
-  const fetchCalls = async () => {
-    if (!lead) return;
+  const callFetchSeqRef = useRef(0);
+  const followUpTimerRef = useRef(null);
+
+  const refreshNotesFromDb = useCallback(async (targetLeadId) => {
+    const lid = targetLeadId || lead?.id;
+    if (!lid || typeof supabase?.from !== 'function') return;
+    let allNotes = [];
+    let from = 0;
+    const pageSize = 1000;
+    while (true) {
+      const { data, error } = await supabase
+        .from('lead_notes')
+        .select('*')
+        .eq('lead_id', lid)
+        .order('created_at', { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (error || !data || data.length === 0) break;
+      allNotes = [...allNotes, ...data];
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+    if (lid !== lead?.id) return;
+    const seen = new Set();
+    const deduped = allNotes.filter(n => {
+      if (!n) return false;
+      const idKey = n.id ? String(n.id) : `${n.created_at}_${n.note_text}`;
+      if (seen.has(idKey)) return false;
+      seen.add(idKey);
+      return true;
+    });
+    setNotes(deduped);
+  }, [lead?.id, supabase]);
+
+  const fetchCalls = async (sourceLeadOverride = null) => {
+    const src = sourceLeadOverride || (activeLead?.id === lead?.id ? activeLead : lead);
+    if (!src) return;
+    const targetId = src.id;
+    const seq = ++callFetchSeqRef.current;
     setIsLoadingCalls(true);
     try {
       const rawList = [
-        lead.phone,
-        lead.business_contact_1,
-        lead.business_contact_2,
-        lead.business_alt_1,
-        lead.business_alt_2,
-        lead.cp1_mobile_2,
-        lead.cp1_alt_1,
-        lead.cp1_alt_2,
-        lead.cp2_mobile_1,
-        lead.cp2_mobile_2,
-        lead.cp2_alt_1,
-        lead.cp2_alt_2,
-        lead.cp3_mobile_1,
-        lead.cp3_mobile_2,
-        lead.cp3_alt_1,
-        lead.cp3_alt_2,
-        lead.mobile,
-        lead.contact_no_2,
-        lead.business_contact_in_aio,
-        lead.cp_mobile_in_aio,
-        lead['Business Contact in AIO'],
-        lead['CP Mobile in AIO'],
-        lead.business_contact_aio,
-        lead.cp_mobile_aio
+        src.phone,
+        src.cp1_mobile_1,
+        src.business_contact_1,
+        src.business_contact_2,
+        src.business_alt_1,
+        src.business_alt_2,
+        src.cp1_mobile_2,
+        src.cp1_alt_1,
+        src.cp1_alt_2,
+        src.cp2_mobile_1,
+        src.cp2_mobile_2,
+        src.cp2_alt_1,
+        src.cp2_alt_2,
+        src.cp3_mobile_1,
+        src.cp3_mobile_2,
+        src.cp3_alt_1,
+        src.cp3_alt_2,
+        src.mobile,
+        src.contact_no_2,
+        src.business_contact_in_aio,
+        src.cp_mobile_in_aio,
+        src['Business Contact in AIO'],
+        src['CP Mobile in AIO'],
+        src.business_contact_aio,
+        src.cp_mobile_aio
       ];
 
-      const res = await getLeadCallHistory(rawList);
-      if (res && res.success && Array.isArray(res.data)) {
+      const res = await getLeadCallHistory(rawList, { leadId: targetId });
+      if (seq === callFetchSeqRef.current && targetId === lead?.id && res && res.success && Array.isArray(res.data)) {
         setCallLogs(res.data);
       }
     } catch (err) {
       console.error("Error fetching call logs for lead:", err);
     } finally {
-      setIsLoadingCalls(false);
+      if (seq === callFetchSeqRef.current) setIsLoadingCalls(false);
     }
   };
 
   useEffect(() => {
     if (!lead || !isOpen) return;
 
+    if (followUpTimerRef.current) {
+      clearTimeout(followUpTimerRef.current);
+      followUpTimerRef.current = null;
+    }
+
     setCurrentStatus(lead.status);
+    setTransferredPartyCode(null);
     setCurrentClientStatus(lead.client_status || lead.clientStatus || 'None');
     setCurrentPriority(lead.priority || 'LP00: None');
     setCurrentBusinessType(lead.business_type || '');
@@ -1620,13 +1681,9 @@ export default function LeadProfilePanel({
     // Set initial mode
     setIsEditing(mode === 'edit');
     
-    // Set follow up date if exists
+    // Set follow up date in strict IST (Asia/Kolkata)
     if (lead.follow_up_date) {
-      // Convert to local datetime string format for input type="datetime-local"
-      const date = new Date(lead.follow_up_date);
-      const tzOffset = date.getTimezoneOffset() * 60000;
-      const localISOTime = new Date(date.getTime() - tzOffset).toISOString().slice(0, 16);
-      setFollowUpDate(localISOTime);
+      setFollowUpDate(formatIsoToDatetimeLocalIST(lead.follow_up_date));
     } else {
       setFollowUpDate('');
     }
@@ -1642,40 +1699,8 @@ export default function LeadProfilePanel({
       source: lead.source || 'Website'
     });
 
-    // Fetch ALL existing notes fresh from database (deduplicated)
-    const fetchNotes = async () => {
-      let allNotes = [];
-      let from = 0;
-      const pageSize = 1000;
-      
-      while (true) {
-        const { data, error } = await supabase
-          .from('lead_notes')
-          .select('*')
-          .eq('lead_id', lead.id)
-          .order('created_at', { ascending: false })
-          .range(from, from + pageSize - 1);
-        
-        if (error || !data || data.length === 0) break;
-        allNotes = [...allNotes, ...data];
-        if (data.length < pageSize) break;
-        from += pageSize;
-      }
-      
-      if (allNotes.length > 0) {
-        const seen = new Set();
-        const deduped = allNotes.filter(n => {
-          if (!n) return false;
-          const idKey = n.id ? String(n.id) : `${n.created_at}_${n.note_text}`;
-          if (seen.has(idKey)) return false;
-          seen.add(idKey);
-          return true;
-        });
-        setNotes(deduped);
-      }
-    };
-    fetchNotes();
-    fetchCalls();
+    refreshNotesFromDb(lead.id);
+    fetchCalls(lead);
 
     // Fetch fresh lead details directly from Supabase on panel open to guarantee zero stale data
     let isMounted = true;
@@ -1696,12 +1721,8 @@ export default function LeadProfilePanel({
           if (data.requirement !== undefined) setCurrentRequirement(data.requirement || '');
           if (data.investment !== undefined) setCurrentInvestment(data.investment || '');
           if (data.buying_timeline !== undefined) setCurrentBuyingTimeline(data.buying_timeline || '');
-          if (data.follow_up_date) {
-            const date = new Date(data.follow_up_date);
-            const tzOffset = date.getTimezoneOffset() * 60000;
-            const localISOTime = new Date(date.getTime() - tzOffset).toISOString().slice(0, 16);
-            setFollowUpDate(localISOTime);
-          }
+          setFollowUpDate(data.follow_up_date ? formatIsoToDatetimeLocalIST(data.follow_up_date) : '');
+          fetchCalls(data);
           setEditForm(prev => ({
             ...prev,
             name: data.name || prev.name || '',
@@ -1740,10 +1761,11 @@ export default function LeadProfilePanel({
       })
       .subscribe();
 
-    // Build set of 10-digit phone numbers for this lead
+    // Build set of 10-digit phone numbers for this lead (split on real delimiters, never spaces)
     const leadPhoneDigits = new Set();
     [
       lead.phone,
+      lead.cp1_mobile_1,
       lead.business_contact_1,
       lead.business_contact_2,
       lead.business_alt_1,
@@ -1769,7 +1791,7 @@ export default function LeadProfilePanel({
       lead.cp_mobile_aio
     ].forEach(item => {
       if (!item) return;
-      String(item).split(/[,;\/\s]+/).forEach(tok => {
+      String(item).split(/[,;|/\r\n]+/).forEach(tok => {
         const d = tok.replace(/\D/g, '');
         if (d.length >= 10) leadPhoneDigits.add(d.slice(-10));
       });
@@ -1783,18 +1805,16 @@ export default function LeadProfilePanel({
       }, 1000);
     };
 
-    // Subscribe to call session updates (filtered to this lead's numbers to prevent company-wide query storms)
+    // Subscribe to call session updates strictly for this lead's numbers (never company-wide when lead has no phones)
     const callChannel = supabase
       .channel(`lead-calls-${lead.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'call_sessions' }, (payload) => {
+        if (leadPhoneDigits.size === 0) return;
         const row = payload?.new || payload?.old;
-        if (!row) {
-          debouncedFetchCalls();
-          return;
-        }
+        if (!row) return;
         const custNum = row.customer_number ? String(row.customer_number).replace(/\D/g, '').slice(-10) : '';
         const agentNum = row.agent_number ? String(row.agent_number).replace(/\D/g, '').slice(-10) : '';
-        if (leadPhoneDigits.size === 0 || leadPhoneDigits.has(custNum) || leadPhoneDigits.has(agentNum)) {
+        if ((custNum.length === 10 && leadPhoneDigits.has(custNum)) || (agentNum.length === 10 && leadPhoneDigits.has(agentNum))) {
           debouncedFetchCalls();
         }
       })
@@ -1810,6 +1830,10 @@ export default function LeadProfilePanel({
     return () => {
       isMounted = false;
       if (callDebounceTimer) clearTimeout(callDebounceTimer);
+      if (followUpTimerRef.current) {
+        clearTimeout(followUpTimerRef.current);
+        followUpTimerRef.current = null;
+      }
       supabase.removeChannel(leadChannel);
       supabase.removeChannel(noteChannel);
       supabase.removeChannel(callChannel);
@@ -1851,6 +1875,9 @@ export default function LeadProfilePanel({
         type: 'call',
         createdAt: c.created_at || c.start_time,
         customerNumber: c.customer_number,
+        callDirection: c.call_direction || 'outbound',
+        isAiCall: Boolean(c.is_ai_call),
+        aiSummary: c.ai_summary || '',
         status: c.status,
         hangupCause: c.hangup_cause,
         talkDuration: c.talk_duration_sec || 0,
@@ -1882,26 +1909,29 @@ export default function LeadProfilePanel({
 
   const handleAddNote = async (e) => {
     e.preventDefault();
-    if (!newNote.trim() && !statusForNewNote) return;
+    const pendingInterim = (isListening && listeningTarget === 'note' && latestInterimRef.current)
+      ? latestInterimRef.current.trim()
+      : '';
+    const combinedNoteText = [newNote.trim(), pendingInterim].filter(Boolean).join(' ').trim();
+    if (!combinedNoteText && !statusForNewNote) return;
     if (!requireWorkCheckIn('Remark सेव')) return;
     workSessionBarRef.current?.recordAction?.('remark_added');
 
-    if (isListening && recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (e) {}
-      setIsListening(false);
+    if (isListening) {
+      stopListening();
     }
 
     const actor = normalizeEmployeeName(userName || 'Agent');
     const nowIso = new Date().toISOString();
-    const noteContent = newNote.trim();
+    const noteContent = combinedNoteText;
+    const prevStatusSnapshot = currentStatus;
     const statusToUpdate = statusForNewNote && statusForNewNote !== currentStatus
       ? statusOnSelection(statusForNewNote, mode)
       : null;
 
     let localNotesToAdd = [];
     let createdNote = null;
+    let statusNote = null;
 
     if (noteContent) {
       createdNote = {
@@ -1915,10 +1945,10 @@ export default function LeadProfilePanel({
     }
 
     if (statusToUpdate) {
-      const statusNote = {
+      statusNote = {
         id: `local_note_${Date.now() + 1}`,
         lead_id: lead.id,
-        note_text: `Status changed from ${currentStatus} to ${statusToUpdate}`,
+        note_text: `Status changed from ${prevStatusSnapshot} to ${statusToUpdate}`,
         created_by: actor,
         created_at: nowIso
       };
@@ -1930,10 +1960,10 @@ export default function LeadProfilePanel({
     setNotes(updatedNotes);
 
     const updatedLeadObj = {
-      ...lead,
+      ...currentLead,
       ...(statusToUpdate ? {
         status: statusToUpdate,
-        last_status: statusToUpdate
+        last_status: prevStatusSnapshot || statusToUpdate
       } : {}),
       updated_at: nowIso,
       last_timestamp: nowIso,
@@ -1948,6 +1978,9 @@ export default function LeadProfilePanel({
     setStatusForNewNote('');
     setInterimTranscript('');
 
+    let noteSavedInCloud = false;
+    let statusSavedInCloud = false;
+
     try {
       if (noteContent) {
         const { data: inserted, error: noteError } = await supabase
@@ -1957,37 +1990,58 @@ export default function LeadProfilePanel({
           .single();
 
         if (noteError) throw noteError;
+        noteSavedInCloud = true;
         if (inserted && createdNote) {
           setNotes((current) => current.map(n => n.id === createdNote.id ? inserted : n));
         }
 
         try {
-          logAuditAction('Add Note', `Added note for lead "${lead.company || lead.name || lead.lead_ref_id || lead.id}": "${noteContent.substring(0, 50)}${noteContent.length > 50 ? '...' : ''}"`);
+          logAuditAction('Add Note', `Added note for lead "${currentLead.company || currentLead.name || currentLead.lead_ref_id || lead.id}": "${noteContent.substring(0, 50)}${noteContent.length > 50 ? '...' : ''}"`);
         } catch (e) {}
       }
 
       if (statusToUpdate) {
         const { error: statusError } = await supabase.from('leads').update({
-          status: statusToUpdate
+          status: statusToUpdate,
+          updated_at: nowIso
         }).eq('id', lead.id);
 
         if (statusError) throw statusError;
+        statusSavedInCloud = true;
 
-        await supabase.from('lead_notes').insert([{
-          lead_id: lead.id,
-          note_text: `Status changed from ${currentStatus} to ${statusToUpdate}`,
-          created_by: actor
-        }]);
+        const { data: insertedStatusNote } = await supabase
+          .from('lead_notes')
+          .insert([{
+            lead_id: lead.id,
+            note_text: `Status changed from ${prevStatusSnapshot} to ${statusToUpdate}`,
+            created_by: actor
+          }])
+          .select()
+          .single();
+
+        if (insertedStatusNote && statusNote) {
+          setNotes((current) => current.map(n => n.id === statusNote.id ? insertedStatusNote : n));
+        }
 
         try {
-          await logAuditAction('Stage Changed', `Changed status of lead "${lead.company || lead.name || lead.lead_ref_id || lead.id}" to "${statusToUpdate}" via History Panel`);
+          await logAuditAction('Stage Changed', `Changed status of lead "${currentLead.company || currentLead.name || currentLead.lead_ref_id || lead.id}" to "${statusToUpdate}" via History Panel`);
         } catch (e) {}
 
+        try {
+          triggerWhatsappAutomationForStage(lead.id, statusToUpdate);
+          triggerEmailAutomationForStage(lead.id, statusToUpdate);
+        } catch (e) {}
+
+        const isTransferStatus = (statusToUpdate || '').toLowerCase().includes('transferred to party master') ||
+                                 (statusToUpdate || '').toLowerCase().includes('transfer to party master');
         if (isTransferStatus) {
           try {
             const transferRes = await sendLeadToParty(lead.id, userId);
-            if (transferRes?.success && typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('party_transferred_updated'));
+            if (transferRes?.success) {
+              setTransferredPartyCode(transferRes.partyCode);
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('party_transferred_updated'));
+              }
             }
           } catch (transErr) {
             console.warn("Automatic transfer to party master notice from note update:", transErr.message || transErr);
@@ -2005,13 +2059,13 @@ export default function LeadProfilePanel({
     } catch (netErr) {
       console.warn('Network addNote/status update failed, enqueueing offline fallback:', netErr?.message || netErr);
       try {
-        if (noteContent) {
+        if (noteContent && !noteSavedInCloud) {
           const check = canPerformOfflineAction('leadNotes');
           if (check.allowed) {
             await enqueueOfflineAction('create', 'lead_note', { lead_id: lead.id, note_text: noteContent, created_by: actor });
           }
         }
-        if (statusToUpdate) {
+        if (statusToUpdate && !statusSavedInCloud) {
           const check = canPerformOfflineAction('leadStatusUpdate');
           if (check.allowed) {
             await enqueueOfflineAction('update', 'lead', { id: lead.id, status: statusToUpdate });
@@ -2029,37 +2083,38 @@ export default function LeadProfilePanel({
     const newDate = e.target.value;
     if (!requireWorkCheckIn('Follow-up अपडेट')) return;
     workSessionBarRef.current?.recordAction?.('followup_updated');
-    const actor = userName || 'System';
+    const actor = normalizeEmployeeName(userName || 'System');
+    const targetLeadId = currentLead.id || lead.id;
+
+    if (followUpTimerRef.current) {
+      clearTimeout(followUpTimerRef.current);
+      followUpTimerRef.current = null;
+    }
 
     if (!newDate) {
       setFollowUpDate('');
       const noteText = 'Follow-up date cleared';
-      const newNote = {
-        id: Date.now(),
-        lead_id: currentLead.id || lead.id,
-        note_text: noteText,
-        created_by: actor,
-        created_at: new Date().toISOString()
-      };
-
-      notifyLeadUpdate({ ...currentLead, follow_up_date: null, is_offline_pending: false });
+      notifyLeadUpdate({ ...currentLead, follow_up_date: null, next_follow_up_date: null, is_offline_pending: false });
 
       try {
-        const { error: updateError } = await supabase.from('leads').update({ follow_up_date: null }).eq('id', currentLead.id || lead.id);
+        const { error: updateError } = await supabase.from('leads').update({ follow_up_date: null }).eq('id', targetLeadId);
         if (updateError) throw updateError;
 
-        await supabase.from('lead_notes').insert([{
-          lead_id: currentLead.id || lead.id,
-          note_text: noteText,
-          created_by: actor
-        }]);
+        const { data: insertedNote } = await supabase
+          .from('lead_notes')
+          .insert([{ lead_id: targetLeadId, note_text: noteText, created_by: actor }])
+          .select()
+          .single();
+        if (insertedNote) {
+          setNotes(prev => prev.some(n => n.id === insertedNote.id) ? prev : [insertedNote, ...prev]);
+        }
         showSyncToast('✅ Saved to Supabase: Follow-up date cleared!', 'success', 3500);
       } catch (netErr) {
         console.warn('Network follow-up update failed, fallback to offline:', netErr);
         const check = canPerformOfflineAction('leadFollowUp');
         if (check.allowed) {
-          await enqueueOfflineAction('update', 'lead', { id: currentLead.id || lead.id, follow_up_date: null });
-          await enqueueOfflineAction('create', 'lead_note', { lead_id: currentLead.id || lead.id, note_text: noteText, created_by: actor });
+          await enqueueOfflineAction('update', 'lead', { id: targetLeadId, follow_up_date: null });
+          await enqueueOfflineAction('create', 'lead_note', { lead_id: targetLeadId, note_text: noteText, created_by: actor });
           showSyncToast('⚠️ Cloud save failed. Follow-up clear saved in Offline Sync Center & auto-syncing!', 'warning', 6000);
         } else {
           showSyncToast(check.reason, 'error', 6000);
@@ -2067,40 +2122,60 @@ export default function LeadProfilePanel({
       }
       return;
     }
-    
+
     setFollowUpDate(newDate);
-    const isoDateStr = new Date(newDate).toISOString();
-    const pad = (n) => String(n).padStart(2, '0');
-    const d = new Date(newDate);
-    const formattedDate = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const isoDateStr = parseDatetimeLocalISTToIso(newDate);
+    if (!isoDateStr) return;
+
+    const istParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(new Date(isoDateStr));
+    const pMap = {};
+    for (const p of istParts) {
+      if (p.type !== 'literal') pMap[p.type] = p.value;
+    }
+    const hh = pMap.hour === '24' ? '00' : pMap.hour;
+    const formattedDate = `${pMap.day}/${pMap.month}/${pMap.year} ${hh}:${pMap.minute} IST`;
     const noteText = `Follow-up scheduled for: ${formattedDate}`;
 
-    notifyLeadUpdate({ ...currentLead, follow_up_date: isoDateStr, is_offline_pending: false });
+    notifyLeadUpdate({ ...currentLead, follow_up_date: isoDateStr, next_follow_up_date: isoDateStr, is_offline_pending: false });
 
-    try {
-      const { error: updateError } = await supabase.from('leads').update({ follow_up_date: isoDateStr }).eq('id', currentLead.id || lead.id);
-      if (updateError) throw updateError;
-
-      await supabase.from('lead_notes').insert([{
-        lead_id: currentLead.id || lead.id,
-        note_text: noteText,
-        created_by: actor
-      }]);
+    // Debounce DB write by 650ms so clicking date -> hour -> minute creates 1 clean IST note instead of 3-5 duplicates
+    followUpTimerRef.current = setTimeout(async () => {
       try {
-        logAuditAction('Set Follow-up', `Scheduled follow-up for lead "${currentLead.company || currentLead.name || currentLead.lead_ref_id || currentLead.id}" on ${formattedDate}`);
-      } catch(e) {}
-      showSyncToast(`✅ Saved to Supabase: Follow-up scheduled for ${formattedDate}!`, 'success', 3500);
-    } catch (netErr) {
-      console.warn('Network follow-up update failed, fallback to offline:', netErr);
-      const check = canPerformOfflineAction('leadFollowUp');
-      if (check.allowed) {
-        await enqueueOfflineAction('update', 'lead', { id: currentLead.id || lead.id, follow_up_date: isoDateStr });
-        await enqueueOfflineAction('create', 'lead_note', { lead_id: currentLead.id || lead.id, note_text: noteText, created_by: actor });
-        showSyncToast(`⚠️ Cloud save failed. Follow-up scheduled for ${formattedDate} saved in Offline Sync Center & auto-syncing!`, 'warning', 6000);
-      } else {
-        showSyncToast(check.reason, 'error', 6000);
+        const { error: updateError } = await supabase.from('leads').update({ follow_up_date: isoDateStr }).eq('id', targetLeadId);
+        if (updateError) throw updateError;
+
+        const { data: insertedNote } = await supabase
+          .from('lead_notes')
+          .insert([{ lead_id: targetLeadId, note_text: noteText, created_by: actor }])
+          .select()
+          .single();
+        if (insertedNote) {
+          setNotes(prev => prev.some(n => n.id === insertedNote.id) ? prev : [insertedNote, ...prev]);
+        }
+        try {
+          logAuditAction('Set Follow-up', `Scheduled follow-up for lead "${currentLead.company || currentLead.name || currentLead.lead_ref_id || targetLeadId}" on ${formattedDate}`);
+        } catch(e) {}
+        showSyncToast(`✅ Saved to Supabase: Follow-up scheduled for ${formattedDate}!`, 'success', 3500);
+      } catch (netErr) {
+        console.warn('Network follow-up update failed, fallback to offline:', netErr);
+        const check = canPerformOfflineAction('leadFollowUp');
+        if (check.allowed) {
+          await enqueueOfflineAction('update', 'lead', { id: targetLeadId, follow_up_date: isoDateStr });
+          await enqueueOfflineAction('create', 'lead_note', { lead_id: targetLeadId, note_text: noteText, created_by: actor });
+          showSyncToast(`⚠️ Cloud save failed. Follow-up scheduled for ${formattedDate} saved in Offline Sync Center & auto-syncing!`, 'warning', 6000);
+        } else {
+          showSyncToast(check.reason, 'error', 6000);
+        }
       }
-    }
+    }, 650);
   };
 
   const handleEditChange = (e) => {
@@ -3957,6 +4032,8 @@ export default function LeadProfilePanel({
                     type="button"
                     onClick={() => {
                       fetchCalls();
+                      refreshNotesFromDb();
+                      workSessionBarRef.current?.reloadSessions?.();
                       if (lead?.id) {
                         getFieldHistoryForLead(lead.id).then(d => setFieldVisits(d || [])).catch(() => {});
                       }
@@ -3992,7 +4069,7 @@ export default function LeadProfilePanel({
                       color: historyFilter === 'all' ? '#ffffff' : 'var(--text-secondary)'
                     }}
                   >
-                    All ({notes.length + callLogs.length + fieldVisits.length})
+                    All ({notes.length + callLogs.length + fieldVisits.length + workSessions.length})
                   </button>
                   <button
                     type="button"
@@ -4100,7 +4177,7 @@ export default function LeadProfilePanel({
                               <Phone size={12} strokeWidth={2.5} />
                             </div>
                             <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>
-                              Outbound Call ({item.customerNumber})
+                              {item.isAiCall ? '🤖 AI Voice Call' : item.callDirection === 'inbound' ? '📲 Inbound Call' : 'Outbound Call'} ({item.customerNumber})
                             </span>
                           </div>
                           <span style={{

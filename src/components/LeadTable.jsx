@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { MoreVertical, Trash2, Edit2, ChevronDown, Filter, RotateCcw, Settings, Phone } from 'lucide-react';
+import { MoreVertical, Trash2, Edit2, History, ChevronDown, Filter, RotateCcw, Settings, Phone, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import ColumnSelectorModal from './TableControls/ColumnSelectorModal';
 import MultiColumnFilterModal from './TableControls/MultiColumnFilterModal';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -11,6 +11,7 @@ import {
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   flexRender,
 } from '@tanstack/react-table';
 import { createClient } from '@/utils/supabase/client';
@@ -18,10 +19,12 @@ import { triggerWhatsappAutomationForStage } from '@/app/actions/whatsapp';
 import { triggerEmailAutomationForStage } from '@/app/actions/emailConfig';
 import { logAuditAction } from '@/app/actions/audit';
 import { enqueueOfflineAction, canPerformOfflineAction, upsertLeadsLocally, matchesLeadPreviewStage, markLeadStartupTiming, showSyncToast } from '@/utils/offlineSync';
-import { normalizeEmployeeName, normalizeStateName, normalizeDistrictName, normalizeCityName } from '@/utils/dataSanitizer';
-import MaskedPhoneDisplay, { triggerDirectCall as triggerMaskedPhoneCall } from '@/components/common/MaskedPhoneDisplay';
+import { normalizeEmployeeName, normalizeStateName, normalizeDistrictName, normalizeCityName, cleanContactFieldForSave } from '@/utils/dataSanitizer';
+import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
+import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import Papa from 'papaparse';
 import { sendLeadToParty } from '@/app/actions/partyHandoff';
+import { getLeadNotesBatch } from '@/app/actions/leadEngine';
 import { notifyAssignedLead } from '@/app/actions/userAlerts';
 import { useTableViewPreference, TableViewToggle } from '@/components/common/MobileTableView';
 import { getLeadRuntimeProfile, getMobileLeadPage, createLeadRowReader } from '@/utils/leadPerformance';
@@ -185,30 +188,83 @@ const extractStatusFromNoteText = (noteText) => {
   return null;
 };
 
-const getLeadPhoneNumbers = (lead) => {
-  if (!lead) return [];
-  const nums = [
-    lead.phone,
-    lead.business_contact_1,
-    lead.business_contact_2,
-    lead.business_alt_1,
-    lead.business_alt_2,
-    lead.mobile,
-    lead.contact_no_2
-  ];
-  const unique = [];
-  const seen = new Set();
-  for (const n of nums) {
-    if (n && typeof n === 'string' && n.trim()) {
-      const clean = n.trim();
-      if (!seen.has(clean)) {
-        seen.add(clean);
-        unique.push(clean);
+// Keep the existing WhatsApp recipient priority independent of the display order.
+function tileMessagePhone(lead) {
+  return [lead.phone, lead.business_contact_1, lead.business_contact_2, lead.business_alt_1,
+    lead.business_alt_2, lead.mobile, lead.contact_no_2].find(n => typeof n === 'string' && n.trim())?.trim();
+}
+
+const businessSlots = [
+  ['Business 1', 'business_contact_1'], ['Business 2', 'business_contact_2'],
+  ['Business Alt 1', 'business_alt_1'], ['Business Alt 2', 'business_alt_2'],
+  ['Business', 'business_contact_aio', 'business_contact_in_aio', 'Business Contact in AIO']
+];
+const personSlots = [1, 2, 3].map(n => [
+  ['Mobile 1', ...(n === 1 ? ['phone'] : []), 'cp' + n + '_mobile_1'],
+  ['Mobile 2', 'cp' + n + '_mobile_2'],
+  ['Alt 1', 'cp' + n + '_alt_1'], ['Alt 2', 'cp' + n + '_alt_2']
+]);
+const otherSlots = [['Other Mobile', 'mobile', 'contact_no_2', 'cp_mobile_aio', 'cp_mobile_in_aio', 'CP Mobile in AIO']];
+const phoneFields = [...businessSlots, ...personSlots.flat(), ...otherSlots].flatMap(slot => slot.slice(1));
+const isPhoneColumn = key => key === 'business_contact_aio' || key === 'cp_mobile_aio';
+
+function contactName(lead, n) {
+  const clean = v => /^(?:-|null|undefined)?$/i.test(String(v ?? '').trim()) ? '' : String(v).trim();
+  return (n === 1 && clean(lead.name)) || clean(lead['cp' + n + '_name']);
+}
+
+function validPhones(value) {
+  // Split before removing formatting so two fragments never become one call target.
+  return String(value).split(/[,|/;\r\n]+/).map(normalizeIndianPhoneNumber).filter(Boolean);
+}
+
+// Only construct display labels for the rows being rendered or filtered.
+function leadPhones(lead) {
+  const business = new Map();
+  const people = new Map();
+  const namesOnly = [];
+  function add(target, slots, owner = '') {
+    const seen = new Set();
+    for (const [label, ...fields] of slots) {
+      for (const field of fields) {
+        if (!lead[field]) continue;
+        for (const phone of validPhones(lead[field])) {
+          if (seen.has(phone)) continue;
+          seen.add(phone);
+          // A combined import has no reliable person association.
+          if (slots === otherSlots && (business.has(phone) || people.has(phone))) continue;
+          const description = owner ? owner + ' · ' + label : label;
+          const existing = target.get(phone);
+          if (existing) existing.label += ' / ' + description;
+          else target.set(phone, { phone, label: description, sharedWith: business.get(phone)?.label });
+        }
       }
     }
+    return seen.size;
   }
-  return unique;
-};
+  add(business, businessSlots);
+  personSlots.forEach((slots, i) => {
+    const name = contactName(lead, i + 1);
+    const owner = 'CP' + (i + 1) + (name ? ' · ' + name : '');
+    if (!add(people, slots, owner) && name) namesOnly.push(owner);
+  });
+  add(people, otherSlots);
+  return { business: [...business.values()], people: [...people.values()], namesOnly };
+}
+
+function phoneColumnValue(lead, key) {
+  const { business, people } = leadPhones(lead);
+  return (key === 'business_contact_aio' ? business : people).map(entry => entry.phone).join(', ');
+}
+
+function phoneMatches(phone, query, condition) {
+  const digits = query.replace(/\D/g, '');
+  if (!digits || !/^\+?[\d\s().-]+$/.test(query)) return false;
+  if (condition === 'equal' || condition === 'not_equal') return normalizeIndianPhoneNumber(query) === phone;
+  const national = phone.slice(-10);
+  if (condition === 'start_with') return national.startsWith(digits) || phone.slice(1).startsWith(digits);
+  return phone.slice(1).includes(digits) || normalizeIndianPhoneNumber(query) === phone;
+}
 
 const processLeads = (rawLeads, teamMembers = [], startIndex = 0) => {
   return (rawLeads || []).map((lead, i) => {
@@ -272,7 +328,7 @@ const processLeads = (rawLeads, teamMembers = [], startIndex = 0) => {
     let duration = 0;
     if (manualNotes.length > 1) {
       const diffMs = new Date(manualNotes[0].created_at) - new Date(manualNotes[1].created_at);
-      duration = Math.round(diffMs / 60000);
+      duration = Math.abs(Math.round(diffMs / 60000));
     }
 
     let lastTimestamp = lead.created_at || new Date().toISOString();
@@ -296,18 +352,15 @@ const processLeads = (rawLeads, teamMembers = [], startIndex = 0) => {
     const entryBy = normalizeEmployeeName(lead.entry_by, teamMembers);
 
     // ⚡ PRE-COMPILED SEARCH TOKENS: Enables instant multi-word & multi-field search over 45,000+ leads
+    const phoneValues = phoneFields.map(field => lead[field]).filter(Boolean);
     const searchTokens = [
       lead.lead_ref_id, lead.name, lead.company, lead.business_name,
       lead.business_type, lead.priority, lead.investment, lead.buying_timeline,
-      lead.phone, lead.mobile, lead.contact_no_2,
+      ...phoneValues,
       lead.email, lead.business_email,
       lead.business_email_1, lead.business_email_2, lead.business_alt_email_1, lead.business_alt_email_2,
       lead.cp1_email_2, lead.cp2_email_1, lead.cp2_email_2, lead.cp3_email_1, lead.cp3_email_2,
-      lead.business_contact_1, lead.business_contact_2, lead.business_alt_1, lead.business_alt_2, lead.business_contact_aio,
       lead.cp1_name, lead.cp2_name, lead.cp3_name,
-      lead.cp1_mobile_2, lead.cp1_alt_1, lead.cp1_alt_2,
-      lead.cp2_mobile_1, lead.cp2_mobile_2, lead.cp2_alt_1, lead.cp2_alt_2,
-      lead.cp3_mobile_1, lead.cp3_mobile_2, lead.cp3_alt_1, lead.cp3_alt_2, lead.cp_mobile_aio,
       cityName, districtName, stateName, lead.pin_code, lead.tehsil_name, lead.block_name, lead.address,
       lead.source_name, lead.source, lead.requirement, lead.our_company,
       lead.status, lastStatus, latestRemark,
@@ -315,13 +368,7 @@ const processLeads = (rawLeads, teamMembers = [], startIndex = 0) => {
       latestEmpName, createdBy, entryBy
     ].filter(Boolean).join(' ').toLowerCase();
 
-    const searchDigits = [
-      lead.phone, lead.mobile, lead.contact_no_2,
-      lead.business_contact_1, lead.business_contact_2, lead.business_alt_1, lead.business_alt_2, lead.business_contact_aio,
-      lead.cp1_mobile_2, lead.cp1_alt_1, lead.cp1_alt_2,
-      lead.cp2_mobile_1, lead.cp2_mobile_2, lead.cp2_alt_1, lead.cp2_alt_2,
-      lead.cp3_mobile_1, lead.cp3_mobile_2, lead.cp3_alt_1, lead.cp3_alt_2, lead.cp_mobile_aio
-    ].filter(Boolean).join(' ').replace(/[^0-9\s]/g, '');
+    const searchDigits = phoneValues.flatMap(validPhones).join(' ');
 
     return { 
       ...lead, 
@@ -563,6 +610,9 @@ const LeadAssigneeCell = React.memo(({ info, assigneeName, teamMembers = info.ta
 
   if (!isManager) {
     if (!assignedToId) {
+      if (meta.canWrite === false) {
+        return <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Open Lead (Unassigned)</span>;
+      }
       return (
         <button 
           onClick={() => updateAssignee(info.table.options.meta?.userId)}
@@ -938,27 +988,64 @@ const LeadStatusCell = React.memo(({ info }) => {
 // Direct CRM Softphone Call Trigger Helper
 export const triggerDirectCall = (rawNumber) => {
   if (typeof window === 'undefined') return;
-  const clean = String(rawNumber || '').trim();
+  const clean = normalizeIndianPhoneNumber(rawNumber);
   if (!clean) return;
 
   if (typeof window.__crm_direct_call === 'function') {
     window.__crm_direct_call(clean, { source: 'lead-data' });
   } else {
-    triggerMaskedPhoneCall(clean);
+    showSyncToast('Softphone unavailable. Check your calling access and connection.', 'warning', 4500);
   }
 };
 
-// Reusable Cell for AIO Phone columns with direct click-to-call icon, masking, eye toggle and copy
-const AioPhoneCell = ({ info }) => {
-  const rawValue = info.getValue();
-  if (!rawValue) return <span style={{ color: 'var(--text-secondary)' }}>-</span>;
-
+function LeadPhoneList({ entries, group }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!entries.length) return null;
+  const more = entries.length - 1;
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center' }}>
-      <MaskedPhoneDisplay phone={rawValue} size="sm" onCall={triggerDirectCall} />
+    <div role="group" aria-label={group} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '0.35rem', minWidth: 0, whiteSpace: 'normal' }}>
+      {(expanded ? entries : entries.slice(0, 1)).map(({ phone, label, sharedWith }) => (
+        <div key={phone} role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.2rem 0.5rem', alignItems: 'center', minWidth: 0 }}>
+          <span style={{ fontSize: '0.73rem', fontWeight: 600, overflowWrap: 'anywhere' }}>{label}</span>
+          {sharedWith
+            ? <span style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>xxxxxx{phone.slice(-4)} · Same as {sharedWith}</span>
+            : <MaskedPhoneDisplay phone={phone} size="sm" onCall={triggerDirectCall}
+                style={{ maxWidth: '100%', flexWrap: 'wrap', whiteSpace: 'normal', overflowWrap: 'anywhere' }} />}
+        </div>
+      ))}
+      {more > 0 && (
+        <button type="button" aria-expanded={expanded}
+          onClick={event => { event.stopPropagation(); setExpanded(value => !value); }}
+          style={{ display: 'inline-flex', alignItems: 'center', justifySelf: 'start', gap: '0.2rem', background: 'transparent', color: 'var(--accent-color, #2563eb)', fontWeight: 600, fontSize: '0.72rem', cursor: 'pointer', padding: '0.1rem 0', border: 0 }}>
+          {expanded ? 'Show less' : '+' + more + (more === 1 ? ' More Number' : ' More Numbers')}
+          <ChevronDown size={13} aria-hidden="true" style={{ transform: expanded ? 'rotate(180deg)' : undefined }} />
+        </button>
+      )}
     </div>
   );
-};
+}
+
+function AioPhoneCell({ info }) {
+  const lead = info.row.original;
+  const phones = useMemo(() => leadPhones(lead), [lead]);
+  const business = info.column.id === 'business_contact_aio';
+  const entries = business ? phones.business : phones.people;
+  return entries.length
+    ? <LeadPhoneList key={lead.id} entries={entries} group={business ? 'Business numbers' : 'Contact numbers'} />
+    : <span style={{ color: 'var(--text-secondary)' }}>-</span>;
+}
+
+function TileContacts({ lead }) {
+  const { business, people, namesOnly } = useMemo(() => leadPhones(lead), [lead]);
+  if (!business.length && !people.length && !namesOnly.length) return null;
+  return (
+    <div style={{ display: 'grid', gap: '0.45rem', minWidth: 0 }}>
+      <LeadPhoneList group="Business numbers" entries={business} />
+      <LeadPhoneList group="Contact numbers" entries={people} />
+      {namesOnly.map(label => <span key={label} style={{ fontSize: '0.78rem', overflowWrap: 'anywhere' }}>{label}</span>)}
+    </div>
+  );
+}
 
 // Reusable Cell for Our Company / Branch column with standardized UID and Branch Name
 const LeadCompanyCell = ({ info }) => {
@@ -972,9 +1059,10 @@ const LeadCompanyCell = ({ info }) => {
         fontWeight: 600, 
         fontSize: '0.8rem',
         color: 'var(--text-primary)',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
+        whiteSpace: 'normal',
+        overflowWrap: 'anywhere',
+        wordBreak: 'break-word',
+        lineHeight: 1.3,
         display: 'block'
       }}
     >
@@ -983,18 +1071,37 @@ const LeadCompanyCell = ({ info }) => {
   );
 };
 
+const IST_WORK_SESSION_FMT = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: true
+});
+
+const IST_DATE_KEY_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
+
+const IST_DATETIME_DISPLAY_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+});
+
 const formatWorkSessionIST = (iso) => {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
+    return IST_WORK_SESSION_FMT.format(new Date(iso));
   } catch {
     return String(iso);
   }
@@ -1010,18 +1117,165 @@ const formatWorkDurationShort = (totalSec) => {
   return `${mins}m ${rem}s`;
 };
 
+const formatFollowUpDuration = (totalMinutes, { full = false } = {}) => {
+  const num = Number(totalMinutes);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  let rem = Math.round(num);
+  const months = Math.floor(rem / 43200);
+  rem %= 43200;
+  const days = Math.floor(rem / 1440);
+  rem %= 1440;
+  const hours = Math.floor(rem / 60);
+  const mins = rem % 60;
+
+  const parts = [];
+  if (months > 0) parts.push(`${months} ${months === 1 ? 'month' : 'months'}`);
+  if (days > 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+  if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'hr' : 'hrs'}`);
+  if (mins > 0) parts.push(`${mins} min`);
+  if (parts.length === 0) return '0 min';
+  return full ? parts.join(' ') : parts.slice(0, 2).join(' ');
+};
+
 const formatISTDateKey = (iso) => {
   if (!iso) return '';
   try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).format(new Date(iso));
+    return IST_DATE_KEY_FMT.format(new Date(iso));
   } catch {
     return '';
   }
+};
+
+const formatISTDateTimeDisplay = (val) => {
+  if (!val) return '';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  try {
+    const parts = IST_DATETIME_DISPLAY_FMT.formatToParts(d);
+    const map = {};
+    for (const p of parts) {
+      if (p.type !== 'literal') map[p.type] = p.value;
+    }
+    const hh = map.hour === '24' ? '00' : map.hour;
+    return `${map.day}/${map.month}/${map.year} ${hh}:${map.minute}`;
+  } catch {
+    return '';
+  }
+};
+
+const formatWhatsAppPhone = (raw) => {
+  if (!raw) return '';
+  const firstToken = String(raw).split(/[,;|/\r\n]+/)[0] || '';
+  const digits = firstToken.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+  return digits;
+};
+
+const escapeCsvValue = (val) => {
+  if (val === null || val === undefined) return '""';
+  const cleaned = String(val).replace(/\r?\n/g, ' ').replace(/"/g, '""');
+  return `"${cleaned}"`;
+};
+
+const getLeadStageDays = (lead) => {
+  const ref = lead?.last_timestamp || lead?.updated_at || lead?.created_at;
+  if (!ref) return null;
+  const ms = Date.parse(ref);
+  if (!Number.isFinite(ms)) return null;
+  return Math.max(0, Math.floor((Date.now() - ms) / 86400000));
+};
+
+const LEGACY_S07_STATUS_REGEX = /converted|order received|closed|won|lost/i;
+
+const isLeadClosedForFollowUp = (status) => {
+  const s = String(status || '');
+  return s.startsWith('8;') || s.startsWith('08') || s.toLowerCase().includes('transfer to party') ||
+    (s.startsWith('7;') && !/hold|call not connected|no response|reschedule/i.test(s)) ||
+    (!/^[1-8];/.test(s) && /won|lost|converted|closed/i.test(s));
+};
+
+const getISTDayWindow = (nowMs = Date.now()) => {
+  const todayIst = formatISTDateKey(new Date(nowMs).toISOString());
+  const startMs = Date.parse(`${todayIst}T00:00:00+05:30`);
+  const safeStart = Number.isFinite(startMs) ? startMs : nowMs - 86400000;
+  const todayEndMs = safeStart + 86400000;
+  return {
+    nowMs,
+    todayIst,
+    yesterdayStartMs: safeStart - 86400000,
+    todayStartMs: safeStart,
+    todayEndMs,
+    tomorrowEndMs: todayEndMs + 86400000
+  };
+};
+
+const isLeadCreatedTodayIST = (lead, ctx) => {
+  if (lead?.created_at) {
+    const ts = Date.parse(lead.created_at);
+    if (Number.isFinite(ts)) return ts >= ctx.todayStartMs && ts < ctx.todayEndMs;
+  }
+  if (lead?.lead_date) {
+    const dStr = String(lead.lead_date).trim().slice(0, 10);
+    return dStr === ctx.todayIst;
+  }
+  return false;
+};
+
+const isLeadUpdatedTodayIST = (lead, ctx) => {
+  const uVal = lead?.updated_at;
+  if (!uVal) return false;
+  const ts = Date.parse(uVal);
+  return Number.isFinite(ts) && ts >= ctx.todayStartMs && ts < ctx.todayEndMs;
+};
+
+const isLeadUpdatedYesterdayIST = (lead, ctx) => {
+  const uVal = lead?.updated_at;
+  if (!uVal) return false;
+  const ts = Date.parse(uVal);
+  return Number.isFinite(ts) && ts >= ctx.yesterdayStartMs && ts < ctx.todayStartMs;
+};
+
+const matchesQuickFilter = (lead, filterId, ctx) => {
+  if (!filterId || filterId === 'all') return true;
+  const st = String(lead.status || '');
+  const stLower = st.toLowerCase();
+  const fVal = lead.next_follow_up_date || lead.follow_up_date;
+  const closed = isLeadClosedForFollowUp(st);
+
+  if (filterId === 'overdue') {
+    if (closed || !fVal) return false;
+    const ts = Date.parse(fVal);
+    return Number.isFinite(ts) && ts < ctx.nowMs;
+  }
+  if (filterId === 'today') {
+    if (closed || !fVal) return false;
+    const ts = Date.parse(fVal);
+    return Number.isFinite(ts) && ts >= ctx.todayStartMs && ts < ctx.todayEndMs;
+  }
+  if (filterId === 'tomorrow') {
+    if (closed || !fVal) return false;
+    const ts = Date.parse(fVal);
+    return Number.isFinite(ts) && ts >= ctx.todayEndMs && ts < ctx.tomorrowEndMs;
+  }
+  if (filterId === 'stuck_7d') {
+    if (closed) return false;
+    const ref = lead?.last_timestamp || lead?.updated_at || lead?.created_at;
+    if (!ref) return false;
+    const ms = Date.parse(ref);
+    return Number.isFinite(ms) && Math.floor((ctx.nowMs - ms) / 86400000) >= 7;
+  }
+  if (filterId === 'updated_today') return isLeadUpdatedTodayIST(lead, ctx);
+  if (filterId === 'updated_yesterday') return isLeadUpdatedYesterdayIST(lead, ctx);
+  if (filterId === 'added_today') return isLeadCreatedTodayIST(lead, ctx);
+  if (filterId === 'unassigned') return !lead.assigned_to;
+  if (filterId === 's08_pending') return stLower.includes('pending');
+  if (filterId === 's08_frozen') return !stLower.includes('pending');
+  if (filterId === 's07_won') return /\bwon\b|converted/i.test(st);
+  if (filterId === 's07_lost') return /\blost\b|duplicate/i.test(st);
+  if (filterId === 's07_hold') return /\bhold\b/i.test(st);
+  return true;
 };
 
 const WORK_DURATION_BUCKETS = [
@@ -1046,20 +1300,76 @@ const getWorkDurationBucket = (summary) => {
 const columns = [
   {
     id: 'edit',
-    header: 'Lead Profile',
-    size: 70,
-    minSize: 50,
-    maxSize: 120,
+    header: 'Actions',
+    size: 88,
+    minSize: 52,
+    maxSize: 130,
+    enableSorting: false,
+    enableColumnFilter: false,
+    enableGlobalFilter: false,
     cell: info => {
       const lead = info.row.original;
+      const canEdit = info.table.options.meta?.canWrite !== false;
       return (
-        <button onClick={() => info.table.options.meta?.onOpenProfile(lead, 'edit')} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--accent-color)' }} title="Edit Lead Registration Form">
-          <Edit2 size={16} />
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', maxWidth: '100%' }}>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                info.table.options.meta?.onOpenProfile(lead, 'edit');
+              }}
+              style={{ background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '0.28rem', cursor: 'pointer', color: 'var(--accent-color)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              title="Open Lead Profile (Edit) — or Shift + Double-click row"
+              aria-label="Open Lead Profile"
+            >
+              <Edit2 size={15} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              info.table.options.meta?.onOpenProfile(lead, 'history');
+            }}
+            style={{ background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '0.28rem', cursor: 'pointer', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            title="Open Update History — or Double-click row"
+            aria-label="Open Update History"
+          >
+            <History size={15} />
+          </button>
+        </div>
       );
     }
   },
-  { accessorKey: 'lead_ref_id', header: 'Lead ID', size: 110, minSize: 70, maxSize: 250, cell: info => <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600, fontFamily: 'monospace' }}>{info.getValue()}</span> },
+  {
+    accessorKey: 'lead_ref_id',
+    header: 'Lead ID',
+    size: 130,
+    minSize: 70,
+    maxSize: 250,
+    cell: info => {
+      const val = info.getValue();
+      return (
+        <span
+          title={val ? String(val) : undefined}
+          style={{
+            color: 'var(--text-secondary)',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            fontFamily: 'monospace',
+            display: 'block',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-all',
+            lineHeight: 1.25
+          }}
+        >
+          {val}
+        </span>
+      );
+    }
+  },
   {
     accessorKey: 'lead_date',
     header: 'Lead Date',
@@ -1103,17 +1413,14 @@ const columns = [
   },
   { accessorKey: 'business_type', header: 'Business Type', size: 140, minSize: 80, maxSize: 300 },
   { accessorKey: 'company', header: 'Business Name', size: 210, minSize: 100, maxSize: 500 },
+  { accessorKey: 'business_gst', header: 'Business GST', size: 155, minSize: 100, maxSize: 260, cell: info => <span style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{info.getValue() || ''}</span> },
   { 
     id: 'business_contact_aio',
     header: 'Business Contact in AIO',
     size: 180,
     minSize: 100,
     maxSize: 400,
-    accessorFn: row => {
-      const explicit = row.business_contact_aio || row.business_contact_in_aio || row['Business Contact in AIO'];
-      if (explicit) return explicit;
-      return [row.business_contact_1, row.business_contact_2, row.business_alt_1, row.business_alt_2].filter(Boolean).join(', ');
-    },
+    accessorFn: row => phoneColumnValue(row, 'business_contact_aio'),
     cell: info => <AioPhoneCell info={info} />
   },
   { 
@@ -1130,7 +1437,7 @@ const columns = [
     size: 160,
     minSize: 90,
     maxSize: 400,
-    accessorFn: row => [row.name, row.cp2_name, row.cp3_name].filter(Boolean).join(', ')
+    accessorFn: row => [contactName(row, 1), row.cp2_name, row.cp3_name].filter(Boolean).join(', ')
   },
   { 
     id: 'cp_mobile_aio',
@@ -1138,15 +1445,7 @@ const columns = [
     size: 180,
     minSize: 100,
     maxSize: 400,
-    accessorFn: row => {
-      const explicit = row.cp_mobile_aio || row.cp_mobile_in_aio || row['CP Mobile in AIO'];
-      if (explicit) return explicit;
-      return [
-        row.phone, row.cp1_mobile_2, row.cp1_alt_1, row.cp1_alt_2,
-        row.cp2_mobile_1, row.cp2_mobile_2, row.cp2_alt_1, row.cp2_alt_2,
-        row.cp3_mobile_1, row.cp3_mobile_2, row.cp3_alt_1, row.cp3_alt_2
-      ].filter(Boolean).join(', ');
-    },
+    accessorFn: row => phoneColumnValue(row, 'cp_mobile_aio'),
     cell: info => <AioPhoneCell info={info} />
   },
   { 
@@ -1161,7 +1460,7 @@ const columns = [
     accessorKey: 'our_company', 
     header: 'Our Company', 
     size: 260, 
-    minSize: 130, 
+    minSize: 90, 
     maxSize: 450,
     cell: info => <LeadCompanyCell info={info} />
   },
@@ -1177,6 +1476,33 @@ const columns = [
   { accessorKey: 'investment', header: 'Investment', size: 140, minSize: 80, maxSize: 350 },
   { accessorKey: 'buying_timeline', header: 'Buying Timeline', size: 140, minSize: 80, maxSize: 350 },
   {
+    accessorKey: 'client_status',
+    header: 'Client Status',
+    size: 125,
+    minSize: 90,
+    maxSize: 220,
+    accessorFn: row => row.client_status || row.clientStatus || '',
+    cell: info => {
+      const val = String(info.getValue() || '').trim();
+      if (!val || val === 'None') return <span style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>—</span>;
+      const lower = val.toLowerCase();
+      const colors = lower === 'hot'
+        ? { bg: '#fee2e2', fg: '#b91c1c', br: '#fecaca' }
+        : lower === 'warm'
+          ? { bg: '#fef3c7', fg: '#b45309', br: '#fde68a' }
+          : lower === 'cold'
+            ? { bg: '#e0f2fe', fg: '#0369a1', br: '#bae6fd' }
+            : lower === 'active'
+              ? { bg: '#dcfce7', fg: '#15803d', br: '#bbf7d0' }
+              : { bg: '#f1f5f9', fg: '#334155', br: '#e2e8f0' };
+      return (
+        <span style={{ fontSize: '0.76rem', fontWeight: 700, padding: '0.18rem 0.55rem', borderRadius: '9999px', backgroundColor: colors.bg, color: colors.fg, border: `1px solid ${colors.br}`, whiteSpace: 'nowrap' }}>
+          {val}
+        </span>
+      );
+    }
+  },
+  {
     accessorKey: 'status',
     header: 'Lead Status',
     size: 240,
@@ -1185,20 +1511,56 @@ const columns = [
     cell: info => <LeadStatusCell info={info} />
   },
   {
+    id: 'stage_aging',
+    header: 'Days in Stage',
+    size: 110,
+    minSize: 85,
+    maxSize: 160,
+    enableColumnFilter: false,
+    enableGlobalFilter: false,
+    accessorFn: row => getLeadStageDays(row) ?? -1,
+    cell: info => {
+      const days = info.getValue();
+      if (days < 0) return <span style={{ color: 'var(--text-secondary)', fontSize: '0.76rem' }}>—</span>;
+      const closed = isLeadClosedForFollowUp(info.row.original?.status);
+      const isStale = !closed && days >= 7;
+      const isWarn = !closed && days >= 3 && days < 7;
+      return (
+        <span
+          style={{
+            fontSize: '0.74rem',
+            fontWeight: 700,
+            padding: '0.16rem 0.48rem',
+            borderRadius: '9999px',
+            whiteSpace: 'nowrap',
+            backgroundColor: isStale ? '#fee2e2' : isWarn ? '#fef3c7' : 'rgba(148, 163, 184, 0.14)',
+            color: isStale ? '#b91c1c' : isWarn ? '#b45309' : 'var(--text-secondary)',
+            border: `1px solid ${isStale ? '#fecaca' : isWarn ? '#fde68a' : 'transparent'}`
+          }}
+          title={`${days} day(s) since last update`}
+        >
+          {days}d
+        </span>
+      );
+    }
+  },
+  {
     id: 'whatsapp',
     header: 'Message Sender',
     size: 135,
     minSize: 105,
     maxSize: 220,
+    enableSorting: false,
     enableColumnFilter: false,
     enableGlobalFilter: false,
     cell: info => {
       const lead = info.row.original;
       const phone = lead.phone || lead.business_contact_1;
+      const waPhone = formatWhatsAppPhone(phone);
       return (
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          {phone && (
-            <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" title="Personal WhatsApp" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', backgroundColor: '#25D366', color: '#fff', borderRadius: '4px', textDecoration: 'none', fontWeight: 'bold', fontSize: '10px' }}>
+          {waPhone && (
+            <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" title={`Personal WhatsApp (+${waPhone})`} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', backgroundColor: '#25D366', color: '#fff', borderRadius: '4px', textDecoration: 'none', fontWeight: 'bold', fontSize: '10px' }}>
               WA
             </a>
           )}
@@ -1227,6 +1589,7 @@ const columns = [
     size: 150,
     minSize: 90,
     maxSize: 300,
+    enableSorting: false,
     enableColumnFilter: false,
     enableGlobalFilter: false,
     cell: info => {
@@ -1234,6 +1597,7 @@ const columns = [
       const isLeadInS08 = Boolean(lead.status && (lead.status.startsWith('8;') || lead.status.startsWith('08') || lead.status.toLowerCase().includes('transfer to party')));
       const isLeadPendingTransfer = Boolean(isLeadInS08 && lead.status.toLowerCase().includes('pending'));
       const isLeadFrozen = Boolean(isLeadInS08 && !isLeadPendingTransfer);
+      const canEdit = info.table.options.meta?.canWrite !== false;
 
       return (
         <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1247,7 +1611,7 @@ const columns = [
             >
               🔒 S00 Transferred
             </span>
-          ) : isLeadInS08 && (
+          ) : (isLeadInS08 && canEdit) && (
             <button
               type="button"
               onClick={async (e) => {
@@ -1301,7 +1665,7 @@ const columns = [
     minSize: 90,
     maxSize: 350,
     cell: info => {
-      const val = info.getValue();
+      const val = info.table.options.meta?.notesSummaryMap?.[info.row.original?.id]?.last_status ?? info.getValue();
       if (!val || val === 'Pending New') {
         return (
           <span 
@@ -1344,30 +1708,98 @@ const columns = [
       );
     }
   },
-  { accessorKey: 'last_timestamp', header: 'Last Timestamp', size: 160, minSize: 90, maxSize: 300, cell: info => {
+  {
+    accessorKey: 'last_timestamp',
+    header: 'Last Timestamp',
+    size: 160,
+    minSize: 118,
+    maxSize: 300,
+    sortingFn: (rowA, rowB) => (Date.parse(rowA.original?.last_timestamp || 0) || 0) - (Date.parse(rowB.original?.last_timestamp || 0) || 0),
+    cell: info => formatISTDateTimeDisplay(info.table.options.meta?.notesSummaryMap?.[info.row.original?.id]?.last_timestamp ?? info.getValue())
+  },
+  {
+    accessorKey: 'next_follow_up_date',
+    header: 'Next Follow-up Date',
+    size: 180,
+    minSize: 100,
+    maxSize: 300,
+    sortingFn: (rowA, rowB) => (Date.parse(rowA.original?.next_follow_up_date || 0) || 0) - (Date.parse(rowB.original?.next_follow_up_date || 0) || 0),
+    cell: info => {
       const val = info.getValue();
       if (!val) return '';
-      const pad = (n) => String(n).padStart(2, '0');
-      const d = new Date(val);
-      return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }},
-  { accessorKey: 'next_follow_up_date', header: 'Next Follow-up Date', size: 160, minSize: 90, maxSize: 300, cell: info => {
-      const val = info.getValue();
-      if (!val) return '';
-      const pad = (n) => String(n).padStart(2, '0');
-      const d = new Date(val);
-      return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }},
-  { accessorKey: 'latest_remark', header: 'Remarks', size: 240, minSize: 100, maxSize: 600 },
+      const formatted = formatISTDateTimeDisplay(val);
+      const closed = isLeadClosedForFollowUp(info.row.original?.status);
+      const ts = Date.parse(val);
+      const todayIst = info.table.options.meta?.todayIst || formatISTDateKey(new Date().toISOString());
+      const nowMs = info.table.options.meta?.nowMs ?? Date.now();
+      const rowIst = formatISTDateKey(val);
+      const isOverdue = !closed && Number.isFinite(ts) && ts < nowMs;
+      const isToday = !closed && !isOverdue && rowIst && rowIst === todayIst;
+      return (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <span style={{ color: isOverdue ? '#b91c1c' : isToday ? '#b45309' : undefined, fontWeight: (isOverdue || isToday) ? 700 : 400 }}>
+            {formatted}
+          </span>
+          {isOverdue && (
+            <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '1px 5px', borderRadius: '4px', backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca' }}>
+              Overdue
+            </span>
+          )}
+          {isToday && (
+            <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '1px 5px', borderRadius: '4px', backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>
+              Today
+            </span>
+          )}
+        </div>
+      );
+    }
+  },
+  {
+    accessorKey: 'latest_remark',
+    header: 'Remarks',
+    size: 240,
+    minSize: 100,
+    maxSize: 600,
+    cell: info => info.table.options.meta?.notesSummaryMap?.[info.row.original?.id]?.latest_remark ?? info.getValue()
+  },
   { accessorKey: 'latest_emp_name', header: 'Last Emp Name', size: 145, minSize: 80, maxSize: 300, cell: info => {
-      const val = info.getValue();
-      if (!val || val === 'Agent' || val === 'System') return val || 'Agent';
+      const val = info.table.options.meta?.notesSummaryMap?.[info.row.original?.id]?.latest_emp_name ?? info.getValue();
+      if (!val) return <span style={{ color: 'var(--text-secondary)' }}>—</span>;
+      if (val === 'Agent' || val === 'System') return val;
       const teamMembers = info.table.options.meta?.teamMembers || [];
       const member = teamMembers.find(m => m.email?.split('@')[0] === val || m.user_id === val);
       return member ? member.emp_name : val;
   }},
-  { accessorKey: 'completion_count', header: 'Actual Completion of Count', size: 160, minSize: 90, maxSize: 300 },
-  { accessorKey: 'last_follow_up_duration', header: 'Last Follow-UP Duration in Minute', size: 180, minSize: 90, maxSize: 350 },
+  {
+    accessorKey: 'completion_count',
+    header: 'Actual Completion of Count',
+    size: 160,
+    minSize: 90,
+    maxSize: 300,
+    cell: info => info.table.options.meta?.notesSummaryMap?.[info.row.original?.id]?.completion_count ?? info.getValue()
+  },
+  {
+    accessorKey: 'last_follow_up_duration',
+    header: 'Last Follow-UP Duration',
+    size: 185,
+    minSize: 100,
+    maxSize: 350,
+    sortingFn: (rowA, rowB) => (Number(rowA.original?.last_follow_up_duration) || 0) - (Number(rowB.original?.last_follow_up_duration) || 0),
+    cell: info => {
+      const raw = Number(info.table.options.meta?.notesSummaryMap?.[info.row.original?.id]?.last_follow_up_duration ?? info.getValue());
+      const formatted = formatFollowUpDuration(raw);
+      if (!formatted) return <span style={{ color: 'var(--text-secondary)' }}>—</span>;
+      const fullText = formatFollowUpDuration(raw, { full: true });
+      return (
+        <span
+          title={`${fullText} (${Math.round(raw).toLocaleString('en-IN')} min)`}
+          style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'normal', lineHeight: 1.3 }}
+        >
+          {formatted}
+        </span>
+      );
+    }
+  },
   {
     id: 'last_work_check_in',
     header: 'Last Check-In',
@@ -1460,6 +1892,7 @@ const columns = [
     accessorFn: row => row.id || '',
     enableColumnFilter: true,
     enableGlobalFilter: false,
+    sortingFn: () => 0,
     cell: info => {
       const lead = info.row.original;
       const summary = info.table.options.meta?.workSessionMap?.[lead.id];
@@ -1517,28 +1950,13 @@ function resolveLeadRuleFieldValue(lead, key, teamMemberMap, fieldAssignMap, wor
     case 'total_work_time':
       return String(getWorkDurationBucket(workSessionMap?.[lead.id]) || '').toLowerCase().trim();
     case 'business_contact_aio':
-      return String(
-        lead.business_contact_aio ||
-        lead.business_contact_in_aio ||
-        lead['Business Contact in AIO'] ||
-        [lead.business_contact_1, lead.business_contact_2, lead.business_alt_1, lead.business_alt_2].filter(Boolean).join(', ')
-      ).toLowerCase().trim();
+    case 'cp_mobile_aio':
+      return phoneColumnValue(lead, key);
     case 'business_email_aio':
       return [lead.business_email_1, lead.business_email_2, lead.business_alt_email_1, lead.business_alt_email_2]
         .filter(Boolean).join(', ').toLowerCase().trim();
     case 'cp_name_aio':
-      return [lead.name, lead.cp2_name, lead.cp3_name].filter(Boolean).join(', ').toLowerCase().trim();
-    case 'cp_mobile_aio':
-      return String(
-        lead.cp_mobile_aio ||
-        lead.cp_mobile_in_aio ||
-        lead['CP Mobile in AIO'] ||
-        [
-          lead.phone, lead.cp1_mobile_2, lead.cp1_alt_1, lead.cp1_alt_2,
-          lead.cp2_mobile_1, lead.cp2_mobile_2, lead.cp2_alt_1, lead.cp2_alt_2,
-          lead.cp3_mobile_1, lead.cp3_mobile_2, lead.cp3_alt_1, lead.cp3_alt_2
-        ].filter(Boolean).join(', ')
-      ).toLowerCase().trim();
+      return [contactName(lead, 1), lead.cp2_name, lead.cp3_name].filter(Boolean).join(', ').toLowerCase().trim();
     case 'cp_email_aio':
       return [lead.email, lead.cp1_email_2, lead.cp2_email_1, lead.cp2_email_2, lead.cp3_email_1, lead.cp3_email_2]
         .filter(Boolean).join(', ').toLowerCase().trim();
@@ -1567,7 +1985,9 @@ function getNormalizedFilterSet(columnId, filterValue, teamMembers) {
   }
   const rawArray = Array.isArray(filterValue) ? filterValue : [filterValue];
   let set;
-  if (columnId === 'state_name') {
+  if (isPhoneColumn(columnId)) {
+    set = new Set(rawArray.flatMap(validPhones));
+  } else if (columnId === 'state_name') {
     set = new Set(rawArray.map(f => normalizeStateName(f)));
   } else if (columnId === 'district_name') {
     set = new Set(rawArray.map(f => normalizeDistrictName(f)));
@@ -1586,11 +2006,14 @@ function getNormalizedFilterSet(columnId, filterValue, teamMembers) {
   return set;
 }
 
-const LeadTableRow = React.memo(({ row, activeRowId, idx, onRowClick }) => {
+const LeadTableRow = React.memo(({ row, activeRowId, idx, onRowClick, onRowDoubleClick, rowRef, dataIndex, noteSummary: _noteSummary }) => {
   const isActive = activeRowId === row.id;
   return (
     <tr 
+      ref={rowRef}
+      data-index={dataIndex}
       onClick={() => onRowClick(row.id)}
+      onDoubleClick={(e) => onRowDoubleClick?.(e, row.original)}
       className={`lead-table-row ${isActive ? 'active-row' : ''}`}
       style={{ 
         borderBottom: '1px solid var(--border-light)', 
@@ -1605,7 +2028,7 @@ const LeadTableRow = React.memo(({ row, activeRowId, idx, onRowClick }) => {
         <td 
           key={cell.id} 
           style={{ 
-            padding: '0.78rem 1rem', 
+            padding: cell.column.id === 'edit' ? '0.6rem 0.45rem' : '0.78rem 1rem', 
             fontSize: '0.86rem',
             width: cell.column.getSize(),
             minWidth: `${cell.column.columnDef.minSize || 50}px`,
@@ -1632,8 +2055,13 @@ const isLeadContentChanged = (a, b) => {
   if (a.updated_at !== b.updated_at) return true;
   if (a.assigned_to !== b.assigned_to) return true;
   if (a.__legacyLeadPreview !== b.__legacyLeadPreview) return true;
-  if (a.lead_date !== b.lead_date || a.source_name !== b.source_name || a.business_type !== b.business_type ||
+  if (a.lead_date !== b.lead_date || a.source_name !== b.source_name || a.source !== b.source ||
+    a.business_type !== b.business_type || a.business_gst !== b.business_gst || a.our_company !== b.our_company ||
     a.entry_by !== b.entry_by || a.created_by !== b.created_by) return true;
+  if (a.company !== b.company || a.name !== b.name || a.phone !== b.phone || a.business_contact_1 !== b.business_contact_1 ||
+    a.email !== b.email || a.city_name !== b.city_name || a.district_name !== b.district_name || a.state_name !== b.state_name) return true;
+  if (a.requirement !== b.requirement || a.investment !== b.investment || a.buying_timeline !== b.buying_timeline ||
+    a.deal_value !== b.deal_value) return true;
   if (a.__leadPreviewNames !== b.__leadPreviewNames && LEAD_EMPLOYEE_FIELDS.some(field =>
     getLeadPreviewEmployeeName(a, a[field]) !== getLeadPreviewEmployeeName(b, b[field]))) return true;
   if (a.follow_up_date !== b.follow_up_date) return true;
@@ -1848,7 +2276,13 @@ export default function LeadTable({
           const next = [...current];
           for (const idx of changedIndices) {
             const rawLead = rows[idx];
-            const processed = processLeads([rawLead], teamMembers, idx)[0] || rawLead;
+            const prevRow = current[idx];
+            const keptNotes = (Array.isArray(rawLead?.lead_notes) && rawLead.lead_notes.length > 0)
+              ? rawLead.lead_notes
+              : (hydratedNotesMapRef.current.get(String(rawLead?.id)) ||
+                (Array.isArray(prevRow?.lead_notes) && prevRow.lead_notes.length > 0 ? prevRow.lead_notes : null));
+            const enrichedRaw = keptNotes ? { ...rawLead, lead_notes: keptNotes } : rawLead;
+            const processed = processLeads([enrichedRaw], teamMembers, idx)[0] || enrichedRaw;
             next[idx] = processed;
           }
           return next;
@@ -1873,11 +2307,34 @@ export default function LeadTable({
         prevInitialDataRef.current = rows;
         prevTeamMembersRef.current = teamMembers;
         setData(current => {
-          if (localUpdatedLeadIdsRef.current.size === 0) return processed;
-          const localRows = new Map(current.filter(row => localUpdatedLeadIdsRef.current.has(row.id) &&
-            localRowsAtStart.get(row.id) !== row)
-            .map(row => [row.id, row]));
-          return processed.map(row => localRows.get(row.id) || row);
+          const notesCache = hydratedNotesMapRef.current;
+          const currentNotesById = new Map();
+          if (notesCache.size > 0 || (Array.isArray(current) && current.length > 0)) {
+            for (const item of (current || [])) {
+              if (item?.id && Array.isArray(item.lead_notes) && item.lead_notes.length > 0) {
+                currentNotesById.set(String(item.id), item.lead_notes);
+              }
+            }
+          }
+          const localRows = localUpdatedLeadIdsRef.current.size > 0
+            ? new Map(current.filter(row => localUpdatedLeadIdsRef.current.has(row.id) &&
+                localRowsAtStart.get(row.id) !== row)
+                .map(row => [row.id, row]))
+            : null;
+          if ((!localRows || localRows.size === 0) && notesCache.size === 0 && currentNotesById.size === 0) {
+            return processed;
+          }
+          return processed.map(row => {
+            const localOverride = localRows?.get(row.id);
+            if (localOverride) return localOverride;
+            if (Array.isArray(row.lead_notes) && row.lead_notes.length > 0) return row;
+            const rowKey = String(row.id);
+            const savedNotes = notesCache.get(rowKey) || currentNotesById.get(rowKey);
+            if (!savedNotes || savedNotes.length === 0) return row;
+            const merged = { ...row, lead_notes: savedNotes };
+            const recomputed = processLeads([merged], teamMembers, Math.max(0, (row.sr_no || 1) - 1))[0] || merged;
+            return { ...recomputed, sr_no: row.sr_no };
+          });
         });
         markLeadStartupTiming('table-preparation-complete', {
           count: processed.length, durationMs: Math.round(performance.now() - startedAt)
@@ -1910,14 +2367,18 @@ export default function LeadTable({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
   const [profileMode, setProfileMode] = useState('history');
+  const [profileNavQueue, setProfileNavQueue] = useState(null);
   const [localMinimizedProfiles, setLocalMinimizedProfiles] = useState(EMPTY_MINIMIZED_PROFILES);
   const [restoredProfile, setRestoredProfile] = useState(null);
   const minimizedProfiles = minimizedLeadDock?.profiles ?? localMinimizedProfiles;
   const updateMinimizedProfiles = minimizedLeadDock?.update ?? setLocalMinimizedProfiles;
 
-  const openLeadProfile = useCallback((lead, mode) => {
+  const openLeadProfile = useCallback((lead, mode, navSnapshot = null) => {
     setProfileMode(mode);
     setSelectedLead(lead);
+    if (Array.isArray(navSnapshot) && navSnapshot.length > 0) {
+      setProfileNavQueue(navSnapshot);
+    }
 
     const entry = mode === 'history' && minimizedProfiles.find(profile => profile.id === lead.id);
     if (entry) {
@@ -1931,6 +2392,7 @@ export default function LeadTable({
   const closeLeadProfile = () => {
     setSelectedLead(null);
     setRestoredProfile(null);
+    setProfileNavQueue(null);
   };
 
   const minimizeLeadProfile = (profile) => {
@@ -1988,6 +2450,13 @@ export default function LeadTable({
   const fetchedFieldIdsRef = useRef(new Set());
   const [workSessionMap, setWorkSessionMap] = useState({});
   const fetchedWorkIdsRef = useRef(new Set());
+  const checkedNoteLeadIdsRef = useRef(new Set());
+  const hydratedNotesMapRef = useRef(new Map());
+  const [hydratedNotesSummary, setHydratedNotesSummary] = useState({});
+  const teamMembersLatestRef = useRef(teamMembers);
+  teamMembersLatestRef.current = teamMembers;
+  const dataLatestRef = useRef(data);
+  dataLatestRef.current = data;
   const loadedAllWorkSummariesRef = useRef(false);
   const resolvedWorkTenantId = useMemo(
     () => userCompany || data?.[0]?.our_company || data?.[0]?.tenant_id || '',
@@ -2130,16 +2599,17 @@ export default function LeadTable({
 
   const [columnOrder, setColumnOrder] = useState(() => {
     const defaultOrder = columns.map(c => c.id || c.accessorKey).filter(Boolean);
+    const defaultSet = new Set(defaultOrder);
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('leadTableColumnOrder');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            // Keep saved order, and append any new columns that didn't exist before
-            const existingSet = new Set(parsed);
+            const cleaned = parsed.filter(id => id !== 'actions' && id !== 'select' && defaultSet.has(id));
+            const existingSet = new Set(cleaned);
             const missing = defaultOrder.filter(id => !existingSet.has(id));
-            return [...parsed, ...missing];
+            return [...cleaned, ...missing];
           }
         }
       } catch (e) {
@@ -2148,6 +2618,10 @@ export default function LeadTable({
     }
     return defaultOrder;
   });
+
+  const [sorting, setSorting] = useState([]);
+  const [quickFilter, setQuickFilter] = useState('all');
+  const [allRenderLimit, setAllRenderLimit] = useState(80);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -2368,7 +2842,7 @@ export default function LeadTable({
       if (tokens.length > 0 && tokens.every(token => haystack.includes(token))) return true;
     }
 
-    const cleanDigits = q.replace(/[^0-9]/g, '');
+    const cleanDigits = q.replace(/[^0-9]/g, '').replace(/^0(?=\d{10}$)/, '');
     if (cleanDigits.length >= 4 && lead._searchDigits && lead._searchDigits.includes(cleanDigits)) {
       return true;
     }
@@ -2445,6 +2919,10 @@ export default function LeadTable({
       val = getWorkDurationBucket(summary);
       const set = getNormalizedFilterSet(columnId, filterValue, null);
       return set ? set.has(val) : false;
+    } else if (columnId === 'last_follow_up_duration') {
+      val = formatFollowUpDuration(val);
+      const set = getNormalizedFilterSet(columnId, filterValue, null);
+      return set ? set.has(val) : false;
     } else if (columnId === 'state_name') {
       val = normalizeStateName(val || row.original.state_name || row.original.state || row.original.business_state);
       const set = getNormalizedFilterSet(columnId, filterValue, null);
@@ -2465,15 +2943,10 @@ export default function LeadTable({
       if (typeof filterValue === 'string' && filterValue.includes('-')) {
         const rawDate = row.original[columnId];
         if (!rawDate) return false;
-        const d = new Date(rawDate);
-        const pad = (n) => String(n).padStart(2, '0');
-        const rowDateStr = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-        return rowDateStr === filterValue;
+        return formatISTDateKey(rawDate) === filterValue;
       }
       if (val) {
-        const pad = (n) => String(n).padStart(2, '0');
-        const d = new Date(val);
-        val = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        val = formatISTDateTimeDisplay(val);
       }
     } else if (columnId === 'lead_date') {
       if (typeof filterValue === 'string' && filterValue.includes('-')) {
@@ -2490,11 +2963,25 @@ export default function LeadTable({
       }
     }
     
+    if (columnId === 'business_contact_aio' || columnId === 'cp_mobile_aio') {
+      const selected = getNormalizedFilterSet(columnId, filterValue) || new Set(validPhones(filterValue));
+      return val.split(', ').some(number => selected.has(number));
+    }
+
     if (columnId === 'status') {
       const filters = Array.isArray(filterValue) ? filterValue : [filterValue];
       return filters.some(f => {
-        if (f === '1;' && (!val || !/^[1-7];/.test(val))) return true;
-        return val.startsWith(f) || val === f;
+        const trimmedVal = val.trim();
+        if (f === '1;') {
+          return !trimmedVal || trimmedVal.startsWith('1;') || (!/^[1-8];/.test(trimmedVal) && !trimmedVal.toLowerCase().includes('transfer to party') && !LEGACY_S07_STATUS_REGEX.test(trimmedVal));
+        }
+        if (f === '7;') {
+          return trimmedVal.startsWith('7;') || (!/^[1-8];/.test(trimmedVal) && !trimmedVal.toLowerCase().includes('transfer to party') && LEGACY_S07_STATUS_REGEX.test(trimmedVal));
+        }
+        if (f === '8;') {
+          return trimmedVal.startsWith('8;') || trimmedVal.toLowerCase().includes('transfer to party');
+        }
+        return trimmedVal.startsWith(f) || trimmedVal === f;
       });
     }
 
@@ -2502,7 +2989,85 @@ export default function LeadTable({
     return set ? set.has(val) : false;
   }, []);
 
-  const finalColumns = useMemo(() => columns.map(c => ({ ...c, filterFn: multiSelectFilter })), [multiSelectFilter]);
+  const finalColumns = useMemo(() => columns.map(c => c.id === 'total_work_time'
+    ? {
+        ...c,
+        filterFn: multiSelectFilter,
+        sortingFn: (rowA, rowB) => {
+          const map = workSessionMapRef.current;
+          return Number(map?.[rowA.original?.id]?.totalSeconds || 0) - Number(map?.[rowB.original?.id]?.totalSeconds || 0);
+        }
+      }
+    : { ...c, filterFn: multiSelectFilter }), [multiSelectFilter]);
+
+  // Base stage dataset shared by quick-filter counts and table rows (single pass)
+  const baseStageData = useMemo(() => {
+    if (stageFilter === 'lead_dashboard' || stageFilter === 'dashboard' || stageFilter === 'hourly_work') {
+      return [];
+    }
+    let result = (data || []).filter(lead => lead && lead.status !== 'DRAFT');
+    if (stageFilter && stageFilter !== 'all') {
+      result = result.filter(lead => matchesLeadPreviewStage(lead, stageFilter));
+    }
+    return result;
+  }, [data, stageFilter]);
+
+  const quickFilterCtx = useMemo(() => getISTDayWindow(Date.now()), [baseStageData]);
+
+  const quickFilterCounts = useMemo(() => {
+    const counts = {
+      all: baseStageData.length,
+      overdue: 0,
+      today: 0,
+      tomorrow: 0,
+      stuck_7d: 0,
+      updated_today: 0,
+      updated_yesterday: 0,
+      added_today: 0,
+      unassigned: 0,
+      s07_won: 0,
+      s07_lost: 0,
+      s07_hold: 0,
+      s08_pending: 0,
+      s08_frozen: 0
+    };
+    const ctx = quickFilterCtx;
+    for (let i = 0; i < baseStageData.length; i++) {
+      const lead = baseStageData[i];
+      const st = String(lead.status || '');
+      const stLower = st.toLowerCase();
+      const fVal = lead.next_follow_up_date || lead.follow_up_date;
+      const closed = isLeadClosedForFollowUp(st);
+
+      if (!closed) {
+        if (fVal) {
+          const ts = Date.parse(fVal);
+          if (Number.isFinite(ts)) {
+            if (ts < ctx.nowMs) counts.overdue++;
+            else if (ts >= ctx.todayStartMs && ts < ctx.todayEndMs) counts.today++;
+            else if (ts >= ctx.todayEndMs && ts < ctx.tomorrowEndMs) counts.tomorrow++;
+          }
+        }
+        const ref = lead.last_timestamp || lead.updated_at || lead.created_at;
+        if (ref) {
+          const ms = Date.parse(ref);
+          if (Number.isFinite(ms) && Math.floor((ctx.nowMs - ms) / 86400000) >= 7) counts.stuck_7d++;
+        }
+      }
+
+      if (isLeadUpdatedTodayIST(lead, ctx)) counts.updated_today++;
+      if (isLeadUpdatedYesterdayIST(lead, ctx)) counts.updated_yesterday++;
+      if (isLeadCreatedTodayIST(lead, ctx)) counts.added_today++;
+      if (!lead.assigned_to) counts.unassigned++;
+
+      if (stLower.includes('pending')) counts.s08_pending++;
+      else counts.s08_frozen++;
+      if (/\bwon\b|converted/i.test(st)) counts.s07_won++;
+      if (/\blost\b|duplicate/i.test(st)) counts.s07_lost++;
+      if (/\bhold\b/i.test(st)) counts.s07_hold++;
+    }
+    return counts;
+  }, [baseStageData, quickFilterCtx]);
 
   // ⚡ PERF FIX: Pre-compile filter rules once — outside per-row loop — and short-circuit on first match/fail
   const stageFilteredData = useMemo(() => {
@@ -2511,10 +3076,9 @@ export default function LeadTable({
       return [];
     }
 
-    // Exclude incomplete drafts from operational lead table (All Leads & pipeline stages)
-    let result = (data || []).filter(lead => lead && lead.status !== 'DRAFT');
-    if (stageFilter && stageFilter !== 'all') {
-      result = result.filter(lead => matchesLeadPreviewStage(lead, stageFilter));
+    let result = baseStageData;
+    if (quickFilter && quickFilter !== 'all') {
+      result = result.filter(lead => matchesQuickFilter(lead, quickFilter, quickFilterCtx));
     }
 
     // Apply Advanced Multi-Column Rules (with AND / OR short-circuit logic)
@@ -2537,7 +3101,10 @@ export default function LeadTable({
           const cellVal = resolveLeadRuleFieldValue(lead, key, tmMap, currentFieldAssignMap, currentWorkSessionMap);
 
           let matches;
-          switch (condition) {
+          if (isPhoneColumn(key)) {
+            const found = cellVal.split(', ').some(phone => phone && phoneMatches(phone, targetVal, condition));
+            matches = condition === 'not_equal' ? !found : found;
+          } else switch (condition) {
             case 'start_with': matches = cellVal.startsWith(targetVal); break;
             case 'equal':      matches = cellVal === targetVal; break;
             case 'not_equal':  matches = cellVal !== targetVal; break;
@@ -2557,7 +3124,7 @@ export default function LeadTable({
     }
 
     return result;
-  }, [data, stageFilter, filterRules, filterConditionType]);
+  }, [data, stageFilter, quickFilter, filterRules, filterConditionType]);
 
   // Cleanly reset any active column filters when navigating between stage tabs (skip initial mount/refresh)
   const isInitialMount = useRef(true);
@@ -2573,6 +3140,8 @@ export default function LeadTable({
       prevStageRef.current = stageFilter;
       setColumnFilters([]);
       setFilterRules({});
+      setQuickFilter('all');
+      setAllRenderLimit(80);
       if (typeof window !== 'undefined') {
         try {
           localStorage.removeItem('crm_lead_table_column_filters');
@@ -2585,7 +3154,8 @@ export default function LeadTable({
 
   useEffect(() => {
     setPagination(current => current.pageIndex === 0 ? current : { ...current, pageIndex: 0 });
-  }, [stageFilter, globalFilter, columnFilters, filterRules, filterConditionType]);
+    setAllRenderLimit(250);
+  }, [stageFilter, quickFilter, globalFilter, columnFilters, filterRules, filterConditionType]);
 
   const readLeadRow = useMemo(() => createLeadRowReader(finalColumns), [finalColumns]);
   const mobileFilteredData = useMemo(() => {
@@ -2600,13 +3170,30 @@ export default function LeadTable({
     });
   }, [leadProfile.mobile, stageFilteredData, globalFilter, columnFilters, readLeadRow, customGlobalFilterFn, multiSelectFilter, finalColumns]);
   const mobilePage = useMemo(() => getMobileLeadPage(mobileFilteredData, pagination), [mobileFilteredData, pagination]);
+  const filteredLeadRowsRef = useRef([]);
+  const openLeadFromTable = useCallback((lead, mode) => {
+    openLeadProfile(lead, mode, filteredLeadRowsRef.current);
+  }, [openLeadProfile]);
+
+  const handleRowDoubleClick = useCallback((e, lead) => {
+    const target = e?.target;
+    if (target?.closest?.('button, select, input, textarea, a, label, [role="button"]')) return;
+    try {
+      if (typeof window !== 'undefined') window.getSelection?.()?.removeAllRanges?.();
+    } catch {}
+    if (e?.shiftKey && canWrite !== false) {
+      openLeadFromTable(lead, 'edit');
+    } else {
+      openLeadFromTable(lead, 'history');
+    }
+  }, [canWrite, openLeadFromTable]);
 
   const table = useReactTable({
     data: leadProfile.mobile ? mobilePage.rows : stageFilteredData,
     manualFiltering: leadProfile.mobile,
     manualPagination: leadProfile.mobile,
     rowCount: leadProfile.mobile ? mobileFilteredData.length : undefined,
-    getRowId: leadProfile.mobile ? lead => String(lead.id) : undefined,
+    getRowId: lead => String(lead.id),
     columns: finalColumns,
     autoResetPageIndex: false,
     globalFilterFn: customGlobalFilterFn,
@@ -2617,6 +3204,7 @@ export default function LeadTable({
       globalFilter,
       columnFilters,
       columnVisibility,
+      sorting,
       pagination: leadProfile.mobile ? mobilePage.pagination : pagination,
       columnOrder,
       columnSizing,
@@ -2624,18 +3212,21 @@ export default function LeadTable({
     onGlobalFilterChange: setGlobalFilter,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
+    onSortingChange: setSorting,
     onPaginationChange: updater => setPagination(current => typeof updater === 'function'
       ? updater(leadProfile.mobile ? mobilePage.pagination : current) : updater),
     onColumnOrderChange: setColumnOrder,
     onColumnSizingChange: setColumnSizing,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     meta: {
       teamMembers,
       teamMemberMap,
       fieldAssignMap,
       workSessionMap,
+      notesSummaryMap: hydratedNotesSummary,
       stages,
       userRole,
       userName,
@@ -2643,8 +3234,10 @@ export default function LeadTable({
       userId,
       canWrite,
       primaryLeadAssignees,
+      todayIst: quickFilterCtx.todayIst,
+      nowMs: quickFilterCtx.nowMs,
       setPendingStatusChange,
-      onOpenProfile: openLeadProfile,
+      onOpenProfile: openLeadFromTable,
       onOpenWhatsapp: (lead) => {
         setWhatsappModalLead(lead);
       },
@@ -2654,6 +3247,21 @@ export default function LeadTable({
       updateLeadInState: (processedLead) => {
         if (processedLead?.id) {
           localUpdatedLeadIdsRef.current.add(processedLead.id);
+          const lid = String(processedLead.id);
+          if (Array.isArray(processedLead.lead_notes) && processedLead.lead_notes.length > 0) {
+            hydratedNotesMapRef.current.set(lid, processedLead.lead_notes);
+            setHydratedNotesSummary(prev => ({
+              ...prev,
+              [lid]: {
+                last_status: processedLead.last_status,
+                latest_remark: processedLead.latest_remark,
+                latest_emp_name: processedLead.latest_emp_name,
+                completion_count: processedLead.completion_count,
+                last_follow_up_duration: processedLead.last_follow_up_duration,
+                last_timestamp: processedLead.last_timestamp
+              }
+            }));
+          }
         }
         setData((current) => {
           return current.map(item => item.id === processedLead.id ? { ...item, ...processedLead } : item);
@@ -2668,11 +3276,142 @@ export default function LeadTable({
     }
   });
 
-  const visibleRowLeadIdsKey = table.getRowModel().rows
-    .slice(0, 250)
-    .map(r => r.original?.id)
+  const tableScrollRef = useRef(null);
+  const currentTableRows = table.getRowModel().rows;
+  const renderedTableRows = currentTableRows.length > 80
+    ? currentTableRows.slice(0, allRenderLimit)
+    : currentTableRows;
+  const renderedTableRowsLenRef = useRef(renderedTableRows.length);
+  renderedTableRowsLenRef.current = renderedTableRows.length;
+  const totalTableRowsLenRef = useRef(currentTableRows.length);
+  totalTableRowsLenRef.current = currentTableRows.length;
+  const scrollRafRef = useRef(0);
+
+  // Progressive keep-loaded scrolling: rows already loaded stay in DOM permanently (zero flash/reload on scroll UP)
+  const handleTableScroll = useCallback((e) => {
+    const el = e?.currentTarget;
+    if (!el || scrollRafRef.current) return;
+    if (renderedTableRowsLenRef.current >= totalTableRowsLenRef.current) return;
+    if (renderedTableRowsLenRef.current >= 1000) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = 0;
+      const distToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (distToBottom < 900) {
+        setAllRenderLimit(prev => {
+          const total = totalTableRowsLenRef.current;
+          if (prev >= total || prev >= 1000) return prev;
+          return Math.min(total, 1000, prev + 80);
+        });
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current) {
+        cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = 0;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollTop = 0;
+    }
+  }, [stageFilter, quickFilter, globalFilter, pagination.pageIndex, pagination.pageSize]);
+
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
+
+  const visibleRowLeadIdsKey = renderedTableRows
+    .map(r => r?.original?.id)
     .filter(Boolean)
     .join(',');
+
+  // Hydrate missing lead_notes via tenant-scoped server action (immune to browser RLS glitches & survives async onComplete)
+  const notesHydrationTargetIdsKey = (baseStageData.length > 0 && baseStageData.length <= 250)
+    ? baseStageData.map(l => l?.id).filter(Boolean).join(',')
+    : visibleRowLeadIdsKey;
+
+  useEffect(() => {
+    if (!notesHydrationTargetIdsKey) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const checkedSet = checkedNoteLeadIdsRef.current;
+    const notesCache = hydratedNotesMapRef.current;
+    const currentRows = dataLatestRef.current || [];
+    const currentById = new Map(currentRows.map(r => [String(r.id), r]));
+    const ids = notesHydrationTargetIdsKey
+      .split(',')
+      .filter(id => {
+        if (!id || checkedSet.has(id)) return false;
+        const row = currentById.get(String(id));
+        if (!row) return false;
+        if (notesCache.has(String(id))) return false;
+        return !Array.isArray(row.lead_notes) || row.lead_notes.length === 0;
+      });
+    if (ids.length === 0) return;
+
+    const inFlight = ids.slice();
+    inFlight.forEach(id => checkedSet.add(id));
+
+    (async () => {
+      try {
+        const mergedMap = {};
+        let allSucceeded = true;
+        for (let i = 0; i < inFlight.length; i += 120) {
+          if (!isMountedRef.current) {
+            inFlight.slice(i).forEach(id => checkedSet.delete(id));
+            return;
+          }
+          const slice = inFlight.slice(i, i + 120);
+          const res = await getLeadNotesBatch(slice);
+          if (!res?.success || !res.map || typeof res.map !== 'object') {
+            allSucceeded = false;
+            slice.forEach(id => checkedSet.delete(id));
+            continue;
+          }
+          for (const [lid, list] of Object.entries(res.map)) {
+            if (Array.isArray(list) && list.length > 0) {
+              mergedMap[String(lid)] = list;
+              notesCache.set(String(lid), list);
+            }
+          }
+        }
+        if (!allSucceeded && Object.keys(mergedMap).length === 0) return;
+        if (!isMountedRef.current || Object.keys(mergedMap).length === 0) return;
+
+        // Build lightweight summary patch ONLY for fetched rows (zero 52,671-row setData clone, zero TanStack re-filter/re-sort!)
+        const tm = teamMembersLatestRef.current || [];
+        const rowById = new Map((dataLatestRef.current || []).map(r => [String(r.id), r]));
+        const summaryPatch = {};
+        for (const [lid, fetchedNotes] of Object.entries(mergedMap)) {
+          const item = rowById.get(lid);
+          if (!item || !Array.isArray(fetchedNotes) || fetchedNotes.length === 0) continue;
+          const processed = processLeads([{ ...item, lead_notes: fetchedNotes }], tm)[0];
+          if (!processed) continue;
+          summaryPatch[lid] = {
+            last_status: processed.last_status,
+            latest_remark: processed.latest_remark,
+            latest_emp_name: processed.latest_emp_name,
+            completion_count: processed.completion_count,
+            last_follow_up_duration: processed.last_follow_up_duration,
+            last_timestamp: processed.last_timestamp
+          };
+        }
+        if (Object.keys(summaryPatch).length > 0 && isMountedRef.current) {
+          setHydratedNotesSummary(prev => ({ ...prev, ...summaryPatch }));
+        }
+      } catch (err) {
+        inFlight.forEach(id => checkedSet.delete(id));
+        console.warn('Visible lead notes hydration skipped:', err?.message || err);
+      }
+    })();
+  }, [notesHydrationTargetIdsKey]);
 
   useEffect(() => {
     if (!visibleRowLeadIdsKey) return;
@@ -2682,29 +3421,18 @@ export default function LeadTable({
       .filter(id => id && !fetchedSet.has(id));
     if (ids.length === 0) return;
 
-    let active = true;
-    let settled = false;
     ids.forEach(id => fetchedSet.add(id));
 
     getLeadFieldAssignmentSummaries(ids)
       .then(summaryMap => {
-        settled = true;
-        if (!active || !summaryMap || typeof summaryMap !== 'object') return;
+        if (!isMountedRef.current || !summaryMap || typeof summaryMap !== 'object') return;
         if (Object.keys(summaryMap).length > 0) {
           setFieldAssignMap(prev => ({ ...prev, ...summaryMap }));
         }
       })
       .catch(() => {
-        settled = true;
         ids.forEach(id => fetchedSet.delete(id));
       });
-
-    return () => {
-      active = false;
-      if (!settled) {
-        ids.forEach(id => fetchedSet.delete(id));
-      }
-    };
   }, [visibleRowLeadIdsKey]);
 
   useEffect(() => {
@@ -2715,41 +3443,27 @@ export default function LeadTable({
       .filter(id => id && !fetchedSet.has(id));
     if (ids.length === 0) return;
 
-    let active = true;
-    let settled = false;
     ids.forEach(id => fetchedSet.add(id));
 
-    const timer = setTimeout(() => {
-      fetch('/api/leads/work-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'batch',
-          leadIds: ids,
-          tenantId: resolvedWorkTenantId
-        })
+    fetch('/api/leads/work-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'batch',
+        leadIds: ids,
+        tenantId: resolvedWorkTenantId
       })
-        .then(r => r.json())
-        .then(res => {
-          settled = true;
-          if (!active || !res?.success || !res.map || typeof res.map !== 'object') return;
-          if (Object.keys(res.map).length > 0) {
-            setWorkSessionMap(prev => ({ ...prev, ...res.map }));
-          }
-        })
-        .catch(() => {
-          settled = true;
-          ids.forEach(id => fetchedSet.delete(id));
-        });
-    }, 100);
-
-    return () => {
-      active = false;
-      clearTimeout(timer);
-      if (!settled) {
+    })
+      .then(r => r.json())
+      .then(res => {
+        if (!isMountedRef.current || !res?.success || !res.map || typeof res.map !== 'object') return;
+        if (Object.keys(res.map).length > 0) {
+          setWorkSessionMap(prev => ({ ...prev, ...res.map }));
+        }
+      })
+      .catch(() => {
         ids.forEach(id => fetchedSet.delete(id));
-      }
-    };
+      });
   }, [visibleRowLeadIdsKey, resolvedWorkTenantId]);
 
   // Hydrate full-tenant work session summaries once when any Work Session column filter is opened or active
@@ -2907,12 +3621,7 @@ export default function LeadTable({
   }, [activeFilterColumn, columnFilters]);
 
   const getUniqueValues = useCallback((columnId, globalOverride = undefined, otherFiltersJson = undefined) => {
-    const pad = (n) => String(n).padStart(2, '0');
-    const formatDateTime = (val) => {
-      if (!val) return '';
-      const d = new Date(val);
-      return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    };
+    const formatDateTime = (val) => formatISTDateTimeDisplay(val);
 
     let candidateRows = leadProfile.mobile ? stageFilteredData.map(readLeadRow) : table.getCoreRowModel().rows;
 
@@ -2961,6 +3670,8 @@ export default function LeadTable({
         formattedVal = hydrated?.field_person_name || row.original.field_person_name || row.original.field_person || 'Not Assigned';
       } else if (columnId === 'total_work_time') {
         formattedVal = getWorkDurationBucket(currentWorkSessionMap?.[row.original.id]);
+      } else if (columnId === 'last_follow_up_duration') {
+        formattedVal = formatFollowUpDuration(formattedVal);
       } else if (columnId === 'state_name') {
         formattedVal = normalizeStateName(row.original.state_name || row.original.state || row.original.business_state);
       } else if (columnId === 'district_name') {
@@ -2989,7 +3700,9 @@ export default function LeadTable({
         const val = row.getValue(columnId);
         formattedVal = (val !== null && val !== undefined && val !== '') ? String(val) : '';
       }
-      if (formattedVal) {
+      if (formattedVal && isPhoneColumn(columnId)) {
+        for (const phone of formattedVal.split(', ')) uniqueSet.add(phone);
+      } else if (formattedVal) {
         uniqueSet.add(formattedVal);
       }
     }
@@ -3009,41 +3722,36 @@ export default function LeadTable({
   const filteredActiveColumnValues = useMemo(() => {
     if (!filterSearchText.trim()) return activeColumnUniqueValues;
     const query = filterSearchText.toLowerCase().trim();
+    if (isPhoneColumn(activeFilterColumn)) return activeColumnUniqueValues.filter(phone => phoneMatches(phone, query, 'contains'));
     return activeColumnUniqueValues.filter(v => v.toLowerCase().includes(query));
-  }, [activeColumnUniqueValues, filterSearchText]);
+  }, [activeColumnUniqueValues, filterSearchText, activeFilterColumn]);
 
-  const exportToCSV = () => {
-    const canExport = (userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_export_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.export);
-    if (!canExport) {
-      alert('Permission Denied: You do not have permission to export leads data.');
+  const downloadRowsAsCsv = (targetLeads, suffix = '') => {
+    if (!targetLeads || targetLeads.length === 0) {
+      alert('No data to export');
       return;
     }
-    // Get the currently filtered rows
-    const rows = table.getRowModel().rows;
-    if (rows.length === 0) return alert('No data to export');
-    
-    // Define headers
     const headers = [
-      'Lead ID', 'Lead Date', 'Business Type', 'Business Name', 
-      'Business Contact in AIO', 'Business Mail in AIO', 
-      'CP Name in AIO', 'CP Mobile in AIO', 'CP Mail in AIO', 
-      'State', 'District', 'PIN Code', 'Location Name', 'Tehsil Name', 'Block Name', 'Lead Priority Type', 'Full Address', 
+      'Lead ID', 'Lead Date', 'Our Company', 'Lead Source', 'Source Name',
+      'Entry By', 'Created By', 'Assigned To',
+      'Business Type', 'Business Name', 'Business GST', 'Client Status',
+      'Business Contact in AIO', 'Business Mail in AIO',
+      'CP Name in AIO', 'CP Mobile in AIO', 'CP Mail in AIO',
+      'State', 'District', 'PIN Code', 'Location Name', 'Tehsil Name', 'Block Name', 'Lead Priority Type', 'Full Address',
       'Requirement', 'Investment', 'Buying Timeline', 'Status', 'Last Status',
-      'Last Timestamp', 'Next Follow-up Date', 'Remarks', 
-      'Emp Name', 'Actual Completion of Count', 'Last Follow-UP Duration in Minute'
+      'Last Timestamp', 'Next Follow-up Date', 'Remarks',
+      'Emp Name', 'Actual Completion of Count', 'Last Follow-UP Duration'
     ];
-    
-    // Map data to CSV format
+
+    const tmMap = teamMemberMapRef.current;
     const csvContent = [
-      headers.join(','),
-      ...rows.map(row => {
-        const d = row.original;
-        
+      headers.map(escapeCsvValue).join(','),
+      ...targetLeads.map(d => {
         const bContact = [d.business_contact_1, d.business_contact_2, d.business_alt_1, d.business_alt_2].filter(Boolean).join(' | ');
         const bMail = [d.business_email_1, d.business_email_2, d.business_alt_email_1, d.business_alt_email_2].filter(Boolean).join(' | ');
         const cpName = [d.name, d.cp2_name, d.cp3_name].filter(Boolean).join(' | ');
         const cpMobile = [
-          d.phone, d.cp1_mobile_2, d.cp1_alt_1, d.cp1_alt_2,
+          d.phone, d.cp1_mobile_1, d.cp1_mobile_2, d.cp1_alt_1, d.cp1_alt_2,
           d.cp2_mobile_1, d.cp2_mobile_2, d.cp2_alt_1, d.cp2_alt_2,
           d.cp3_mobile_1, d.cp3_mobile_2, d.cp3_alt_1, d.cp3_alt_2
         ].filter(Boolean).join(' | ');
@@ -3052,52 +3760,72 @@ export default function LeadTable({
           d.cp2_email_1, d.cp2_email_2,
           d.cp3_email_1, d.cp3_email_2
         ].filter(Boolean).join(' | ');
-
-        // Clean up remark text by removing newlines and quotes to avoid breaking CSV
-        const cleanRemark = (d.latest_remark || '').replace(/"/g, '""').replace(/\n/g, ' ');
+        const assignedName = d.assigned_to ? (tmMap?.get(d.assigned_to) || d.assigned_to) : 'Unassigned';
 
         return [
-          d.lead_ref_id || d.id,
-          `"${d.lead_date || ''}"`,
-          `"${d.business_type || ''}"`,
-          `"${d.company || ''}"`,
-          `"${bContact}"`,
-          `"${bMail}"`,
-          `"${cpName}"`,
-          `"${cpMobile}"`,
-          `"${cpMail}"`,
-          `"${d.state_name || ''}"`,
-          `"${d.district_name || ''}"`,
-          `"${d.pin_code || ''}"`,
-          `"${d.city_name || ''}"`,
-          `"${d.tehsil_name || ''}"`,
-          `"${d.block_name || ''}"`,
-          `"${d.priority || ''}"`,
-          `"${(d.address || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`,
-          `"${(d.requirement || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`,
-          `"${d.investment || ''}"`,
-          `"${d.buying_timeline || ''}"`,
-          `"${d.status || ''}"`,
-          `"${d.last_status || ''}"`,
-          `"${d.last_timestamp || ''}"`,
-          `"${d.next_follow_up_date || ''}"`,
-          `"${cleanRemark}"`,
-          `"${d.latest_emp_name || ''}"`,
-          d.completion_count || 0,
-          `"${d.last_follow_up_duration || ''}"`
+          escapeCsvValue(d.lead_ref_id || d.id),
+          escapeCsvValue(d.lead_date || ''),
+          escapeCsvValue(d.our_company || ''),
+          escapeCsvValue(d.source || ''),
+          escapeCsvValue(d.source_name || ''),
+          escapeCsvValue(d.entry_by || ''),
+          escapeCsvValue(d.created_by || ''),
+          escapeCsvValue(assignedName),
+          escapeCsvValue(d.business_type || ''),
+          escapeCsvValue(d.company || ''),
+          escapeCsvValue(d.business_gst || ''),
+          escapeCsvValue(d.client_status || ''),
+          escapeCsvValue(bContact),
+          escapeCsvValue(bMail),
+          escapeCsvValue(cpName),
+          escapeCsvValue(cpMobile),
+          escapeCsvValue(cpMail),
+          escapeCsvValue(d.state_name || ''),
+          escapeCsvValue(d.district_name || ''),
+          escapeCsvValue(d.pin_code || ''),
+          escapeCsvValue(d.city_name || ''),
+          escapeCsvValue(d.tehsil_name || ''),
+          escapeCsvValue(d.block_name || ''),
+          escapeCsvValue(d.priority || ''),
+          escapeCsvValue(d.address || ''),
+          escapeCsvValue(d.requirement || ''),
+          escapeCsvValue(d.investment || ''),
+          escapeCsvValue(d.buying_timeline || ''),
+          escapeCsvValue(d.status || ''),
+          escapeCsvValue((hydratedNotesSummary[String(d.id)]?.last_status ?? d.last_status) || ''),
+          escapeCsvValue(formatISTDateTimeDisplay(hydratedNotesSummary[String(d.id)]?.last_timestamp ?? d.last_timestamp)),
+          escapeCsvValue(formatISTDateTimeDisplay(d.next_follow_up_date)),
+          escapeCsvValue((hydratedNotesSummary[String(d.id)]?.latest_remark ?? d.latest_remark) || ''),
+          escapeCsvValue((hydratedNotesSummary[String(d.id)]?.latest_emp_name ?? d.latest_emp_name) || ''),
+          Number((hydratedNotesSummary[String(d.id)]?.completion_count ?? d.completion_count) || 0),
+          escapeCsvValue(formatFollowUpDuration(hydratedNotesSummary[String(d.id)]?.last_follow_up_duration ?? d.last_follow_up_duration))
         ].join(',');
       })
     ].join('\n');
 
-    // Create Blob and trigger download
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
+    const istToday = formatISTDateKey(new Date().toISOString()) || 'export';
     link.href = url;
-    link.setAttribute('download', `leads_export_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `leads_export_${istToday}${suffix ? `_${suffix}` : ''}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const exportToCSV = () => {
+    const canExport = (userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_export_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.export);
+    if (!canExport) {
+      alert('Permission Denied: You do not have permission to export leads data.');
+      return;
+    }
+    // Export ALL filtered rows (never just the current paginated page)
+    const allFilteredRows = leadProfile.mobile
+      ? mobileFilteredData
+      : table.getFilteredRowModel().rows.map(r => r.original);
+    downloadRowsAsCsv(allFilteredRows, '');
   };
 
   const handleFileUpload = (e) => {
@@ -3115,41 +3843,69 @@ export default function LeadTable({
       skipEmptyLines: true,
       complete: async (results) => {
         const rows = results.data;
-        let successCount = 0;
+        const importedLeads = [];
+        const todayIST = formatISTDateKey(new Date().toISOString());
+        const dateStr = todayIST.replace(/-/g, '');
+        const { count: baseCount } = await supabase.from('leads').select('*', { count: 'exact', head: true });
+        let seqCounter = baseCount || 0;
         
         for (const row of rows) {
-          // Map CSV columns to db columns (assuming standard headers from Export)
+          seqCounter++;
+          const seq = String(seqCounter).padStart(7, '0');
+          const rawCompany = (row['Business Name'] || row['Company'] || row['company'] || '').trim();
+          const rawName = (row['CP Name in AIO'] || row['Name'] || row['name'] || rawCompany || 'Unknown').split('|')[0].trim();
+          const rawPhone = (row['CP Mobile in AIO'] || row['Phone'] || row['phone'] || '').split('|')[0];
+          const rawBizPhone = (row['Business Contact in AIO'] || row['Business Contact 1'] || '').split('|')[0];
+          const rawEmail = (row['CP Mail in AIO'] || row['Email'] || row['email'] || '').split('|')[0].trim();
           const newLead = {
-            name: row['Name'] || row['name'] || 'Unknown',
-            company: row['Company'] || row['company'] || '',
-            phone: row['Phone'] || row['phone'] || '',
-            email: row['Email'] || row['email'] || '',
-            status: row['Status'] || row['status'] || 'New',
-            priority: row['Priority'] || row['priority'] || 'Medium',
-            deal_value: row['Deal Value'] || row['deal_value'] || 0,
-            source: row['Source'] || row['source'] || 'Website',
+            lead_ref_id: `${dateStr}${seq}`,
+            lead_date: (row['Lead Date'] || todayIST).trim(),
+            our_company: (row['Our Company'] || userCompany || 'NSMLR').trim(),
+            entry_by: userName || 'Staff',
+            created_by: userName || 'Staff',
+            name: rawName,
+            company: rawCompany,
+            business_type: (row['Business Type'] || '').trim(),
+            business_gst: (row['Business GST'] || '').trim().toUpperCase(),
+            client_status: (row['Client Status'] || 'None').trim(),
+            phone: cleanContactFieldForSave(rawPhone) || '',
+            business_contact_1: cleanContactFieldForSave(rawBizPhone) || '',
+            email: rawEmail,
+            status: (row['Status'] || row['status'] || '1;01>New Stage>New Lead').trim(),
+            priority: (row['Lead Priority Type'] || row['Priority'] || row['priority'] || 'LP03: Medium').trim(),
+            deal_value: Number(row['Deal Value'] || row['deal_value'] || 0) || 0,
+            source: (row['Lead Source'] || row['Source'] || row['source'] || 'Other').trim(),
+            source_name: (row['Source Name'] || '').trim(),
+            state_name: (row['State'] || '').trim(),
+            district_name: (row['District'] || '').trim(),
+            city_name: (row['Location Name'] || '').trim(),
+            pin_code: (row['PIN Code'] || '').trim(),
+            address: (row['Full Address'] || '').trim(),
+            requirement: (row['Requirement'] || '').trim(),
+            investment: (row['Investment'] || '').trim(),
+            buying_timeline: (row['Buying Timeline'] || '').trim(),
           };
           
-          const { data, error } = await supabase.from('leads').insert([newLead]).select();
-          if (!error && data && data.length > 0) {
-            successCount++;
-            const { count } = await supabase.from('leads').select('*', { count: 'exact', head: true });
-            const d = new Date(data[0].created_at || new Date());
-            const dateStr = d.toISOString().split('T')[0].replace(/-/g, '');
-            const seq = String(count).padStart(7, '0');
-            const newFormattedId = dateStr + seq;
-            await supabase.from('leads').update({ lead_ref_id: newFormattedId }).eq('id', data[0].id);
+          const { data: ins, error } = await supabase.from('leads').insert([newLead]).select();
+          if (!error && ins && ins.length > 0) {
+            importedLeads.push(ins[0]);
           }
         }
         
+        if (importedLeads.length > 0) {
+          const processed = processLeads(importedLeads, teamMembers);
+          setData(curr => [...processed, ...curr]);
+          upsertLeadsLocally(processed).catch(() => {});
+          if (onLeadsChange) onLeadsChange(processed);
+        }
+
         setIsImporting(false);
         try {
-          await logAuditAction('Import Leads', `Imported ${successCount} leads via CSV file`);
+          await logAuditAction('Import Leads', `Imported ${importedLeads.length} leads via CSV file`);
         } catch (e) {
           console.error('Audit Log failed', e);
         }
-        alert(`Successfully imported ${successCount} leads!`);
-        // Refresh the file input
+        alert(`Successfully imported ${importedLeads.length} leads!`);
         if (fileInputRef.current) fileInputRef.current.value = '';
       },
       error: (error) => {
@@ -3275,14 +4031,19 @@ export default function LeadTable({
     }
   };
 
-  const { leadTableColumns, leadTableVisibleKeys } = useMemo(() => {
-    const filterableCols = table.getAllLeafColumns().filter(c => c.id !== 'actions' && c.id !== 'select');
+  const { leadTableColumns, leadTableVisibleKeys, filterableRuleColumns } = useMemo(() => {
+    const configurableCols = table.getAllLeafColumns().filter(c => c.id !== 'actions' && c.id !== 'select');
+    const ruleCols = configurableCols.filter(c => !['edit', 'whatsapp', 'remarks_reschedule', 'stage_aging'].includes(c.id));
     return {
-      leadTableColumns: filterableCols.map(c => ({
+      leadTableColumns: configurableCols.map(c => ({
         key: c.id,
         label: typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id
       })),
-      leadTableVisibleKeys: filterableCols.filter(c => c.getIsVisible()).map(c => c.id)
+      leadTableVisibleKeys: configurableCols.filter(c => c.getIsVisible()).map(c => c.id),
+      filterableRuleColumns: ruleCols.map(c => ({
+        key: c.id,
+        label: typeof c.columnDef.header === 'string' ? c.columnDef.header : c.id
+      }))
     };
   }, [table, columnVisibility, columnOrder]);
 
@@ -3295,28 +4056,42 @@ export default function LeadTable({
       return data || [];
     }
   }, [leadProfile.mobile, mobileFilteredData, desktopFilteredRowModel, data]);
+  filteredLeadRowsRef.current = filteredLeadRows;
+
+  // Keep Prev/Next working even after changing a lead's stage removes it from the current stage tab
+  const navRowsForProfile = useMemo(() => {
+    if (Array.isArray(profileNavQueue) && profileNavQueue.length > 0 && selectedLead) {
+      return profileNavQueue;
+    }
+    return filteredLeadRows;
+  }, [profileNavQueue, filteredLeadRows, selectedLead]);
 
   const selectedLeadIndex = useMemo(() => {
-    if (!selectedLead || !filteredLeadRows || filteredLeadRows.length === 0) return -1;
-    return filteredLeadRows.findIndex(l => l.id === selectedLead.id);
-  }, [selectedLead, filteredLeadRows]);
+    if (!selectedLead || !navRowsForProfile || navRowsForProfile.length === 0) return -1;
+    return navRowsForProfile.findIndex(l => l.id === selectedLead.id);
+  }, [selectedLead, navRowsForProfile]);
 
   const hasPrevLead = selectedLeadIndex > 0;
-  const hasNextLead = selectedLeadIndex >= 0 && selectedLeadIndex < filteredLeadRows.length - 1;
+  const hasNextLead = selectedLeadIndex >= 0 && selectedLeadIndex < navRowsForProfile.length - 1;
+
+  const resolveLatestLeadById = (fallbackLead) => {
+    if (!fallbackLead?.id) return fallbackLead;
+    return data.find(item => item.id === fallbackLead.id) || fallbackLead;
+  };
 
   const handlePrevLead = () => {
     if (selectedLeadIndex > 0) {
-      const prevRaw = filteredLeadRows[selectedLeadIndex - 1];
+      const prevRaw = resolveLatestLeadById(navRowsForProfile[selectedLeadIndex - 1]);
       const processed = processLeads([prevRaw], teamMembers)[0] || prevRaw;
-      openLeadProfile(processed, profileMode);
+      openLeadProfile(processed, profileMode, navRowsForProfile);
     }
   };
 
   const handleNextLead = () => {
-    if (selectedLeadIndex >= 0 && selectedLeadIndex < filteredLeadRows.length - 1) {
-      const nextRaw = filteredLeadRows[selectedLeadIndex + 1];
+    if (selectedLeadIndex >= 0 && selectedLeadIndex < navRowsForProfile.length - 1) {
+      const nextRaw = resolveLatestLeadById(navRowsForProfile[selectedLeadIndex + 1]);
       const processed = processLeads([nextRaw], teamMembers)[0] || nextRaw;
-      openLeadProfile(processed, profileMode);
+      openLeadProfile(processed, profileMode, navRowsForProfile);
     }
   };
 
@@ -3377,7 +4152,7 @@ export default function LeadTable({
             hasNextLead={hasNextLead}
             hasPrevLead={hasPrevLead}
             currentLeadIndex={selectedLeadIndex >= 0 ? selectedLeadIndex + 1 : 1}
-            totalLeadsCount={filteredLeadRows.length}
+            totalLeadsCount={navRowsForProfile.length}
             moduleAccess={moduleAccess}
             onFieldTaskAssigned={handleFieldTaskAssigned}
             onWorkSessionChanged={handleWorkSessionChanged}
@@ -3434,14 +4209,16 @@ export default function LeadTable({
                 )}
                 <option value="">All Statuses</option>
                 {stages.map((stageObj, i) => {
-                  const stageNum = i + 1;
+                  if (!stageObj || stageObj.enabled === false) return null;
+                  const stageMatch = String(stageObj.name || '').match(/^(?:S)?0?([1-8])(?:\s*[-;:]|$)/i);
+                  const stageNum = stageMatch ? Number(stageMatch[1]) : (i + 1);
                   if (!showStage(`${stageNum};`)) return null;
 
                   const cleanStageName = stageObj.name.replace(/^\d+\s*-\s*/, '');
                   return (
-                    <React.Fragment key={`filter-stage-${i}`}>
-                      <option disabled style={{ fontWeight: 'bold', color: 'var(--text-secondary)' }}>{stageObj.name}</option>
-                      {stageObj.substages.map((sub, j) => {
+                    <React.Fragment key={`filter-stage-${stageNum}`}>
+                      <option value={`${stageNum};`} style={{ fontWeight: 'bold' }}>All {stageObj.name}</option>
+                      {(stageObj.substages || []).map((sub, j) => {
                         const subNum = String(j + 1).padStart(2, '0');
                         const prefix = `${stageNum};${subNum}>${cleanStageName}>`;
                         const val = sub.startsWith(prefix) ? sub : `${prefix}${sub.includes('>') ? sub.split('>').pop() : sub}`;
@@ -3491,11 +4268,11 @@ export default function LeadTable({
                 onApply={(newVisKeys, newOrderedCols) => {
                   const newVis = {};
                   table.getAllLeafColumns().forEach(col => {
-                    newVis[col.id] = newVisKeys.includes(col.id) || col.id === 'actions' || col.id === 'select';
+                    newVis[col.id] = newVisKeys.includes(col.id);
                   });
                   setColumnVisibility(newVis);
                   
-                  const newOrderIds = ['select', ...newOrderedCols.map(c => c.key), 'actions'];
+                  const newOrderIds = newOrderedCols.map(c => c.key).filter(k => k !== 'select' && k !== 'actions');
                   setColumnOrder(newOrderIds);
                   if (typeof window !== 'undefined') {
                     localStorage.setItem('leadTableColumnVisibility', JSON.stringify(newVis));
@@ -3545,7 +4322,7 @@ export default function LeadTable({
                     <MultiColumnFilterModal
                       isOpen={showFilterModal}
                       onClose={() => setShowFilterModal(false)}
-                      columns={leadTableColumns}
+                      columns={filterableRuleColumns}
                       filterRules={filterRules}
                       conditionType={filterConditionType}
                       onApply={(newRules, newCond) => {
@@ -3587,11 +4364,135 @@ export default function LeadTable({
 
           <TableViewToggle view={viewMode} onChange={setViewMode} />
 
-          <button onClick={() => setIsModalOpen(true)} className="lead-data-control lead-data-primary">
-            + Add Lead
-          </button>
+          {canWrite !== false && (
+            <button onClick={() => setIsModalOpen(true)} className="lead-data-control lead-data-primary">
+              + Add Lead
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Stage & Follow-up Quick Filter Chips */}
+      {(() => {
+        const isS08Tab = Boolean(stageFilter && (stageFilter.includes('08') || stageFilter.toLowerCase().includes('transfer to party')));
+        const isS07Tab = Boolean(stageFilter && (stageFilter.startsWith('07') || stageFilter.toLowerCase().includes('final stage')));
+        const chips = [
+          { id: 'all', label: 'All' },
+          ...(!isS08Tab ? [
+            { id: 'overdue', label: 'Overdue Follow-ups', dividerBefore: true },
+            { id: 'today', label: 'Today Follow-ups' },
+            { id: 'tomorrow', label: 'Tomorrow Follow-ups' }
+          ] : []),
+          { id: 'added_today', label: 'Added Today', dividerBefore: true },
+          { id: 'updated_today', label: 'Updated Today' },
+          { id: 'updated_yesterday', label: 'Updated Yesterday' },
+          ...(!isS08Tab ? [
+            { id: 'stuck_7d', label: 'Stuck 7d+', dividerBefore: true },
+            { id: 'unassigned', label: 'Unassigned' }
+          ] : [
+            { id: 'unassigned', label: 'Unassigned', dividerBefore: true }
+          ]),
+          ...(isS07Tab ? [
+            { id: 's07_won', label: 'Won / Converted', dividerBefore: true },
+            { id: 's07_lost', label: 'Lost / Duplicate' },
+            { id: 's07_hold', label: 'On Hold' }
+          ] : []),
+          ...(isS08Tab ? [
+            { id: 's08_pending', label: 'Pending Confirmation' },
+            { id: 's08_frozen', label: 'Transferred (Frozen)' }
+          ] : [])
+        ];
+        const hasActiveRules = Object.keys(filterRules || {}).some(k => filterRules[k]?.value && String(filterRules[k].value).trim() !== '');
+        const hasAnyActiveFilter = quickFilter !== 'all' || String(globalFilter || '').trim() !== '' || columnFilters.length > 0 || hasActiveRules || sorting.length > 0;
+        const handleResetAllFilters = () => {
+          setQuickFilter('all');
+          setGlobalFilter('');
+          setColumnFilters([]);
+          setFilterRules({});
+          setSorting([]);
+          setAllRenderLimit(80);
+          setPagination(prev => ({ ...prev, pageIndex: 0 }));
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.removeItem('crm_lead_table_column_filters');
+              localStorage.removeItem('crm_lead_table_filter_rules');
+              localStorage.removeItem('crm_lead_table_filter_condition');
+            } catch {}
+          }
+        };
+        return (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem', padding: '0.45rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>
+            {chips.map(chip => {
+              const active = quickFilter === chip.id;
+              const chipCount = quickFilterCounts[chip.id] ?? 0;
+              return (
+                <React.Fragment key={chip.id}>
+                  {chip.dividerBefore && (
+                    <span aria-hidden="true" style={{ width: '1px', height: '18px', backgroundColor: 'var(--border-light)', margin: '0 0.1rem', flexShrink: 0 }} />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setQuickFilter(chip.id)}
+                    title={chip.title}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.24rem 0.62rem',
+                      borderRadius: '9999px',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      border: active ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
+                      backgroundColor: active ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface)',
+                      color: active ? '#ffffff' : 'var(--text-secondary)'
+                    }}
+                  >
+                    <span>{chip.label}</span>
+                    <span style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      padding: '0 0.36rem',
+                      borderRadius: '9999px',
+                      fontVariantNumeric: 'tabular-nums',
+                      backgroundColor: active ? 'rgba(255, 255, 255, 0.24)' : 'rgba(148, 163, 184, 0.18)',
+                      color: active ? '#ffffff' : 'var(--text-primary)'
+                    }}>
+                      {chipCount.toLocaleString('en-IN')}
+                    </span>
+                  </button>
+                </React.Fragment>
+              );
+            })}
+            {hasAnyActiveFilter && (
+              <button
+                type="button"
+                onClick={handleResetAllFilters}
+                style={{
+                  marginLeft: 'auto',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  padding: '0.24rem 0.65rem',
+                  borderRadius: '9999px',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  border: '1px solid rgba(239, 68, 68, 0.35)',
+                  backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                  color: '#b91c1c'
+                }}
+                title="Reset search, dropdown, column filters, sort, and quick chip"
+              >
+                <RotateCcw size={12} />
+                <span>Reset Filters</span>
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {Boolean(stageFilter && (stageFilter.includes('08') || stageFilter.toLowerCase().includes('transfer to party'))) && (
         <div className="lead-data-transfer-note">
@@ -3618,63 +4519,63 @@ export default function LeadTable({
             <div className="lead-data-empty" role="status">
               No leads found.
             </div>
-          ) : (
-            table.getRowModel().rows.map((row, idx) => {
-              const lead = row.original;
-              const cleanClass = (lead.status || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
-              const cleanLastClass = (lead.last_status || '').toLowerCase().replace(/\s+/g, '');
-              const phoneNumbers = getLeadPhoneNumbers(lead);
-              const isLeadInS08 = Boolean(lead.status && (lead.status.startsWith('8;') || lead.status.startsWith('08') || lead.status.toLowerCase().includes('transfer to party')));
-              const isLeadPendingTransfer = Boolean(isLeadInS08 && lead.status.toLowerCase().includes('pending'));
-              const isLeadFrozen = Boolean(isLeadInS08 && !isLeadPendingTransfer);
+          ) : (() => {
+            const pageRows = table.getRowModel().rows;
+            const isAllMode = table.getState().pagination.pageSize > 250;
+            const visibleTileRows = isAllMode ? pageRows.slice(0, allRenderLimit) : pageRows;
+            return (
+              <>
+                {visibleTileRows.map((row, idx) => {
+                  const lead = row.original;
+                  const cleanClass = (lead.status || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                  const cleanLastClass = (lead.last_status || '').toLowerCase().replace(/\s+/g, '');
+                  const messagePhone = tileMessagePhone(lead);
+                  const isLeadInS08 = Boolean(lead.status && (lead.status.startsWith('8;') || lead.status.startsWith('08') || lead.status.toLowerCase().includes('transfer to party')));
+                  const isLeadPendingTransfer = Boolean(isLeadInS08 && lead.status.toLowerCase().includes('pending'));
+                  const isLeadFrozen = Boolean(isLeadInS08 && !isLeadPendingTransfer);
 
-              return (
-                <div
-                  key={row.id}
-                  onClick={() => setActiveRowId(row.id)}
-                  className="lead-data-tile"
-                  data-selected={activeRowId === row.id}
-                >
-                  {/* Top Header: Business Name & Client Edit Button */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'nowrap' }}>
-                      <button 
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setProfileMode('edit');
-                          setSelectedLead(lead);
-                        }}
-                        style={{
-                          padding: '0.2rem 0.5rem',
-                          borderRadius: '5px',
-                          backgroundColor: 'var(--bg-primary)',
-                          color: 'var(--accent-color, #2563eb)',
-                          border: '1px solid var(--border-light)',
-                          cursor: 'pointer',
-                          fontSize: '0.74rem',
-                          fontWeight: 600,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.25rem',
-                          flexShrink: 0
-                        }}
-                        title="Edit Lead Registration"
-                      >
-                        ✏️ Edit
-                      </button>
-                      <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }} title={lead.company || lead.name}>
-                        {lead.company || lead.name || 'Unnamed Business'}
-                      </h4>
-                    </div>
+                  return (
+                    <div
+                      key={row.id}
+                      onClick={() => setActiveRowId(row.id)}
+                      className="lead-data-tile"
+                      data-selected={activeRowId === row.id}
+                    >
+                      {/* Top Header: Business Name & Client Edit Button */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'nowrap' }}>
+                          {canWrite !== false && (
+                            <button 
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openLeadFromTable(lead, 'edit');
+                              }}
+                              style={{
+                                padding: '0.2rem 0.5rem',
+                                borderRadius: '5px',
+                                backgroundColor: 'var(--bg-primary)',
+                                color: 'var(--accent-color, #2563eb)',
+                                border: '1px solid var(--border-light)',
+                                cursor: 'pointer',
+                                fontSize: '0.74rem',
+                                fontWeight: 600,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.25rem',
+                                flexShrink: 0
+                              }}
+                              title="Edit Lead Registration"
+                            >
+                              ✏️ Edit
+                            </button>
+                          )}
+                          <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }} title={lead.company || lead.name}>
+                            {lead.company || lead.name || 'Unnamed Business'}
+                          </h4>
+                        </div>
 
-                    {/* CP Name underneath Business Name (if available) */}
-                    {lead.name && (
-                      <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem', paddingLeft: '0.1rem' }}>
-                        <span style={{ color: 'var(--text-secondary)', fontWeight: 500, fontSize: '0.78rem' }}>👤 CP Name:</span>
-                        <span>{lead.name}</span>
-                      </div>
-                    )}
+                    <TileContacts key={lead.id} lead={lead} />
 
                     {/* Meta Row: ID -> Date -> Business Type -> Priority */}
                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem', marginTop: '0.15rem' }}>
@@ -3706,16 +4607,11 @@ export default function LeadTable({
                     </div>
                   </div>
 
-                  {/* Primary Mobile / Contact with Masking, Call, Eye, and Copy */}
-                  {phoneNumbers.length > 0 && (
+                  {messagePhone && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', fontWeight: 600 }}>
-                        📱 Mobile:
-                      </span>
-                      <MaskedPhoneDisplay phone={phoneNumbers[0]} size="sm" showBorder={true} onCall={triggerDirectCall} />
-                      <button 
+                      <button
                         type="button"
-                        onClick={() => setWhatsappModalLead({ ...lead, phone: phoneNumbers[0] })} 
+                        onClick={() => setWhatsappModalLead({ ...lead, phone: messagePhone })}
                         style={{
                           background: 'rgba(37, 211, 102, 0.12)',
                           border: '1px solid #25D366',
@@ -3729,7 +4625,7 @@ export default function LeadTable({
                           fontSize: '0.72rem',
                           fontWeight: 700
                         }} 
-                        title={`WhatsApp ${phoneNumbers[0]}`}
+                        title="WhatsApp"
                       >
                         💬 WA
                       </button>
@@ -3915,11 +4811,17 @@ export default function LeadTable({
                   </div>
 
                   {/* Latest Remark / Note */}
-                  {lead.latest_remark && (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', backgroundColor: 'var(--bg-primary)', padding: '0.4rem 0.6rem', borderRadius: '6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={lead.latest_remark}>
-                      💬 <strong style={{ color: 'var(--text-primary)' }}>{lead.latest_emp_name || 'Agent'}:</strong> {lead.latest_remark}
-                    </div>
-                  )}
+                  {(() => {
+                    const noteSum = hydratedNotesSummary[String(lead.id)];
+                    const tileRemark = noteSum?.latest_remark ?? lead.latest_remark;
+                    const tileEmp = noteSum?.latest_emp_name ?? lead.latest_emp_name;
+                    if (!tileRemark) return null;
+                    return (
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', backgroundColor: 'var(--bg-primary)', padding: '0.4rem 0.6rem', borderRadius: '6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={tileRemark}>
+                        💬 {tileEmp ? <strong style={{ color: 'var(--text-primary)' }}>{tileEmp}: </strong> : null}{tileRemark}
+                      </div>
+                    );
+                  })()}
 
                   {/* Action Buttons */}
                   <div style={{ display: 'flex', gap: '0.4rem', width: '100%', marginTop: '0.2rem' }}>
@@ -3995,7 +4897,7 @@ export default function LeadTable({
                     >
                       🏢 Synced with Party Master (S00)
                     </div>
-                  ) : Boolean(isLeadInS08 && !isLeadFrozen) && (
+                  ) : (isLeadInS08 && !isLeadFrozen && canWrite !== false) && (
                     <button
                       type="button"
                       onClick={async (e) => {
@@ -4014,12 +4916,11 @@ export default function LeadTable({
                               window.dispatchEvent(new CustomEvent('party_transferred_updated'));
                             }
                             const updatedStatus = res.newStatus || '8;02>Transfer to Party>Transferred to Party Master';
-                            if (info.table?.options?.meta?.updateLeadInState) {
-                              info.table.options.meta.updateLeadInState({ 
-                                ...lead, 
-                                status: updatedStatus 
-                              });
-                            }
+                            const updatedLeadObj = { ...lead, status: updatedStatus };
+                            localUpdatedLeadIdsRef.current.add(lead.id);
+                            setData(current => current.map(item => item.id === lead.id ? { ...item, ...updatedLeadObj } : item));
+                            if (onLeadsChange) onLeadsChange(updatedLeadObj);
+                            upsertLeadsLocally([updatedLeadObj]).catch(() => {});
                             alert(`Lead successfully confirmed & transferred to Party Master (S00) with Code: ${res.partyCode || 'PTY'}! It is now frozen.`);
                           }
                         } catch (err) {
@@ -4050,11 +4951,24 @@ export default function LeadTable({
                   )}
                 </div>
               );
-            })
-          )}
+            })}
+                {isAllMode && pageRows.length > visibleTileRows.length && (
+                  <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '0.75rem' }}>
+                    <button
+                      type="button"
+                      className="lead-data-control"
+                      onClick={() => setAllRenderLimit(prev => prev + 250)}
+                    >
+                      Show 250 more ({visibleTileRows.length} / {pageRows.length} loaded safely)
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
       ) : (
-        <div className="lead-data-scroll">
+        <div ref={tableScrollRef} className="lead-data-scroll" onScroll={handleTableScroll}>
           <table data-column-resize-managed="true" style={{ width: `${Math.max(1200, table.getTotalSize())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead style={{ backgroundColor: 'var(--th-bg)' }}>
             {table.getHeaderGroups().map(headerGroup => (
@@ -4084,9 +4998,41 @@ export default function LeadTable({
                   >
                     {header.isPlaceholder ? null : (
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem', paddingRight: header.column.getCanResize() ? '8px' : '0' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.25', flex: 1, minWidth: 0 }}>
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                        </span>
+                        {header.column.getCanSort() ? (
+                          <button
+                            type="button"
+                            onClick={header.column.getToggleSortingHandler()}
+                            title="Click to sort"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              cursor: 'pointer',
+                              color: 'inherit',
+                              font: 'inherit',
+                              textAlign: 'left',
+                              whiteSpace: 'normal',
+                              wordBreak: 'break-word',
+                              lineHeight: '1.25',
+                              flex: 1,
+                              minWidth: 0
+                            }}
+                          >
+                            <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                            {header.column.getIsSorted() === 'asc'
+                              ? <ArrowUp size={12} style={{ flexShrink: 0, color: 'var(--accent-color, #2563eb)' }} />
+                              : header.column.getIsSorted() === 'desc'
+                                ? <ArrowDown size={12} style={{ flexShrink: 0, color: 'var(--accent-color, #2563eb)' }} />
+                                : <ArrowUpDown size={11} style={{ flexShrink: 0, opacity: 0.4 }} />}
+                          </button>
+                        ) : (
+                          <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.25', flex: 1, minWidth: 0 }}>
+                            {flexRender(header.column.columnDef.header, header.getContext())}
+                          </span>
+                        )}
                         
                         {header.column.getCanFilter() && (
                           <div style={{ position: 'relative' }}>
@@ -4226,6 +5172,7 @@ export default function LeadTable({
                                               </div>
                                             ) : visibleValues.map(val => {
                                               const isChecked = selectedSet.has(String(val));
+                                            const displayValue = isPhoneColumn(header.column.id) ? 'xxxxxx' + val.slice(-4) : val;
                                               return (
                                                 <label key={val} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', cursor: 'pointer', padding: '0.25rem 0.35rem', borderRadius: '4px', lineHeight: '1.35' }}>
                                                   <input 
@@ -4239,7 +5186,7 @@ export default function LeadTable({
                                                       header.column.setFilterValue(newValue.length ? newValue : undefined);
                                                     }}
                                                   />
-                                                  <span title={val} style={{ wordBreak: 'break-word', whiteSpace: 'normal', flex: 1 }}>{val || '(Blank)'}</span>
+                                                  <span title={displayValue} style={{ wordBreak: 'break-word', whiteSpace: 'normal', flex: 1 }}>{displayValue || '(Blank)'}</span>
                                                 </label>
                                               );
                                             })}
@@ -4317,15 +5264,30 @@ export default function LeadTable({
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.map((row, idx) => (
-              <LeadTableRow 
-                key={row.id} 
-                row={row} 
-                idx={idx} 
-                activeRowId={activeRowId} 
-                onRowClick={setActiveRowId} 
+            {renderedTableRows.map((row, idx) => (
+              <LeadTableRow
+                key={row.id}
+                row={row}
+                idx={idx}
+                activeRowId={activeRowId}
+                noteSummary={hydratedNotesSummary[String(row.original?.id)] || null}
+                onRowClick={setActiveRowId}
+                onRowDoubleClick={handleRowDoubleClick}
               />
             ))}
+            {currentTableRows.length > renderedTableRows.length && (
+              <tr>
+                <td colSpan={Math.max(1, table.getVisibleLeafColumns().length)} style={{ textAlign: 'center', padding: '0.85rem', background: 'var(--bg-primary)' }}>
+                  <button
+                    type="button"
+                    className="lead-data-control"
+                    onClick={() => setAllRenderLimit(prev => Math.min(currentTableRows.length, prev + 250))}
+                  >
+                    Load more rows ({renderedTableRows.length} / {currentTableRows.length} loaded — scroll up stays instant)
+                  </button>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         {table.getRowModel().rows.length === 0 && (
@@ -4596,7 +5558,7 @@ export default function LeadTable({
           hasNextLead={hasNextLead}
           hasPrevLead={hasPrevLead}
           currentLeadIndex={selectedLeadIndex >= 0 ? selectedLeadIndex + 1 : 1}
-          totalLeadsCount={filteredLeadRows.length}
+          totalLeadsCount={navRowsForProfile.length}
           moduleAccess={moduleAccess}
           onFieldTaskAssigned={handleFieldTaskAssigned}
           onWorkSessionChanged={handleWorkSessionChanged}

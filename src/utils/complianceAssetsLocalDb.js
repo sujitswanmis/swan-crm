@@ -62,24 +62,14 @@ const SCOPE_PTR_PREFIX = 'spc_compliance_scope_ptr_v1_';
 export function buildComplianceScopeKey(tenantId = 'default', userEmail = '') {
   const t = String(tenantId || 'default').trim().toLowerCase();
   const u = String(userEmail || 'anon').trim().toLowerCase();
-  return `compliance_assets::${t}::${u}`;
+  return `compliance_assets_v3::${t}::${u}`;
 }
 
 export async function readComplianceLocalSnapshot(tenantId = 'default', userEmail = '') {
   const cleanEmail = String(userEmail || '').trim().toLowerCase();
   const primaryKey = buildComplianceScopeKey(tenantId, cleanEmail);
-  let pointerKey = '';
-  if (typeof window !== 'undefined' && cleanEmail) {
-    try {
-      const rawPtr = window.localStorage.getItem(`${SCOPE_PTR_PREFIX}${cleanEmail}`);
-      const ptr = rawPtr ? JSON.parse(rawPtr) : null;
-      if (ptr?.scopeKey && (!tenantId || tenantId === 'default' || ptr.tenantId === tenantId)) {
-        pointerKey = ptr.scopeKey;
-      }
-    } catch {}
-  }
-
-  const candidateKeys = Array.from(new Set([primaryKey, pointerKey].filter(Boolean)));
+  if (!cleanEmail || !tenantId || tenantId === 'default') return null;
+  const candidateKeys = [primaryKey];
   const db = await openComplianceLocalDb();
   if (!db) return null;
 
@@ -99,7 +89,7 @@ export async function readComplianceLocalSnapshot(tenantId = 'default', userEmai
     const rec = await readByKey(key);
     if (!rec?.data) continue;
     const savedEmail = String(rec.data?.actor?.email || '').trim().toLowerCase();
-    if (cleanEmail && savedEmail && savedEmail !== cleanEmail) continue;
+    if (savedEmail !== cleanEmail || rec.data.tenantId !== tenantId) continue;
     return rec;
   }
   return null;
@@ -151,7 +141,15 @@ export async function saveComplianceLocalSnapshot(tenantId = 'default', userEmai
   });
 }
 
-function mergeDeltaRows(existing = [], incoming = [], { sortKey = null, sortDir = 'desc', excludeArchived = false, limit = 500 } = {}) {
+function toSortableTimestamp(row, sortKey) {
+  if (!row) return null;
+  const raw = sortKey === 'updated_at' ? (row.updated_at || row.created_at) : row[sortKey];
+  if (raw === null || raw === undefined || raw === '') return null;
+  const ms = Date.parse(String(raw));
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function mergeDeltaRows(existing = [], incoming = [], { sortKey = null, sortDir = 'desc', excludeArchived = false, limit = 0 } = {}) {
   const base = Array.isArray(existing) ? existing : [];
   const delta = Array.isArray(incoming) ? incoming : [];
   if (delta.length === 0) return base;
@@ -171,10 +169,19 @@ function mergeDeltaRows(existing = [], incoming = [], { sortKey = null, sortDir 
 
   let merged = Array.from(map.values());
   if (sortKey) {
+    const isDateSort = /(?:_at|_date)$/i.test(sortKey);
     merged.sort((a, b) => {
-      const av = String(a?.[sortKey] || '9999-99-99');
-      const bv = String(b?.[sortKey] || '9999-99-99');
-      const cmp = av.localeCompare(bv);
+      if (isDateSort) {
+        const ams = toSortableTimestamp(a, sortKey);
+        const bms = toSortableTimestamp(b, sortKey);
+        if (ams === null && bms === null) return 0;
+        if (ams === null) return 1;
+        if (bms === null) return -1;
+        return sortDir === 'asc' ? ams - bms : bms - ams;
+      }
+      const av = String(a?.[sortKey] || '');
+      const bv = String(b?.[sortKey] || '');
+      const cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
       return sortDir === 'asc' ? cmp : -cmp;
     });
   }
@@ -187,7 +194,7 @@ function mergeDeltaRows(existing = [], incoming = [], { sortKey = null, sortDir 
 
 function isAssetOwnedByActor(asset, actor = {}) {
   if (!asset) return false;
-  if (actor.userId && asset.assigned_user_id && String(asset.assigned_user_id) === String(actor.userId)) return true;
+  if (actor.userId && asset.assigned_user_id) return String(asset.assigned_user_id) === String(actor.userId);
   const actorCode = String(actor.empCode || '').trim().toUpperCase();
   if (actorCode && asset.assigned_emp_code && String(asset.assigned_emp_code).trim().toUpperCase() === actorCode) return true;
   const actorEmail = String(actor.email || '').trim().toLowerCase();
@@ -197,8 +204,8 @@ function isAssetOwnedByActor(asset, actor = {}) {
 
 function findInactiveEntry(asset, inactiveDirectory = {}) {
   if (!asset || !inactiveDirectory) return null;
-  if (asset.assigned_user_id && inactiveDirectory[`uid:${asset.assigned_user_id}`]) {
-    return inactiveDirectory[`uid:${asset.assigned_user_id}`];
+  if (asset.assigned_user_id) {
+    return inactiveDirectory[`uid:${asset.assigned_user_id}`] || null;
   }
   const code = String(asset.assigned_emp_code || '').trim().toUpperCase();
   if (code && inactiveDirectory[`code:${code}`]) {
@@ -217,16 +224,29 @@ export function applyComplianceAssetsDelta(currentState, deltaPayload) {
   const actor = currentState.actor || {};
   const isSelfOnly = Boolean(currentState.perms?.selfOnly);
 
-  const mergedAssets = isSelfOnly
-    ? mergeDeltaRows(currentState.assets, d.assets, { sortKey: 'assigned_at', sortDir: 'desc', excludeArchived: true, limit: 500 })
+  const employees = Array.isArray(deltaPayload.employees) ? deltaPayload.employees : (currentState.employees || []);
+  const inactiveDirectory = deltaPayload.inactiveDirectory || currentState.inactiveDirectory || {};
+  const byUserId = new Map(employees.filter(user => user.user_id).map(user => [user.user_id, user]));
+  const rows = isSelfOnly
+    ? mergeDeltaRows(currentState.assets, d.assets, { sortKey: 'assigned_at', sortDir: 'desc', excludeArchived: true })
         .filter((a) => a.status === 'ASSIGNED' && isAssetOwnedByActor(a, actor))
-    : mergeDeltaRows(currentState.assets, d.assets, { sortKey: 'created_at', sortDir: 'desc', excludeArchived: true, limit: 600 });
+    : mergeDeltaRows(currentState.assets, d.assets, { sortKey: 'updated_at', sortDir: 'desc', excludeArchived: true });
+
+  // A profile edit doesn't change company_assets.updated_at. Refresh even on a zero-row delta.
+  const mergedAssets = rows.map(row => {
+    if (!row.assigned_user_id) return row;
+    const holder = byUserId.get(row.assigned_user_id) || inactiveDirectory[`uid:${row.assigned_user_id}`];
+    if (!holder) return row;
+    const code = holder.emp_code || row.assigned_emp_code;
+    const name = holder.emp_name || row.assigned_emp_name;
+    if (row.assigned_emp_code === code && row.assigned_emp_name === name) return row;
+    return { ...row, assigned_emp_code: code, assigned_emp_name: name };
+  });
 
   const myAssets = mergedAssets.filter(
     (a) => a.status === 'ASSIGNED' && isAssetOwnedByActor(a, actor)
   );
 
-  const inactiveDirectory = deltaPayload.inactiveDirectory || currentState.inactiveDirectory || {};
   const exitClearanceAlerts = isSelfOnly
     ? []
     : mergedAssets
@@ -260,27 +280,25 @@ export function applyComplianceAssetsDelta(currentState, deltaPayload) {
     serverSyncedAt: deltaPayload.serverSyncedAt || currentState.serverSyncedAt,
     items: isSelfOnly
       ? []
-      : mergeDeltaRows(currentState.items, d.items, { sortKey: 'expiry_date', sortDir: 'asc', excludeArchived: true, limit: 600 }),
+      : mergeDeltaRows(currentState.items, d.items, { sortKey: 'expiry_date', sortDir: 'asc', excludeArchived: true }),
     renewals: isSelfOnly
       ? []
-      : mergeDeltaRows(currentState.renewals, d.renewals, { sortKey: 'renewed_at', sortDir: 'desc', limit: 200 }),
+      : mergeDeltaRows(currentState.renewals, d.renewals, { sortKey: 'renewed_at', sortDir: 'desc' }),
     alertLogs: isSelfOnly
       ? []
-      : mergeDeltaRows(currentState.alertLogs, d.alertLogs, { sortKey: 'sent_at', sortDir: 'desc', limit: 150 }),
+      : mergeDeltaRows(currentState.alertLogs, d.alertLogs, { sortKey: 'sent_at', sortDir: 'desc' }),
     assets: mergedAssets,
     myAssets,
     custodyLogs: isSelfOnly
       ? []
-      : mergeDeltaRows(currentState.custodyLogs, d.custodyLogs, { sortKey: 'created_at', sortDir: 'desc', limit: 250 }),
+      : mergeDeltaRows(currentState.custodyLogs, d.custodyLogs, { sortKey: 'created_at', sortDir: 'desc' }),
     maintenanceLogs: isSelfOnly
       ? []
-      : mergeDeltaRows(currentState.maintenanceLogs, d.maintenanceLogs, { sortKey: 'service_date', sortDir: 'desc', limit: 200 }),
+      : mergeDeltaRows(currentState.maintenanceLogs, d.maintenanceLogs, { sortKey: 'service_date', sortDir: 'desc' }),
     auditLogs: isSelfOnly
       ? []
-      : mergeDeltaRows(currentState.auditLogs, d.auditLogs, { sortKey: 'created_at', sortDir: 'desc', limit: 100 }),
-    employees: Array.isArray(deltaPayload.employees) && deltaPayload.employees.length > 0
-      ? deltaPayload.employees
-      : (currentState.employees || []),
+      : mergeDeltaRows(currentState.auditLogs, d.auditLogs, { sortKey: 'created_at', sortDir: 'desc' }),
+    employees,
     inactiveDirectory,
     exitClearanceAlerts,
     customCategories: {
@@ -296,7 +314,7 @@ export function applyComplianceAssetsDelta(currentState, deltaPayload) {
  * LOCAL SAVED DRAFTS (Instant Partial-Form Save & Resume per Tenant + Tab)
  * ========================================================================== */
 
-const DRAFTS_LS_PREFIX = 'spc_compliance_drafts_v1_';
+const DRAFTS_LS_PREFIX = 'spc_compliance_drafts_v2_';
 
 function getDraftStorageKey(tenantId = 'default', scope = 'contracts') {
   const t = String(tenantId || 'default').trim().toLowerCase();
@@ -329,7 +347,7 @@ export function saveComplianceDraft(tenantId = 'default', scope = 'contracts', p
   const nextList = [nextEntry, ...filtered].slice(0, 30);
   try {
     window.localStorage.setItem(getDraftStorageKey(tenantId, scope), JSON.stringify(nextList));
-  } catch {}
+  } catch { return null; }
   return nextList;
 }
 

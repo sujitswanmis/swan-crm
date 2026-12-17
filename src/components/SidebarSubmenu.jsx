@@ -37,7 +37,7 @@ function FloatingSubmenu({ trigger, submenu }) {
       const button = wrapperRef.current?.querySelector('.nav-item');
       if (!button) return false;
       const rect = button.getBoundingClientRect();
-      const width = Math.min(280, window.innerWidth - 24);
+      const width = Math.min(260, window.innerWidth - 24);
       const above = rect.top > window.innerHeight / 2;
       const offset = Math.max(12, above ? window.innerHeight - rect.bottom : rect.top);
       document.dispatchEvent(new CustomEvent('crm-sidebar-submenu-open', { detail: panelId }));

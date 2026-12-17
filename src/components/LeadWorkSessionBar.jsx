@@ -34,7 +34,14 @@ const EMPTY_ACTIONS_SUMMARY = () => ({
 
 export function isAdminOrSuperAdminRole(role) {
   const normalized = String(role || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
-  return normalized === 'admin' || normalized === 'super_admin' || normalized === 'superadmin';
+  return (
+    normalized === 'admin' ||
+    normalized === 'super_admin' ||
+    normalized === 'superadmin' ||
+    normalized === 'master_admin' ||
+    normalized === 'masteradmin' ||
+    normalized === 'tenant_admin'
+  );
 }
 
 export function getTodayISTDateClient() {
@@ -249,7 +256,9 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
   const [pulseActive, setPulseActive] = useState(false);
   const [totals, setTotals] = useState({ totalSeconds: 0, totalActiveSeconds: 0, sessionCount: 0 });
   const totalsRef = useRef({ totalSeconds: 0, totalActiveSeconds: 0, sessionCount: 0 });
-  totalsRef.current = totals;
+  useEffect(() => {
+    totalsRef.current = totals;
+  }, [totals]);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   // Team summary modal state
@@ -272,7 +281,7 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
     clientToken: 0
   });
   const startPromiseRef = useRef(null);
-  const lastActivityMsRef = useRef(Date.now());
+  const lastActivityMsRef = useRef(0);
   const pulseTimerRef = useRef(null);
 
   const loadLeadSessions = useCallback(async (targetLeadId) => {
@@ -629,8 +638,11 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
     autoCheckout: (reason = 'auto_close') => {
       if (!activeSessionRef.current.checkedIn) return;
       performCheckout(reason, false);
+    },
+    reloadSessions: () => {
+      if (lead?.id) loadLeadSessions(lead.id);
     }
-  }), [isExempt, performCheckout]);
+  }), [isExempt, performCheckout, lead?.id, loadLeadSessions]);
 
   const openSummary = () => {
     setShowSummaryModal(true);

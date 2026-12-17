@@ -121,14 +121,15 @@ function PublicHandoverSignContent() {
       });
       const data = await res.json();
       if (data?.success) {
-        setReceipt((prev) => (prev ? { ...prev, meta: data.meta || {}, urls: data.urls || {} } : prev));
+        setReceipt((prev) => (prev ? { ...prev, linkLocked: true, meta: data.meta || {}, urls: data.urls || {} } : prev));
         setIssuerDraft('');
         setEmployeeDraft('');
         setPhotoDraft('');
-        setToast({ type: 'success', msg: 'Digital signatures & condition proof saved successfully!' });
+        setToast({ type: 'success', msg: 'Digital signatures & condition proof saved and link locked!' });
         await loadReceipt();
       } else {
         setToast({ type: 'error', msg: data?.error || 'Could not save signature.' });
+        if (data?.linkLocked) await loadReceipt();
       }
     } catch {
       setToast({ type: 'error', msg: 'Network error while saving signature.' });
@@ -163,18 +164,20 @@ function PublicHandoverSignContent() {
   const assets = receipt.assets || [];
   const urls = receipt.urls || {};
   const meta = receipt.meta || {};
+  const isReturnMode = receipt.receiptMode === 'return';
+  const linkLocked = Boolean(receipt.linkLocked);
   const activePhotoSrc = photoDraft || urls.photoUrl;
 
   return (
     <div style={{ minHeight: '100vh', background: '#f1f5f9', padding: '16px 12px 40px', fontFamily: 'system-ui, -apple-system, sans-serif', color: '#0f172a' }}>
       <div style={{ maxWidth: 780, margin: '0 auto', background: '#fff', borderRadius: 16, boxShadow: '0 14px 40px rgba(15,23,42,0.1)', overflow: 'hidden' }}>
-        <div style={{ padding: '16px 20px', background: 'linear-gradient(135deg, #0f766e, #115e59)', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ padding: '16px 20px', background: isReturnMode ? 'linear-gradient(135deg, #b45309, #92400e)' : 'linear-gradient(135deg, #0f766e, #115e59)', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11, fontWeight: 700, opacity: 0.9, letterSpacing: '0.05em' }}>
-              <ShieldCheck size={14} /> {String(receipt.companyName || 'SPC Workspace').toUpperCase()} · NO-LOGIN HANDOVER PORTAL
+              <ShieldCheck size={14} /> {String(receipt.companyName || 'SPC Workspace').toUpperCase()} · {isReturnMode ? 'NO-LOGIN RETURN CLEARANCE PORTAL' : 'NO-LOGIN HANDOVER PORTAL'}
             </div>
             <h1 style={{ margin: '4px 0 0', fontSize: 17, fontWeight: 800 }}>
-              Digital Asset Handover Receipt ({assets.length === 1 ? assets[0].asset_tag : `${assets.length} Items`})
+              {isReturnMode ? 'Digital Asset Return & Clearance Receipt' : 'Digital Asset Handover Receipt'} ({assets.length === 1 ? assets[0].asset_tag : `${assets.length} Items`})
             </h1>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -198,13 +201,23 @@ function PublicHandoverSignContent() {
             </div>
           )}
 
+          {linkLocked && (
+            <div style={{ marginBottom: 14, padding: '11px 14px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #86efac', color: '#14532d', display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 12, lineHeight: 1.45 }}>
+              <CheckCircle2 size={17} color="#16a34a" style={{ flexShrink: 0, marginTop: 1 }} />
+              <div>
+                <strong>Signature Submitted &amp; Link Locked (Single-Use):</strong>{' '}
+                Yeh temporary signing link pehle hi submit ho chuka hai, isliye reset / re-sign ab locked hai. Agar sign me koi change karwana ho to Admin / IT se naya link mangwayein. Aap upar <strong>Print</strong> button se receipt download kar sakte hain.
+              </div>
+            </div>
+          )}
+
           {/* Employee Summary */}
           <div style={{ padding: 12, borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: 14 }}>
             <div style={{ fontSize: 12, fontWeight: 800, color: '#0f172a' }}>
-              Employee: {receipt.empName} {receipt.empCode ? `(Emp ID: ${receipt.empCode})` : ''}
+              {isReturnMode ? 'Returning Employee' : 'Employee'}: {receipt.empName} {receipt.empCode ? `(Emp ID: ${receipt.empCode})` : ''}
             </div>
             <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
-              Branch: {assets[0]?.branch_name || 'Head Office'} · Issued: {assets[0]?.assigned_at ? formatISTDateTime(assets[0].assigned_at) : '—'}
+              Branch: {assets[0]?.branch_name || 'Head Office'} · {isReturnMode ? `Status: ${assets[0]?.status || 'RETURNED'}` : `Issued: ${assets[0]?.assigned_at ? formatISTDateTime(assets[0].assigned_at) : '—'}`}
             </div>
           </div>
 
@@ -216,7 +229,7 @@ function PublicHandoverSignContent() {
                   <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>Tag &amp; Asset</th>
                   <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>Serial / IMEI / Specs</th>
                   <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>Accessories &amp; Value</th>
-                  <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>Ack</th>
+                  <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>{isReturnMode ? 'Clearance' : 'Ack'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -238,8 +251,8 @@ function PublicHandoverSignContent() {
                       {Array.isArray(a.accessories_json) && a.accessories_json.length > 0 ? a.accessories_json.join(', ') : 'Standard'}
                       <div style={{ fontSize: 10, color: '#475569' }}>{formatINR(a.purchase_cost)}</div>
                     </td>
-                    <td style={{ border: '1px solid #cbd5e1', padding: '7px 9px', fontSize: 11, fontWeight: 700, color: a.acknowledged_at ? '#15803d' : '#b45309' }}>
-                      {a.acknowledged_at ? `Signed ${formatISTDate(a.acknowledged_at)}` : 'Pending'}
+                    <td style={{ border: '1px solid #cbd5e1', padding: '7px 9px', fontSize: 11, fontWeight: 700, color: isReturnMode ? (urls.employeeUrl ? '#15803d' : '#b45309') : (a.acknowledged_at || urls.employeeUrl ? '#15803d' : '#b45309') }}>
+                      {isReturnMode ? (urls.employeeUrl ? 'Return Signed' : 'Pending Sign') : (a.acknowledged_at ? `Signed ${formatISTDate(a.acknowledged_at)}` : urls.employeeUrl ? 'Signed' : 'Pending')}
                     </td>
                   </tr>
                 ))}
@@ -251,31 +264,34 @@ function PublicHandoverSignContent() {
           <div style={{ marginBottom: 14 }}>
             <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 4 }}>Digital Signatures &amp; Condition Proof</div>
             <div style={{ fontSize: 11, color: '#475569', marginBottom: 10 }}>
-              Phone par aaram se sign karne ke liye har box par <strong>Landscape Sign</strong> button tap karein.
+              {linkLocked
+                ? 'Signed receipt permanently locked for this link.'
+                : <>Phone par aaram se sign karne ke liye har box par <strong>Landscape Sign</strong> button tap karein.</>}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
               <SignaturePadBox
-                key={`pub_issuer:${urls.issuerUrl || 'none'}`}
-                label="Issued By (Admin / IT)"
+                key={`pub_issuer:${receipt.receiptMode || 'handover'}:${urls.issuerUrl || 'none'}`}
+                label={isReturnMode ? 'Received By (Admin / IT)' : 'Issued By (Admin / IT)'}
                 existingUrl={urls.issuerUrl}
                 signedByName={meta.issuerName || ''}
                 signedAtLabel={meta.issuerSignedAt ? formatISTDateTime(meta.issuerSignedAt) : ''}
-                disabled={!receipt.allowIssuerSign}
+                disabled={linkLocked || !receipt.allowIssuerSign}
                 onChange={setIssuerDraft}
               />
               <SignaturePadBox
-                key={`pub_emp:${urls.employeeUrl || 'none'}`}
-                label={`Employee Signature (${receipt.empName})`}
+                key={`pub_emp:${receipt.receiptMode || 'handover'}:${urls.employeeUrl || 'none'}`}
+                label={`${isReturnMode ? 'Returned By Employee' : 'Employee Signature'} (${receipt.empName})`}
                 existingUrl={urls.employeeUrl}
                 signedByName={meta.employeeName || ''}
                 signedAtLabel={meta.employeeSignedAt ? formatISTDateTime(meta.employeeSignedAt) : ''}
-                disabled={false}
+                disabled={linkLocked}
                 onChange={setEmployeeDraft}
               />
             </div>
           </div>
 
-          {/* Condition Photo + Submit */}
+          {/* Condition Photo + Submit (Hidden once single-use link is submitted & locked) */}
+          {!linkLocked && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: 12, borderRadius: 10, border: '1px dashed #cbd5e1', background: '#f8fafc', marginBottom: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 8, background: '#fff', border: '1px solid #cbd5e1', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
@@ -308,13 +324,16 @@ function PublicHandoverSignContent() {
                 opacity: saving || (!issuerDraft && !employeeDraft && !photoDraft) ? 0.5 : 1,
               }}
             >
-              <Save size={14} /> {saving ? 'Saving...' : 'Submit Signature & Ack'}
+              <Save size={14} /> {saving ? 'Saving...' : isReturnMode ? 'Submit Return Signature' : 'Submit Signature & Ack'}
             </button>
           </div>
+          )}
 
           {activePhotoSrc && (
             <div style={{ padding: 10, borderRadius: 10, border: '1px solid #e2e8f0', background: '#f8fafc' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6 }}>HANDOVER CONDITION PHOTO</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6 }}>
+                {isReturnMode ? 'RETURN CONDITION PHOTO' : 'HANDOVER CONDITION PHOTO'}
+              </div>
               <img src={activePhotoSrc} alt="Handover Condition" style={{ maxHeight: 200, borderRadius: 8, border: '1px solid #cbd5e1' }} />
             </div>
           )}

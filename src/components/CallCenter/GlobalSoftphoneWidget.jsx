@@ -149,7 +149,7 @@ if (typeof window !== 'undefined') {
   window.__crm_stop_all_ringing = (room) => globalRingController.stop(room);
 }
 
-const SOFTPHONE_VERSION = 'v2.25';
+const SOFTPHONE_VERSION = 'v2.26';
 
 const LAUNCHER_STATE_EVENT = 'crm:softphone-launcher-state';
 const LAUNCHER_REQUEST_EVENT = 'crm:softphone-launcher-request';
@@ -1085,10 +1085,15 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     setOptimisticCall(null);
   }, [handleSessionTerminationAnnouncement, updateActiveSession, stopRingingAudio]);
 
+  const getCurrentSessionRoom = useCallback(() => (
+    optimisticCallRef.current?.roomName || activeSessionRef.current?.room_name || null
+  ), []);
+
   const fetchSession = useCallback(async () => {
     if (!agentData) return;
     try {
-      const activeRoom = activeSessionRef.current?.room_name || optimisticCallRef.current?.roomName;
+      const activeRoom = getCurrentSessionRoom();
+      const isCurrentRequest = () => agentDataRef.current?.id === agentData.id && getCurrentSessionRoom() === activeRoom;
       let url = `/api/plivo/session-status?agent_id=${agentData.id}`;
       if (activeRoom) {
         url += `&room=${encodeURIComponent(activeRoom)}`;
@@ -1097,7 +1102,9 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok || !(res.headers.get('content-type') || '').includes('application/json')) return;
       const statusData = await res.json();
-      if (statusData?.activeSession?.room_name && cancelledOutboundRoomsRef.current.has(statusData.activeSession.room_name)) return;
+      if (!isCurrentRequest()) return;
+      const responseRoom = statusData?.activeSession?.room_name;
+      if (responseRoom && ((activeRoom && responseRoom !== activeRoom) || cancelledOutboundRoomsRef.current.has(responseRoom))) return;
 
       if (statusData?.activeSession && !statusData.isEnded) {
         const s = statusData.activeSession;
@@ -1137,8 +1144,10 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
         // Only run getRecentCalls fallback if we previously had an active session that we might have lost track of
         if (activeSessionRef.current) {
           const { data } = await getRecentCalls(agentData.id);
+          if (!isCurrentRequest()) return;
           if (data) {
             const active = data.find(c => {
+              if (c.room_name !== activeRoom) return false;
               const isStatusActive = ['initiated', 'ringing', 'agent_answered', 'connected', 'customer_ringing'].includes(c.status);
               const ageInMs = Date.now() - new Date(c.created_at).getTime();
               if (['initiated', 'ringing', 'customer_ringing', 'agent_answered'].includes(c.status) && ageInMs > 90000) return false;
@@ -1156,7 +1165,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
               const prev = activeSessionRef.current;
               if (prev) {
                 stopRingingAudio(prev.room_name);
-                const latest = data.find(c => c.id === prev.id) || data[0];
+                const latest = data.find(c => c.id === prev.id);
                 if (latest && (latest.status === 'ended' || latest.status === 'failed')) {
                   recentEndedSessionRef.current = { roomName: latest.room_name, session: latest, time: Date.now() };
                   handleSessionTerminationAnnouncement(latest);
@@ -1171,7 +1180,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     } catch (err) {
       console.error('Error fetching softphone session:', err);
     }
-  }, [agentData, updateActiveSession, stopRingingAudio, handleSessionTerminationAnnouncement]);
+  }, [agentData, getCurrentSessionRoom, updateActiveSession, stopRingingAudio, handleSessionTerminationAnnouncement]);
 
   // Realtime handles immediate changes; polling recovers missed events.
   const isSessionPollEngaged = !!(activeCall || activeSession || optimisticCall);
@@ -1200,17 +1209,24 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
         table: 'call_sessions',
         filter: `agent_id=eq.${agentData.id}`
       }, (payload) => {
+        if (agentDataRef.current?.id !== agentData.id) return;
+        const currentRoom = getCurrentSessionRoom();
         const updated = payload.new;
         if (updated?.room_name && cancelledOutboundRoomsRef.current.has(updated.room_name)) {
           if (updated.status === 'ended' || updated.status === 'failed') cancelledOutboundRoomsRef.current.delete(updated.room_name);
           return;
         }
-        if (payload.eventType === 'DELETE' || !updated) {
+        if (payload.eventType === 'DELETE') {
+          const previousSession = payload.old;
+          const active = activeSessionRef.current;
+          const matchesActiveId = previousSession?.id && active?.id === previousSession.id && active.room_name === currentRoom;
+          if (!currentRoom || (previousSession?.room_name !== currentRoom && !matchesActiveId)) return;
           updateActiveSession(null);
           setOptimisticCall(null);
           stopRingingAudio();
           return;
         }
+        if (!updated?.room_name || (currentRoom && updated.room_name !== currentRoom)) return;
 
         const isStatusActive = ['initiated', 'ringing', 'agent_answered', 'connected', 'customer_ringing'].includes(updated.status);
         const ageInMs = Date.now() - new Date(updated.created_at).getTime();
@@ -1223,24 +1239,18 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
           setOptimisticCall(null);
           updateActiveSession(updated);
         } else {
-          // Terminal session state: trigger announcement ONLY if it belongs to our session or room
-          const prevSession = activeSessionRef.current;
-          const currentOptimistic = optimisticCallRef.current;
           const recentEnded = recentEndedSessionRef.current;
           const isRecentEndedMatch = recentEnded && 
             (Date.now() - recentEnded.time < 15000) && 
             (recentEnded.roomName === updated.room_name || (recentEnded.session && recentEnded.session.id === updated.id));
 
-          const isOurSession = (prevSession && prevSession.id === updated.id) ||
-                               (currentOptimistic && updated.room_name === currentOptimistic.roomName) ||
-                               isRecentEndedMatch;
-          if (isOurSession) {
-            stopRingingAudio();
-            recentEndedSessionRef.current = { roomName: updated.room_name, session: updated, time: Date.now() };
-            handleSessionTerminationAnnouncement(updated);
-            updateActiveSession(null);
-            setOptimisticCall(null);
-          }
+          if (!currentRoom && !isRecentEndedMatch) return;
+          stopRingingAudio(updated.room_name);
+          recentEndedSessionRef.current = { roomName: updated.room_name, session: updated, time: Date.now() };
+          handleSessionTerminationAnnouncement(updated);
+          if (!currentRoom) return;
+          updateActiveSession(null);
+          setOptimisticCall(null);
         }
       })
       .subscribe();
@@ -1248,7 +1258,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [agentData, supabase, updateActiveSession, stopRingingAudio, handleSessionTerminationAnnouncement]);
+  }, [agentData, supabase, getCurrentSessionRoom, updateActiveSession, stopRingingAudio, handleSessionTerminationAnnouncement]);
 
   const connectSoftphone = useCallback(async (clientInstance, { isCurrent = () => true } = {}) => {
     if (!clientInstance) return;

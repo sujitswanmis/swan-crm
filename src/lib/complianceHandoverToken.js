@@ -34,12 +34,15 @@ export function createHandoverSignToken({
   empName = '',
   ttlHours = 24,
   allowIssuerSign = true,
+  mode = 'handover',
 } = {}) {
   const validTtl = Math.max(1, Math.min(24 * 30, Number(ttlHours) || 24));
   const nowMs = Date.now();
   const exp = nowMs + validTtl * 3600 * 1000;
   const payload = {
     v: 1,
+    jti: crypto.randomBytes(8).toString('hex'),
+    m: mode === 'return' ? 'return' : 'handover',
     tid: String(tenantId || '').trim(),
     ids: Array.from(new Set((assetIds || []).map((id) => String(id || '').trim()).filter(Boolean))),
     ec: String(empCode || '').trim().slice(0, 60),

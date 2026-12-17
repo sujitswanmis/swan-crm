@@ -1012,7 +1012,7 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
 }
 
 .sidebar {
-  width: 280px;
+  width: 260px;
   background-color: var(--bg-surface);
   border-right: 1px solid var(--border-light);
   display: flex;
@@ -1751,7 +1751,7 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
   .sidebar {
     position: fixed;
     top: 0;
-    left: -280px; /* Hidden by default */
+    left: -260px; /* Hidden by default */
     bottom: 0;
     z-index: 50;
     transition: left 0.3s ease;
@@ -1767,7 +1767,7 @@ input[type="checkbox"]:hover, input[type="radio"]:hover {
   }
 
   .sidebar.collapsed {
-    width: 280px !important;
+    width: 260px !important;
     overflow-y: auto !important;
   }
   .sidebar.collapsed .category-modules-list {

@@ -26,21 +26,20 @@ export async function GET(request) {
     const db = getGuardAdminClient();
     const todayIso = getISTTodayISO();
 
-    const [{ data: itemTenants, error }, { data: assetTenants, error: aErr }] = await Promise.all([
-      db.from('compliance_items').select('tenant_id').eq('is_archived', false).not('expiry_date', 'is', null),
-      db.from('company_assets').select('tenant_id').eq('is_archived', false),
-    ]);
-
-    if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const unique = new Set();
+    for (const table of ['compliance_items', 'company_assets', 'compliance_monthly_invoices']) {
+      for (let start = 0; ; start += 500) {
+        const { data, error } = await db.from(table).select('tenant_id').eq('is_archived', false)
+          .order('id').range(start, start + 499);
+        if (error) {
+          if (table === 'compliance_monthly_invoices' && ['42P01', 'PGRST205'].includes(error.code)) break;
+          throw error;
+        }
+        for (const row of data) unique.add(row.tenant_id);
+        if (data.length < 500) break;
+      }
     }
-    if (aErr) {
-      return NextResponse.json({ success: false, error: aErr.message }, { status: 500 });
-    }
-
-    const tenantIds = Array.from(
-      new Set([...(itemTenants || []), ...(assetTenants || [])].map((r) => r.tenant_id).filter(Boolean))
-    );
+    const tenantIds = [...unique];
 
     const summary = await runAsTrustedServerJob(async () => {
       let evaluated = 0;

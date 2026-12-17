@@ -1317,167 +1317,260 @@ export default function ClientRegistration({
   }, [initialData, isEditMode]);
 
   const [duplicateInfo, setDuplicateInfo] = useState(null);
+  const [companyDuplicateInfo, setCompanyDuplicateInfo] = useState(null);
   const [isCheckingDuplicate, setIsCheckingDuplicate] = useState(false);
 
-  // Comprehensive Real-time duplicate check across ALL 16 contact/mobile numbers (CP1, CP2, CP3, Business 1 & 2) & GST
-  useEffect(() => {
-    if (isEditMode) return; // Do not check against oneself in edit mode
+  const isRegistrationAdmin = useMemo(() => {
+    const r = String(userRole || '').toLowerCase().trim();
+    return ['admin', 'super_admin', 'superadmin', 'master_admin', 'masteradmin', 'tenant_admin'].includes(r);
+  }, [userRole]);
+
+  const safeNormPhone10 = useCallback((val) => {
+    if (typeof normalizePhoneTo10 === 'function') return normalizePhoneTo10(val);
+    const d = String(val || '').replace(/\D/g, '');
+    return d.length >= 10 ? d.slice(-10) : d;
+  }, []);
+
+  const runLiveDuplicateCheck = useCallback(async (overrideForm = null) => {
+    if (isEditMode || typeof supabase?.from !== 'function') return null;
+    const activeForm = overrideForm || formData;
 
     const enteredNumbers = [];
     ALL_CONTACT_FIELDS.forEach(f => {
-      const val = (formData[f.key] || '').trim();
-      const normVal = normalizePhoneTo10(val);
-      if (normVal && normVal.length >= 7 && !enteredNumbers.some(e => e.normVal === normVal)) {
-        enteredNumbers.push({ key: f.key, label: f.label, val, normVal });
-      }
+      const val = String(activeForm[f.key] || '').trim();
+      if (!val) return;
+      val.split(/[,;/|]+/).forEach(part => {
+        const normVal = safeNormPhone10(part);
+        if (normVal && normVal.length >= 10 && !enteredNumbers.some(e => e.normVal === normVal && e.key === f.key)) {
+          enteredNumbers.push({ key: f.key, label: f.label, val: part.trim(), normVal });
+        }
+      });
     });
 
-    const gst = (formData.business_gst || '').trim();
+    const gst = String(activeForm.business_gst || '').trim().toUpperCase();
 
     if (enteredNumbers.length === 0 && (!gst || gst.length < 8)) {
       setDuplicateInfo(null);
-      return;
+      return null;
     }
 
-    const timer = setTimeout(async () => {
-      try {
-        setIsCheckingDuplicate(true);
-        const filters = [];
+    try {
+      setIsCheckingDuplicate(true);
+      const filters = [];
+      const uniqueNorms = Array.from(new Set(enteredNumbers.map(e => e.normVal)));
 
-        // Build match filters across all 16 database phone/contact columns using normalized 10 digits
-        enteredNumbers.forEach(({ val, normVal }) => {
-          ALL_CONTACT_KEYS.forEach(col => {
-            filters.push(`${col}.eq.${normVal}`);
-            if (val && val !== normVal) {
-              filters.push(`${col}.eq.${val}`);
-            }
-          });
+      // Match across all 16 database phone/contact columns with .ilike so spaced/prefixed numbers (" 8873037370", "+91...") match instantly
+      uniqueNorms.forEach((normVal) => {
+        ALL_CONTACT_KEYS.forEach(col => {
+          filters.push(`${col}.ilike.%${normVal}%`);
         });
+      });
 
-        if (gst && gst.length >= 8) {
-          filters.push(`business_gst.ilike.${gst}`);
-        }
-
-        if (filters.length === 0) {
-          setDuplicateInfo(null);
-          setIsCheckingDuplicate(false);
-          return;
-        }
-
-        const selectQuery = [
-          'id', 'lead_ref_id', 'name', 'company', 'business_gst', 'status', 'created_at', 'created_by', 'entry_by', 'assigned_to',
-          ...ALL_CONTACT_KEYS
-        ].join(', ');
-
-        const selfId = currentDraftId || formData.id;
-        let dupQuery = supabase
-          .from('leads')
-          .select(selectQuery)
-          .is('registration_deleted_at', null)
-          .or(filters.join(','));
-
-        // Exclude the current editing draft/record so it never masks real duplicates
-        if (selfId) {
-          dupQuery = dupQuery.neq('id', selfId);
-        }
-
-        const { data, error } = await dupQuery.limit(10);
-
-        if (!error && data && data.length > 0) {
-          const validMatches = data.filter(m => !selfId || m.id !== selfId);
-          if (validMatches.length === 0) {
-            setDuplicateInfo(null);
-            setIsCheckingDuplicate(false);
-            return;
-          }
-
-          // Prioritize registered leads over other drafts for prominent warning
-          const registeredMatch = validMatches.find(m => m.status !== 'DRAFT');
-          const match = registeredMatch || validMatches[0];
-
-          let matchedOn = 'Contact Number';
-          let matchVal = enteredNumbers[0]?.val || '';
-
-          if (gst && match.business_gst && match.business_gst.toLowerCase() === gst.toLowerCase()) {
-            matchedOn = 'Business GSTIN';
-            matchVal = gst;
-          } else {
-            // Find which exact number and column matched
-            let foundMatch = null;
-            for (const e of enteredNumbers) {
-              for (const col of ALL_CONTACT_KEYS) {
-                const dbNorm = normalizePhoneTo10(match[col]);
-                if (dbNorm && dbNorm === e.normVal) {
-                  const dbFieldLabel = ALL_CONTACT_FIELDS.find(f => f.key === col)?.label || col;
-                  foundMatch = {
-                    label: `${e.label} (matches ${dbFieldLabel} in DB)`,
-                    val: e.val
-                  };
-                  break;
-                }
-              }
-              if (foundMatch) break;
-            }
-
-            if (foundMatch) {
-              matchedOn = foundMatch.label;
-              matchVal = foundMatch.val;
-            } else {
-              matchedOn = enteredNumbers[0]?.label || 'Contact Number';
-              matchVal = enteredNumbers[0]?.val || '';
-            }
-          }
-
-          // Resolve assigned agent name from teamMembers list
-          let assignedName = match.assigned_to || 'Unassigned';
-          if (match.assigned_to && teamMembers && teamMembers.length > 0) {
-            const member = teamMembers.find(m => m.user_id === match.assigned_to || m.id === match.assigned_to);
-            if (member) {
-              assignedName = member.emp_name ? `${member.emp_name}${member.emp_department ? ` (${member.emp_department})` : ''}` : (member.email || match.assigned_to);
-            }
-          }
-
-          // Pick first available phone number from matched record
-          let matchedPhoneDisplay = matchVal;
-          for (const col of ALL_CONTACT_KEYS) {
-            if (match[col]) {
-              matchedPhoneDisplay = match[col];
-              break;
-            }
-          }
-
-          setDuplicateInfo({
-            matchedOn,
-            matchVal,
-            id: match.id,
-            lead_ref_id: match.lead_ref_id,
-            name: match.name,
-            company: match.company,
-            phone: matchedPhoneDisplay,
-            status: match.status,
-            isRegisteredReport: match.status !== 'DRAFT',
-            created_by: match.created_by || 'System',
-            entry_by: match.entry_by || 'N/A',
-            assigned_to: assignedName
-          });
-        } else {
-          setDuplicateInfo(null);
-        }
-      } catch (err) {
-        console.error("Duplicate check error:", err);
-      } finally {
-        setIsCheckingDuplicate(false);
+      if (gst && gst.length >= 8) {
+        filters.push(`business_gst.ilike.${gst}`);
       }
-    }, 450);
 
+      if (filters.length === 0) {
+        setDuplicateInfo(null);
+        return null;
+      }
+
+      const selectQuery = [
+        'id', 'lead_ref_id', 'name', 'company', 'business_gst', 'status', 'created_at', 'created_by', 'entry_by', 'assigned_to',
+        ...ALL_CONTACT_KEYS
+      ].join(', ');
+
+      const selfId = currentDraftId || activeForm.id;
+      let dupQuery = supabase
+        .from('leads')
+        .select(selectQuery)
+        .is('registration_deleted_at', null)
+        .or(filters.join(','));
+
+      if (selfId) {
+        dupQuery = dupQuery.neq('id', selfId);
+      }
+
+      const { data, error } = await dupQuery.limit(15);
+      if (error || !data || data.length === 0) {
+        setDuplicateInfo(null);
+        return null;
+      }
+
+      const normSet = new Set(uniqueNorms);
+      const validMatches = data.filter(m => {
+        if (!m || (selfId && m.id === selfId)) return false;
+        if (gst && m.business_gst && String(m.business_gst).trim().toUpperCase() === gst) return true;
+        return ALL_CONTACT_KEYS.some(col => {
+          if (!m[col]) return false;
+          return String(m[col]).split(/[,;/|]+/).some(part => normSet.has(safeNormPhone10(part)));
+        });
+      });
+
+      if (validMatches.length === 0) {
+        setDuplicateInfo(null);
+        return null;
+      }
+
+      // Prioritize registered leads over drafts for prominent warning
+      const registeredMatch = validMatches.find(m => m.status !== 'DRAFT');
+      const match = registeredMatch || validMatches[0];
+
+      let matchedOn = 'Contact Number';
+      let matchVal = enteredNumbers[0]?.val || '';
+      const matchedFields = {};
+
+      if (gst && match.business_gst && String(match.business_gst).trim().toUpperCase() === gst) {
+        matchedOn = 'Business GSTIN';
+        matchVal = gst;
+        matchedFields.business_gst = true;
+      }
+
+      let foundMatch = null;
+      for (const e of enteredNumbers) {
+        for (const col of ALL_CONTACT_KEYS) {
+          if (!match[col]) continue;
+          const hasExact10 = String(match[col]).split(/[,;/|]+/).some(part => safeNormPhone10(part) === e.normVal);
+          if (hasExact10) {
+            matchedFields[e.key] = true;
+            if (!foundMatch) {
+              const dbFieldLabel = ALL_CONTACT_FIELDS.find(f => f.key === col)?.label || col;
+              foundMatch = {
+                label: `${e.label} (matches ${dbFieldLabel} in DB)`,
+                val: e.val
+              };
+            }
+          }
+        }
+      }
+
+      if (foundMatch && matchedOn === 'Contact Number') {
+        matchedOn = foundMatch.label;
+        matchVal = foundMatch.val;
+      }
+
+      let assignedName = match.assigned_to || 'Unassigned';
+      if (match.assigned_to && teamMembers && teamMembers.length > 0) {
+        const member = teamMembers.find(m => m.user_id === match.assigned_to || m.id === match.assigned_to);
+        if (member) {
+          assignedName = member.emp_name ? `${member.emp_name}${member.emp_department ? ` (${member.emp_department})` : ''}` : (member.email || match.assigned_to);
+        }
+      }
+
+      let matchedPhoneDisplay = matchVal;
+      for (const col of ALL_CONTACT_KEYS) {
+        if (match[col]) {
+          matchedPhoneDisplay = String(match[col]).trim();
+          break;
+        }
+      }
+
+      const info = {
+        matchedOn,
+        matchVal,
+        matchedFields,
+        id: match.id,
+        lead_ref_id: match.lead_ref_id,
+        name: match.name,
+        company: match.company,
+        phone: matchedPhoneDisplay,
+        status: match.status,
+        isRegisteredReport: match.status !== 'DRAFT',
+        created_by: match.created_by || 'System',
+        entry_by: match.entry_by || 'N/A',
+        assigned_to: assignedName
+      };
+      setDuplicateInfo(info);
+      return info;
+    } catch (err) {
+      console.error('Duplicate check error:', err);
+      return null;
+    } finally {
+      setIsCheckingDuplicate(false);
+    }
+  }, [isEditMode, supabase, formData, currentDraftId, teamMembers, safeNormPhone10]);
+
+  // Comprehensive Real-time duplicate check across ALL 16 contact/mobile numbers & GST (180ms fast entry-time feedback)
+  useEffect(() => {
+    if (isEditMode) return;
+    const hasAnyInput = ALL_CONTACT_FIELDS.some(f => safeNormPhone10(formData[f.key]).length >= 10) || String(formData.business_gst || '').trim().length >= 8;
+    if (!hasAnyInput) {
+      setDuplicateInfo(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      runLiveDuplicateCheck();
+    }, 180);
     return () => clearTimeout(timer);
   }, [
     formData.phone, formData.cp1_mobile_2, formData.cp1_alt_1, formData.cp1_alt_2,
     formData.business_contact_1, formData.business_contact_2, formData.business_alt_1, formData.business_alt_2,
     formData.cp2_mobile_1, formData.cp2_mobile_2, formData.cp2_alt_1, formData.cp2_alt_2,
     formData.cp3_mobile_1, formData.cp3_mobile_2, formData.cp3_alt_1, formData.cp3_alt_2,
-    formData.business_gst, isEditMode, supabase, teamMembers, currentDraftId, formData.id
+    formData.business_gst, isEditMode, runLiveDuplicateCheck, safeNormPhone10
   ]);
+
+  // Entry-time Business Name (company) duplicate check so employees know on the very first Business field
+  useEffect(() => {
+    if (isEditMode || typeof supabase?.from !== 'function') return;
+    const rawComp = String(formData.company || '').trim();
+    if (rawComp.length < 4) {
+      setCompanyDuplicateInfo(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const sanitizedSearch = rawComp.replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (sanitizedSearch.length < 4) {
+          if (!cancelled) setCompanyDuplicateInfo(null);
+          return;
+        }
+        const selfId = currentDraftId || formData.id;
+        let q = supabase
+          .from('leads')
+          .select('id, lead_ref_id, company, name, phone, business_contact_1, city_name, district_name, status, created_by, entry_by, assigned_to')
+          .is('registration_deleted_at', null)
+          .neq('status', 'DRAFT')
+          .ilike('company', `%${sanitizedSearch}%`)
+          .limit(5);
+        if (selfId) q = q.neq('id', selfId);
+        const { data } = await q;
+        if (cancelled) return;
+        const normTarget = rawComp.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const match = (data || []).find(r => {
+          const cand = String(r.company || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          return cand && (cand === normTarget || (normTarget.length >= 6 && (cand.includes(normTarget) || normTarget.includes(cand))));
+        });
+        if (match) {
+          let assignedName = match.assigned_to || 'Unassigned';
+          if (match.assigned_to && teamMembers?.length > 0) {
+            const m = teamMembers.find(tm => tm.user_id === match.assigned_to || tm.id === match.assigned_to);
+            if (m) assignedName = m.emp_name || m.email || match.assigned_to;
+          }
+          setCompanyDuplicateInfo({
+            id: match.id,
+            lead_ref_id: match.lead_ref_id || match.id,
+            company: match.company,
+            name: match.name,
+            contact: String(match.business_contact_1 || match.phone || '').trim(),
+            location: [match.city_name, match.district_name].filter(Boolean).join(', '),
+            status: match.status || 'Active',
+            assigned_to: assignedName,
+            created_by: match.created_by || match.entry_by || 'Staff'
+          });
+        } else {
+          setCompanyDuplicateInfo(null);
+        }
+      } catch (_) {
+        if (!cancelled) setCompanyDuplicateInfo(null);
+      }
+    }, 220);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [formData.company, isEditMode, supabase, currentDraftId, formData.id, teamMembers]);
 
   const toggleSection = (section) => {
     setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
@@ -1491,14 +1584,33 @@ export default function ClientRegistration({
     e.preventDefault();
     if (submittingRef.current) return;
 
-    // Guard against submitting duplicates without confirmation
-    if (!isEditMode && duplicateInfo) {
-      const proceed = window.confirm(
-        `⚠️ Duplicate Lead Alert!\n\nA lead with matching ${duplicateInfo.matchedOn} (${duplicateInfo.matchVal}) is already registered:\n\n• Company: ${duplicateInfo.company || 'N/A'}\n• Name: ${duplicateInfo.name || 'N/A'}\n• Lead ID: #${duplicateInfo.lead_ref_id || duplicateInfo.id}\n• Status: ${duplicateInfo.status || 'New'}\n• Created By: ${duplicateInfo.created_by}\n• Entry By: ${duplicateInfo.entry_by}\n• Assigned To: ${duplicateInfo.assigned_to}\n\nDo you still want to register this duplicate lead?`
-      );
+    // Awaited fresh duplicate check right on submit so rapid paste+submit never slips past debounce
+    let activeDup = duplicateInfo;
+    if (!isEditMode && !activeDup) {
+      activeDup = await runLiveDuplicateCheck();
+    }
+
+    let adminDuplicateOverride = false;
+    // Block non-admins on confirmed registered duplicate; allow explicit Admin override
+    if (!isEditMode && activeDup) {
+      const alertSummary =
+        `⚠️ Duplicate Lead Alert!\n\nA lead with matching ${activeDup.matchedOn} (${activeDup.matchVal}) is already registered:\n\n` +
+        `• Company: ${activeDup.company || 'N/A'}\n` +
+        `• Name: ${activeDup.name || 'N/A'}\n` +
+        `• Lead ID: #${activeDup.lead_ref_id || activeDup.id}\n` +
+        `• Status: ${activeDup.status || 'New'}\n` +
+        `• Created By: ${activeDup.created_by}\n` +
+        `• Entry By: ${activeDup.entry_by}\n` +
+        `• Assigned To: ${activeDup.assigned_to}`;
+      if (activeDup.isRegisteredReport && !isRegistrationAdmin) {
+        alert(`${alertSummary}\n\n🚫 Duplicate registration is blocked. Please open/update existing Lead #${activeDup.lead_ref_id || activeDup.id} instead.`);
+        return;
+      }
+      const proceed = window.confirm(`${alertSummary}\n\n${isRegistrationAdmin ? '[Admin Override] ' : ''}Do you still want to register this duplicate lead?`);
       if (!proceed) {
         return;
       }
+      adminDuplicateOverride = isRegistrationAdmin;
     }
 
     submittingRef.current = true;
@@ -1606,6 +1718,7 @@ export default function ClientRegistration({
         }
       } else if (currentDraftId) {
         const draftPayload = { ...rawNormalized, id: currentDraftId, fromSavedDraft: true,
+          ...(adminDuplicateOverride ? { allowDuplicateOverride: true } : {}),
           status: registrationStatus(rawNormalized.status, tenantLeadStatuses[0]) };
         const queueSubmission = async () => {
           const check = canPerformOfflineAction('clientRegistration');
@@ -1739,7 +1852,11 @@ export default function ClientRegistration({
             
             if (finalNewLeadObj) {
               try {
-                const syncResult = await submitClientRegistrationAndSync(finalNewLeadObj, finalNewLeadObj.our_company || cleanPayload.our_company || '', actor);
+                const syncResult = await submitClientRegistrationAndSync(
+                  { ...finalNewLeadObj, _clientNoteLogged: true, _skipServerDuplicateGuard: true },
+                  finalNewLeadObj.our_company || cleanPayload.our_company || '',
+                  actor
+                );
                 if (syncResult?.success && syncResult.lead) {
                   finalNewLeadObj = { ...finalNewLeadObj, ...syncResult.lead };
                   await upsertLeadsLocally([finalNewLeadObj]);
@@ -2933,20 +3050,63 @@ export default function ClientRegistration({
     if (fieldConfig && fieldConfig.enabled === false) return null;
     const isReq = fieldConfig?.required !== undefined ? fieldConfig.required : required;
     const displayLabel = fieldConfig?.label || label;
+    const isPhoneOrGstDup = Boolean(!isEditMode && duplicateInfo?.matchedFields?.[name]);
+    const isCompanyDup = Boolean(!isEditMode && name === 'company' && companyDuplicateInfo);
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-        <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+        <label style={{ fontSize: '0.85rem', color: isPhoneOrGstDup ? '#be123c' : 'var(--text-secondary)', fontWeight: isPhoneOrGstDup ? 700 : 500 }}>
           {displayLabel} {isReq && <span style={{color: 'red'}}>*</span>}
         </label>
         <input 
           type={type} 
           name={name} 
           value={formData[name] ?? ''} 
-          onChange={handleChange} 
+          onChange={handleChange}
+          onBlur={() => {
+            if (!isEditMode && (ALL_CONTACT_KEYS.includes(name) || name === 'business_gst')) {
+              runLiveDuplicateCheck();
+            }
+          }}
           required={isReq}
-          style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+          style={{
+            padding: '0.6rem 0.8rem',
+            borderRadius: '6px',
+            border: isPhoneOrGstDup ? '1.5px solid #e11d48' : isCompanyDup ? '1.5px solid #d97706' : '1px solid var(--border-light)',
+            backgroundColor: isPhoneOrGstDup ? 'rgba(225, 29, 72, 0.05)' : undefined,
+            fontSize: '0.9rem'
+          }}
         />
+        {isPhoneOrGstDup && (
+          <div style={{
+            marginTop: '0.2rem',
+            padding: '0.45rem 0.65rem',
+            borderRadius: '6px',
+            backgroundColor: '#fff1f2',
+            border: '1px solid #fecdd3',
+            color: '#9f1239',
+            fontSize: '0.76rem',
+            lineHeight: 1.35
+          }}>
+            <strong>🚨 Already Registered (#{duplicateInfo.lead_ref_id || duplicateInfo.id}):</strong>{' '}
+            {duplicateInfo.company || duplicateInfo.name || 'Existing Lead'} • Status: <strong>{duplicateInfo.status || 'Active'}</strong> • Assigned: <strong>{duplicateInfo.assigned_to}</strong>
+          </div>
+        )}
+        {isCompanyDup && !isPhoneOrGstDup && (
+          <div style={{
+            marginTop: '0.2rem',
+            padding: '0.45rem 0.65rem',
+            borderRadius: '6px',
+            backgroundColor: '#fffbeb',
+            border: '1px solid #fde68a',
+            color: '#92400e',
+            fontSize: '0.76rem',
+            lineHeight: 1.35
+          }}>
+            <strong>⚠️ Matching Business Name Found (#{companyDuplicateInfo.lead_ref_id}):</strong>{' '}
+            <strong>{companyDuplicateInfo.company}</strong>{companyDuplicateInfo.location ? ` (${companyDuplicateInfo.location})` : ''} • Status: <strong>{companyDuplicateInfo.status}</strong> • Assigned: <strong>{companyDuplicateInfo.assigned_to}</strong>
+          </div>
+        )}
       </div>
     );
   };
@@ -3369,42 +3529,46 @@ export default function ClientRegistration({
               </div>
             )}
 
-            {/* Real-Time Duplicate Alert Banner */}
+            {/* Real-Time Compact Sticky Duplicate Alert Banner */}
         {duplicateInfo && (
           <div style={{
-            backgroundColor: duplicateInfo.isRegisteredReport ? '#fff1f2' : 'rgba(239, 68, 68, 0.08)',
-            border: `1.5px solid ${duplicateInfo.isRegisteredReport ? '#fecdd3' : 'rgba(239, 68, 68, 0.35)'}`,
+            position: 'sticky',
+            top: '0.35rem',
+            zIndex: 30,
+            backgroundColor: duplicateInfo.isRegisteredReport ? '#fff1f2' : '#fef2f2',
+            border: `1.5px solid ${duplicateInfo.isRegisteredReport ? '#fecdd3' : '#fecaca'}`,
             borderRadius: '10px',
-            padding: '1rem 1.25rem',
-            marginBottom: '1.5rem',
+            padding: '0.6rem 0.9rem',
+            marginBottom: '1rem',
+            boxShadow: '0 6px 16px -4px rgba(15, 23, 42, 0.14)',
             display: 'flex',
             alignItems: 'flex-start',
-            gap: '0.85rem'
+            gap: '0.65rem'
           }}>
-            <AlertTriangle size={22} color={duplicateInfo.isRegisteredReport ? '#be123c' : '#ef4444'} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 800, fontSize: '0.94rem', color: duplicateInfo.isRegisteredReport ? '#9f1239' : '#b91c1c', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <AlertTriangle size={18} color={duplicateInfo.isRegisteredReport ? '#be123c' : '#ef4444'} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: '0.84rem', color: duplicateInfo.isRegisteredReport ? '#9f1239' : '#b91c1c', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', lineHeight: 1.3 }}>
                 <span>{duplicateInfo.isRegisteredReport ? '🚨 ALREADY REGISTERED IN LEAD REGISTERED REPORT!' : '⚠️ Duplicate Lead Found in Database!'}</span>
                 {duplicateInfo.lead_ref_id && (
-                  <span style={{ fontSize: '0.78rem', padding: '0.12rem 0.5rem', borderRadius: '4px', backgroundColor: duplicateInfo.isRegisteredReport ? '#fee2e2' : '#fee2e2', color: duplicateInfo.isRegisteredReport ? '#9f1239' : '#991b1b', fontFamily: 'monospace', fontWeight: 700 }}>
+                  <span style={{ fontSize: '0.73rem', padding: '0.08rem 0.42rem', borderRadius: '4px', backgroundColor: '#fee2e2', color: duplicateInfo.isRegisteredReport ? '#9f1239' : '#991b1b', fontFamily: 'monospace', fontWeight: 700 }}>
                     #{duplicateInfo.lead_ref_id}
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: '0.86rem', color: 'var(--text-primary)', marginTop: '0.35rem', lineHeight: '1.4' }}>
-                A lead with matching <strong>{duplicateInfo.matchedOn}</strong> (<code>{duplicateInfo.matchVal}</code>) {duplicateInfo.isRegisteredReport ? 'is ALREADY actively registered in Lead Registered Report as' : 'already exists as'} <strong>{duplicateInfo.company || duplicateInfo.name || 'Unnamed Lead'}</strong> {duplicateInfo.name && duplicateInfo.company && `(${duplicateInfo.name})`} with Status: <strong style={{ color: duplicateInfo.isRegisteredReport ? '#be123c' : 'inherit' }}>{duplicateInfo.status || 'Active'}</strong>.
+              <div style={{ fontSize: '0.78rem', color: '#1e293b', marginTop: '0.2rem', lineHeight: 1.35 }}>
+                Matching <strong>{duplicateInfo.matchedOn}</strong> (<code>{duplicateInfo.matchVal}</code>) • <strong>{duplicateInfo.company || duplicateInfo.name || 'Unnamed Lead'}</strong>{duplicateInfo.name && duplicateInfo.company ? ` (${duplicateInfo.name})` : ''} • Status: <strong style={{ color: duplicateInfo.isRegisteredReport ? '#be123c' : '#991b1b' }}>{duplicateInfo.status || 'Active'}</strong>
               </div>
 
               {/* Ownership & Assignment Meta Badges */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.65rem', flexWrap: 'wrap', fontSize: '0.78rem' }}>
-                <span style={{ padding: '0.2rem 0.55rem', borderRadius: '6px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                  👤 <strong>Created By:</strong> <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{duplicateInfo.created_by}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', flexWrap: 'wrap', fontSize: '0.72rem' }}>
+                <span style={{ padding: '0.12rem 0.45rem', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #fecdd3', color: '#475569' }}>
+                  👤 <strong>Created:</strong> <span style={{ color: '#0f172a', fontWeight: 600 }}>{duplicateInfo.created_by}</span>
                 </span>
-                <span style={{ padding: '0.2rem 0.55rem', borderRadius: '6px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                  ✍️ <strong>Entry By:</strong> <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{duplicateInfo.entry_by}</span>
+                <span style={{ padding: '0.12rem 0.45rem', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #fecdd3', color: '#475569' }}>
+                  ✍️ <strong>Entry:</strong> <span style={{ color: '#0f172a', fontWeight: 600 }}>{duplicateInfo.entry_by}</span>
                 </span>
-                <span style={{ padding: '0.2rem 0.55rem', borderRadius: '6px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                  🎯 <strong>Assigned To:</strong> <span style={{ color: 'var(--accent-color)', fontWeight: 600 }}>{duplicateInfo.assigned_to}</span>
+                <span style={{ padding: '0.12rem 0.45rem', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #fecdd3', color: '#475569' }}>
+                  🎯 <strong>Assigned:</strong> <span style={{ color: '#9f1239', fontWeight: 700 }}>{duplicateInfo.assigned_to}</span>
                 </span>
               </div>
             </div>
@@ -3834,23 +3998,26 @@ export default function ClientRegistration({
 
             <button 
               type="submit" 
-              disabled={isSubmitting || isSavingDraft}
+              disabled={isSubmitting || isSavingDraft || Boolean(!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin)}
+              title={(!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin) ? `Duplicate Lead Blocked (#${duplicateInfo.lead_ref_id || duplicateInfo.id})` : undefined}
               style={{ 
                 padding: '0.75rem 2rem', 
-                backgroundColor: 'var(--accent-color)', 
+                backgroundColor: (!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin) ? '#94a3b8' : 'var(--accent-color)', 
                 color: 'white', 
                 border: 'none', 
                 borderRadius: '8px', 
                 fontSize: '1rem', 
                 fontWeight: 600, 
-                cursor: (isSubmitting || isSavingDraft) ? 'not-allowed' : 'pointer',
+                cursor: (isSubmitting || isSavingDraft || (!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin)) ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.5rem'
               }}
             >
               <CheckCircle2 size={20} />
-              {isSubmitting ? (isEditMode ? 'Updating...' : 'Registering & Syncing...') : (isEditMode ? 'Update Client' : 'Final Submit & Register Client')}
+              {(!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin)
+                ? `Duplicate Blocked (#${duplicateInfo.lead_ref_id || 'Existing'})`
+                : isSubmitting ? (isEditMode ? 'Updating...' : 'Registering & Syncing...') : (isEditMode ? 'Update Client' : 'Final Submit & Register Client')}
             </button>
           </div>
 

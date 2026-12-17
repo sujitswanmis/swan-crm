@@ -838,7 +838,7 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
         fetchPaginatedTenantRows(
           supabase,
           'leads',
-          'id, lead_ref_id, company, name, status, source, entry_by, assigned_to, lead_date, created_at, tenant_id, our_company, is_deleted, is_draft',
+          'id, lead_ref_id, company, name, status, source, entry_by, assigned_to, lead_date, created_at, tenant_id, our_company, registration_deleted_at',
           ctx,
           (q) => q.or(`and(created_at.gte.${startUtc},created_at.lte.${endUtc}),lead_date.eq.${targetDate}`),
           5
@@ -852,7 +852,7 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
         ctx.matchesScopedIdentity(note, scope, { userIds: [], emails: ['created_by'], names: ['created_by'] })
       );
       const scopedCreatedLeads = (createdLeadsRes.data || []).filter(
-        l => !l.is_deleted && !l.is_draft && leadMatchesScope(l, ctx, scope)
+        l => !l.registration_deleted_at && l.status !== 'DRAFT' && leadMatchesScope(l, ctx, scope)
       );
 
       // Build user lookup map for resolving user_id/email -> employee name
@@ -1095,12 +1095,12 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
       const { data: allLeads } = await fetchPaginatedTenantRows(
         supabase,
         'leads',
-        'status, assigned_to, entry_by, tenant_id, our_company, is_deleted, is_draft',
+        'status, assigned_to, entry_by, tenant_id, our_company, registration_deleted_at',
         ctx,
         null,
         15
       );
-      const scopedLeads = (allLeads || []).filter(l => !l.is_deleted && !l.is_draft && leadMatchesScope(l, ctx, scope));
+      const scopedLeads = (allLeads || []).filter(l => !l.registration_deleted_at && l.status !== 'DRAFT' && leadMatchesScope(l, ctx, scope));
       const summary = scopedLeads.reduce((acc, l) => {
         const st = l.status || 'New';
         acc[st] = (acc[st] || 0) + 1;
@@ -1201,7 +1201,7 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
         fetchPaginatedTenantRows(
           supabase,
           'leads',
-          'status, source, assigned_to, entry_by, created_at, is_draft, is_deleted, tenant_id, our_company',
+          'status, source, assigned_to, entry_by, created_at, registration_deleted_at, tenant_id, our_company',
           ctx,
           (q) => q.gte('created_at', range.startUtc).lte('created_at', range.endUtc),
           5
@@ -1240,9 +1240,9 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
       });
 
       const scopedLeads = (leadsRes.data || []).filter(l => leadMatchesScope(l, ctx, scope));
-      const draftsCount = scopedLeads.filter(l => l.is_draft).length;
-      const deletedCount = scopedLeads.filter(l => l.is_deleted).length;
-      const activeLeads = scopedLeads.filter(l => !l.is_draft && !l.is_deleted);
+      const draftsCount = scopedLeads.filter(l => l.status === 'DRAFT').length;
+      const deletedCount = scopedLeads.filter(l => Boolean(l.registration_deleted_at)).length;
+      const activeLeads = scopedLeads.filter(l => !l.registration_deleted_at && l.status !== 'DRAFT');
       const convertedCount = activeLeads.filter(l => /converted|transfer to party|08 - transfer|order received/i.test(l.status || '')).length;
       const stageBreakdown = {};
       const sourceBreakdown = {};
@@ -1678,12 +1678,12 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
       const res = await safeTenantQuery(
         supabase,
         'task_planner_items',
-        'title, description, employee_id, employee_name, employee_email, department, source_type, planned_date, time_slot_start, time_slot_end, estimated_minutes, actual_minutes, priority, status, carry_forward_count, is_deleted, tenant_id',
+        'title, description, employee_id, employee_name, employee_email, department, source_type, planned_date, time_slot_start, time_slot_end, estimated_minutes, actual_minutes, priority, status, carry_forward_count, tenant_id',
         ctx,
         (q) => q.gte('planned_date', targetDate).lte('planned_date', endDate).order('planned_date', { ascending: true }).limit(400)
       );
 
-      let items = (res.data || []).filter(i => !i.is_deleted && ctx.matchesScopedIdentity(i, scope, { userIds: ['employee_id'], emails: ['employee_email'], names: ['employee_name'] }));
+      let items = (res.data || []).filter(i => String(i.status || '').toUpperCase() !== 'CANCELLED' && ctx.matchesScopedIdentity(i, scope, { userIds: ['employee_id'], emails: ['employee_email'], names: ['employee_name'] }));
       if (args.employee_name) {
         const empQ = args.employee_name.toLowerCase();
         items = items.filter(i => `${i.employee_name || ''} ${i.employee_email || ''}`.toLowerCase().includes(empQ));
@@ -1705,7 +1705,7 @@ export async function executeAiChatTool(toolName, rawArgs, ctx) {
           total_estimated_minutes: items.reduce((s, i) => s + (Number(i.estimated_minutes) || 0), 0),
           total_actual_minutes: items.reduce((s, i) => s + (Number(i.actual_minutes) || 0), 0)
         },
-        items: items.slice(0, 35).map(({ tenant_id, employee_id, is_deleted, ...rest }) => rest)
+        items: items.slice(0, 35).map(({ tenant_id, employee_id, ...rest }) => rest)
       });
     }
 

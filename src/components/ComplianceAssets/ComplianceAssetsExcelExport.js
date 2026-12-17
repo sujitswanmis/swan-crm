@@ -461,6 +461,7 @@ function appendMonthlyBillingSheet(wb, billingAccounts = [], monthlyInvoices = [
       { header: 'Payment Date', key: 'payment_date', width: 14 },
       { header: 'Payment Mode', key: 'payment_mode', width: 15 },
       { header: 'UTR / Ref', key: 'payment_ref', width: 22 },
+      { header: 'Payment history (date / amount / mode / reference)', key: 'payment_history', width: 52 },
       { header: 'Active SIMs', key: 'active_sim_count', width: 12 },
       { header: 'Updated By', key: 'updated_by_name', width: 20 },
       { header: 'Updated At (IST)', key: 'updated_at_ist', width: 22 },
@@ -482,6 +483,8 @@ function appendMonthlyBillingSheet(wb, billingAccounts = [], monthlyInvoices = [
         payment_date: iv.payment_date || '',
         payment_mode: iv.payment_mode || '',
         payment_ref: iv.payment_ref || '',
+        payment_history: (iv.payment_history || []).map(p =>
+          [p.date, Number(p.amount).toFixed(2), p.mode, p.ref].filter(Boolean).join(' / ')).join(' | '),
         active_sim_count: iv.active_sim_count ?? '',
         updated_by_name: iv.updated_by_name || iv.created_by_name || '',
         updated_at_ist: formatISTDateTime(iv.updated_at || iv.created_at),
@@ -960,6 +963,7 @@ export const COMPLIANCE_IMPORT_SCHEMAS = {
       { header: 'End Date', key: 'cycle_end_date', width: 14, isDate: true, aliases: ['end date', 'cycle end', 'to date'] },
       { header: 'Due Date', key: 'due_date', width: 14, isDate: true, aliases: ['due date', 'payment due date'] },
       { header: 'Amount', key: 'bill_amount', width: 15, required: true, isNumber: true, aliases: ['amount', 'bill amount', 'amount (inr)', 'total amount'] },
+      { header: 'Paid', key: 'paid_amount', width: 15, isNumber: true, aliases: ['paid', 'paid (inr)', 'amount paid'] },
       { header: 'Outstanding', key: 'outstanding_amount', width: 15, isNumber: true, aliases: ['outstanding', 'outstanding amount', 'outstanding (inr)', 'balance'] },
       { header: 'Payment Date', key: 'payment_date', width: 14, isDate: true, aliases: ['payment date', 'paid date'] },
       { header: 'Payment Mode', key: 'payment_mode', width: 15, dropdownKey: 'billingModes', aliases: ['payment mode', 'mode'] },
@@ -1369,13 +1373,13 @@ export async function parseSpreadsheetImportFile(file, datasetKey = 'assets') {
 
     if (sName.includes('bill') || sName.includes('telecom') || sName.includes('invoice') || sName.includes('utility')) {
       datasets.monthly_billing.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.monthly_billing));
-    } else if (sName.includes('asset') && !sName.includes('custody')) {
+    } else if (sName.includes('asset') && !sName.includes('custody') && !sName.includes('maint')) {
       datasets.assets.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.assets));
     } else if (sName.includes('maint')) {
       datasets.maintenance.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.maintenance));
     } else if (sName.includes('custody')) {
       datasets.custody.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.custody));
-    } else if (sName.includes('contract')) {
+    } else if (sName.includes('contract') && !sName.includes('compliance')) {
       datasets.contracts.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.contracts));
     } else if (sName.includes('license')) {
       datasets.licenses.push(...mapRawObjectsWithSchema(rawObjects, COMPLIANCE_IMPORT_SCHEMAS.licenses));

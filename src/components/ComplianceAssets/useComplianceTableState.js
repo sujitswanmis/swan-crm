@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 
 export function readDefaultCompliancePageSize(fallback = 25) {
   if (typeof window === 'undefined') return fallback;
@@ -20,6 +20,24 @@ export function readDefaultCompliancePageSize(fallback = 25) {
 export function useComplianceTablePagination(rows = [], filterKey = '', defaultFallback = 25) {
   const [page, setPage] = useState({ filterKey, value: 1 });
   const [pageSize, setPageSize] = useState(() => readDefaultCompliancePageSize(defaultFallback));
+  const filterKeyRef = useRef(filterKey);
+
+  useEffect(() => {
+    filterKeyRef.current = filterKey;
+  }, [filterKey]);
+
+  useEffect(() => {
+    const refresh = () => {
+      setPageSize(readDefaultCompliancePageSize(defaultFallback));
+      setPage({ filterKey: filterKeyRef.current, value: 1 });
+    };
+    window.addEventListener('crm_page_nav_updated', refresh);
+    window.addEventListener('crm_config_updated', refresh);
+    return () => {
+      window.removeEventListener('crm_page_nav_updated', refresh);
+      window.removeEventListener('crm_config_updated', refresh);
+    };
+  }, [defaultFallback]);
 
   const totalRecords = Array.isArray(rows) ? rows.length : 0;
   const effectiveSize = pageSize === 100000 ? Math.max(1, totalRecords || 1) : Math.max(1, Number(pageSize) || 25);

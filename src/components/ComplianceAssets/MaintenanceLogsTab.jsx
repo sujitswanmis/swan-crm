@@ -1,11 +1,15 @@
 'use client';
 
+import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
+
 import React, { useState, useMemo } from 'react';
 import { Wrench, Plus, X, Save, CheckCircle2, Download, Upload, Edit3 } from 'lucide-react';
 import { exportMaintenanceLogsExcel } from './ComplianceAssetsExcelExport';
 import { formatINR, formatISTDate, getISTTodayISO } from '@/lib/complianceAssets';
 import {
   addAssetMaintenanceLog,
+  uploadComplianceAssetDocument,
+  getComplianceAssetSignedUrl,
   updateAssetMaintenanceLog,
   updateAssetMaintenanceStatus,
 } from '@/app/actions/complianceAssets';
@@ -52,6 +56,7 @@ export default function MaintenanceLogsTab({
   onReload,
   onToast,
 }) {
+  const serviceView = useComplianceView('service');
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -125,7 +130,9 @@ export default function MaintenanceLogsTab({
     }
   };
 
+  const [invoiceFile, setInvoiceFile] = useState(null);
   const openCreateModal = () => {
+    setInvoiceFile(null);
     setForm({
       id: null,
       asset_id: '',
@@ -143,6 +150,7 @@ export default function MaintenanceLogsTab({
   };
 
   const openEditModal = (m) => {
+    setInvoiceFile(null);
     setForm({
       id: m.id,
       asset_id: m.asset_id,
@@ -163,9 +171,19 @@ export default function MaintenanceLogsTab({
     e.preventDefault();
     setSaving(true);
     try {
+      const payload = { ...form };
+      if (invoiceFile) {
+        const fd = new FormData();
+        fd.append('folder', 'maintenance');
+        fd.append('tenantId', tenantId);
+        fd.append('file', invoiceFile);
+        const result = await uploadComplianceAssetDocument(fd);
+        if (!result?.success) return onToast(result?.error || 'Invoice upload failed.', 'error');
+        payload.invoice_doc_path = result.path;
+      }
       const res = form.id
-        ? await updateAssetMaintenanceLog(form, tenantId)
-        : await addAssetMaintenanceLog(form, tenantId);
+        ? await updateAssetMaintenanceLog(payload, tenantId)
+        : await addAssetMaintenanceLog(payload, tenantId);
       if (res.success) {
         onToast(form.id ? 'Maintenance log updated.' : 'Maintenance / service log recorded.', 'success');
         setShowAdd(false);
@@ -173,6 +191,8 @@ export default function MaintenanceLogsTab({
       } else {
         onToast(res.error || 'Failed to save maintenance log.', 'error');
       }
+    } catch {
+      onToast('Could not save service. Check the connection and file size.', 'error');
     } finally {
       setSaving(false);
     }
@@ -230,19 +250,21 @@ export default function MaintenanceLogsTab({
               </button>
             )}
             {canWrite && (
-              <button type="button" onClick={openCreateModal} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" disabled={!assets.length} title={assets.length ? 'Log service' : 'Register an asset first'} onClick={openCreateModal} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
                 <Plus size={14} /> Log Service / Repair
               </button>
             )}
+            {serviceView.toggle}
           </div>
         </div>
 
         {filteredLogs.length === 0 ? (
-          <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>No maintenance or repair records logged yet.</div>
+          <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>{assets.length ? 'No matching maintenance logs.' : 'Register a company asset before logging service.'}</div>
         ) : (
           <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
-              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+            <div style={serviceView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+              <MobileTableView {...serviceView.props}>
+              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
                     <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.date, minWidth: MAINT_MIN_WIDTHS.date }}>
@@ -265,14 +287,15 @@ export default function MaintenanceLogsTab({
                       Next Service Due
                       <ColumnResizer colKey="next_due" isResizing={resizingCol === 'next_due'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.status, minWidth: MAINT_MIN_WIDTHS.status }}>
+                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', ...(canWrite ? { width: colWidths.status } : {}), minWidth: MAINT_MIN_WIDTHS.status }}>
                       Status
-                      <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                      {canWrite && (
+                        <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                      )}
                     </th>
                     {canWrite && (
-                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.actions, minWidth: MAINT_MIN_WIDTHS.actions }}>
+                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', minWidth: MAINT_MIN_WIDTHS.actions }}>
                         Actions
-                        <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                       </th>
                     )}
                   </tr>
@@ -285,6 +308,11 @@ export default function MaintenanceLogsTab({
                       <td style={{ padding: '9px 10px', fontWeight: 600 }}>{formatISTDate(m.service_date)}</td>
                       <td style={{ padding: '9px 10px' }}>
                         <div style={{ fontWeight: 700 }}>{asset ? `${asset.asset_tag} · ${asset.asset_name}` : 'Asset'}</div>
+                        {m.invoice_doc_path && <button type="button" onClick={async () => {
+                          const result = await getComplianceAssetSignedUrl(m.invoice_doc_path, tenantId);
+                          if (result.success) window.open(result.url, '_blank', 'noopener,noreferrer');
+                          else onToast(result.error, 'error');
+                        }}>View invoice</button>}
                         {m.odometer_km && <div style={{ fontSize: 10, color: '#64748b' }}>Odometer: {m.odometer_km} km</div>}
                       </td>
                       <td style={{ padding: '9px 10px' }}>
@@ -321,6 +349,7 @@ export default function MaintenanceLogsTab({
                 })}
                 </tbody>
               </table>
+              </MobileTableView>
             </div>
             <StandardTablePagination
               currentPage={currentPage}
@@ -392,7 +421,8 @@ export default function MaintenanceLogsTab({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700 }}>Invoice / Bill Ref</label>
-                  <input value={form.invoice_ref} onChange={(e) => setForm((p) => ({ ...p, invoice_ref: e.target.value }))} style={inputStyle} />
+                  <input type="file" aria-label="Invoice attachment" accept=".pdf,.png,.jpeg,.jpg,.webp" onChange={e => setInvoiceFile(e.target.files?.[0] || null)} />
+                <input value={form.invoice_ref} onChange={(e) => setForm((p) => ({ ...p, invoice_ref: e.target.value }))} style={inputStyle} />
                 </div>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700 }}>Odometer km (Vehicles)</label>
