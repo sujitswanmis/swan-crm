@@ -1426,6 +1426,12 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
   const [pageSize, setPageSize] = useState(getCrmDefaultPageSize);
   const [logsError, setLogsError] = useState('');
   const logsRequest = useRef(0);
+  const [cdr, setCdr] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
+  const [refreshIndex, setRefreshIndex] = useState(0);
+  const cdrCost = (amount, unit) => amount == null ? '—' : [unit === 'unspecified' ? '' : unit, amount].filter(v => v || v === 0).join(' ');
+  const isCdrAll = source === 'plivo' && (String(pageSize).toLowerCase() === 'all' || Number(pageSize) >= 100000);
 
   // Quick Date Presets (Strict IST)
   const [datePreset, setDatePreset] = useState('today');
@@ -1484,7 +1490,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
     }
   }, [source]);
 
-  const fetchLogs = useCallback(async (src, pg, pSize, preset, cStart, cEnd, term = '') => {
+  const fetchLogs = useCallback(async (src, pg, pSize, preset, cStart, cEnd, term = '', previous = null) => {
     const request = ++logsRequest.current;
     const { startDate, endDate } = getISTDateRange(preset, cStart, cEnd);
     const isAll = String(pSize).toLowerCase() === 'all';
@@ -1492,6 +1498,32 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
     const offsetParam = isAll ? '0' : String(pg * (Number(pSize) || 25));
     const q = new URLSearchParams({ source: src, limit: limitParam, offset: offsetParam, company: userCompany,
       tenant_id: tenantId || '', start_date: startDate, end_date: endDate, search: src === 'db' ? term : '', viewer: userId || '' });
+    if (src === 'plivo') {
+      q.set('search', term);
+      const all = isAll || Number(pSize) >= 100000;
+      const size = all ? 500 : Number(pSize) || 25;
+      const current = () => request === logsRequest.current;
+      setLoading(true); setLogsError('');
+      if (!previous) { setCalls([]); setTotal(0); setCdr(null); setHasMore(false); }
+      try {
+        const { fetchCdrPage } = require('@/utils/plivoCdrLocalDb');
+        const result = await fetchCdrPage({ query: q, scope, fetchPage: fetchPageData, current,
+          offset: previous?.loaded ?? (all ? 0 : pg * size), size, expected: previous?.snapshot });
+        if (!result || !current()) return;
+        const { calls: rows, ...summary } = result;
+        if (summary.sync.status === 'synced') setSyncError('');
+        setCdr({ ...summary, loaded: (previous?.loaded || 0) + rows.length, query: q });
+        setCalls(existing => previous ? existing.concat(rows) : rows);
+        setTotal(result.total); setHasMore(result.hasMore);
+        const last = all ? 0 : Math.max(0, Math.ceil(result.total / size) - 1);
+        if (pg > last) setPage(last);
+      } catch (error) {
+        if (!current()) return;
+        setLogsError(error.name === 'TimeoutError' ? 'Saved calls took too long to load. Please refresh.' : error.message);
+        if ([401, 403].includes(error.status)) { setCalls([]); setTotal(0); setCdr(null); setHasMore(false); }
+      } finally { if (current()) setLoading(false); }
+      return;
+    }
     const cacheKey = `logs:${q}`;
     const cached = readViewCache(scope, cacheKey);
     setCalls(cached?.calls || []); setTotal(cached?.total || 0);
@@ -1513,10 +1545,39 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
   useEffect(() => {
     const timer = setTimeout(() => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search), search.trim() ? 200 : 0);
     return () => { clearTimeout(timer); logsRequest.current += 1; };
-  }, [source, page, pageSize, datePreset, customStartDate, customEndDate, search, fetchLogs]);
+  }, [source, page, pageSize, datePreset, customStartDate, customEndDate, search, fetchLogs, refreshIndex]);
 
-  const filtered = source === 'plivo' && search
-    ? calls.filter(call => JSON.stringify(call).toLowerCase().includes(search.toLowerCase())) : calls;
+  const filtered = calls;
+  const sync = source === 'plivo' ? cdr?.sync : null;
+  useEffect(() => {
+    if (sync?.status !== 'running' || loading || exportingExcel || syncing || cdr.loaded > 500) return;
+    const timer = setTimeout(() => setRefreshIndex(i => i + 1), 15000);
+    return () => clearTimeout(timer);
+  }, [sync, loading, exportingExcel, syncing, cdr]);
+
+  const emptyLabel = source !== 'plivo' ? 'No call records found.'
+    : logsError ? 'Saved calls could not be loaded.'
+    : sync?.status === 'failed' ? 'Sync failed. No saved calls match this filter.'
+    : !sync?.lastSuccess || sync.importing ? 'Waiting for synced calls in this date range.'
+    : 'No saved calls match this filter.';
+
+  const syncNow = async () => {
+    const request = logsRequest.current;
+    setSyncing(true); setSyncError('');
+    try {
+      const params = new URLSearchParams({ company: userCompany, tenant_id: tenantId || '' });
+      const response = await fetch(`/api/plivo/admin/cdr-sync?${params}`, {
+        method: 'POST', headers: { 'x-cdr-sync': '1' }, signal: AbortSignal.timeout(25000)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Sync failed. Please retry.');
+    } catch (error) {
+      if (request === logsRequest.current) setSyncError(error.name === 'TimeoutError' ? 'Sync is taking longer than expected. Refresh to check.' : error.message);
+    } finally {
+      setSyncing(false);
+      if (request === logsRequest.current) setRefreshIndex(i => i + 1);
+    }
+  };
 
   // Multi-page persistent selection handlers
   const isAllCurrentPageSelected = filtered.length > 0 && filtered.every((c, i) => {
@@ -1619,16 +1680,22 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
 
   // Excel Export for DB Records & Plivo CDR
   const exportToExcel = async () => {
+    const request = logsRequest.current;
     setExportingExcel(true);
     try {
       const ExcelJS = (await import('exceljs')).default;
       const { saveAs } = await import('file-saver');
 
       const workbook = new ExcelJS.Workbook();
-      const recordsToExport = selectedCallsMap.size > 0 
+      const recordsToExport = source === 'plivo'
+        ? (await require('@/utils/plivoCdrLocalDb').fetchCdrPage({
+          query: cdr.query, fetchPage: fetchPageData, size: Infinity, current: () => request === logsRequest.current
+        }))?.calls
+        : selectedCallsMap.size > 0
         ? Array.from(selectedCallsMap.values()) 
         : filtered;
 
+      if (!recordsToExport) return;
       if (recordsToExport.length === 0) {
         alert("No call records found to export.");
         return;
@@ -1689,25 +1756,25 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         const worksheet = workbook.addWorksheet('Plivo CDR Records');
         worksheet.columns = [
           { header: 'Call Time (IST)', key: 'time', width: 22 },
-          { header: 'Call UUID', key: 'call_uuid', width: 36 },
           { header: 'From Number', key: 'from', width: 20 },
           { header: 'To Number', key: 'to', width: 24 },
           { header: 'Direction', key: 'direction', width: 14 },
           { header: 'Duration', key: 'duration', width: 14 },
           { header: 'Hangup Cause', key: 'hangup', width: 24 },
-          { header: 'Total Cost', key: 'cost', width: 14 }
+          { header: 'Total Cost', key: 'cost', width: 14 },
+          { header: 'Currency', key: 'currency', width: 12 }
         ];
 
         recordsToExport.forEach(c => {
           worksheet.addRow({
-            time: fmtDate(c.initiation_time),
-            call_uuid: c.call_uuid || '—',
+            time: fmtDate(c.initiation_time || c.end_time),
             from: c.from_number || '—',
             to: c.to_number || '—',
             direction: (c.call_direction || '—').toUpperCase(),
             duration: fmtDur(c.call_duration),
             hangup: c.hangup_cause_name || '—',
-            cost: c.total_amount ? `₹${c.total_amount}` : '₹0.00'
+            cost: c.total_amount ?? null,
+            currency: c.currency || ''
           });
         });
 
@@ -1722,6 +1789,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         headerRow.height = 24;
 
         const buffer = await workbook.xlsx.writeBuffer();
+        if (request !== logsRequest.current) return;
         const dateSuffix = getDateRangeSuffix();
         saveAs(new Blob([buffer]), `Call_Logs_Plivo_CDR_${dateSuffix}.xlsx`);
       }
@@ -1740,7 +1808,10 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         {/* Source Switcher */}
         <div style={{ display:'flex', background:'var(--spc-view-raised)', borderRadius:'8px', padding:'0.25rem' }}>
           {[{v:'db',l:'DB Records'},{v:'plivo',l:'Plivo CDR'}].map(opt => (
-            <button key={opt.v} aria-pressed={source === opt.v} onClick={() => { setSource(opt.v); setPage(0); setCalls([]); }}
+            <button key={opt.v} aria-pressed={source === opt.v} onClick={() => {
+              if (source === opt.v) return;
+              setSource(opt.v); setPage(0); setCalls([]); setCdr(null); setSyncError(''); setLogsError(''); setTotal(0); setLoading(true);
+            }}
               style={{ padding:'7px 10px', borderRadius:'6px', border:'none', cursor:'pointer', fontWeight:600, fontSize:'0.82rem', background: source===opt.v?'var(--spc-view-surface)':'transparent', color: source===opt.v?'var(--spc-view-text)':'var(--spc-view-muted)', boxShadow: source===opt.v?'0 1px 3px rgba(0,0,0,0.1)':'none' }}>
               {opt.l}
             </button>
@@ -1776,13 +1847,13 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         {/* Excel Export Button */}
         <button 
           onClick={exportToExcel} 
-          disabled={exportingExcel}
+          disabled={exportingExcel || (source === 'plivo' && (!cdr || !total || loading))}
           style={{ 
             display:'flex', alignItems:'center', gap:'0.4rem', padding:'9px 11px',
             background:'var(--spc-view-action)', color:'white', border:'none', borderRadius:'8px', cursor:'pointer',
             fontWeight:600, fontSize:'0.82rem', boxShadow:'0 1px 2px rgba(0,0,0,0.05)'
           }}
-          title={selectedCallsMap.size > 0 ? `Export ${selectedCallsMap.size} selected records to Excel` : "Export current records to Excel"}
+          title={source === 'plivo' ? 'Export all filtered saved calls' : selectedCallsMap.size > 0 ? `Export ${selectedCallsMap.size} selected records to Excel` : "Export current records to Excel"}
         >
           <FileSpreadsheet size={14} /> {exportingExcel ? 'Exporting...' : 'Export Excel'}
         </button>
@@ -1802,11 +1873,27 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
 
         {/* Total Records Badge */}
         <span style={{ color:'var(--spc-view-muted)', fontSize:'0.82rem', background:'var(--spc-view-raised)', padding:'0.4rem 0.75rem', borderRadius:'6px' }}>
-          Total: <strong style={{ color:'var(--spc-view-text)' }}>{total}</strong>
+          Total: <strong style={{ color:'var(--spc-view-text)' }}>{source === 'plivo' && !cdr ? '—' : total}</strong>
         </span>
       <TableViewToggle view={logsView} onChange={setLogsView} style={{ height: 36, boxSizing: 'border-box' }} />
       </div>
 
+      {sync && <div role="status" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:'6px 15px', fontSize:'0.82rem', padding:'2px 6px', color:'var(--spc-view-muted)' }}>
+        <strong style={{ color:sync.status === 'failed' ? 'var(--spc-view-danger)' : 'var(--spc-view-text)' }}>
+          {syncing ? 'Syncing…' : ({ running:'Sync in progress', pending:'Sync pending', synced:'Synced', failed:'Sync failed · showing saved calls' })[sync.status]}
+        </strong>
+        <span>Last sync {sync.lastSuccess ? `${fmtDate(sync.lastSuccess)} IST` : 'pending'}</span>
+        {sync.importing && <span>History import pending{sync.historyFrom ? ` · loaded back to ${fmtDate(sync.historyFrom)} IST` : ''}</span>}
+        <span>Inbound <strong>{cdr.incoming}</strong></span>
+        <span>Outbound <strong>{cdr.outgoing}</strong></span>
+        <span>Duration <strong>{fmtDur(cdr.duration)}</strong></span>
+        <span>Cost <strong>{Object.entries(cdr.costs || {}).map(([unit, amount]) => cdrCost(amount, unit)).join(' + ') || '—'}</strong></span>
+        {sync.canSync && <button type="button" disabled={loading || syncing || sync.status === 'running'} onClick={syncNow}
+          style={{ marginLeft:'auto', padding:'5px 10px', borderRadius:6, border:'1px solid var(--spc-view-border)', background:'var(--spc-view-surface)', color:'var(--spc-view-text)', fontWeight:600, cursor:'pointer' }}>
+          {syncing ? 'Syncing…' : 'Sync Now'}
+        </button>}
+      </div>}
+      {source === 'plivo' && syncError && <div role="alert" style={{ color:'var(--spc-view-danger)' }}>{syncError}</div>}
       {logsError && <div role="alert" style={{ padding: 12, color: "var(--spc-view-danger)" }}>{logsError}</div>}
       {/* Multi-Page Persistent Selection Banner */}
       {source === 'db' && selectedCallsMap.size > 0 && (
@@ -1934,11 +2021,11 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     { id: 'hangup', label: 'Hangup Cause' },
                     { id: 'cost', label: 'Cost' }
                   ].map(h => (
-                    <th key={h.id} style={{ width: h.id === 'cost' ? undefined : plivoColResize.colWidths[h.id], minWidth: CALL_ADMIN_PLIVO_MIN_COL_WIDTHS[h.id], padding:'8px 10px', textAlign:'left', fontWeight:700, ...stickyHeader, boxSizing:'border-box', verticalAlign:'middle' }}>
+                    <th key={h.id} style={{ width: plivoColResize.colWidths[h.id], minWidth: CALL_ADMIN_PLIVO_MIN_COL_WIDTHS[h.id], overflow: h.id === 'cost' ? 'hidden' : undefined, padding:'8px 10px', textAlign:'left', fontWeight:700, ...stickyHeader, boxSizing:'border-box', verticalAlign:'middle' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
                         <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>{h.label}</span>
                       </div>
-                      {h.id !== 'cost' && <ColumnResizer colKey={h.id} isResizing={plivoColResize.resizingCol === h.id} onResizeStart={plivoColResize.handleResizeStart} onReset={plivoColResize.resetColWidth} />}
+                      <ColumnResizer colKey={h.id} isResizing={plivoColResize.resizingCol === h.id} onResizeStart={plivoColResize.handleResizeStart} onReset={plivoColResize.resetColWidth} />
                     </th>
                   ))}
                 </tr>
@@ -1947,7 +2034,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                 {loading && !calls.length ? (
                   <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'8px 10px', textAlign:'center' }}><Loader2 className="spin" size={24} color="#3b82f6" /></td></tr>
                 ) : filtered.length === 0 ? (
-                  <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>No call records found.</td></tr>
+                  <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>{emptyLabel}</td></tr>
                 ) : source === 'db' ? filtered.map((c, i) => {
                   const rowSelectId = c.id || c.call_uuid || `row-${i}`;
                   const rowKey = `db-${c.id || c.agent_call_uuid || c.customer_call_uuid || i}`;
@@ -2029,13 +2116,13 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                   const rowKey = `plivo-${c.call_uuid || c.id || i}`;
                   return (
                     <tr key={rowKey} style={{ borderBottom:'1px solid var(--spc-view-border)', background: i%2===0?'var(--spc-view-surface)':'var(--spc-view-canvas)' }}>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.initiation_time)}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.initiation_time || c.end_time)}</td>
                       <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.82rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.from_number || '—'}</td>
                       <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.82rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.to_number || '—'}</td>
                       <td style={{ padding:'8px 10px', whiteSpace:'nowrap', boxSizing:'border-box' }}>{directionBadge(c.call_direction)}</td>
                       <td style={{ padding:'8px 10px', fontSize:'0.82rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>{fmtDur(c.call_duration)}</td>
                       <td style={{ padding:'8px 10px', fontSize:'0.8rem', color:'var(--spc-view-danger)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.hangup_cause_name || '—'}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.8rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.total_amount ? `₹${c.total_amount}` : '₹0.00'}</td>
+                      <td style={{ padding:'8px 10px', fontSize:'0.8rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', boxSizing:'border-box' }}>{cdrCost(c.total_amount, c.currency)}</td>
                     </tr>
                   );
                 })}
@@ -2043,7 +2130,12 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
           </table></MobileTableView>
         </div>
 
-        <CallCenterPagination total={total} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} disabled={loading} hasMore={source === 'plivo' && hasMore} />
+        {isCdrAll && hasMore && cdr && <button type="button" disabled={loading}
+          onClick={() => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search, cdr)}
+          style={{ padding:8, border:'1px solid var(--spc-view-border)', background:'var(--spc-view-surface)', color:'var(--spc-view-text)', cursor:'pointer' }}>
+          {loading ? 'Loading…' : `Load next ${Math.min(500, total - calls.length)} · ${calls.length} of ${total} loaded`}
+        </button>}
+        <CallCenterPagination total={isCdrAll ? calls.length : total} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} disabled={loading} hasMore={source === 'plivo' && !isCdrAll && hasMore} />
       </div>
 
       {/* Parallel Download Speed Selector Modal */}

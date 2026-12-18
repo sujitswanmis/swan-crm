@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/cron/plivo-cdr-sync",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/whatsapp/cron",
       "schedule": "*/15 * * * *"
     },

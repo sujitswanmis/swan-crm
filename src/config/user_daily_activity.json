@@ -607,10 +607,10 @@
       "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
-      "activeSeconds": 1734,
-      "idleSeconds": 1938,
+      "activeSeconds": 5449,
+      "idleSeconds": 27527,
       "firstSeen": "2026-12-17T19:01:32.777837+00:00",
-      "lastSeen": "2026-12-17T20:02:51.023Z",
+      "lastSeen": "2026-12-18T12:46:18.566Z",
       "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
       "lastIp": "::1"

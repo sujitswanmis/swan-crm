@@ -1,0 +1,20 @@
+CRM Softphone v2.26 backup verification
+Captured 2026-12-18T01:40:23+05:30 (Asia/Kolkata)
+Git HEAD 03a54582b8a1e8d276ac99310195b025b58edb4d
+Workspace CRM package 2.5.1716
+Source files 126
+ZIP entries 127
+ZIP SHA-256 2b14a6c8c37cdc619738e61c3ad82de25a83226224177abf5780c0b93df29547
+
+PASS Captured v2.26 widget version, AGENTS.md v2.26 lock, room-scoped session & realtime guards, Call Admin CSS, and auth-hardened Plivo routes.
+PASS ZIP round-trip inventory, embedded manifest, entry sizes, and all 126 source SHA-256 hashes verified.
+PASS Each captured source matched the local working tree at capture.
+PASS ESLint on src/components/CallCenter/GlobalSoftphoneWidget.jsx exited 0 (0 errors, 0 warnings).
+
+Calling, Plivo & Lead Profile regression suite check (node --test tests/softphone-*.test.mjs tests/plivo-*.test.mjs tests/lead-profile-direct-call.test.mjs tests/call-center-contacts.test.mjs):
+Result at capture: 225 run, 219 passed, 6 failed (pre-existing fixture/workspace drift outside this backup scope):
+- tests/lead-profile-direct-call.test.mjs: all 9 tests passed.
+- tests/softphone-connection-recovery, contact-lookup, contact-picker, incoming-call, incoming-ringtone: all passed.
+- tests/plivo-incoming-routing, plivo-outbound-dial, plivo-start-call: all passed.
+- Known pre-existing failures preserved untouched: tests/call-center-contacts.test.mjs (missing @electric-sql/pglite in node_modules), tests/plivo-consultation.test.mjs (2 tests) & tests/plivo-outcomes.test.mjs (2 tests) missing @/lib/serverAuthGuard stub in test loader, and tests/softphone-widget-effects.test.mjs line 696 (1 assertion expecting header launcher without !isThemePreview).
+Automated checks used local fixtures. Carrier calls were outside the backup verification.

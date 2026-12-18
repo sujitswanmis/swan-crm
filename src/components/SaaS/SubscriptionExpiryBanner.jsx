@@ -2,88 +2,76 @@
 
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, X, ArrowRight, ShieldAlert, UserPlus } from 'lucide-react';
-import { saasDateKey } from '@/lib/saasBilling';
+import { SAAS_TIME_ZONE } from '@/lib/saasBilling';
 import CashfreeCheckoutButton from '@/components/SaaS/CashfreeCheckoutButton';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const expiryDateFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: SAAS_TIME_ZONE,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric'
+});
+const expiryTimeFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: SAAS_TIME_ZONE,
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: true
+});
 
-// Index by the number of IST calendar days until expiry.
+// Index by the rounded-up number of 24-hour periods until expiry, minus one.
 const WARNING_STAGES = [
   {
-    stage: 'Aaj expire hoga · 0 din',
     bg: '#991B1B',
     border: '#7f1d1d',
     color: '#ffffff',
     accent: '#ffffff',
     ctaText: '#991b1b',
-    badgeBg: '#fee2e2',
-    badgeColor: '#7f1d1d',
-    urgentIcon: true,
-    solid: true
+    urgentIcon: true
   },
   {
-    stage: '1 din baaki',
-    bg: '#DC2626',
-    border: '#991b1b',
-    color: '#ffffff',
-    accent: '#ffffff',
-    ctaText: '#991b1b',
-    badgeBg: '#fee2e2',
-    badgeColor: '#7f1d1d',
-    urgentIcon: true,
-    solid: true
-  },
-  {
-    stage: '2 din baaki',
     bg: '#EA580C',
     border: '#431407',
     color: '#1c1917',
     accent: '#431407',
-    badgeBg: '#ffedd5',
-    badgeColor: '#7c2d12',
     urgentIcon: true
   },
   {
-    stage: '3 din baaki',
     bg: '#FB923C',
     border: '#9a3412',
     color: '#431407',
-    accent: '#7c2d12',
-    badgeBg: '#ffedd5',
-    badgeColor: '#7c2d12'
+    accent: '#7c2d12'
   },
   {
-    stage: '4 din baaki',
     bg: '#FCD34D',
     border: '#a16207',
     color: '#422006',
-    accent: '#713f12',
-    badgeBg: '#fef3c7',
-    badgeColor: '#713f12'
+    accent: '#713f12'
   },
   {
-    stage: '5 din baaki',
     bg: '#FEF3C7',
     border: '#d97706',
     color: '#78350f',
-    accent: '#92400e',
-    badgeBg: '#fffbeb',
-    badgeColor: '#78350f'
+    accent: '#92400e'
   },
   {
-    stage: '6 din baaki',
     bg: '#DBEAFE',
     border: '#60a5fa',
     color: '#1e3a8a',
-    accent: '#1d4ed8',
-    badgeBg: '#eff6ff',
-    badgeColor: '#1e40af'
+    accent: '#1d4ed8'
+  },
+  {
+    bg: '#CCFBF1',
+    border: '#0f766e',
+    color: '#134e4a',
+    accent: '#115e59'
   }
 ];
 
 /**
  * SubscriptionExpiryBanner
- * Warns from six IST calendar days before the saved subscription expiry.
+ * Warns from seven 24-hour periods before the saved subscription expiry.
  */
 export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin = false, canManageBilling = false }) {
   const [dismissed, setDismissed] = useState(false);
@@ -112,15 +100,12 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
   }
 
   const diffMs = expiryMs - nowMs;
-  const isFinalHour = diffMs < 60 * 60 * 1000;
-  if (diffMs <= 0 || (dismissed && !isFinalHour)) {
+  const canDismiss = diffMs > (canManageBilling ? 4 : 3) * DAY_MS;
+  if (diffMs <= 0 || (dismissed && canDismiss)) {
     return null;
   }
 
-  const todayStartMs = Date.parse(`${saasDateKey(nowMs)}T00:00:00+05:30`);
-  const expiryDayStartMs = Date.parse(`${saasDateKey(expiryMs)}T00:00:00+05:30`);
-  const daysRemaining = (expiryDayStartMs - todayStartMs) / DAY_MS;
-  const theme = WARNING_STAGES[daysRemaining];
+  const theme = WARNING_STAGES[Math.ceil(diffMs / DAY_MS) - 1];
   if (!theme) return null;
 
   const totalMinutes = Math.max(1, Math.floor(diffMs / 60000));
@@ -145,44 +130,25 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
     >
       <div className="flex items-center gap-2 flex-wrap">
         {theme.urgentIcon ? (
-          <ShieldAlert size={18} style={{ color: theme.solid ? '#ffffff' : theme.accent }} className="shrink-0" />
+          <ShieldAlert size={18} style={{ color: theme.accent }} className="shrink-0" />
         ) : (
           <AlertTriangle size={18} style={{ color: theme.accent }} className="shrink-0" />
         )}
-        <span
-          style={{
-            backgroundColor: theme.badgeBg,
-            color: theme.badgeColor,
-            borderColor: theme.solid ? 'rgba(255,255,255,0.35)' : theme.border
-          }}
-          className="text-[11px] font-extrabold tracking-wide px-2 py-0.5 rounded-full border whitespace-nowrap"
-        >
-          {theme.stage}
-        </span>
         <span>
-          <strong>Subscription Alert:</strong> Your plan expires in{' '}
-          <strong className="underline tabular-nums">{countdownText}</strong>. Please renew in advance to ensure uninterrupted calling, leads, and services.
+          <strong>Subscription Alert:</strong> Your Workplace subscription expires in{' '}
+          <strong className="underline tabular-nums">{countdownText}</strong>. Renew
+          {diffMs <= DAY_MS && (
+            <>
+              {' '}by <strong>{expiryDateFormatter.format(expiryMs)} at {expiryTimeFormatter.format(expiryMs).toUpperCase()} IST</strong>
+            </>
+          )}{' '}
+          to continue using Workplace.
         </span>
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
         {canManageBilling ? (
           <>
-            <button
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent('open-addon-modal'));
-              }}
-              style={{
-                backgroundColor: theme.solid ? 'transparent' : 'var(--bg-surface, #ffffff)',
-                color: theme.solid ? '#ffffff' : theme.color,
-                borderColor: theme.solid ? 'rgba(255,255,255,0.45)' : theme.border
-              }}
-              className="border rounded-md px-2.5 py-1.5 text-xs font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
-            >
-              <UserPlus size={13} /> <span>Add Seats / Add-ons</span>
-            </button>
-
             {subscription?.tenant_id && (
               <CashfreeCheckoutButton
                 tenantId={subscription.tenant_id}
@@ -193,6 +159,21 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
                 reloadOnSuccess={true}
               />
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent('open-addon-modal'));
+              }}
+              style={{
+                backgroundColor: 'transparent',
+                color: theme.color,
+                borderColor: theme.color
+              }}
+              className="border rounded-md px-2.5 py-1.5 text-xs font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
+            >
+              <UserPlus size={13} /> <span>Add Seats / Add-ons</span>
+            </button>
 
             <button
               type="button"
@@ -209,19 +190,12 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
             </button>
           </>
         ) : (
-          <span
-            style={{
-              backgroundColor: theme.badgeBg,
-              color: theme.badgeColor,
-              borderColor: theme.solid ? 'rgba(255,255,255,0.35)' : theme.border
-            }}
-            className="text-xs font-bold px-2.5 py-1 rounded-full border"
-          >
+          <span className="text-xs font-bold">
             Contact Workspace Admin to renew
           </span>
         )}
 
-        {!isFinalHour && (
+        {canDismiss && (
           <button
             type="button"
             onClick={() => setDismissed(true)}
