@@ -6,7 +6,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { usePathname } from 'next/navigation';
 import RegistrationHistoryTable from '@/components/Registration/RegistrationHistoryTable';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
-import { getSubItemPermissions } from '@/utils/permissionUtils';
+import { getSubItemPermissions, checkIsAdminRole, checkIsMasterAdmin } from '@/utils/permissionUtils';
 import { REGISTRATION_TABS, registrationView, registrationStatus, getRegistrationSnapshot, readRegistrationCache, saveRegistrationCache, mergeRegistrationRows, notifyRegistrationChanged } from '@/utils/clientRegistrationLifecycle';
 import { createClient } from '@/utils/supabase/client';
 import { ChevronDown, ChevronUp, Save, Briefcase, MapPin, User, FileText, CheckCircle2, Upload, Download, X, AlertTriangle, AlertCircle, Search, ChevronLeft, ChevronRight, Filter, UserPlus, Edit3, Trash2, Clock, History } from 'lucide-react';
@@ -19,7 +19,7 @@ import BulkUploadHistoryView, { getBulkUploadSnapshot, mergeAndSaveBulkUploadCac
 import { getStatesCentral, getDistrictsCentral, getLocationMasterHierarchyCentral } from '@/app/actions/centralLocationMaster';
 import { INDIAN_STATES, INDIAN_DISTRICTS_MAP, getDistrictsForState } from '@/constants/indianLocations';
 import { normalizeLeadRecord, normalizeEmployeeName, normalizePhoneTo10, resolveTeamMemberId, calculateLeadSimilarityScore, cleanCorporateName } from '@/utils/dataSanitizer';
-import { enqueueOfflineAction, canPerformOfflineAction, sanitizeLeadPayloadForDb, upsertLeadsLocally, showSyncToast } from '@/utils/offlineSync';
+import { enqueueOfflineAction, canPerformOfflineAction, sanitizeLeadPayloadForDb, upsertLeadsLocally, deleteLeadLocally, showSyncToast } from '@/utils/offlineSync';
 import { 
   saveClientRegistrationDraft, 
   getClientRegistrationDrafts, 
@@ -3223,7 +3223,47 @@ export default function ClientRegistration({
             onBackToForm={() => { setShowUploadHistory(false); setActiveView('form'); }}
           />
         ) : !isEditMode && ['submitted', 'deleted'].includes(activeView) ? (
-          <RegistrationHistoryTable key={registrationScope + activeView} view={activeView} rows={canViewTab(activeView) ? viewRows(activeView) : []} loading={isLoadingDrafts} error={registrationErrors[activeView]} onRetry={() => loadRegistrationRecords(activeView)} />
+          <RegistrationHistoryTable
+            key={registrationScope + activeView}
+            view={activeView}
+            rows={canViewTab(activeView) ? viewRows(activeView) : []}
+            loading={isLoadingDrafts}
+            error={registrationErrors[activeView]}
+            onRetry={() => loadRegistrationRecords(activeView)}
+            canRestore={activeView === 'deleted' && (checkIsMasterAdmin(moduleAccess, userRole) || checkIsAdminRole(userRole) || moduleAccess?.can_delete_leads === true || moduleAccess?.report?.delete === true || moduleAccess?.leads?.delete === true)}
+            canPermanentDelete={activeView === 'deleted' && (checkIsMasterAdmin(moduleAccess, userRole) || checkIsAdminRole(userRole))}
+            onRestored={async (restoredRows) => {
+              const rowsToSync = Array.isArray(restoredRows) ? restoredRows : [];
+              for (const row of rowsToSync) {
+                await cacheRegistrationChange(row);
+              }
+              if (rowsToSync.length > 0) {
+                notifyRegistrationChanged(rowsToSync[0]);
+                const operationalRestored = rowsToSync.filter(r => r && r.status !== 'DRAFT');
+                if (operationalRestored.length > 0 && typeof window !== 'undefined') {
+                  upsertLeadsLocally(operationalRestored);
+                  window.dispatchEvent(new CustomEvent('crm_leads_imported', { detail: operationalRestored }));
+                }
+              }
+            }}
+            onPurged={async (purgedIds) => {
+              const ids = Array.isArray(purgedIds) ? purgedIds : [];
+              if (ids.length === 0) return;
+              const removals = ids.map(id => ({ id, _removed: true }));
+              const key = `${registrationScope}:deleted`;
+              const cached = getRegistrationSnapshot(key);
+              const snapshot = { ...cached, rows: mergeRegistrationRows(cached.rows, removals, 'deleted') };
+              await saveRegistrationCache(key, snapshot);
+              if (registrationScopeRef.current === registrationScope) {
+                setRegistrationData(previous => ({
+                  scope: registrationScope,
+                  lists: { ...(previous.scope === registrationScope ? previous.lists : {}), deleted: snapshot.rows }
+                }));
+              }
+              await Promise.allSettled(ids.map(id => deleteLeadLocally(id)));
+              notifyRegistrationChanged({ id: ids[0], _removed: true });
+            }}
+          />
         ) : !isEditMode && activeView === 'denied' ? <p>You do not have access to registration tabs.</p> : activeView === 'drafts' && !isEditMode ? (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>

@@ -7,12 +7,14 @@ import { Download, Columns, ChevronDown, Loader2, Edit2, FileText, Search, Chevr
 import LeadProfilePanel from './LeadProfilePanel';
 import ClientRegistration from './ClientRegistration';
 import { logAuditAction } from '@/app/actions/audit';
+import { archiveLeadsBatch } from '@/app/actions/leadEngine';
 import { PremiumProgressLoader } from './PremiumProgressLoader';
 import { normalizeEmployeeName, normalizeStateName, normalizeDistrictName, normalizeCityName } from '@/utils/dataSanitizer';
 import ColumnSelectorModal from './TableControls/ColumnSelectorModal';
 import MultiColumnFilterModal from './TableControls/MultiColumnFilterModal';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { upsertLeadsLocally } from '@/utils/offlineSync';
+import { upsertLeadsLocally, deleteLeadLocally } from '@/utils/offlineSync';
+import { notifyRegistrationChanged } from '@/utils/clientRegistrationLifecycle';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { formatBranchStandard } from '@/utils/branchAccess';
 
@@ -839,7 +841,8 @@ export default function ClientReport({
   stages = null,
   moduleAccess = {},
   canImportExport = false,
-  onLeadsChange 
+  onLeadsChange,
+  onLeadsDeleted = null
 }) {
   const supabase = createClient();
   const isAdmin = userRole === 'admin' || userRole === 'Admin';
@@ -872,6 +875,10 @@ export default function ClientReport({
   // Data Manager Modal State
   const [isDataManagerOpen, setIsDataManagerOpen] = useState(false);
   const [dataManagerTab, setDataManagerTab] = useState('bulk');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
   
   // Profile Panel State
   const [selectedLead, setSelectedLead] = useState(null);
@@ -1197,7 +1204,7 @@ export default function ClientReport({
   useEffect(() => {
     if (initialData && initialData.length > 0) {
       const processed = initialData
-        .filter(lead => lead && lead.status !== 'DRAFT')
+        .filter(lead => lead && lead.status !== 'DRAFT' && !lead.registration_deleted_at)
         .map((lead) => {
         const assignedName = lead.assigned_to 
           ? normalizeEmployeeName(lead.assigned_to, teamMembers) 
@@ -1268,57 +1275,67 @@ export default function ClientReport({
     }
   };
 
-  const handleDeleteSelected = async () => {
+  const handleDeleteSelected = () => {
     if (!canDelete) {
       alert("Permission Denied: You do not have permission to delete leads.");
       return;
     }
     if (selectedRows.length === 0) return;
-    if (!confirm(`Are you sure you want to delete ${selectedRows.length} lead(s)? This action cannot be undone.`)) return;
+    setDeleteReason('');
+    setDeleteError('');
+    setShowDeleteModal(true);
+  };
 
-    // Capture the exact names and details of the leads BEFORE deleting them
-    const targetsToDelete = leads.filter(l => selectedRows.includes(l.id));
-    let auditTargetSummary = '';
-
-    if (targetsToDelete.length === 1) {
-      const l = targetsToDelete[0];
-      const leadName = l.company || l.name || l.contact_person || 'Unnamed Lead';
-      const refId = l.lead_ref_id ? `Ref: ${l.lead_ref_id}` : `ID: ${l.id.slice(0, 8)}`;
-      const contact = l.mobile || l.phone || l.email || '';
-      auditTargetSummary = `Deleted Lead: "${leadName}" (${refId}${contact ? `, Contact: ${contact}` : ''})`;
-    } else {
-      const summaries = targetsToDelete.slice(0, 10).map((l, i) => {
-        const leadName = l.company || l.name || l.contact_person || 'Unnamed Lead';
-        const refId = l.lead_ref_id ? `Ref: ${l.lead_ref_id}` : `ID: ${l.id.slice(0, 8)}`;
-        return `${i + 1}) "${leadName}" (${refId})`;
-      });
-      const extraCount = targetsToDelete.length - 10;
-      auditTargetSummary = `Deleted ${targetsToDelete.length} lead(s): ${summaries.join('; ')}${extraCount > 0 ? ` and ${extraCount} more` : ''}`;
+  const confirmArchiveSelected = async () => {
+    if (!canDelete) {
+      setDeleteError('Permission Denied: You do not have permission to delete leads.');
+      return;
+    }
+    const cleanReason = deleteReason.trim();
+    if (cleanReason.length < 3) {
+      setDeleteError('Please enter a deletion reason (at least 3 characters).');
+      return;
+    }
+    if (selectedRows.length === 0) {
+      setShowDeleteModal(false);
+      return;
     }
 
     try {
-      setLoading(true);
-      for (let i = 0; i < selectedRows.length; i += 500) {
-        const chunk = selectedRows.slice(i, i + 500);
-        const { error } = await supabase.from('leads').delete().in('id', chunk);
-        if (error) throw error;
+      setIsDeleting(true);
+      setDeleteError('');
+      const result = await archiveLeadsBatch(selectedRows, cleanReason);
+      if (!result?.success) {
+        const msg = result?.error || 'Could not move selected leads to Lead Deleted.';
+        setDeleteError(msg);
+        console.error('Error deleting leads:', msg);
+        return;
       }
-      
-      // Log the deletion action with detailed target summary
-      try {
-        await logAuditAction(
-          targetsToDelete.length === 1 ? 'Delete Lead' : 'Delete Leads',
-          auditTargetSummary
-        );
-      } catch(e) { console.error('Audit Log failed', e); }
 
-      setLeads(prev => prev.filter(l => !selectedRows.includes(l.id)));
-      setSelectedRows([]); 
+      const archivedIds = Array.isArray(result.archivedIds) ? result.archivedIds : [];
+      const archivedIdSet = new Set(archivedIds);
+
+      await Promise.allSettled(archivedIds.map(id => deleteLeadLocally(id)));
+
+      setLeads(prev => prev.filter(l => !archivedIdSet.has(l.id)));
+      setSelectedRows(prev => prev.filter(id => !archivedIdSet.has(id)));
+      if (typeof onLeadsDeleted === 'function' && archivedIds.length > 0) {
+        onLeadsDeleted(archivedIds);
+      }
+      if (archivedIds.length > 0) {
+        const sampleRow = Array.isArray(result.archivedRows) && result.archivedRows[0]
+          ? result.archivedRows[0]
+          : { id: archivedIds[0] };
+        notifyRegistrationChanged(sampleRow);
+      }
+      setShowDeleteModal(false);
+      setDeleteReason('');
     } catch (err) {
-      console.error("Error deleting leads:", err);
-      alert("Failed to delete leads: " + err.message);
+      const msg = err?.message || err?.details || (typeof err === 'string' ? err : 'Unexpected error while moving leads to Lead Deleted.');
+      console.error('Error deleting leads:', msg, err);
+      setDeleteError(msg);
     } finally {
-      setLoading(false);
+      setIsDeleting(false);
     }
   };
 
@@ -2028,6 +2045,125 @@ export default function ClientReport({
           supabase={supabase}
           onUpdateCompleted={handleBulkUpdateCompleted}
         />
+      )}
+
+      {showDeleteModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Move leads to Lead Deleted"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem'
+          }}
+          onClick={() => { if (!isDeleting) setShowDeleteModal(false); }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '460px',
+              backgroundColor: 'var(--bg-surface, #ffffff)',
+              color: 'var(--text-primary, #0f172a)',
+              border: '1px solid var(--border-light, #e2e8f0)',
+              borderRadius: '12px',
+              padding: '1.25rem',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.5rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#dc2626' }}>
+                Move {selectedRows.length} Lead{selectedRows.length > 1 ? 's' : ''} to Lead Deleted
+              </h3>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setShowDeleteModal(false)}
+                aria-label="Close delete dialog"
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: isDeleting ? 'not-allowed' : 'pointer', padding: '0.2rem' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.85rem', color: 'var(--text-secondary, #475569)', lineHeight: 1.45 }}>
+              Selected lead(s) will be removed from Lead Registered Report &amp; Lead Data and moved to <strong>New Lead Registration &gt; Lead Deleted</strong>. You can restore them or permanently delete them later (Admin only).
+            </p>
+            <label htmlFor="report-delete-reason" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary, #0f172a)' }}>
+              Deletion Reason <span style={{ color: '#dc2626' }}>*</span>
+            </label>
+            <textarea
+              id="report-delete-reason"
+              rows={3}
+              maxLength={1000}
+              disabled={isDeleting}
+              value={deleteReason}
+              onChange={(e) => { setDeleteReason(e.target.value); if (deleteError) setDeleteError(''); }}
+              placeholder="e.g. Duplicate entry, invalid number, wrong registration..."
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '0.6rem 0.75rem',
+                borderRadius: '8px',
+                border: '1px solid var(--border-light, #cbd5e1)',
+                backgroundColor: 'var(--bg-primary, #f8fafc)',
+                color: 'var(--text-primary, #0f172a)',
+                fontSize: '0.85rem',
+                resize: 'vertical'
+              }}
+            />
+            {deleteError && (
+              <p role="alert" style={{ margin: '0.5rem 0 0 0', fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>
+                {deleteError}
+              </p>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setShowDeleteModal(false)}
+                style={{
+                  padding: '0.5rem 0.9rem',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-light, #cbd5e1)',
+                  backgroundColor: 'var(--bg-surface, #ffffff)',
+                  color: 'var(--text-primary, #0f172a)',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: isDeleting ? 'not-allowed' : 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting || deleteReason.trim().length < 3}
+                onClick={confirmArchiveSelected}
+                style={{
+                  padding: '0.5rem 0.95rem',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: isDeleting || deleteReason.trim().length < 3 ? '#fca5a5' : '#dc2626',
+                  color: '#ffffff',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: isDeleting || deleteReason.trim().length < 3 ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem'
+                }}
+              >
+                {isDeleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                {isDeleting ? 'Moving...' : `Move ${selectedRows.length} to Lead Deleted`}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Profile / Edit Modal */}

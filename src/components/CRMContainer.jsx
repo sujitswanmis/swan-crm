@@ -3563,9 +3563,13 @@ export default function CRMContainer({
         }
         setRawLeads((current) => {
           const existing = current.find(item => item.id === updatedRow.id);
-          // If row in memory already has matching status, updated_at and assigned_to, skip redundant update
-          if (existing && existing.status === updatedRow.status && existing.updated_at === updatedRow.updated_at && existing.assigned_to === updatedRow.assigned_to) {
+          // If row in memory already has matching status, updated_at, assigned_to and deletion state, skip redundant update
+          if (existing && existing.status === updatedRow.status && existing.updated_at === updatedRow.updated_at && existing.assigned_to === updatedRow.assigned_to && (existing.registration_deleted_at || null) === (updatedRow.registration_deleted_at || null)) {
             return current;
+          }
+          if (updatedRow.registration_deleted_at) {
+            deleteLeadLocally(updatedRow.id);
+            return current.filter(item => item.id !== updatedRow.id);
           }
           let target = null;
           let updated;
@@ -3730,8 +3734,8 @@ export default function CRMContainer({
       return; // setLeads was already updated in handleLeadsChange! Avoid 45k-row diff & bounce
     }
     
-    // Exclude unconfirmed/incomplete drafts from operational CRM leads
-    let preFilteredLeads = (rawLeads || []).filter(l => l && l.status !== 'DRAFT');
+    // Exclude unconfirmed/incomplete drafts and archived Lead Deleted rows from operational CRM leads
+    let preFilteredLeads = (rawLeads || []).filter(l => l && l.status !== 'DRAFT' && !l.registration_deleted_at);
     
     // 1. Apply Company Filter & Multi-Tenant Workspace Boundary (single / multi / all branches)
     const isAdminUser = userRole === 'admin' || userRole === 'Admin';
@@ -3849,6 +3853,19 @@ export default function CRMContainer({
       return brandNew.length > 0 ? [...brandNew, ...updatedExisting] : updatedExisting;
     });
   }, [userRole, adminCompanyFilter, userCompany, moduleAccess, globalRolePermissions, leadAssigneeScope, isSwanWorkspace, userBranchAccess]);
+
+  const handleLeadsDeleted = useCallback((deletedIds = []) => {
+    const idSet = new Set((Array.isArray(deletedIds) ? deletedIds : []).filter(Boolean));
+    if (idSet.size === 0) return;
+    const now = Date.now();
+    for (const id of idSet) {
+      recentLocalUpdatesRef.current.set(id, now);
+      deleteLeadLocally(id);
+    }
+    prevLeadsSigRef.current = '';
+    setRawLeads(prev => prev.filter(l => l && !idSet.has(l.id)));
+    setLeads(prev => prev.filter(l => l && !idSet.has(l.id)));
+  }, []);
 
   const [currentTime] = useState(() => Date.now());
   React.useLayoutEffect(() => {
@@ -13093,6 +13110,7 @@ export default function CRMContainer({
                   <ClientReport 
                     initialData={leads} 
                     onLeadsChange={handleLeadsChange} 
+                    onLeadsDeleted={handleLeadsDeleted}
                     canImportExport={canImportExport} 
                     teamMembers={teamMembers} 
                     userName={userName} 

@@ -2,6 +2,7 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireAuthenticatedUser, requireAdminUser } from '@/lib/serverAuthGuard';
+import { logAuditAction } from '@/app/actions/audit';
 import { getUserBranchAccess } from '@/utils/branchAccess';
 
 const getAdminClient = () => {
@@ -116,7 +117,8 @@ export async function getLeadsPaginated({ page = 1, pageSize = 100, stageFilter,
   let query = adminClient
     .from('leads')
     .select('*', { count: 'exact' })
-    .neq('status', 'DRAFT');
+    .neq('status', 'DRAFT')
+    .is('registration_deleted_at', null);
 
   if (!scope.isMaster) {
     if (scope.tenantId && scope.companies.length > 0) {
@@ -327,5 +329,355 @@ export async function getLeadNotesBatch(leadIds = []) {
   } catch (err) {
     console.warn('getLeadNotesBatch warning:', err?.message || err);
     return { success: false, error: err?.message || 'Failed to load lead notes', map: {} };
+  }
+}
+
+function canActorDeleteOrRestoreLeads(actor) {
+  if (!actor) return false;
+  if (actor.isMaster || actor.isAdmin) return true;
+  const ma = actor.roleRow?.module_access || {};
+  return Boolean(
+    ma?.can_delete_leads === true ||
+    ma?.report?.delete === true ||
+    ma?.leads?.delete === true
+  );
+}
+
+function getActorDisplayName(actor) {
+  return String(
+    actor?.roleRow?.emp_name ||
+    actor?.name ||
+    actor?.email?.split('@')[0] ||
+    'User'
+  ).trim();
+}
+
+function sanitizeLeadIdList(leadIds = []) {
+  return Array.from(new Set(
+    (Array.isArray(leadIds) ? leadIds : [])
+      .map(id => String(id || '').trim())
+      .filter(Boolean)
+  ));
+}
+
+function buildLeadAuditSummary(verb, rows = []) {
+  if (rows.length === 1) {
+    const l = rows[0];
+    const leadName = l.company || l.name || 'Unnamed Lead';
+    const refId = l.lead_ref_id ? `Ref: ${l.lead_ref_id}` : `ID: ${String(l.id).slice(0, 8)}`;
+    const contact = l.phone || l.email || '';
+    return `${verb} lead: "${leadName}" (${refId}${contact ? `, Contact: ${contact}` : ''})`;
+  }
+  const preview = rows.slice(0, 10).map((l, idx) => {
+    const leadName = l.company || l.name || 'Unnamed Lead';
+    const refId = l.lead_ref_id ? `Ref: ${l.lead_ref_id}` : `ID: ${String(l.id).slice(0, 8)}`;
+    return `${idx + 1}) "${leadName}" (${refId})`;
+  });
+  const extra = rows.length - 10;
+  return `${verb} ${rows.length} lead(s): ${preview.join('; ')}${extra > 0 ? ` and ${extra} more` : ''}`;
+}
+
+async function resolveVerifiedScopedLeadRows(adminClient, scope, uniqueIds, selectCols, filterMode = 'all') {
+  const verified = [];
+  for (let i = 0; i < uniqueIds.length; i += 100) {
+    const slice = uniqueIds.slice(i, i + 100);
+    let q = adminClient.from('leads').select(selectCols).in('id', slice);
+    if (filterMode === 'active') {
+      q = q.is('registration_deleted_at', null);
+    } else if (filterMode === 'archived') {
+      q = q.not('registration_deleted_at', 'is', null);
+    }
+    if (!scope.isMaster) {
+      if (scope.tenantId && scope.companies.length > 0) {
+        q = q.or(`tenant_id.eq.${scope.tenantId},our_company.in.(${scope.companies.map(c => JSON.stringify(c)).join(',')})`);
+      } else if (scope.tenantId) {
+        q = q.eq('tenant_id', scope.tenantId);
+      } else if (scope.companies.length > 0) {
+        q = q.in('our_company', scope.companies);
+      } else {
+        return [];
+      }
+    }
+    const { data, error } = await q;
+    if (error) throw new Error(error.message || 'Failed to verify leads scope');
+    if (Array.isArray(data) && data.length > 0) {
+      verified.push(...data);
+    }
+  }
+  return verified;
+}
+
+/**
+ * Soft-delete (archive) one or more leads into SALES > New Lead Registration > Lead Deleted.
+ * Runs via service_role after strict auth, delete permission, and tenant/company scoping
+ * so browser `REVOKE DELETE FROM authenticated` remains 100% enforced.
+ */
+export async function archiveLeadsBatch(leadIds = [], reason = '') {
+  try {
+    const actor = await requireAuthenticatedUser({ allowCustomer: false });
+    if (!canActorDeleteOrRestoreLeads(actor)) {
+      return { success: false, error: 'Permission Denied: You do not have permission to delete leads.', archivedIds: [], archivedCount: 0, archivedRows: [] };
+    }
+    const cleanReason = String(reason || '').trim();
+    if (cleanReason.length < 3 || cleanReason.length > 1000) {
+      return { success: false, error: 'Please enter a deletion reason (3–1000 characters).', archivedIds: [], archivedCount: 0, archivedRows: [] };
+    }
+    const uniqueIds = sanitizeLeadIdList(leadIds);
+    if (uniqueIds.length === 0) {
+      return { success: false, error: 'No leads selected for deletion.', archivedIds: [], archivedCount: 0, archivedRows: [] };
+    }
+
+    const scope = getTenantCompanyScope(actor);
+    const adminClient = getAdminClient();
+    const verifiedRows = await resolveVerifiedScopedLeadRows(
+      adminClient,
+      scope,
+      uniqueIds,
+      'id, lead_ref_id, company, name, phone, email, city_name, state_name, status, our_company, tenant_id, registration_deleted_at',
+      'active'
+    );
+    if (verifiedRows.length === 0) {
+      return { success: false, error: 'No active permitted leads found to delete (they may already be deleted or outside your branch scope).', archivedIds: [], archivedCount: 0, archivedRows: [] };
+    }
+
+    const nowIso = new Date().toISOString();
+    const actorLabel = getActorDisplayName(actor);
+    const archivedIds = [];
+    const archivedRows = [];
+
+    for (let i = 0; i < verifiedRows.length; i += 100) {
+      const chunkRows = verifiedRows.slice(i, i + 100);
+      const chunkIds = chunkRows.map(r => r.id);
+      const { data: updated, error: updateErr } = await adminClient
+        .from('leads')
+        .update({
+          registration_deleted_at: nowIso,
+          registration_deleted_by: actorLabel,
+          registration_delete_reason: cleanReason,
+          updated_at: nowIso
+        })
+        .in('id', chunkIds)
+        .is('registration_deleted_at', null)
+        .select('id, lead_ref_id, company, name, phone, city_name, state_name, status, our_company, registration_deleted_at, registration_deleted_by, registration_delete_reason, updated_at');
+
+      if (updateErr) throw new Error(updateErr.message || 'Failed to move leads to Lead Deleted.');
+      if (Array.isArray(updated)) {
+        for (const r of updated) {
+          archivedIds.push(r.id);
+          if (archivedRows.length < 250) archivedRows.push(r);
+        }
+      }
+    }
+
+    if (archivedIds.length === 0) {
+      return { success: false, error: 'Selected leads were already deleted in another session. Please refresh.', archivedIds: [], archivedCount: 0, archivedRows: [] };
+    }
+
+    try {
+      const matchedRows = verifiedRows.filter(r => archivedIds.includes(r.id));
+      await logAuditAction(
+        archivedIds.length === 1 ? 'Delete Lead (Archive)' : 'Delete Leads (Archive)',
+        `${buildLeadAuditSummary('Moved to Lead Deleted', matchedRows)} • Reason: ${cleanReason}`,
+        { mode: 'soft_delete', count: archivedIds.length, reason: cleanReason, actor: actorLabel }
+      );
+    } catch (_) {}
+
+    return {
+      success: true,
+      archivedIds,
+      archivedCount: archivedIds.length,
+      archivedRows,
+      error: null
+    };
+  } catch (err) {
+    console.error('archiveLeadsBatch error:', err?.message || err);
+    return {
+      success: false,
+      error: err?.message || 'Could not move selected leads to Lead Deleted.',
+      archivedIds: [],
+      archivedCount: 0,
+      archivedRows: []
+    };
+  }
+}
+
+/**
+ * Restore one or more archived leads from SALES > New Lead Registration > Lead Deleted.
+ */
+export async function restoreArchivedLeadsBatch(leadIds = []) {
+  try {
+    const actor = await requireAuthenticatedUser({ allowCustomer: false });
+    if (!canActorDeleteOrRestoreLeads(actor)) {
+      return { success: false, error: 'Permission Denied: You do not have permission to restore deleted leads.', restoredIds: [], restoredCount: 0, restoredRows: [] };
+    }
+    const uniqueIds = sanitizeLeadIdList(leadIds);
+    if (uniqueIds.length === 0) {
+      return { success: false, error: 'No deleted leads selected to restore.', restoredIds: [], restoredCount: 0, restoredRows: [] };
+    }
+
+    const scope = getTenantCompanyScope(actor);
+    const adminClient = getAdminClient();
+    const verifiedRows = await resolveVerifiedScopedLeadRows(
+      adminClient,
+      scope,
+      uniqueIds,
+      'id, lead_ref_id, company, name, phone, email, status, our_company, registration_deleted_at',
+      'archived'
+    );
+    if (verifiedRows.length === 0) {
+      return { success: false, error: 'No deleted leads found in your scope to restore.', restoredIds: [], restoredCount: 0, restoredRows: [] };
+    }
+
+    const nowIso = new Date().toISOString();
+    const actorLabel = getActorDisplayName(actor);
+    const restoredIds = [];
+    const restoredRows = [];
+
+    for (let i = 0; i < verifiedRows.length; i += 100) {
+      const chunkIds = verifiedRows.slice(i, i + 100).map(r => r.id);
+      const { data: updated, error: updateErr } = await adminClient
+        .from('leads')
+        .update({
+          registration_deleted_at: null,
+          registration_deleted_by: null,
+          registration_delete_reason: null,
+          updated_at: nowIso
+        })
+        .in('id', chunkIds)
+        .not('registration_deleted_at', 'is', null)
+        .select('*');
+
+      if (updateErr) throw new Error(updateErr.message || 'Failed to restore selected leads.');
+      if (Array.isArray(updated)) {
+        for (const r of updated) {
+          restoredIds.push(r.id);
+          if (restoredRows.length < 250) restoredRows.push(r);
+        }
+      }
+    }
+
+    if (restoredIds.length === 0) {
+      return { success: false, error: 'Selected leads were already restored or removed in another session. Please refresh.', restoredIds: [], restoredCount: 0, restoredRows: [] };
+    }
+
+    try {
+      const matchedRows = verifiedRows.filter(r => restoredIds.includes(r.id));
+      await logAuditAction(
+        restoredIds.length === 1 ? 'Restore Lead' : 'Restore Leads',
+        buildLeadAuditSummary('Restored from Lead Deleted', matchedRows),
+        { mode: 'restore', count: restoredIds.length, actor: actorLabel }
+      );
+    } catch (_) {}
+
+    return {
+      success: true,
+      restoredIds,
+      restoredCount: restoredIds.length,
+      restoredRows,
+      error: null
+    };
+  } catch (err) {
+    console.error('restoreArchivedLeadsBatch error:', err?.message || err);
+    return {
+      success: false,
+      error: err?.message || 'Could not restore deleted leads.',
+      restoredIds: [],
+      restoredCount: 0,
+      restoredRows: []
+    };
+  }
+}
+
+/**
+ * Permanently delete (purge) leads that are ALREADY inside Lead Deleted (`registration_deleted_at IS NOT NULL`).
+ * Strictly Admin / Master Admin only, requires explicit confirmation === 'DELETE'.
+ */
+export async function permanentlyDeleteArchivedLeadsBatch(leadIds = [], confirmation = '') {
+  try {
+    const actor = await requireAuthenticatedUser({ allowCustomer: false });
+    if (!(actor.isMaster || actor.isAdmin)) {
+      return { success: false, error: 'Permission Denied: Only Admin can permanently delete leads from Lead Deleted.', deletedIds: [], deletedCount: 0 };
+    }
+    if (String(confirmation || '').trim().toUpperCase() !== 'DELETE') {
+      return { success: false, error: 'Confirmation required: Please type DELETE to permanently delete leads.', deletedIds: [], deletedCount: 0 };
+    }
+    const uniqueIds = sanitizeLeadIdList(leadIds);
+    if (uniqueIds.length === 0) {
+      return { success: false, error: 'No deleted leads selected for permanent deletion.', deletedIds: [], deletedCount: 0 };
+    }
+
+    const scope = getTenantCompanyScope(actor);
+    const adminClient = getAdminClient();
+    const verifiedRows = await resolveVerifiedScopedLeadRows(
+      adminClient,
+      scope,
+      uniqueIds,
+      'id, lead_ref_id, company, name, phone, email, status, our_company, registration_delete_reason, registration_deleted_by, registration_deleted_at',
+      'archived'
+    );
+    if (verifiedRows.length === 0) {
+      return { success: false, error: 'No archived leads found in your scope. Only leads already in Lead Deleted can be permanently deleted.', deletedIds: [], deletedCount: 0 };
+    }
+
+    const actorLabel = getActorDisplayName(actor);
+    try {
+      await logAuditAction(
+        verifiedRows.length === 1 ? 'Permanently Delete Lead' : 'Permanently Delete Leads',
+        buildLeadAuditSummary('Permanently deleted from Lead Deleted', verifiedRows),
+        {
+          mode: 'permanent_delete',
+          count: verifiedRows.length,
+          actor: actorLabel,
+          snapshots: verifiedRows.slice(0, 25).map(r => ({
+            id: r.id,
+            lead_ref_id: r.lead_ref_id || null,
+            company: r.company || null,
+            name: r.name || null,
+            phone: r.phone || null,
+            our_company: r.our_company || null,
+            reason: r.registration_delete_reason || null
+          }))
+        }
+      );
+    } catch (_) {}
+
+    const deletedIds = [];
+    for (let i = 0; i < verifiedRows.length; i += 100) {
+      const chunkIds = verifiedRows.slice(i, i + 100).map(r => r.id);
+      try {
+        await adminClient.from('lead_notes').delete().in('lead_id', chunkIds);
+      } catch (_) {}
+
+      const { data: removed, error: deleteErr } = await adminClient
+        .from('leads')
+        .delete()
+        .in('id', chunkIds)
+        .not('registration_deleted_at', 'is', null)
+        .select('id');
+
+      if (deleteErr) throw new Error(deleteErr.message || 'Failed to permanently delete leads.');
+      if (Array.isArray(removed)) {
+        deletedIds.push(...removed.map(r => r.id));
+      }
+    }
+
+    if (deletedIds.length === 0) {
+      return { success: false, error: 'Selected leads could not be permanently deleted (they may already be removed).', deletedIds: [], deletedCount: 0 };
+    }
+
+    return {
+      success: true,
+      deletedIds,
+      deletedCount: deletedIds.length,
+      error: null
+    };
+  } catch (err) {
+    console.error('permanentlyDeleteArchivedLeadsBatch error:', err?.message || err);
+    return {
+      success: false,
+      error: err?.message || 'Could not permanently delete leads.',
+      deletedIds: [],
+      deletedCount: 0
+    };
   }
 }
